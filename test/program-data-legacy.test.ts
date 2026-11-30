@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { InatClient } from "../src/app/auth.js";
@@ -8,6 +8,7 @@ import { AT_LARGE, NO_STATE_WRITTEN, programGroups } from "../src/legacy-program
 import { changesDir, LINES, lineFile, lineProgramFile, lineUnownedFile, summaryFor, type ChangesSummary } from "../src/legacy-changes.js";
 import { legacyExportPath, legacyProgramExportDir, legacyProgramExportPath, writeLegacyExport } from "../src/legacy-export.js";
 import { en } from "../src/app/messages/en.js";
+import { writeProgramArchives } from "../src/app/program-archives.js";
 import { UPLOAD_CONSTANTS } from "../src/app/ecdysis-upload.js";
 import { CURRENT_SEASON, SETTLED_SEASON, rows, scratchPaths } from "./helpers.js";
 import { BC, fixture } from "./ecdysis-upload-fixture.js";
@@ -43,7 +44,8 @@ function summary(): ChangesSummary {
     programs: ["BCBA", "OBA", "MM", AT_LARGE, NO_STATE_WRITTEN],
     reference: { rows: 3, fingerprint: "x" },
     matched: { BCBA: 5, OBA: 7, [AT_LARGE]: 11, [NO_STATE_WRITTEN]: 2 },
-    duplicated: 0,
+    duplicated: 6,
+    duplicatedByProgram: { BCBA: 1, OBA: 2, [AT_LARGE]: 3 },
     exportWrittenAt: "2026-11-30T11:00:00.000Z",
     generation: GENERATION,
     lines: [
@@ -239,7 +241,7 @@ describe("the Data tab as production shows it", () => {
     try {
       const html = await (await (await appFor(who.bcLead)).request("/programs/BC/data")).text();
       for (const absent of ["Upload to Ecdysis", "Check Ecdysis now", "Ecdysis specimens file"]) expect(html).not.toContain(absent);
-      expect(html).toContain("Download associations file");
+      expect(html).toContain(en.programData.ecdysis.yearAssociations.downloadLabel(CURRENT_SEASON));
       expect(html).toContain(`href="/programs/BC/data/occurrences/${CURRENT_SEASON}.csv"`);
       expect(html).toContain(`href="/programs/BC/data/occurrences/${SETTLED_SEASON}.csv"`);
       expect(html).toContain('href="/programs/BC/data/changes"');
@@ -257,6 +259,35 @@ describe("the Data tab as production shows it", () => {
     } finally {
       UPLOAD_CONSTANTS.BC!.years = saved;
     }
+  });
+});
+
+describe("the files by year, as each reader sees them", () => {
+  it("names each download link starting with its visible text, and writes Download with a size or a count in every column", async () => {
+    const { f, who, appFor } = await setup();
+    await f.cacheArchive(BC, ["BCBA_9999999"], { readHoursAgo: 1 });
+    await f.specimen({ field: "2600003", sample: { inat_observation_id: "333", host_name_as_observed: "'Salvia officinalis'", host_rank: "'species'" } });
+    const governance = { licenses: join(f.dir, "l.csv"), policies: join(f.dir, "p.csv") };
+    await writeFile(governance.licenses, "program,from_year,license,decided_by,decided_on,source,reason\n");
+    await writeFile(governance.policies, "program,from_year,url,decided_by,decided_on,reason\n");
+    await writeProgramArchives(f.db, f.dir, { governance });
+    const html = await (await (await appFor(who.admin)).request("/programs/BC/data")).text();
+    const links = [...html.matchAll(/<a href="([^"]*)" aria-label="([^"]*)">([^<]*)<\/a>/g)];
+    expect(links.length).toBeGreaterThan(3);
+    for (const [, href, label, text] of links) {
+      expect(label!.startsWith(text!), href).toBe(true);
+      expect(text, href).toMatch(/^Download( \(\d+(\.\d)? (KB|MB)\))?$/);
+    }
+  });
+
+  it("tells a Washington lead of no archives, and of no yearly associations files, and says there are no files yet rather than no labelled specimens", async () => {
+    const { f, appFor } = await setup();
+    const person = ((await rows(f.conn, `INSERT INTO person (display_name) VALUES ('Wanda Lead') RETURNING entity_id`)) as [[number]])[0][0];
+    await f.conn.run(`INSERT INTO program_lead (program_id, person_id) VALUES ((SELECT entity_id FROM program WHERE code = 'WaBA'), ${person})`);
+    await rm(legacyProgramExportDir(f.dir), { recursive: true, force: true });
+    const html = await (await (await appFor(person)).request("/programs/WaBA/data")).text();
+    expect(html).toContain(en.programData.noFiles);
+    for (const absent of ["Darwin Core", "archive", "labelled specimens", en.programData.ecdysis.colAssociationsFile]) expect(html, absent).not.toContain(absent);
   });
 });
 
@@ -295,6 +326,9 @@ describe("a program's changes page", () => {
     const only = summaryFor(summary(), ["BCBA"])!;
     expect(only.programs).toEqual(["BCBA"]);
     expect(only.matched).toEqual({ BCBA: 5 });
+    // Only the program's own duplicated field numbers, not the whole summary's.
+    expect(only.duplicated).toBe(1);
+    expect(summary().duplicated).toBe(6);
     expect(only.lines[0]).toMatchObject({ records: { BCBA: 1 }, values: 1, programFiles: { BCBA: 10 } });
     expect(only.lines[0]!.examples.map((e) => e.fieldNumber)).toEqual(["BCFIELD1"]);
     expect(summaryFor(summary(), ["NONE"])!.lines).toEqual([]);
@@ -302,6 +336,9 @@ describe("a program's changes page", () => {
     expect(programGroups("MM", "MM")).toEqual(["MM", AT_LARGE]);
     expect(programGroups("BC", "BCBA")).toEqual(["BCBA"]);
     const old = summary();
+    delete old.duplicatedByProgram;
+    expect(summaryFor(old, ["BCBA"])).toBeNull();
+    old.duplicatedByProgram = { BCBA: 1 };
     delete old.lines[0]!.valuesByProgram;
     expect(summaryFor(old, ["BCBA"])).toBeNull();
   });

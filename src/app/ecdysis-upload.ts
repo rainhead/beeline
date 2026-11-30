@@ -1089,14 +1089,29 @@ const ASSOCIATION_PAGE = 5_000;
  * transaction.
  */
 export async function associationsCsv(db: Kysely<Database>, recorded: readonly WrittenSpecimen[]): Promise<string> {
+  return db.transaction().execute(async (trx) => (await associationsCsvIn(trx, recorded)).csv);
+}
+
+/** The file and how many rows it has, read through the given connection, so a caller can hold one transaction across what it reads. */
+async function associationsCsvIn(trx: Kysely<Database>, recorded: readonly WrittenSpecimen[]): Promise<{ csv: string; rows: number }> {
   const lines = [csvExactLine(ASSOCIATION_HEADER)];
   const catalogNumbers = new Map(recorded.map((w) => [w.id, w.catalogNumber]));
-  await db.transaction().execute(async (trx) => {
-    for (const r of await associationRows(trx, recorded.map((w) => w.id))) {
-      lines.push(csvExactLine([catalogNumbers.get(r.specimenId), observationUrl(r.observationId), r.host]));
-    }
+  const found = await associationRows(trx, recorded.map((w) => w.id));
+  for (const r of found) lines.push(csvExactLine([catalogNumbers.get(r.specimenId), observationUrl(r.observationId), r.host]));
+  return { csv: lines.join(""), rows: found.length };
+}
+
+/**
+ * A program's associations file for one year, with the number of rows it holds, or null where it would hold none.
+ * The selection and the rows are read in one transaction, so the count in the file's name and the empty check
+ * are of the rows written.
+ */
+export async function yearAssociationsFile(db: Kysely<Database>, collection: EcdysisCollection, year: number): Promise<{ csv: string; rows: number } | null> {
+  const file = await db.transaction().execute(async (trx) => {
+    const specimens = (await associationSpecimensIn(trx, collection)).filter((s) => s.year === year);
+    return associationsCsvIn(trx, specimens);
   });
-  return lines.join("");
+  return file.rows === 0 ? null : file;
 }
 
 /**
@@ -1146,12 +1161,16 @@ async function associationRows(
  * archive's do. Only a specimen the file has a row for is counted (`associationRows`).
  */
 export async function associationSpecimens(db: Kysely<Database>, collection: EcdysisCollection): Promise<Array<WrittenSpecimen & { year: number }>> {
+  return db.transaction().execute((trx) => associationSpecimensIn(trx, collection));
+}
+
+async function associationSpecimensIn(db: Kysely<Database>, collection: EcdysisCollection): Promise<Array<WrittenSpecimen & { year: number }>> {
   const found = await candidatesOf(db, await scopeOf(db, collection), undefined, "any");
   const labelled = found
     .filter((c) => c.field_number !== null && c.field_number !== "" && !c.label_not_digits && !c.label_number_shared && !c.disposition_held)
     .map((c) => ({ id: Number(c.specimen_id), year: Number(c.year), catalogNumber: catalogNumberOf(collection, c.field_number!) }));
   // Only the specimens the file has a row for: a trap sample, or one whose observation is gone, has none.
-  const rows = new Set((await db.transaction().execute((trx) => associationRows(trx, labelled.map((s) => s.id)))).map((r) => r.specimenId));
+  const rows = new Set((await associationRows(db, labelled.map((s) => s.id))).map((r) => r.specimenId));
   return labelled.filter((s) => rows.has(s.id));
 }
 

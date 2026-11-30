@@ -263,7 +263,7 @@ import {
 import { oregonToday } from "../oregon-today.js";
 import { programArchives } from "./dwc-archive.js";
 import { archiveDir, readArchiveManifest } from "./program-archives.js";
-import { ArchiveTooLarge, ECDYSIS_CHECK_JOB, ECDYSIS_CHECK_MIN_INTERVAL_MS, ecdysisCheckOf, associationSpecimens, associationYears, associationsCsv, beingWritten, buildArchive, collectionOf, completeDownload, readsWholeCollection, downloadById, downloadSpecimens, downloadViewsOf, idsOf, ReadSuperseded, startDownload, uploadFileName, uploadStateOf, type DownloadRecord } from "./ecdysis-upload.js";
+import { ArchiveTooLarge, ECDYSIS_CHECK_JOB, ECDYSIS_CHECK_MIN_INTERVAL_MS, ecdysisCheckOf, associationYears, associationsCsv, yearAssociationsFile, beingWritten, buildArchive, collectionOf, completeDownload, readsWholeCollection, downloadById, downloadSpecimens, downloadViewsOf, idsOf, ReadSuperseded, startDownload, uploadFileName, uploadStateOf, type DownloadRecord } from "./ecdysis-upload.js";
 import { describeScope, ECDYSIS_COLLECTIONS, readMarkerOf } from "../fetch-ecdysis.js";
 import { readProgramGovernance, type GovernancePaths } from "../program-governance.js";
 import { SampleListing, SpecimenListing } from "./views/listings.js";
@@ -2483,18 +2483,7 @@ export function createApp({
     const collection = ECDYSIS_COLLECTIONS.find((x) => x.program === program.code);
     let ecdysis: EcdysisUploadSection | null = null;
     if (collection !== undefined) {
-      const state = await uploadStateOf(db, collection, { ecdysisDir: ecdysisDir() });
-      // The finished downloads are listed whatever the state of the read: the freshness check governs only starting a new archive.
-      const marker = await readMarkerOf(ecdysisDir(), collection);
-      ecdysis = {
-        collection,
-        state,
-        downloads: await downloadViewsOf(db, collection, state.ok ? state.held : null, state.ok ? state.read.readAt : marker === null ? null : new Date(marker.readAt)),
-        check: await ecdysisCheckOf(db, jobsDep.running?.() ?? null),
-        associationYears: readsWholeCollection(collection) ? await associationYears(db, collection) : [],
-        busy: c.req.query("check") === "busy",
-        recent: c.req.query("check") === "recent",
-      };
+      ecdysis = { collection, associationYears: readsWholeCollection(collection) ? await associationYears(db, collection) : [] };
     }
     const scope = (await programArchives(db)).find((p) => p.code === program.code)?.scope ?? null;
     // This program's occurrences files, one for each year the last night wrote.
@@ -2674,11 +2663,11 @@ export function createApp({
     if (keys.length > 0) return refuse(400, e.badQuery(keys.join(", ")));
     if (!readsWholeCollection(collection)) return refuse(409, e.refused.dataset(describeScope(collection)));
     const year = Number(/^(\d{4})-hosts\.csv$/.exec(c.req.param("file"))![1]);
-    const specimens = (await associationSpecimens(db, collection)).filter((s) => s.year === year);
-    if (specimens.length === 0) return refuse(404, e.noSpecimensForAssociations);
-    return c.body(await associationsCsv(db, specimens), 200, {
+    const file = await yearAssociationsFile(db, collection, year);
+    if (file === null) return refuse(404, e.noSpecimensForAssociations);
+    return c.body(file.csv, 200, {
       "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="${uploadFileName(collection, year, new Date(), "associations", specimens.length)}"`,
+      "content-disposition": `attachment; filename="${uploadFileName(collection, year, new Date(), "associations", file.rows)}"`,
       "cache-control": "no-store",
     });
   });

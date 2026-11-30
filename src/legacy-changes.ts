@@ -562,6 +562,8 @@ export interface ChangesSummary {
   matched: Record<string, number>;
   /** Field numbers both sides hold, one of them more than once, which the comparison cannot pair and so leaves off every line. */
   duplicated: number;
+  /** The same count for each program, which a program's page shows in place of the whole; absent from a summary written before it. */
+  duplicatedByProgram?: Record<string, number>;
   /** When the export compared was written: tonight's, unless the export failed and an older file was read. */
   exportWrittenAt: string;
   /**
@@ -615,7 +617,7 @@ async function readSummaryIn(dir: string): Promise<ChangesSummary | null> {
  * groups no program owns (At large, no state written).
  */
 export function summaryFor(summary: ChangesSummary, only: readonly string[]): ChangesSummary | null {
-  if (summary.lines.some((l) => l.valuesByProgram === undefined)) return null;
+  if (summary.duplicatedByProgram === undefined || summary.lines.some((l) => l.valuesByProgram === undefined)) return null;
   const keep = (r: Record<string, number>) => Object.fromEntries(Object.entries(r).filter(([p]) => only.includes(p)));
   const sum = (r: Record<string, number>) => Object.values(r).reduce((t, x) => t + x, 0);
   const lines = summary.lines.flatMap((l): LineSummary[] => {
@@ -638,7 +640,7 @@ export function summaryFor(summary: ChangesSummary, only: readonly string[]): Ch
       },
     ];
   });
-  return { ...summary, programs: summary.programs.filter((p) => only.includes(p)), matched: keep(summary.matched), lines };
+  return { ...summary, programs: summary.programs.filter((p) => only.includes(p)), matched: keep(summary.matched), duplicated: sum(keep(summary.duplicatedByProgram)), duplicatedByProgram: keep(summary.duplicatedByProgram), lines };
 }
 
 /** The night's folder the summary names, whatever shape it is in, or null. */
@@ -679,13 +681,22 @@ export async function writeChanges(
     // is on any line. One held twice on one side only is a record that side
     // alone holds, which a line already counts (the empty records not carried
     // over, say), so the comparison's own `duplicated` overstates the gap.
-    const [[unmatched]] = (await (await conn.run(`
-      SELECT count(*) FROM (
+    // By program too: a field number is in its specimen's program, else in its old record's.
+    const duplicatedByProgram: Record<string, number> = {};
+    for (const [program, n] of (await (await conn.run(`
+      SELECT coalesce(sp.program, (SELECT min(lp.program) FROM legacy_occurrence l JOIN cmp_legacy_program lp ON lp._id = l._id WHERE l."fieldNumber" = x.n)) AS program,
+             count(*)
+      FROM (
         SELECT "fieldNumber" AS n FROM cmp_export GROUP BY 1 HAVING count(*) > 1
         UNION
         SELECT "fieldNumber" FROM legacy_occurrence WHERE nullif("fieldNumber", '') IS NOT NULL GROUP BY 1 HAVING count(*) > 1) x
+      LEFT JOIN cmp_specimen_program sp ON sp.field_number = x.n
       WHERE EXISTS (SELECT 1 FROM cmp_export e WHERE e."fieldNumber" = x.n)
-        AND EXISTS (SELECT 1 FROM legacy_occurrence l WHERE l."fieldNumber" = x.n)`)).getRows()) as [[bigint]];
+        AND EXISTS (SELECT 1 FROM legacy_occurrence l WHERE l."fieldNumber" = x.n)
+      GROUP BY 1`)).getRows()) as [string | null, bigint][]) {
+      duplicatedByProgram[program ?? NO_STATE_WRITTEN] = (duplicatedByProgram[program ?? NO_STATE_WRITTEN] ?? 0) + Number(n);
+    }
+    const unmatched = Object.values(duplicatedByProgram).reduce((t, x) => t + x, 0);
     await conn.run(`
       CREATE OR REPLACE TEMP TABLE chg_line AS
       SELECT k.*, ${LINE_SQL} AS line FROM cmp_kinded k`);
@@ -803,7 +814,8 @@ export async function writeChanges(
       programs,
       reference: comparison.reference,
       matched: comparison.matchedByProgram,
-      duplicated: Number(unmatched),
+      duplicated: unmatched,
+      duplicatedByProgram,
       exportWrittenAt: (await stat(exportPath)).mtime.toISOString(),
       generation,
       lines,

@@ -1893,7 +1893,7 @@ describe("Darwin Core archives, by program and year", () => {
     await writeProgramArchives(db, fx.dir, { governance: fx.governance });
     const page = await get(app, "/programs/OBA/data");
     expect(page).toContain(`href="/programs/OBA/data/dwca/OBA-2026.zip"`);
-    expect(page).toContain(`aria-label="Download the Oregon Bee Atlas archive for 2026"`);
+    expect(page).toMatch(/aria-label="Download \(\d+ KB\): Oregon Bee Atlas Darwin Core archive for 2026"/);
     expect(page).toContain(`href="https://example.org/oba-privacy"`);
     // The tab is this program's alone: the others' files are not on it.
     expect(page).not.toContain("WaBA-");
@@ -2019,7 +2019,7 @@ describe("Darwin Core archives, by program and year", () => {
     const page = await get(app, "/programs/OBA/data");
     expect(page).toContain(inPage(en.programData.allYears(3, 2024, 2026)));
     expect(page).toContain(en.programData.allYearsLicense("CC BY-NC 4.0"));
-    expect(page).toContain(`aria-label="${en.programData.allYearsDownload("Oregon Bee Atlas")}"`);
+    expect(page).toContain(`${en.programData.allYearsDownload("Oregon Bee Atlas")}"`);
 
     // A licence that changes in 2026 leaves the years without a shared
     // one: the page says so at once, and the next night's file states none.

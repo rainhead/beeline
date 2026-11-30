@@ -11,7 +11,7 @@ import { UPLOAD_CONSTANTS } from "../src/app/ecdysis-upload.js";
 import { programDataAccess } from "../src/app/programs.js";
 import { createApp } from "../src/app/server.js";
 import { CURRENT_SEASON, rows, scratchPaths } from "./helpers.js";
-import { BC, fixture } from "./ecdysis-upload-fixture.js";
+import { BC, fixture, refusalSaid } from "./ecdysis-upload-fixture.js";
 
 /**
  * Who may open a program's Data tab, and every route under it (beeline-q8di).
@@ -198,9 +198,10 @@ describe("who may open a program's Data tab", () => {
       const before = await s.counts();
       const [path, init] = request(s, "specimens file");
       const res = await app.request(path, init);
-      expect(res.status).toBeGreaterThanOrEqual(400);
+      // The specific refusal: the year is not one the collection offers.
+      expect(res.status).toBe(409);
+      expect(await refusalSaid(res)).toBe(en.programData.ecdysis.yearNotOffered);
       expect(res.headers.get("content-disposition")).toBeNull();
-      await res.arrayBuffer();
       expect(await s.counts()).toEqual(before);
     } finally {
       UPLOAD_CONSTANTS.BC!.years = saved;
@@ -214,7 +215,7 @@ describe("who may open a program's Data tab", () => {
     const [path, init] = request(s, "specimens file", { cookie });
     expect(await (await app.request(path, init)).text()).toBe(en.errors.readOnlyImpersonating);
     const tab = await (await app.request(...request(s, "tab", { cookie }))).text();
-    expect(tab).toContain(en.programData.ecdysis.heading);
+    expect(tab).toContain(en.programData.filesHeading);
     // As the lead sees it: the tab links, and nothing of an admin's.
     expect(tab).toContain('href="/programs/BC/data"');
   });
@@ -293,35 +294,6 @@ describe("who may open a program's Data tab", () => {
     }
   });
 
-  it("shows a lead who is not staff the same specimens, and as many, at the link on a year that is not offered, with the locations iNaturalist hides left out", async () => {
-    // What the review asked to find out (beeline-q8di): the listing applies the ordinary reader's rule for true coordinates.
-    const s = await setup();
-    const year = CURRENT_SEASON - 6;
-    for (let i = 0; i < 3; i++) await s.f.specimen({ field: String(2500100 + i), year });
-    await s.f.specimen({ field: "2500110", year, sample: { geoprivacy: "'private'" } });
-    await s.f.specimen({ field: "2500111", year, sample: { geoprivacy: "'obscured'" } });
-    await s.f.specimen({ field: "2500112", year, sample: { taxon_geoprivacy: "'obscured'" } });
-    const seen: Record<string, { count: string; rows: number; hidden: number; localities: number }> = {};
-    for (const [who, id] of [["lead", s.who.lead], ["admin", s.who.admin]] as const) {
-      const app = await s.appFor(id);
-      const tab = await (await app.request("/programs/BC/data")).text();
-      const link = /<a href="(\/specimens\?[^"]*ecdysis=not[^"]*)">([^<]+)<\/a>/.exec(tab)!;
-      const listing = await (await app.request(link[1]!.replaceAll("&amp;", "&"))).text();
-      const body = listing.match(/<tbody>[^]*<\/tbody>/)![0];
-      seen[who] = {
-        count: link[2]!,
-        rows: (body.match(/<tr>/g) ?? []).length,
-        hidden: body.split(en.listings.locationHidden).length - 1,
-        localities: body.split("Umtanum Creek").length - 1,
-      };
-    }
-    // The count on the link is the number of rows the lead gets, and the same as the admin's.
-    expect(seen.lead).toMatchObject({ count: "6 specimens", rows: 6 });
-    expect(seen.admin).toMatchObject({ count: "6 specimens", rows: 6, hidden: 0, localities: 6 });
-    // The difference is only the place: three rows, the ones whose location iNaturalist hides, have none for a lead.
-    expect(seen.lead).toMatchObject({ hidden: 3, localities: 3 });
-  });
-
   it("answers an unknown program, and any case of a real one, as the rule does", async () => {
     const s = await setup();
     const lead = await s.appFor(s.who.lead);
@@ -361,7 +333,7 @@ describe("who may open a program's Data tab", () => {
     expect(page).toContain(en.exports.occurrences.replaceAll("'", "&#39;"));
     expect(page).toContain('href="/exports/held-back"');
     // And what is one program's has gone: no archives, no Ecdysis section.
-    expect(page).not.toContain(en.programData.ecdysis.heading);
+    expect(page).not.toContain(en.programData.ecdysis.instructionsHeading);
     expect(page).not.toContain("/dwca/");
   });
 

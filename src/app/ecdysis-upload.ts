@@ -769,7 +769,6 @@ const OCCURRENCE_COLUMNS = [
   ["county", `${DWC}county`],
   ["locality", `${DWC}locality`],
   // Ecdysis has no verbatimLocality, so Washington keeps the label's text here (ecdysis-upload-files.md, row 15).
-  ["verbatimCoordinates", `${DWC}verbatimCoordinates`],
   ["decimalLatitude", `${DWC}decimalLatitude`],
   ["decimalLongitude", `${DWC}decimalLongitude`],
   ["geodeticDatum", `${DWC}geodeticDatum`],
@@ -837,7 +836,6 @@ export function uploadOccurrenceRow(r: SpecimenRow, page: ArchivePage, collectio
     stateProvince: r.state_province === null ? null : (STATE_NAMES[r.state_province] ?? r.state_province),
     county: cell("county"),
     locality: cell("locality"),
-    verbatimCoordinates: cell("locality"),
     decimalLatitude: cell("decimalLatitude"),
     decimalLongitude: cell("decimalLongitude"),
     geodeticDatum: cell("geodeticDatum"),

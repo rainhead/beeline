@@ -429,7 +429,8 @@ describe("the upload archive", () => {
     expect(cell("stateProvince")).toBe("British Columbia");
     expect(cell("county")).toBe("Kittitas");
     expect(cell("locality")).toBe("Umtanum Creek");
-    expect(cell("verbatimCoordinates")).toBe("Umtanum Creek");
+    expect(uploadOccurrenceColumns(BC).map(([h]) => h)).not.toContain("verbatimCoordinates");
+    expect(uploadOccurrenceColumns(WABA).map(([h]) => h)).not.toContain("verbatimCoordinates");
     expect(cell("decimalLatitude")).toBe("44.5646");
     expect(cell("decimalLongitude")).toBe("-123.262");
     expect(cell("geodeticDatum")).toBe("WGS84");

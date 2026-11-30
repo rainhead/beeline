@@ -613,24 +613,35 @@ ORDER BY concat_ws('|', ${sortNumber('"fieldNumber"')}, ${sortText('"lastName"')
 export const legacyExportPath = (exportsDir: string) => `${exportsDir.replace(/\/$/, "")}/occurrences.csv`;
 
 /**
- * Where a program's own occurrences file is: the same rows as the whole file
- * that belong to it, in the same order and format, written by the same night's
- * run (beeline-xazg). The program's code is the store's (`program.code`).
+ * Where a program's occurrences file for one collection year is: the rows of
+ * the whole file that belong to that program and year, in the same order and
+ * format, written by the same night's run (beeline-xazg). The program's code is
+ * the store's (`program.code`). There is no file of a program's every year:
+ * the program's Data tab lists the years, and the file of every program
+ * together is the whole file.
  */
 export const legacyProgramExportDir = (exportsDir: string) => `${exportsDir.replace(/\/$/, "")}/occurrences-by-program`;
-export const legacyProgramExportPath = (exportsDir: string, code: string) => `${legacyProgramExportDir(exportsDir)}/${code}.csv`;
+export const legacyProgramExportPath = (exportsDir: string, code: string, year: number) => `${legacyProgramExportDir(exportsDir)}/${code}-${year}.csv`;
+/** The program and year a file name in that directory is for, or null. */
+export const legacyProgramExportName = (name: string): { code: string; year: number } | null => {
+  const found = /^([A-Za-z0-9_]+)-(\d{4})\.csv$/.exec(name);
+  return found === null ? null : { code: found[1]!, year: Number(found[2]) };
+};
 
 /**
  * The program each specimen's row belongs to, as a SELECT of `(sort_tiebreak, program)`:
  * the program of the atlas its sample files under (`sample_atlas`), which is what the
  * listings and the Darwin Core archives scope a program by, and Master Melittology's
  * where the sample files under none, the samples no atlas covers (CONTEXT.md). So a row
- * belongs to exactly one program.
+ * belongs to exactly one program. Its year is the calendar year of the sample's first day,
+ * which the Darwin Core archives and the associations file count by too.
  */
 export const SPECIMEN_EXPORT_PROGRAM = `
   SELECT sp.entity_id AS sort_tiebreak,
-         coalesce(pr.code, (SELECT code FROM program WHERE code = 'MM')) AS program
+         coalesce(pr.code, (SELECT code FROM program WHERE code = 'MM')) AS program,
+         CAST(extract(year FROM s.date_start) AS INTEGER) AS year
   FROM specimen sp
+  JOIN sample s ON s.entity_id = sp.sample_id
   LEFT JOIN sample_atlas sa ON sa.sample_id = sp.sample_id
   LEFT JOIN program pr ON pr.entity_id = sa.atlas_id`;
 
@@ -663,7 +674,7 @@ const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
  * done and released before the sort begins, and the same store exports at
  * every budget from 768 MB up, as fast, byte for byte the same.
  */
-export async function writeLegacyExport(conn: DuckDBConnection, path: string): Promise<{ rows: number; staged: boolean; programs: Record<string, number> }> {
+export async function writeLegacyExport(conn: DuckDBConnection, path: string): Promise<{ rows: number; staged: boolean; programs: Record<string, number>; files: number }> {
   await mkdir(dirname(path), { recursive: true });
   const { staging, rowSource } = await legacyExportSources(conn);
   const body = `${path}.body.tmp`;
@@ -673,6 +684,7 @@ export async function writeLegacyExport(conn: DuckDBConnection, path: string): P
   const sql = legacyExportSql(staging, rowSource);
   // Each program's own file is cut from the rows already made, not from a second run of the joins.
   const programs: Record<string, number> = {};
+  let files = 0;
   const write = async (from: string, to: string) => {
     await conn.run(
       `COPY (${sql.ordered(from)}) TO '${body.replaceAll("'", "''")}'
@@ -684,26 +696,32 @@ export async function writeLegacyExport(conn: DuckDBConnection, path: string): P
     await rename(whole, to);
   };
   try {
-    await conn.run(`CREATE OR REPLACE TEMP TABLE legacy_export_rows AS ${sql.rows}`);
+    // The program and year of each row are read in the same statement as the rows, so one snapshot of the store gives
+    // both and a specimen deleted meanwhile cannot leave the files by program and year short of the whole file's.
+    await conn.run(`CREATE OR REPLACE TEMP TABLE legacy_export_rows AS
+      SELECT r.*, g.program AS export_program, g.year AS export_year
+      FROM (${sql.rows}) r LEFT JOIN (${SPECIMEN_EXPORT_PROGRAM}) g USING (sort_tiebreak)`);
     await write("legacy_export_rows", path);
-    await conn.run(`CREATE OR REPLACE TEMP TABLE legacy_export_program AS ${SPECIMEN_EXPORT_PROGRAM}`);
     const dir = legacyProgramExportDir(dirname(path));
     await mkdir(dir, { recursive: true });
     const held = (await (await conn.run(
-      `SELECT program, count(*) FROM legacy_export_program WHERE program IS NOT NULL GROUP BY 1 ORDER BY 1`,
-    )).getRows()) as [string, bigint][];
-    for (const [code, n] of held) {
-      if (!/^[A-Za-z0-9_-]+$/.test(code)) continue;
+      `SELECT export_program, export_year, count(*) FROM legacy_export_rows WHERE export_program IS NOT NULL GROUP BY 1, 2 ORDER BY 1, 2`,
+    )).getRows()) as [string, number, bigint][];
+    const kept = new Set<string>();
+    for (const [code, year, n] of held) {
+      if (!/^[A-Za-z0-9_]+$/.test(code)) continue;
       await write(
-        `(SELECT r.* FROM legacy_export_rows r JOIN legacy_export_program g USING (sort_tiebreak) WHERE g.program = '${code.replaceAll("'", "''")}') AS r`,
-        legacyProgramExportPath(dirname(path), code),
+        `(SELECT r.* FROM legacy_export_rows r WHERE r.export_program = '${code.replaceAll("'", "''")}' AND r.export_year = ${Number(year)}) AS r`,
+        legacyProgramExportPath(dirname(path), code, Number(year)),
       );
-      programs[code] = Number(n);
+      kept.add(`${code}-${Number(year)}.csv`);
+      programs[code] = (programs[code] ?? 0) + Number(n);
     }
-    // A program that no longer has a specimen keeps no file from an earlier night.
+    // A program-year that no longer has a specimen keeps no file from an earlier night, nor does a file of the older kind.
     for (const f of await readdir(dir)) {
-      if (f.endsWith(".csv") && !(f.slice(0, -4) in programs)) await rm(`${dir}/${f}`, { force: true });
+      if (f.endsWith(".csv") && !kept.has(f)) await rm(`${dir}/${f}`, { force: true });
     }
+    files = kept.size;
   } finally {
     try {
       await conn.run(`SET threads = ${Number(threads)}`);
@@ -711,12 +729,11 @@ export async function writeLegacyExport(conn: DuckDBConnection, path: string): P
       try {
         await conn.run("DROP TABLE IF EXISTS temp.legacy_export_rows");
       } finally {
-        await conn.run("DROP TABLE IF EXISTS temp.legacy_export_program");
         await rm(body, { force: true });
         await rm(whole, { force: true });
       }
     }
   }
   const rows = await scalar(conn, "SELECT count(*) FROM specimen");
-  return { rows, staged: staging !== null, programs };
+  return { rows, staged: staging !== null, programs, files };
 }

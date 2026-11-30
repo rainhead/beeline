@@ -77,8 +77,8 @@ export function ProgramData({
   archives: ProgramArchives;
   governance: ProgramGovernance;
   ecdysis: EcdysisUploadSection | null;
-  /** This program's own occurrences file in the legacy system's format; null before a night has written it. */
-  occurrences: ExportFile | null;
+  /** This program's occurrences files in the legacy system's format, by year; empty before a night has written them. */
+  occurrences: Map<number, ExportFile>;
 }) {
   const d = m.programData;
   const entries = archives.manifest?.entries.filter((a) => a.program === program.code) ?? [];
@@ -87,8 +87,8 @@ export function ProgramData({
       <PageHeader title={d.title(program.name)} lede={d.intro} />
       {tabs}
       <Licences m={m} code={program.code} entries={entries} governance={governance} />
-      <OldBeelineFiles m={m} program={program} occurrences={occurrences} />
-      <FilesByYear m={m} program={program} ecdysis={ecdysis} archives={archives} entries={entries} governance={governance} />
+      <OldBeelineFiles m={m} program={program} />
+      <FilesByYear m={m} program={program} ecdysis={ecdysis} archives={archives} entries={entries} governance={governance} occurrences={occurrences} />
       {ecdysis !== null && <Instructions m={m} upload={offersUpload(ecdysis.collection)} />}
     </>
   );
@@ -173,30 +173,15 @@ function CheckState({ m, check, busy, recent }: { m: Messages; check: EcdysisChe
  * the files already made. The instructions are further down (`Instructions`).
  */
 /**
- * The program's old Beeline files (beeline-xazg): its occurrences file in the legacy system's format, which covers
- * every year and so is not a row of the files by year, in the same button style, and the two pages about the records
- * the old Beeline held, which are for reading and not downloads.
+ * The program's pages about its old Beeline records (beeline-xazg). Its occurrences files, in the legacy system's
+ * format, are one for each year and so are a column of the files by year, not here.
  */
-function OldBeelineFiles({ m, program, occurrences }: { m: Messages; program: ProgramDataAccess; occurrences: ExportFile | null }) {
+function OldBeelineFiles({ m, program }: { m: Messages; program: ProgramDataAccess }) {
   const d = m.programData;
   const base = programDataHref(program.code);
   return (
     <>
-      <h2>{d.occurrencesHeading}</h2>
-      <p>{d.occurrencesIntro}</p>
-      {occurrences === null ? (
-        <EmptyState>{d.occurrencesMissing}</EmptyState>
-      ) : (
-        <p>
-          <LinkButton href={`${base}/occurrences.csv`} variant="tonal">
-            {d.occurrencesDownload}
-          </LinkButton>{" "}
-          <Meta>
-            {d.written(m.format.dateTime(occurrences.writtenAt))} · {d.occurrencesSize((occurrences.bytes / 1e6).toFixed(1))}
-          </Meta>
-        </p>
-      )}
-      <h3>{d.legacyHeading}</h3>
+      <h2>{d.legacyHeading}</h2>
       <p>{d.legacyIntro}</p>
       <p>
         <a href={`${base}/changes`}>{d.legacyChangesLink}</a>
@@ -214,6 +199,7 @@ function FilesByYear({
   archives,
   entries,
   governance,
+  occurrences,
 }: {
   m: Messages;
   program: ProgramDataAccess;
@@ -221,6 +207,7 @@ function FilesByYear({
   archives: ProgramArchives;
   entries: ArchiveEntry[];
   governance: ProgramGovernance;
+  occurrences: Map<number, ExportFile>;
 }) {
   const d = m.programData;
   const e = d.ecdysis;
@@ -233,7 +220,7 @@ function FilesByYear({
   const associations = new Map((ecdysis?.associationYears ?? []).map((y) => [y.year, y.specimens] as const));
   const archiveByYear = new Map(entries.map((a) => [a.year, a] as const));
   const archivesHere = showArchives && archives.manifest !== null && archives.scope !== null;
-  const years = [...new Set([...planYears.keys(), ...associations.keys(), ...(archivesHere ? archiveByYear.keys() : [])])].sort((a, b) => b - a);
+  const years = [...new Set([...planYears.keys(), ...associations.keys(), ...occurrences.keys(), ...(archivesHere ? archiveByYear.keys() : [])])].sort((a, b) => b - a);
   const archiveOpen = state?.ok === true && state.blocking === null;
   const offered = [...planYears.values()].filter((y) => y.offered && y.eligible.length > 0);
   const anyTaxon = offered.some((y) => y.taxonObscured > 0);
@@ -250,13 +237,13 @@ function FilesByYear({
       .filter((line): line is string => line !== false)
       .map((line) => e.leftOutLine(y.year, line)),
   );
-  const columns = [d.colYear, ...(upload ? [e.colSpecimensFile] : []), ...(ecdysis === null ? [] : [e.colAssociationsFile]), ...(showArchives ? [d.colArchive] : [])];
+  const columns = [d.colYear, ...(upload ? [e.colSpecimensFile] : []), ...(ecdysis === null ? [] : [e.colAssociationsFile]), d.colOccurrences, ...(showArchives ? [d.colArchive] : [])];
   const allYears = archivesHere ? archives.manifest!.allYears?.find((a) => a.program === program.code) ?? null : null;
   const checklist = archivesHere ? archives.manifest!.checklists?.find((c) => c.program === program.code) ?? null : null;
   return (
     <>
       <h2>{d.filesHeading}</h2>
-      <p>{d.filesIntro({ upload, associations: ecdysis !== null, archives: showArchives })}</p>
+      <p>{d.filesIntro({ upload, associations: ecdysis !== null, archives: showArchives, occurrences: occurrences.size > 0 })}</p>
       {upload && ecdysis !== null && state !== null && (
         <>
           <h3>{e.heading}</h3>
@@ -350,21 +337,28 @@ function FilesByYear({
                   <td>
                     {holds !== undefined && (
                       <>
-                        <LinkButton variant="tonal" href={yearAssociationsHref(ecdysis.collection, year)} label={e.yearAssociations.downloadLabel(year)}>
+                        <a href={yearAssociationsHref(ecdysis.collection, year)} aria-label={e.yearAssociations.downloadLabel(year)}>
                           {e.yearAssociations.download}
-                        </LinkButton>
+                        </a>
                         <Meta block>{e.yearAssociations.count(holds)}</Meta>
                       </>
                     )}
                   </td>
                 )}
+                <td>
+                  {occurrences.get(year) !== undefined && (
+                    <a href={`${programDataHref(program.code)}/occurrences/${year}.csv`} aria-label={d.occurrencesLabel(program.name, year)}>
+                      {d.downloadSized(fileSize(occurrences.get(year)!.bytes))}
+                    </a>
+                  )}
+                </td>
                 {showArchives && (
                 <td>
                   {archivesHere && entry !== undefined && (
                     <>
-                      <LinkButton variant="tonal" href={dwcaHref(program.code, entry.file)} label={d.archiveDownload(program.name, year)}>
+                      <a href={dwcaHref(program.code, entry.file)} aria-label={d.archiveDownload(program.name, year)}>
                         {d.downloadSized(fileSize(entry.bytes))}
-                      </LinkButton>
+                      </a>
                       <Meta block>{d.specimenCount(entry.specimens)}</Meta>
                       {/* The licence column reads the decisions as they stand; the file states the licence of the night it was written. */}
                       {entry.license !== (governanceFor(governance, entry.program, entry.year).license?.license ?? null) && (
@@ -393,9 +387,9 @@ function FilesByYear({
       {checklist !== null && (
         <p>
           {d.checklist(checklist.taxa)}{" "}
-          <LinkButton variant="tonal" href={dwcaHref(program.code, checklist.file)} label={d.checklistDownload(program.name)}>
+          <a href={dwcaHref(program.code, checklist.file)} aria-label={d.checklistDownload(program.name)}>
             {d.downloadSized(fileSize(checklist.bytes))}
-          </LinkButton>
+          </a>
         </p>
       )}
       {allYears !== null && (
@@ -491,9 +485,9 @@ function AllYears({ m, code, entry, name, license }: { m: Messages; code: string
     <>
       <p>
         {d.allYears(entry.specimens, entry.firstYear, entry.lastYear)} {license === null ? d.allYearsNoLicense : d.allYearsLicense(LICENSES[license].name)}{" "}
-        <LinkButton variant="tonal" href={dwcaHref(code, entry.file)} label={d.allYearsDownload(name)}>
+        <a href={dwcaHref(code, entry.file)} aria-label={d.allYearsDownload(name)}>
           {d.downloadSized(fileSize(entry.bytes))}
-        </LinkButton>
+        </a>
       </p>
       {entry.license !== license && (
         <Meta block>

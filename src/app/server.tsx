@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { bodyLimit } from "hono/body-limit";
-import { mkdir, open, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { serveStatic } from "@hono/node-server/serve-static";
@@ -75,7 +75,7 @@ import { HeldBackPage } from "./views/held-back.js";
 import { LegacyChangesPage } from "./views/legacy-changes.js";
 import { changesDir, GENERATION, LINES, lineFile, lineProgramFile, readChangesSummary, summaryFor } from "../legacy-changes.js";
 import { heldBackCsvRows, heldBackRecords, UNOWNED_PROGRAMS } from "./held-back.js";
-import { legacyExportPath, legacyProgramExportPath } from "../legacy-export.js";
+import { legacyExportPath, legacyProgramExportDir, legacyProgramExportName, legacyProgramExportPath } from "../legacy-export.js";
 import { PrintRun, PrintRuns } from "./views/print-runs.js";
 import { addressRows, needsLookup, runCollectors, runHasRegistration, type RunCollectors } from "./print-run-addresses.js";
 import { IdealLogicError, type Registrant } from "../ideal-logic.js";
@@ -2422,7 +2422,7 @@ export function createApp({
   const ecdysisDir = () => ecdysisPath ?? config.ecdysisDir ?? deploymentPath("data/ecdysis");
   const occurrencesPath = () => legacyExportPath(exportsDir());
   /** A file sent by one handle, so its size and bytes are of the same file; not-found where it is not there. */
-  const sendFile = async (c: Context<AppEnv>, path: string, type: string, filename: string): Promise<Response> => {
+  const sendFile = async (c: Context<AppEnv>, path: string, type: string, filename: string | ((written: Date) => string)): Promise<Response> => {
     let handle;
     try {
       handle = await open(path, "r");
@@ -2439,7 +2439,7 @@ export function createApp({
     return c.body(Readable.toWeb(handle.createReadStream({ autoClose: true })) as ReadableStream, 200, {
       "content-type": type,
       "content-length": String(st.size),
-      "content-disposition": `attachment; filename="${filename}"`,
+      "content-disposition": `attachment; filename="${typeof filename === "string" ? filename : filename(st.mtime)}"`,
       "cache-control": "no-store",
     });
   };
@@ -2497,7 +2497,13 @@ export function createApp({
       };
     }
     const scope = (await programArchives(db)).find((p) => p.code === program.code)?.scope ?? null;
-    const occurrences = await fileInfo(legacyProgramExportPath(exportsDir(), program.code));
+    // This program's occurrences files, one for each year the last night wrote.
+    const occurrences = new Map<number, { writtenAt: Date; bytes: number }>();
+    for (const name of await readdir(legacyProgramExportDir(exportsDir())).catch(() => [] as string[])) {
+      const found = legacyProgramExportName(name);
+      const info = found?.code === program.code ? await fileInfo(join(legacyProgramExportDir(exportsDir()), name)) : null;
+      if (found !== null && info !== null) occurrences.set(found.year, info);
+    }
     // Not kept by a browser or a shared cache: the tab names the people who made files that hold true coordinates.
     c.header("cache-control", "no-store");
     return c.html(
@@ -3336,6 +3342,8 @@ export function createApp({
     if (gate instanceof Response) return gate;
     const held = await heldBackCsvRows(db, c.get("m"), gate.program.groups);
     if (held === null) return errorResponse(c, "notFound");
+    // Not kept by a browser or a shared cache: nothing under the Data tab is.
+    c.header("cache-control", "no-store");
     return csv(c, toCsv(held.header, held.rows), `beeline-held-back-${gate.program.code}`);
   });
 
@@ -3365,15 +3373,14 @@ export function createApp({
     return sendFile(c, join(changesDir(exportsDir()), generation, name), "text/csv; charset=utf-8", `beeline-changed-${line.id.replaceAll("_", "-")}-${gate.program.code}-${generation.slice(0, 10)}.csv`);
   });
 
-  app.get("/programs/:code/data/occurrences.csv", async (c) => {
+  app.get("/programs/:code/data/occurrences/:file{[0-9]{4}\\.csv}", async (c) => {
     const gate = await dataGate(c, { acts: true });
     if (gate instanceof Response) return gate;
-    const path = legacyProgramExportPath(exportsDir(), gate.program.code);
-    const info = await fileInfo(path);
-    if (info === null) return errorResponse(c, "notFound", { message: c.get("m").programData.occurrencesMissing });
-    // Named as the whole file is, with the program's code, so a script that picks "the newest" by name still does.
-    const stamp = info.writtenAt.toISOString().slice(0, 19).replaceAll(":", ".");
-    return sendFile(c, path, "text/csv; charset=utf-8", `occurrences_${gate.program.code}_${stamp}.csv`);
+    const year = Number(c.req.param("file").slice(0, 4));
+    const path = legacyProgramExportPath(exportsDir(), gate.program.code, year);
+    // Named as the whole file is, with the program's code, so a script that picks "the newest" by name still does; the
+    // time is the opened file's own, so the name and the bytes are of one file.
+    return sendFile(c, path, "text/csv; charset=utf-8", (written) => `occurrences_${gate.program.code}_${year}_${written.toISOString().slice(0, 19).replaceAll(":", ".")}.csv`);
   });
 
   app.get("/exports/occurrences.csv", async (c) => {

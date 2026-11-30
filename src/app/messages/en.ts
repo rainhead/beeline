@@ -2848,23 +2848,20 @@ export const en = {
     backToTab: "Go back to the Data tab",
     title: (program: string) => `${program}: Data`,
     intro: "Files that leave Beeline for this program. They hold collectors' names, and the true coordinates of hidden locations.",
-    occurrencesHeading: "Occurrences, in the old system's format",
-    occurrencesIntro:
-      "This program's specimens, with the old system's columns in its order and format, so reports built on the old occurrences file read it unchanged. A specimen is this program's when its sample files under this program's atlas, or, for Master Melittology, under no atlas. Rewritten every night at 4am Pacific.",
-    occurrencesDownload: "Download",
     occurrencesMissing: "Not written yet. It appears after the next nightly run.",
-    occurrencesSize: (megabytes: string) => `${megabytes} MB`,
+    colOccurrences: "Occurrences, old Beeline format",
+    occurrencesLabel: (program: string, year: number) => `${program}: occurrences file for ${year}, in the old Beeline format`,
     legacyHeading: "The old Beeline's records",
-    legacyIntro: "Where this program's records from the old Beeline went in new Beeline.",
+    legacyIntro: "Where this program's records from the old Beeline went in new Beeline. The occurrences file for each year, in the old system's columns, order and format, is under Files by year.",
     legacyChangesLink: "What new Beeline changed in this program's old Beeline records",
     legacyHeldBackLink: "This program's old Beeline records held back, and why",
     written: (when: string) => `Written ${when}`,
     licencesHeading: "Licence and privacy policy",
     licencesNone: "No specimens as of the last nightly run, so there is nothing to license yet.",
     filesHeading: "Files by year",
-    filesIntro: (has: { upload: boolean; associations: boolean; archives: boolean }) =>
+    filesIntro: (has: { upload: boolean; associations: boolean; archives: boolean; occurrences: boolean }) =>
       has.associations
-        ? `For each year, ${has.upload ? "the files for uploading to Ecdysis" : "the host plant associations file for Ecdysis"}${has.archives ? " and the Darwin Core archive, which is written every night and is for looking over" : ""}.${has.archives ? " There is also an archive of every year together, and a checklist of the names this program's specimens are identified to." : ""}`
+        ? `For each year, ${has.upload ? "the files for uploading to Ecdysis" : "the host plant associations file for Ecdysis"}${has.archives ? " and the Darwin Core archive, which is written every night and is for looking over" : ""}.${has.archives ? " There is also an archive of every year together, and a checklist of the names this program's specimens are identified to." : ""}${has.occurrences ? " The occurrences file has the old Beeline's columns, order and format, and is rewritten every night at 4am Pacific." : ""}`
         : "One Darwin Core archive for each year's specimens, written every night. Download one to look it over. There is also an archive of every year together, and a checklist of the names this program's specimens are identified to.",
     specimenCount: (count: number) => `${n(count)} ${count === 1 ? "specimen" : "specimens"}`,
     archivesCaution: (hasEcdysis: boolean) =>

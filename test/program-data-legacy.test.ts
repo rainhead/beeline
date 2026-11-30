@@ -6,9 +6,9 @@ import { IMPERSONATING_COOKIE } from "../src/app/acting.js";
 import { createApp } from "../src/app/server.js";
 import { AT_LARGE, NO_STATE_WRITTEN, programGroups } from "../src/legacy-program.js";
 import { changesDir, LINES, lineFile, lineProgramFile, summaryFor, type ChangesSummary } from "../src/legacy-changes.js";
-import { legacyExportPath, legacyProgramExportPath, writeLegacyExport } from "../src/legacy-export.js";
+import { legacyExportPath, legacyProgramExportDir, legacyProgramExportPath, writeLegacyExport } from "../src/legacy-export.js";
 import { UPLOAD_CONSTANTS } from "../src/app/ecdysis-upload.js";
-import { rows, scratchPaths } from "./helpers.js";
+import { CURRENT_SEASON, SETTLED_SEASON, rows, scratchPaths } from "./helpers.js";
 import { BC, fixture } from "./ecdysis-upload-fixture.js";
 
 /**
@@ -69,7 +69,7 @@ async function setup() {
   await f.conn.run(`INSERT INTO program_lead (program_id, person_id) VALUES (${program("OBA")}, ${who.obaLead}), (${program("BC")}, ${who.bcLead})`);
   await f.conn.run(`INSERT INTO person_admin (person_id) VALUES (${who.admin})`);
   await f.specimen({ field: "BC000001" });
-  await f.specimen({ field: "BC000002" });
+  await f.specimen({ field: "BC000002", year: SETTLED_SEASON });
   await f.specimen({ field: "OBA00001", program: "OBA" });
   await f.specimen({ field: "WABA0001", program: "WaBA" });
   // A specimen whose sample files under no atlas belongs to Master Melittology.
@@ -98,40 +98,47 @@ async function setup() {
 /** The fixture's field numbers in a file, in the order the file gives them. */
 const fieldNumbers = (csv: string) => csv.match(/\b(?:BC|OBA|WABA|MM)0+\d\b/g) ?? [];
 
-describe("a program's own occurrences file", () => {
-  it("holds that program's specimens only, which together are the whole file's, in its order", async () => {
+describe("a program's own occurrences files, one for each collection year", () => {
+  const part = (dir: string, code: string, year: number) => readFile(legacyProgramExportPath(dir, code, year), "utf8");
+
+  it("hold that program's specimens of that year only, which together are the whole file's rows", async () => {
     const { f } = await setup();
     const whole = await readFile(legacyExportPath(f.dir), "utf8");
     const all = fieldNumbers(whole);
-    const parts: Record<string, string[]> = {};
-    for (const code of ["BC", "OBA", "WaBA", "MM"]) parts[code] = fieldNumbers(await readFile(legacyProgramExportPath(f.dir, code), "utf8"));
-    expect(parts.BC).toEqual(expect.arrayContaining(["BC000001", "BC000002"]));
-    expect(parts.BC).toHaveLength(2);
-    expect(parts.OBA).toEqual(["OBA00001"]);
-    expect(parts.WaBA).toEqual(["WABA0001"]);
     expect(all).toHaveLength(5);
+    const parts: Record<string, string[]> = {};
+    for (const [code, year] of [["BC", CURRENT_SEASON], ["BC", SETTLED_SEASON], ["OBA", CURRENT_SEASON], ["WaBA", CURRENT_SEASON], ["MM", CURRENT_SEASON]] as const) {
+      parts[`${code}-${year}`] = fieldNumbers(await part(f.dir, code, year));
+    }
+    expect(parts[`BC-${CURRENT_SEASON}`]).toEqual(["BC000001"]);
+    expect(parts[`BC-${SETTLED_SEASON}`]).toEqual(["BC000002"]);
+    expect(parts[`OBA-${CURRENT_SEASON}`]).toEqual(["OBA00001"]);
+    expect(parts[`WaBA-${CURRENT_SEASON}`]).toEqual(["WABA0001"]);
     // The specimen filed under no atlas is Master Melittology's, and nobody else's.
-    expect(parts.MM).toEqual(["MM000001"]);
+    expect(parts[`MM-${CURRENT_SEASON}`]).toEqual(["MM000001"]);
+    // Every row of the whole file is in exactly one file.
     expect(Object.values(parts).flat().sort()).toEqual([...all].sort());
-    // The same header and the same order as the whole file.
+    // The same header as the whole file.
     const header = whole.split("\n")[0];
-    for (const code of Object.keys(parts)) expect((await readFile(legacyProgramExportPath(f.dir, code), "utf8")).split("\n")[0]).toBe(header);
-    // Rows keep the whole file's relative order.
-    expect(all.filter((n) => n.startsWith("BC"))).toEqual(parts.BC);
+    for (const [code, year] of [["BC", SETTLED_SEASON], ["OBA", CURRENT_SEASON]] as const) expect((await part(f.dir, code, year)).split("\n")[0]).toBe(header);
+    // No file of a program's every year is written.
+    await expect(readFile(`${legacyProgramExportDir(f.dir)}/BC.csv`, "utf8")).rejects.toThrow();
   });
 
-  it("is removed on the night a program has no specimen left", async () => {
+  it("is removed on the night a program-year has no specimen left, with an older file of the program's every year", async () => {
     const { f } = await setup();
+    await writeFile(`${legacyProgramExportDir(f.dir)}/OBA.csv`, "old kind");
     await f.conn.run(`DELETE FROM specimen WHERE field_number = 'OBA00001'`);
     await writeLegacyExport(f.conn, legacyExportPath(f.dir));
-    await expect(readFile(legacyProgramExportPath(f.dir, "OBA"), "utf8")).rejects.toThrow();
-    expect(await readFile(legacyProgramExportPath(f.dir, "BC"), "utf8")).toContain("BC000001");
+    await expect(part(f.dir, "OBA", CURRENT_SEASON)).rejects.toThrow();
+    await expect(readFile(`${legacyProgramExportDir(f.dir)}/OBA.csv`, "utf8")).rejects.toThrow();
+    expect(await part(f.dir, "BC", SETTLED_SEASON)).toContain("BC000002");
   });
 });
 
 describe("who may open a program's old Beeline files", () => {
   const paths = (code: string) => [
-    `/programs/${code}/data/occurrences.csv`,
+    `/programs/${code}/data/occurrences/${CURRENT_SEASON}.csv`,
     `/programs/${code}/data/changes`,
     `/programs/${code}/data/changes/${GENERATION}/${lineProgramFile(LINE.id, LABEL[code]!)}`,
     `/programs/${code}/data/held-back`,
@@ -186,7 +193,7 @@ describe("who may open a program's old Beeline files", () => {
     const app = await appFor(who.admin);
     const cookie = `${IMPERSONATING_COOKIE}=${encodeURIComponent("Lena Lead")}`;
     expect((await app.request("/programs/BC/data/changes", { headers: { cookie } })).status).toBe(200);
-    const file = await app.request("/programs/BC/data/occurrences.csv", { headers: { cookie } });
+    const file = await app.request(`/programs/BC/data/occurrences/${CURRENT_SEASON}.csv`, { headers: { cookie } });
     expect(file.status).toBe(403);
     await file.arrayBuffer();
   });
@@ -194,8 +201,9 @@ describe("who may open a program's old Beeline files", () => {
   it("downloads this program's file from the occurrences address and this program's rows from a changes line", async () => {
     const { who, appFor } = await setup();
     const app = await appFor(who.bcLead);
-    const occurrences = await app.request("/programs/BC/data/occurrences.csv");
-    expect(occurrences.headers.get("content-disposition")).toMatch(/^attachment; filename="occurrences_BC_/);
+    const occurrences = await app.request(`/programs/BC/data/occurrences/${CURRENT_SEASON}.csv`);
+    expect(occurrences.headers.get("content-disposition")).toMatch(new RegExp(`^attachment; filename="occurrences_BC_${CURRENT_SEASON}_`));
+    expect(occurrences.headers.get("cache-control")).toBe("no-store");
     const text = await occurrences.text();
     expect(text).toContain("BC000001");
     expect(text).not.toContain("OBA00001");
@@ -229,7 +237,8 @@ describe("the Data tab as production shows it", () => {
       const html = await (await (await appFor(who.bcLead)).request("/programs/BC/data")).text();
       for (const absent of ["Upload to Ecdysis", "Check Ecdysis now", "Ecdysis specimens file"]) expect(html).not.toContain(absent);
       expect(html).toContain("Download associations file");
-      expect(html).toContain('href="/programs/BC/data/occurrences.csv"');
+      expect(html).toContain(`href="/programs/BC/data/occurrences/${CURRENT_SEASON}.csv"`);
+      expect(html).toContain(`href="/programs/BC/data/occurrences/${SETTLED_SEASON}.csv"`);
       expect(html).toContain('href="/programs/BC/data/changes"');
       expect(html).toContain('href="/programs/BC/data/held-back"');
     } finally {

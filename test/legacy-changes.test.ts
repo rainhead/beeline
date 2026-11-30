@@ -21,6 +21,7 @@ import {
   type ChangesSummary,
 } from "../src/legacy-changes.js";
 import { readRulings, RECORD_COLUMN } from "../src/legacy-export-rulings.js";
+import { AT_LARGE } from "../src/legacy-program.js";
 import { legacyExportPath, writeLegacyExport } from "../src/legacy-export.js";
 import { scratchPaths } from "./helpers.js";
 import { promotedStore } from "./promoted-store.js";
@@ -317,6 +318,34 @@ describe("writing more changes", () => {
 
   beforeEach(async () => {
     ({ instance, conn, exportsDir, summary } = await nightOfChanges());
+  });
+
+  test("writes Master Melittology's file of a line the records At large only, and of a line they share with an atlas (beeline-xazg)", async () => {
+    // 25000005's sample files under no atlas: its line holds At large only. A second record on the same line, in OBA, makes it a mixed one.
+    await conn.run(`DELETE FROM sample_atlas WHERE sample_id = (SELECT sample_id FROM specimen WHERE field_number = '25000005')`);
+    await conn.run(`INSERT INTO determination (specimen_id, animal_id, verbatim_identification, sex, is_expert, channel)
+      SELECT sp.entity_id, a.entity_id, 'Bombus vosnesenskii', 'female', true, 'ecdysis_import'
+      FROM specimen sp, animal a WHERE sp.field_number = '25000001' AND a.scientific_name = 'Bombus vosnesenskii'`);
+    await conn.run(`UPDATE legacy_occurrence SET sex = 'male' WHERE "fieldNumber" = '25000001'`);
+    const dir = changesDir(await mkdtemp(join(tmpdir(), "legacy-changes-mm-")));
+    const night = await writeChanges(conn, legacyExportPath(exportsDir), await readRulings(DEFAULT_RULINGS), dir);
+    const rowsOf = async (file: string) => (await readFile(join(dir, night.generation, file))).subarray(3).toString("utf8").trim().split("\n").slice(1);
+    const sex = night.lines.find((l) => l.line === "newer_expert_sex")!;
+    expect(sex.records).toEqual({ OBA: 1, [AT_LARGE]: 1 });
+    const mm = await rowsOf(lineProgramFile("newer_expert_sex", "MM"));
+    expect(mm.map((r) => r.split(",").slice(0, 2).join(","))).toEqual([`25000005,${AT_LARGE}`]);
+    expect(sex.programFiles).toHaveProperty("MM");
+    expect(await rowsOf(lineProgramFile("newer_expert_sex", "OBA"))).toHaveLength(1);
+    // Every line: MM's file holds exactly the rows of MM and At large, and a line with At large only has one.
+    for (const l of night.lines.filter((x) => x.file !== null)) {
+      const whole = await rowsOf(l.file!);
+      const own = whole.filter((r) => [AT_LARGE, "MM"].includes(r.split(",")[1]!));
+      if (l.line === "tied_second_record") continue;
+      if (own.length > 0) expect(await rowsOf(lineProgramFile(l.line, "MM")), l.line).toEqual(own);
+      else expect(l.programFiles ?? {}, l.line).not.toHaveProperty("MM");
+    }
+    const pureAtLarge = summaryFor(night, ["MM", AT_LARGE])!.lines.filter((l) => Object.keys(l.records).every((p) => p === AT_LARGE));
+    for (const l of pureAtLarge) expect(l.programFiles, l.line).toHaveProperty("MM");
   });
 
   test("gives a record new Beeline does not hold the held-back download rather than a file of blanks", async () => {

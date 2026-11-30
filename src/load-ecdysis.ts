@@ -71,6 +71,8 @@ export interface LoadEcdysisOptions {
   catalogPrefix: string;
   /** The determiner alias file; legacy promotion's by default. */
   determinerAliases?: string;
+  /** The taxon alias file (species-rank rows are read here); `ingest/taxon-aliases.csv` by default. */
+  taxonAliases?: string;
   /** For tests: the moment the load is recorded as. */
   now?: Date;
   /** Load an export older than one already loaded anyway. */
@@ -116,6 +118,7 @@ export interface LoadEcdysisResult {
   determiners: Array<{ name: string; rows: number; resolved: boolean }>;
 }
 
+export const DEFAULT_TAXON_ALIASES = new URL("../ingest/taxon-aliases.csv", import.meta.url).pathname;
 export const DEFAULT_DETERMINER_ALIASES = new URL("../ingest/determiner-aliases.csv", import.meta.url).pathname;
 
 const rows = async (conn: DuckDBConnection, sql: string, params: unknown[] = []) =>
@@ -220,6 +223,12 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     } else {
       await conn.run(`CREATE OR REPLACE TEMP TABLE ecd_identification AS ${occurrenceAsCurrent}`);
     }
+    await conn.run(
+      `CREATE OR REPLACE TEMP TABLE ecd_taxon_alias AS
+       SELECT lower(trim(alias)) AS alias_key, trim(name) AS name
+       FROM read_csv(${sqlString(opts.taxonAliases ?? DEFAULT_TAXON_ALIASES)}, header = true, all_varchar = true)
+       WHERE trim(rank) = 'species'`,
+    );
     await conn.run(
       `CREATE OR REPLACE TEMP TABLE ecd_alias AS
        SELECT trim(alias) AS alias, trim(person) AS person FROM read_csv(${sqlString(aliases)}, header = true, all_varchar = true)`,
@@ -328,7 +337,8 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
         conn,
         `SELECT DISTINCT i.scientific_name FROM ecd_identification i JOIN ecd_specimen m ON m.occ_id = i.occ_id
          WHERE m.specimen_id IS NOT NULL AND coalesce(i.scientific_name, '') <> ''
-           AND NOT EXISTS (SELECT 1 FROM animal a WHERE a.scientific_name = i.scientific_name)`,
+           AND NOT EXISTS (SELECT 1 FROM animal a
+                            WHERE lower(a.scientific_name) = lower(coalesce((SELECT t.name FROM ecd_taxon_alias t WHERE t.alias_key = lower(i.scientific_name)), i.scientific_name)))`,
       )
     ).map((r) => String(r[0]));
     const adoptedNames = await adoptEcdysisNames(conn, unplaced);
@@ -354,7 +364,10 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     // side, or no family anywhere, and the record waits for its name, as
     // before. A qualifier says something about a species epithet, so a record
     // filed above species keeps it in the notes instead.
-    const bees = BEE_FAMILIES.map(sqlString).join(", ");
+    // Names from Ecdysis are matched to the tree without regard to case
+    // (Ecdysis holds 'megachile' and 'perdita nevadensis' in lower case,
+    // beeline-cude), so the bee families are compared as lower case too.
+    const bees = BEE_FAMILIES.map((f) => sqlString(f.toLowerCase())).join(", ");
     await conn.run(
       `CREATE OR REPLACE TEMP TABLE ecd_ancestry AS
        WITH RECURSIVE up(node_id, anc_id) AS (
@@ -393,13 +406,26 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
        ),
        named AS (
          SELECT ident.*,
-                (SELECT count(*) FROM animal a WHERE a.scientific_name = ident.scientific_name) AS nodes,
-                (SELECT min(a.entity_id) FROM animal a WHERE a.scientific_name = ident.scientific_name) AS exact_id,
+                -- The name looked up in the tree: Ecdysis's own spelling, or the
+                -- spelling a species alias gives it (a gender ending,
+                -- 'Coelioxys moesta' for 'moestus'). A spelling the tree has
+                -- exactly wins; failing that, one that differs only in case.
+                coalesce((SELECT t.name FROM ecd_taxon_alias t WHERE t.alias_key = lower(ident.scientific_name)), ident.scientific_name) AS tree_name
+         FROM ident
+       ),
+       counted AS (
+         SELECT named.*,
+                CASE WHEN EXISTS (SELECT 1 FROM animal a WHERE a.scientific_name = tree_name) THEN
+                       (SELECT count(*) FROM animal a WHERE a.scientific_name = tree_name)
+                     ELSE (SELECT count(*) FROM animal a WHERE lower(a.scientific_name) = lower(tree_name)) END AS nodes,
+                CASE WHEN EXISTS (SELECT 1 FROM animal a WHERE a.scientific_name = tree_name) THEN
+                       (SELECT min(a.entity_id) FROM animal a WHERE a.scientific_name = tree_name)
+                     ELSE (SELECT min(a.entity_id) FROM animal a WHERE lower(a.scientific_name) = lower(tree_name)) END AS exact_id,
                 -- A qualifier says something about a species epithet, so one
                 -- never lands on a node coarser than species: 'cf. Eumeninae'
                 -- is a note on a record named for the subfamily.
                 CASE WHEN q_word <> '' AND lower(q_epithet) = lower(last_word)
-                          AND (SELECT min(r.ordinal) FROM animal a JOIN animal_rank r ON r.rank = a.rank WHERE a.scientific_name = ident.scientific_name)
+                          AND (SELECT min(r.ordinal) FROM animal a JOIN animal_rank r ON r.rank = a.rank WHERE lower(a.scientific_name) = lower(tree_name))
                               >= (SELECT ordinal FROM animal_rank WHERE rank = 'species')
                      THEN CASE q_word WHEN 'cf' THEN 'cf.' WHEN 'nr' THEN 'nr.' ELSE 'aff.' END END AS exact_qualifier,
                 CASE WHEN regexp_matches(date_identified, '^\\d{4}$') THEN CAST(concat(date_identified, '-01-01') AS DATE)
@@ -410,21 +436,31 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                 coalesce(try_strptime(entered_text, '%Y-%m-%d %H:%M:%S'), try_strptime(entered_text, '%m/%d/%Y %H:%M'),
                          try_strptime(entered_text, '%Y-%m-%d')) AS entered_at,
                 (SELECT min(p.entity_id) FROM ecd_alias al JOIN person p ON p.display_name = al.person
-                  WHERE al.alias = ident.identified_by) AS determiner_id
-         FROM ident
+                  WHERE al.alias = named.identified_by) AS determiner_id
+         FROM named
        ),
        filed AS (
-         SELECT named.*,
+         SELECT counted.*,
+                -- A subspecies the tree lacks (it stops at species, apart from
+                -- five) is recorded under its species, which the name itself
+                -- says is a bee: 'Bombus vancouverensis nearcticus' under
+                -- 'Bombus vancouverensis' (beeline-0kj5). Only where exactly
+                -- one species node carries the first two words.
+                CASE WHEN nodes = 0 AND regexp_full_match(lower(scientific_name), '[a-z]+ [a-z]+ [a-z]+') THEN
+                  (SELECT CASE WHEN count(*) = 1 THEN min(a.entity_id) END FROM animal a
+                    WHERE a.rank = 'species'
+                      AND lower(a.scientific_name) = lower(concat_ws(' ', split_part(counted.scientific_name, ' ', 1), split_part(counted.scientific_name, ' ', 2))))
+                END AS species_id,
                 CASE WHEN nodes = 0 THEN coalesce(
                   (SELECT CASE WHEN count(*) = 1 THEN min(a.entity_id) END FROM animal a
                     WHERE a.rank = 'genus'
-                      AND a.scientific_name = coalesce(nullif(named.genus_text, ''), split_part(named.scientific_name, ' ', 1))),
-                  CASE WHEN named.is_current THEN coalesce(
-                    (SELECT CASE WHEN count(*) = 1 THEN min(a.entity_id) END FROM animal a WHERE a.rank = 'family' AND a.scientific_name = named.occ_family),
-                    (SELECT CASE WHEN count(*) = 1 THEN min(a.entity_id) END FROM animal a WHERE a.rank = 'order' AND a.scientific_name = named.occ_order),
-                    (SELECT CASE WHEN count(*) = 1 THEN min(a.entity_id) END FROM animal a WHERE a.rank = 'class' AND a.scientific_name = named.occ_class)) END)
+                      AND lower(a.scientific_name) = lower(coalesce(nullif(counted.genus_text, ''), split_part(counted.scientific_name, ' ', 1)))),
+                  CASE WHEN counted.is_current THEN coalesce(
+                    (SELECT CASE WHEN count(*) = 1 THEN min(a.entity_id) END FROM animal a WHERE a.rank = 'family' AND lower(a.scientific_name) = lower(counted.occ_family)),
+                    (SELECT CASE WHEN count(*) = 1 THEN min(a.entity_id) END FROM animal a WHERE a.rank = 'order' AND lower(a.scientific_name) = lower(counted.occ_order)),
+                    (SELECT CASE WHEN count(*) = 1 THEN min(a.entity_id) END FROM animal a WHERE a.rank = 'class' AND lower(a.scientific_name) = lower(counted.occ_class))) END)
                 END AS filed_id
-         FROM named
+         FROM counted
        ),
        judged AS (
          SELECT filed.*,
@@ -435,12 +471,13 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
        placed AS (
          SELECT judged.*,
                 CASE WHEN nodes = 1 THEN exact_id
+                     WHEN species_id IS NOT NULL THEN species_id
                      WHEN filed_id IS NOT NULL
-                      AND coalesce(filed_family, '') NOT IN (${bees})
-                      AND coalesce(occ_family, '') NOT IN (${bees})
+                      AND lower(coalesce(filed_family, '')) NOT IN (${bees})
+                      AND lower(coalesce(occ_family, '')) NOT IN (${bees})
                       AND (filed_family IS NOT NULL
-                           OR (is_current AND (EXISTS (SELECT 1 FROM animal f WHERE f.rank = 'family' AND f.scientific_name = occ_family)
-                                               OR EXISTS (SELECT 1 FROM ecdysis_taxon t WHERE t.rank = 'family' AND t.name = occ_family))))
+                           OR (is_current AND (EXISTS (SELECT 1 FROM animal f WHERE f.rank = 'family' AND lower(f.scientific_name) = lower(occ_family))
+                                               OR EXISTS (SELECT 1 FROM ecdysis_taxon t WHERE t.rank = 'family' AND lower(t.name) = lower(occ_family)))))
                      THEN filed_id END AS animal_id,
                 CASE WHEN nodes = 1 THEN exact_qualifier END AS qualifier
          FROM judged

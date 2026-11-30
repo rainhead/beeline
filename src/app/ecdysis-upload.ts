@@ -95,9 +95,9 @@ export interface CollectionConstants {
   labelProject?: string;
   /**
    * The collection years a file is offered for: a setting, in code, and not a
-   * rule worked out from the store. British Columbia offers 2026 only, by
-   * Peter's decision (2026-11-21): its older years wait on beeline-2afe, and
-   * adding a year is a change here, made when that is settled. A year that has
+   * rule worked out from the store. No collection offers a year (Peter, 2026-11-30):
+   * British Columbia loads Ecdysis from the old-format occurrences file, and
+   * Washington waits on GitHub #420. Adding a year is a change here. A year that has
    * specimens waiting and is not listed is shown on the page as not offered.
    */
   years: number[];
@@ -105,7 +105,7 @@ export interface CollectionConstants {
 export const UPLOAD_CONSTANTS: Record<string, CollectionConstants> = {
   // Washington is read as a dataset, so no file is offered for it yet (see readsWholeCollection); its years wait on GitHub #420.
   WaBA: { lifeStage: "adult", preparations: "pinned", individualCount: 1, labelProject: "Washington Bee Atlas", years: [] },
-  BC: { lifeStage: "adult", preparations: "pinned", individualCount: 1, years: [2026] },
+  BC: { lifeStage: "adult", preparations: "pinned", individualCount: 1, years: [] },
 };
 const constantsOf = (collection: EcdysisCollection): CollectionConstants => {
   const found = UPLOAD_CONSTANTS[collection.program];

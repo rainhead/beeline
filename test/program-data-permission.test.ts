@@ -49,7 +49,7 @@ const EXPECTED: Record<Kind, Record<Route, number>> = {
   "signed in, no role": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "year associations file": 404, "check Ecdysis": 404, Exports: 403 },
   "member of the program, not a lead": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "year associations file": 404, "check Ecdysis": 404, Exports: 403 },
   "lead of a different program": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "year associations file": 404, "check Ecdysis": 404, Exports: 403 },
-  "lead of this program": { tab: 200, "archive download": 200, "specimens file": 200, "associations file": 200, "year associations file": 200, "check Ecdysis": 302, Exports: 403 },
+  "lead of this program": { tab: 200, "archive download": 404, "specimens file": 200, "associations file": 200, "year associations file": 200, "check Ecdysis": 302, Exports: 403 },
   admin: { tab: 200, "archive download": 200, "specimens file": 200, "associations file": 200, "year associations file": 200, "check Ecdysis": 302, Exports: 200 },
   // The tab is drawn as the impersonated lead would see it; nothing is downloaded or started meanwhile.
   "admin impersonating a lead of this program": { tab: 200, "archive download": 403, "specimens file": 403, "associations file": 403, "year associations file": 403, "check Ecdysis": 403, Exports: 403 },
@@ -219,8 +219,11 @@ describe("who may open a program's Data tab", () => {
       expect(res.headers.get("content-disposition"), label).toBeNull();
       await res.text();
     }
-    // Oregon's own archive, from Oregon's address, is served to its lead.
-    const own = await app.request(`/programs/OBA/data/dwca/OBA-${CURRENT_SEASON}.zip`);
+    // Oregon's own archive is for admins only: its lead is told it is not found, an admin is served it.
+    const asLead = await app.request(`/programs/OBA/data/dwca/OBA-${CURRENT_SEASON}.zip`);
+    expect(asLead.status).toBe(404);
+    await asLead.text();
+    const own = await (await s.appFor(s.who.admin)).request(`/programs/OBA/data/dwca/OBA-${CURRENT_SEASON}.zip`);
     expect(own.status).toBe(200);
     await own.arrayBuffer();
     expect(await s.counts()).toEqual(before);

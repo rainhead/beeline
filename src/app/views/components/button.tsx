@@ -53,14 +53,17 @@ export function Button({
 export function LinkButton({
   href,
   variant = "filled",
+  label,
   children,
 }: {
   href: string;
+  /** An accessible name where the visible text alone (such as "Download") does not say what is downloaded. */
+  label?: string;
   variant?: ButtonVariant;
   children: Child;
 }) {
   return (
-    <a class={classes(variant, "button")} href={href}>
+    <a class={classes(variant, "button")} href={href} aria-label={label}>
       {children}
     </a>
   );

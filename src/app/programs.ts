@@ -255,6 +255,11 @@ export interface ProgramDataAccess {
   /** The program's code as the store spells it, whatever case the address used. */
   code: string;
   name: string;
+  /**
+   * The person is an admin (false while impersonating). Only admins see and may fetch the nightly Darwin Core archives
+   * (Peter, 2026-11-30); a program's leads have the associations files.
+   */
+  admin: boolean;
 }
 
 /**
@@ -293,5 +298,5 @@ export async function programDataAccess(
     WHERE lower(p.code) = lower(${code})`.execute(db);
   const program = rows[0];
   if (program === undefined) return null;
-  return admin || program.lead ? { code: program.code, name: program.name } : null;
+  return admin || program.lead ? { code: program.code, name: program.name, admin } : null;
 }

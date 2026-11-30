@@ -3200,6 +3200,8 @@ export function createApp({
   app.get("/programs/:code/data/dwca/:file{[A-Za-z0-9]+-(\\d{4}|checklist|all)\\.zip}", async (c) => {
     const gate = await dataGate(c, { acts: true });
     if (gate instanceof Response) return gate;
+    // The archives are for admins only, not for the program's leads (Peter, 2026-11-30): a lead gets the not-found answer.
+    if (!gate.program.admin) return errorResponse(c, "notFound");
     const name = c.req.param("file");
     const manifest = await readArchiveManifest(exportsDir());
     const year = manifest?.entries.find((e) => e.file === name && e.program === gate.program.code);

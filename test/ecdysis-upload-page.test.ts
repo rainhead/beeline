@@ -8,7 +8,7 @@ import { fetchEcdysis } from "../src/fetch-ecdysis.js";
 import { CURRENT_SEASON, SETTLED_SEASON, rows, scratchPaths } from "./helpers.js";
 import { BC, fixture, refusalSaid, WABA } from "./ecdysis-upload-fixture.js";
 import { cachedArchivePath } from "../src/fetch-ecdysis.js";
-import { downloadsOf } from "../src/app/ecdysis-upload.js";
+import { downloadsOf, UPLOAD_CONSTANTS } from "../src/app/ecdysis-upload.js";
 
 /** The Ecdysis section of a program's Data tab, and the routes that serve its files (beeline-8dx9.12, moved from Exports by beeline-q8di). */
 
@@ -54,7 +54,7 @@ async function setup() {
     };
     await fetchEcdysis(f.conn, BC, { dir: f.dir, credentials: { username: "u", password: "p" }, fetch: stand, now: new Date() });
   };
-  return { f, staff, app: await makeApp(staff), volunteerApp: await makeApp(volunteer), readAgain };
+  return { f, staff, volunteer, makeApp, app: await makeApp(staff), volunteerApp: await makeApp(volunteer), readAgain };
 }
 
 /** The archive's data rows: the ids of the specimens it holds. A body that is not read is cancelled, so none is left open. */
@@ -103,7 +103,7 @@ describe("the Ecdysis section of the Data tab", () => {
     expect(page).toContain(`action="${TAB}/check-ecdysis"`);
     expect(page).toContain(e.collection("collection 196"));
     expect(page).toContain(e.uploadInto("BCBA_"));
-    expect(page).toContain(e.yearHeading(CURRENT_SEASON, 2));
+    expect(page).toContain(e.readyCount(2));
     expect(page).toContain(html(e.leftOutTaxon(1)));
     expect(page).toContain(html(e.leftOutObserver(2)));
     expect(page).toContain(html(e.leftOutNotDigits(1)));
@@ -116,12 +116,28 @@ describe("the Ecdysis section of the Data tab", () => {
     expect(page).toContain(`action="${ARCHIVE}"`);
     // The associations file is for a finished download, and there is none yet.
     expect(page).not.toContain("associations.csv");
-    expect(page).toContain(e.notOfferedHeading);
+    expect(page).toContain(`<td>${CURRENT_SEASON - 6}</td>`);
     const listing = `/specimens?scope=BC&amp;year=${CURRENT_SEASON - 6}&amp;labels=printed&amp;ecdysis=not`;
-    expect(page).toContain(html(e.notOfferedYear.year(CURRENT_SEASON - 6)) + `<a href="${listing}">${e.notOfferedYear.count(1)}</a>` + html(e.notOfferedYear.rest(1, en.format.list([String(CURRENT_SEASON), String(SETTLED_SEASON)]))));
+    expect(page).toContain(`<a href="${listing}">${e.notOfferedYear.count(1)}</a>` + html(e.notOfferedYear.rest(1, en.format.list([String(CURRENT_SEASON), String(SETTLED_SEASON)]))));
     expect(page).not.toContain("See them");
     // The count there is the listing's: its link carries the labels filter the plan uses.
     expect(page).toContain(`/specimens?scope=BC&amp;year=${CURRENT_SEASON - 6}&amp;labels=printed&amp;ecdysis=not`);
+  });
+
+  it("shows no specimens-file apparatus and no archives to a lead while no collection is offered a year; an admin sees the archives", async () => {
+    const { f, volunteer, makeApp, app } = await setup();
+    UPLOAD_CONSTANTS.BC!.years = [];
+    await f.conn.run(`INSERT INTO program_lead (program_id, person_id) VALUES ((SELECT entity_id FROM program WHERE code = 'BC'), ${volunteer})`);
+    await f.specimen({ field: "2500001", sample: { inat_observation_id: "111", host_name_as_observed: "'Salvia'", host_rank: "'genus'" } });
+    const lead = await textOf(await (await makeApp(volunteer)).request(TAB));
+    expect(lead).toContain(`href="${TAB}/ecdysis/${CURRENT_SEASON}-hosts.csv"`);
+    expect(lead).toContain(e.yearAssociations.heading);
+    for (const gone of [e.readNowButton, e.heading, e.includeTaxon, e.downloadArchive, en.programData.archivesCaution(false), en.programData.colArchive]) expect(lead).not.toContain(gone);
+    expect(lead).not.toContain(e.steps.download);
+    const admin = await textOf(await app.request(TAB));
+    expect(admin).toContain(en.programData.colArchive);
+    expect(admin).toContain(`href="${TAB}/ecdysis/${CURRENT_SEASON}-hosts.csv"`);
+    expect(admin).not.toContain(e.readNowButton);
   });
 
   it("holds Washington, which Beeline reads as a dataset, out of the offer with a sentence", async () => {
@@ -129,8 +145,8 @@ describe("the Ecdysis section of the Data tab", () => {
     await f.specimen({ field: "2500001", program: "WaBA" });
     await f.cacheArchive(WABA, []);
     const page = await textOf(await app.request("/programs/WaBA/data"));
-    expect(page).toContain(e.collection("dataset 44"));
-    expect(page).toContain(html(e.refused.dataset("dataset 44")));
+    // Washington is offered no year, so the tab shows none of the specimens-file apparatus; the route still refuses it.
+    expect(page).not.toContain(e.collection("dataset 44"));
     expect(page).not.toContain("/programs/WaBA/data/ecdysis/20");
     const refused = await app.request(`/programs/WaBA/data/ecdysis/${CURRENT_SEASON}-upload.zip`, { method: "POST" });
     expect(refused.status).toBe(409);
@@ -215,7 +231,7 @@ describe("downloading the archive", () => {
     await f.specimen({ field: "2500020", sample: { taxon_geoprivacy: "'obscured'" } });
     await f.specimen({ field: "2500021", sample: { geoprivacy: "'private'" } });
     const page = await textOf(await app.request(TAB));
-    expect(page).toContain(e.yearHeading(CURRENT_SEASON, 3));
+    expect(page).toContain(e.readyCount(3));
     expect(await specimensIn(await ask(app))).toHaveLength(3);
   });
 
@@ -375,7 +391,7 @@ describe("the read the archive rests on, and the copy about it", () => {
     const { f, app } = await setup();
     await f.specimen({ field: "2500001", sample: { taxon_geoprivacy: "'obscured'" } });
     const page = await textOf(await app.request(TAB));
-    expect(page).toContain(e.yearHeading(CURRENT_SEASON, 0));
+    expect(page).toContain(e.readyCount(0));
     expect(page).toContain(html(e.choiceNeeded));
     const res = await ask(app);
     expect(res.status).toBe(400);
@@ -563,7 +579,7 @@ describe("the associations file for a year, with no download behind it", () => {
     expect(page).toContain(e.yearAssociations.heading);
     expect(page).toContain(`href="${hostsPath(CURRENT_SEASON)}"`);
     expect(page).toContain(`href="${hostsPath(SETTLED_SEASON)}"`);
-    expect(page).toContain(e.yearAssociations.yearItem(SETTLED_SEASON, 2));
+    expect(page).toContain(e.yearAssociations.count(2));
     expect(page).not.toContain(hostsPath(CURRENT_SEASON + 1));
   });
 

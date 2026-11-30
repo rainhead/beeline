@@ -164,7 +164,8 @@ describe("which specimens go in a file", () => {
 
   it("offers the years the collection's setting names, and lists the others as waiting; nothing else about a year decides it", async () => {
     const f = await fixture();
-    expect(BC_OFFERED_YEARS_IN_CODE).toEqual([2026]);
+    // No collection is offered a specimens file (Peter, 2026-11-30); the fixture offers the seasons it dates its specimens in.
+    expect(BC_OFFERED_YEARS_IN_CODE).toEqual([]);
     await f.specimen({ field: "2500001" });
     await f.specimen({ field: "2500002", year: SETTLED_SEASON });
     await f.specimen({ field: "2500003", year: CURRENT_SEASON - 6 });

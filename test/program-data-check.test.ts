@@ -143,11 +143,13 @@ describe("Check Ecdysis now, from the Data tab", () => {
     for (const [name, html] of [["the Data tab", tab], ["How Beeline works", how], ["the design page", design]] as const) {
       expect(html, name).toContain('<ol class="steps">');
     }
-    // The tab's seven steps, the button's step with its control under the text, and the note under the list.
+    // The tab's ten steps and the note under the list. The check button is not among them: it sits once above the list of files.
     const list = /<ol class="steps">([^]*?)<\/ol>/.exec(tab)![1]!;
     expect(list.match(/<li>/g)).toHaveLength(10);
     expect(Object.keys(en.programData.ecdysis.steps).length - 1).toBe(10);
-    expect(list).toContain(`<div class="step-below"><form method="post" action="${TAB}/check-ecdysis">`);
+    expect(list).not.toContain("<form");
+    expect(tab).toContain(`<form method="post" action="${TAB}/check-ecdysis">`);
+    expect(tab.indexOf(`action="${TAB}/check-ecdysis"`)).toBeLessThan(tab.indexOf('<ol class="steps">'));
     expect(tab).toContain(en.programData.ecdysis.steps.localities);
     expect(list).not.toContain(en.programData.ecdysis.steps.localities);
     // Nothing numbers a step in its own text.

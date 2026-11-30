@@ -2848,9 +2848,12 @@ export const en = {
     written: (when: string) => `Written ${when}`,
     licencesHeading: "Licence and privacy policy",
     licencesNone: "No specimens as of the last nightly run, so there is nothing to license yet.",
-    archives: "Darwin Core archives",
-    archivesIntro:
-      "One archive for each year's specimens, written every night. Download one to look it over. There is also an archive of every year together, and a checklist of the names this program's specimens are identified to.",
+    filesHeading: "Files by year",
+    filesIntro: (has: { upload: boolean; associations: boolean; archives: boolean }) =>
+      has.associations
+        ? `For each year, ${has.upload ? "the files for uploading to Ecdysis" : "the host plant associations file for Ecdysis"}${has.archives ? " and the Darwin Core archive, which is written every night and is for looking over" : ""}.${has.archives ? " There is also an archive of every year together, and a checklist of the names this program's specimens are identified to." : ""}`
+        : "One Darwin Core archive for each year's specimens, written every night. Download one to look it over. There is also an archive of every year together, and a checklist of the names this program's specimens are identified to.",
+    specimenCount: (count: number) => `${n(count)} ${count === 1 ? "specimen" : "specimens"}`,
     archivesCaution: (hasEcdysis: boolean) =>
       `Do not upload these to Ecdysis, GBIF or anywhere else until the program has decided what it publishes. They show collectors' names and true coordinates, including where specimens were collected from protected plants.${hasEcdysis ? " To upload to Ecdysis, use the files above instead." : ""}`,
     archivesMissing:
@@ -2866,7 +2869,7 @@ export const en = {
     colSpecimens: "Specimens",
     colLicense: "Licence",
     colPolicy: "Privacy policy",
-    colArchive: "Archive",
+    colArchive: "Darwin Core archive",
     noLicense: "no licence",
     noPolicy: "none yet",
     policyNoPage: "Agreed, not yet published",
@@ -2893,10 +2896,15 @@ export const en = {
       heading: "Upload to Ecdysis",
       intro:
         "Two files for this program's collection: the specimens Ecdysis does not have yet, and the links from those specimens to their iNaturalist observations and host plants. Beeline checks Ecdysis first so that it sends only new records: uploading a record Ecdysis already has would replace what is there. Follow the steps in order.",
-      instructionsHeading: "Steps",
+      instructionsHeading: "Instructions",
+      specimensInstructionsHeading: "Uploading the specimens file",
+      colSpecimensFile: "Ecdysis specimens file",
+      colAssociationsFile: "Host plant associations file",
+      readyCount: (count: number) => `${n(count)} ${count === 1 ? "specimen" : "specimens"} ready to upload`,
+      leftOutLine: (year: number, line: string) => `${year}: ${line}`,
       readNowButton: "Check Ecdysis now",
       steps: {
-        readNow: "Check what Ecdysis has. Press the button, wait a few minutes, then reload this page.",
+        readNow: 'Check what Ecdysis has. Press "Check Ecdysis now" above the list of files, wait a few minutes, then reload this page.',
         download:
           "Download the specimens file. Upload it today, once, and delete it afterwards: uploading an old file can wipe out identifications made in Ecdysis since.",
         collection: "In Ecdysis, open the collection named under the heading below.",
@@ -2922,8 +2930,7 @@ export const en = {
       },
       uploadInto: (prefix: string) => `Catalog numbers start with ${prefix}.`,
       readOn: (when: string) => `Ecdysis last checked ${when}.`,
-      yearHeading: (year: number, specimens: number) => `${year}: ${n(specimens)} ${specimens === 1 ? "specimen" : "specimens"} ready to upload`,
-      leftOut: "Not included:",
+      leftOut: "Not included in the specimens files",
       leftOutTaxon: (count: number) => `${n(count)} collected from a protected plant, whose location iNaturalist hides`,
       leftOutObserver: (count: number) => `${n(count)} whose observer hid the location`,
       leftOutNotDigits: (count: number) => `${n(count)} whose label number is not a plain number`,
@@ -2938,10 +2945,8 @@ export const en = {
       downloadAssociations: "Download associations file",
       archiveDownload: (program: string, year: number) => `Download the ${program} specimens file for ${year}`,
       associationsDownload: (year: number) => `Download the associations file for ${year}`,
-      notOfferedHeading: "Other years",
       /** In three parts so that the view can make the count the link to those specimens in the Specimens listing. */
       notOfferedYear: {
-        year: (year: number) => `${year}: `,
         count: (count: number) => `${n(count)} ${count === 1 ? "specimen" : "specimens"}`,
         /** `offered` is the years as a list (`format.list`); empty for none. */
         rest: (count: number, offered: string) =>
@@ -2978,17 +2983,18 @@ export const en = {
       associationsUnfinished: "That specimens file was not made, so it has no associations file.",
       /** The associations file for a year, which needs no specimens file and no check of Ecdysis (beeline-8dx9.28). */
       yearAssociations: {
-        heading: "Host plant associations for a year",
+        heading: "Loading the host plant associations file",
         intro:
           "The associations file on its own, for loading after you have added specimens to Ecdysis some other way. It links every labelled specimen of the year to its iNaturalist observation and host plant, whether or not Ecdysis has the specimen yet. It is safe to load again after each new batch of records: Ecdysis skips a row whose catalog number it does not hold yet, and refuses a row it already has.",
         steps: {
-          download: "Download the file for a year from the list below.",
+          download: "Download the file for a year from the list of files above.",
           extendedImport:
             'In Ecdysis, open the collection, then "Extended Data Import", choose the file, set Import Type to "Associations" and Association Type to "Occurrence - External Link", and press "Initialize Import".',
           hasHost: 'Leave the field mapping as it is, choose the relationship "hasHost", and press "Import Data".',
           again: "After you add more specimens, load the same year's file again. Rows for specimens Ecdysis already linked are refused, and the new ones are added.",
         },
-        yearItem: (year: number, specimens: number) => `${year}: ${n(specimens)} labelled ${specimens === 1 ? "specimen" : "specimens"}. `,
+        none: "No labelled specimens yet, so there is nothing to link.",
+        count: (specimens: number) => `${n(specimens)} labelled ${specimens === 1 ? "specimen" : "specimens"}`,
         download: "Download associations file",
         downloadLabel: (year: number) => `Download the host plant associations file for ${year}`,
       },

@@ -14,11 +14,14 @@ import {
   GENERATION,
   LINE_SQL,
   LINES,
+  lineProgramFile,
   readChangesSummary,
+  summaryFor,
   writeChanges,
   type ChangesSummary,
 } from "../src/legacy-changes.js";
 import { readRulings, RECORD_COLUMN } from "../src/legacy-export-rulings.js";
+import { AT_LARGE, NO_STATE_WRITTEN } from "../src/legacy-program.js";
 import { legacyExportPath, writeLegacyExport } from "../src/legacy-export.js";
 import { scratchPaths } from "./helpers.js";
 import { promotedStore } from "./promoted-store.js";
@@ -263,6 +266,32 @@ describe("a night of changes", () => {
     await stat(join(changesDir(exportsDir), "dwca"));
   });
 
+  test("writes each program a file of its own rows on a line, with examples and value counts of its own (beeline-xazg)", async () => {
+    const dir = join(changesDir(exportsDir), summary.generation);
+    const sex = summary.lines.find((l) => l.line === "newer_expert_sex")!;
+    expect(sex.examples.every((e) => e.program === "WABA")).toBe(true);
+    expect(sex.valuesByProgram).toEqual({ WABA: sex.values });
+    expect(Object.keys(sex.programFiles!)).toEqual(["WABA"]);
+    const own = (await readFile(join(dir, lineProgramFile("newer_expert_sex", "WABA")))).subarray(3).toString("utf8");
+    expect(own).toBe((await readFile(join(dir, sex.file!))).subarray(3).toString("utf8"));
+    expect(sex.programFiles!.WABA).toBe((await stat(join(dir, lineProgramFile("newer_expert_sex", "WABA")))).size);
+    // Every program's file holds that program's rows and no other's, and they are the whole file's rows between them.
+    for (const l of summary.lines) {
+      const whole = l.file === null ? [] : (await readFile(join(dir, l.file))).subarray(3).toString("utf8").trim().split("\n").slice(1);
+      const parts: string[] = [];
+      for (const program of Object.keys(l.programFiles ?? {})) {
+        const rows = (await readFile(join(dir, lineProgramFile(l.line, program)))).subarray(3).toString("utf8").trim().split("\n").slice(1);
+        if (l.line !== "tied_second_record") expect(rows.every((r) => r.split(",")[1] === program)).toBe(true);
+        parts.push(...rows);
+      }
+      // Rows of a program with no file (At large) are the rest.
+      expect(parts.every((r) => whole.includes(r))).toBe(true);
+    }
+    // A program's page shows its own and not another's.
+    expect(summaryFor(summary, ["NOT A PROGRAM"])!.lines).toEqual([]);
+    expect(summaryFor(summary, ["WABA"])!.lines.find((l) => l.line === "newer_expert_sex")!.records).toEqual(sex.records);
+  });
+
   test("leaves no temporary table behind and puts the thread count back", async () => {
     const [[left]] = (await (await conn.run(`
       SELECT count(*) FROM (SELECT table_name AS n FROM duckdb_tables() WHERE temporary
@@ -289,6 +318,41 @@ describe("writing more changes", () => {
 
   beforeEach(async () => {
     ({ instance, conn, exportsDir, summary } = await nightOfChanges());
+  });
+
+  test("writes Master Melittology's file of a line the records At large only, and of a line they share with an atlas (beeline-xazg)", async () => {
+    // 25000005's sample files under no atlas: its line holds At large only. A second record on the same line, in OBA, makes it a mixed one.
+    await conn.run(`DELETE FROM sample_atlas WHERE sample_id = (SELECT sample_id FROM specimen WHERE field_number = '25000005')`);
+    await conn.run(`INSERT INTO determination (specimen_id, animal_id, verbatim_identification, sex, is_expert, channel)
+      SELECT sp.entity_id, a.entity_id, 'Bombus vosnesenskii', 'female', true, 'ecdysis_import'
+      FROM specimen sp, animal a WHERE sp.field_number = '25000001' AND a.scientific_name = 'Bombus vosnesenskii'`);
+    await conn.run(`UPDATE legacy_occurrence SET sex = 'male' WHERE "fieldNumber" = '25000001'`);
+    const dir = changesDir(await mkdtemp(join(tmpdir(), "legacy-changes-mm-")));
+    const night = await writeChanges(conn, legacyExportPath(exportsDir), await readRulings(DEFAULT_RULINGS), dir);
+    const rowsOf = async (file: string) => (await readFile(join(dir, night.generation, file))).subarray(3).toString("utf8").trim().split("\n").slice(1);
+    const sex = night.lines.find((l) => l.line === "newer_expert_sex")!;
+    expect(sex.records).toEqual({ OBA: 1, [AT_LARGE]: 1 });
+    const mm = await rowsOf(lineProgramFile("newer_expert_sex", "MM"));
+    expect(mm.map((r) => r.split(",").slice(0, 2).join(","))).toEqual([`25000005,${AT_LARGE}`]);
+    expect(sex.programFiles).toHaveProperty("MM");
+    expect(await rowsOf(lineProgramFile("newer_expert_sex", "OBA"))).toHaveLength(1);
+    // Every line: MM's file holds exactly the rows of MM and At large, and a line with At large only has one.
+    for (const l of night.lines.filter((x) => x.file !== null)) {
+      const whole = await rowsOf(l.file!);
+      const own = whole.filter((r) => [AT_LARGE, "MM"].includes(r.split(",")[1]!));
+      if (l.line === "tied_second_record") continue;
+      if (own.length > 0) expect(await rowsOf(lineProgramFile(l.line, "MM")), l.line).toEqual(own);
+      else expect(l.programFiles ?? {}, l.line).not.toHaveProperty("MM");
+    }
+    const pureAtLarge = summaryFor(night, ["MM", AT_LARGE])!.lines.filter((l) => Object.keys(l.records).every((p) => p === AT_LARGE));
+    for (const l of pureAtLarge) expect(l.programFiles, l.line).toHaveProperty("MM");
+  });
+
+  test("keeps the whole-line file for staff's page only: a program's cut never names it, the staff cut does (beeline-xazg)", async () => {
+    for (const l of summaryFor(summary, ["WABA"])!.lines) expect([l.file, l.bytes]).toEqual([null, null]);
+    const whole = summary.lines.find((l) => l.file !== null)!;
+    const staff = summaryFor({ ...summary, lines: summary.lines.map((l) => ({ ...l, records: { ...l.records, [NO_STATE_WRITTEN]: 1 }, valuesByProgram: { ...l.valuesByProgram, [NO_STATE_WRITTEN]: 1 } })) }, [NO_STATE_WRITTEN])!;
+    expect(staff.lines.find((l) => l.line === whole.line)!.file).toBe(whole.file);
   });
 
   test("gives a record new Beeline does not hold the held-back download rather than a file of blanks", async () => {
@@ -360,19 +424,28 @@ describe("writing more changes", () => {
       resolveSession: async () => ({ personId: who, login: "someone", iconUrl: null }),
     });
     expect(await (await app.request("/exports")).text()).toContain(`href="/exports/changes"`);
-    const page = await (await app.request("/exports/changes")).text();
-    expect(page).toContain(en.legacyChanges.heading.replaceAll("'", "&#39;"));
+    // The line's records are Washington's, so they are on Washington's page and not on the page for records in no program.
+    const unowned = await (await app.request("/exports/changes")).text();
+    expect(unowned).toContain(en.legacyChanges.heading.replaceAll("'", "&#39;"));
+    expect(unowned).not.toContain("Sex or caste from a newer expert identification");
+    const page = await (await app.request("/programs/WaBA/data/changes")).text();
     expect(page).toContain("Sex or caste from a newer expert identification");
     expect(page).toContain(`href="#newer_expert_sex"`);
     expect(page).toContain("Not yet explained");
     // The page links to the night it shows, and the night before stays downloadable.
     const shown = (await readChangesSummary(exportsDir))!.generation;
-    expect(page).toContain(`href="/exports/changes/${shown}/newer_expert_sex.csv"`);
+    expect(page).toContain(`href="/programs/WaBA/data/changes/${shown}/newer_expert_sex.WABA.csv"`);
     for (const night of [shown, nightBefore]) {
       const res = await app.request(`/exports/changes/${night}/newer_expert_sex.csv`);
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toContain("text/csv");
     }
+    const own = await app.request(`/programs/WaBA/data/changes/${shown}/newer_expert_sex.WABA.csv`);
+    expect(own.status).toBe(200);
+    await own.arrayBuffer();
+    // Another program's file by Washington's address, and Washington's by another's, are nobody's.
+    expect((await app.request(`/programs/WaBA/data/changes/${shown}/newer_expert_sex.OBA.csv`)).status).toBe(404);
+    expect((await app.request(`/programs/OBA/data/changes/${shown}/newer_expert_sex.WABA.csv`)).status).toBe(404);
     // A night removed, a line with nothing on it, a folder that is no night, a file that is no line's.
     expect((await app.request(`/exports/changes/${summary.generation}/newer_expert_sex.csv`)).status).toBe(404);
     expect((await app.request(`/exports/changes/${shown}/coarser.csv`)).status).toBe(404);

@@ -2,7 +2,7 @@ import { sql, type Kysely } from "kysely";
 import type { Database } from "../model.js";
 import type { Messages } from "./messages/index.js";
 import { REMARK_SOURCE } from "../repair-legacy-skipped.js";
-import { orderPrograms, PROGRAM_CTES, PROGRAM_ORDER_SQL } from "../legacy-program.js";
+import { NO_STATE_WRITTEN, orderPrograms, PROGRAM_CTES, PROGRAM_ORDER_SQL } from "../legacy-program.js";
 
 /**
  * The old Beeline's records that new Beeline holds back (beeline-cel0): for
@@ -92,6 +92,14 @@ export interface HeldBack {
   /** The programs that have a listed record, in the page's order. */
   programs: string[];
 }
+
+/**
+ * The programs a page shows records of, by the name people read: one program's
+ * own page names itself (Master Melittology's also names At large, `programGroups`),
+ * and the staff page names the one group no program owns: a record that writes no
+ * state and has no sample.
+ */
+export const UNOWNED_PROGRAMS: readonly string[] = [NO_STATE_WRITTEN];
 
 const NEEDS = ["legacy_occurrence", "legacy_parsed", "legacy_specimen_number", "legacy_duplicate_record", "legacy_promotion_finding"];
 
@@ -216,9 +224,9 @@ async function readHeld(db: Kysely<Database>): Promise<HeldRow[]> {
 }
 
 /** Every held-back record, with its reasons and what Beeline holds of it. Null where the store has no staging. */
-export async function heldBackRecords(db: Kysely<Database>): Promise<HeldBack | null> {
+export async function heldBackRecords(db: Kysely<Database>, only?: readonly string[]): Promise<HeldBack | null> {
   if (!(await hasHeldBackSources(db))) return null;
-  const rows = await readHeld(db);
+  const rows = (await readHeld(db)).filter((r) => only === undefined || only.includes(r.hb_program));
   const { rows: known } = await sql<{ label: string }>`${sql.raw(PROGRAM_ORDER_SQL)}`.execute(db);
 
   // Year, month, day, as the record wrote each, so 4/5 cannot be read either
@@ -280,12 +288,16 @@ export async function heldBackRecords(db: Kysely<Database>): Promise<HeldBack | 
  * specimen whose note names it, the sample its observation is in Beeline, and
  * the program the record belongs to.
  */
-export async function heldBackCsvRows(db: Kysely<Database>, m: Messages): Promise<{ header: string[]; rows: unknown[][] } | null> {
+export async function heldBackCsvRows(
+  db: Kysely<Database>,
+  m: Messages,
+  only?: readonly string[],
+): Promise<{ header: string[]; rows: unknown[][] } | null> {
   if (!(await hasHeldBackSources(db))) return null;
   const { rows: columns } = await sql<{ column_name: string }>`
     SELECT column_name FROM information_schema.columns WHERE table_name = 'legacy_occurrence' ORDER BY ordinal_position`.execute(db);
   const names = columns.map((c) => c.column_name);
-  const rows = await readHeld(db);
+  const rows = (await readHeld(db)).filter((r) => only === undefined || only.includes(r.hb_program));
   const header = [
     ...names,
     "held_back_because",

@@ -287,6 +287,7 @@ export const en = {
       areas: "Areas",
       printRuns: "Print runs",
       exports: "Exports",
+      uploads: "Uploads",
       identify: "Identify specimens",
       unclaimed: "Unknown collectors",
       registrations: "Registrations",
@@ -2494,7 +2495,6 @@ export const en = {
     introVolunteer:
       "Upload the Excel file you downloaded from Specimens and edited. Beeline says how many of your identifications it can save, and saves them when you choose. If some can't be saved, you can download your file with a note on each row saying why.",
     linkFromSpecimens: "Upload an edited Excel file",
-    linkFromExports: "Compare an edited copy of the specimens download",
     form: {
       heading: "Upload a file",
       fileLabel: "Excel file",
@@ -2821,15 +2821,18 @@ export const en = {
     title: "Exports",
     heading: "Exports",
     intro:
-      "Files for work outside Beeline. The occurrences file has the old system's columns, in its order and format, so reports and uploads built on that file read it unchanged. It is rewritten every night at 4am Pacific; run the legacy-export job on Jobs to write it now.",
-    occurrences: "Occurrences, in the old system's format",
+      "Data is handled program by program, so each program's files are on its Data tab, which its leads and admins can open. Here are the links to those tabs, the occurrences file for every program at once, and the old Beeline's records that belong to no program.",
+    occurrences: "Every program's occurrences, in the old system's format",
+    occurrencesNote:
+      "The old system's columns, in its order and format, so reports and uploads built on that file read it unchanged. It is rewritten every night at 4am Pacific; run the legacy-export job on Jobs to write it now.",
+    noProgramHeading: "Old Beeline records in no program",
     written: (when: string) => `Written ${when}`,
     size: (megabytes: string) => `${megabytes} MB`,
     download: "Download",
     missing: "Not written yet. It appears after the next nightly run, or after running the legacy-export job on Jobs.",
     programsHeading: "Files for each program",
     programsIntro:
-      "A program's archives and the files for uploading to Ecdysis are on its Data tab, which its leads and admins can open.",
+      "A program's occurrences file, its old Beeline records held back and changed, its Darwin Core archives and its files for uploading to Ecdysis are on its Data tab.",
     programData: (program: string) => `${program}: Data`,
   },
   /**
@@ -2845,14 +2848,37 @@ export const en = {
     backToTab: "Go back to the Data tab",
     title: (program: string) => `${program}: Data`,
     intro: "Files that leave Beeline for this program. They hold collectors' names, and the true coordinates of hidden locations.",
+    colOccurrences: "Occurrences, old Beeline format",
+    occurrencesLabel: (program: string, year: number) => `${program} occurrences file for ${year}, in the old Beeline format`,
+    legacyHeading: "The old Beeline's records",
+    legacyIntro: "Where this program's records from the old Beeline went in new Beeline. The occurrences file for each year, in the old system's columns, order and format, is under Files by year.",
+    legacyChangesLink: "What new Beeline changed in this program's old Beeline records",
+    legacyHeldBackLink: "This program's old Beeline records held back, and why",
     written: (when: string) => `Written ${when}`,
     licencesHeading: "Licence and privacy policy",
     licencesNone: "No specimens as of the last nightly run, so there is nothing to license yet.",
-    archives: "Darwin Core archives",
-    archivesIntro:
-      "One archive for each year's specimens, written every night. Download one to look it over. There is also an archive of every year together, and a checklist of the names this program's specimens are identified to.",
-    archivesCaution: (hasEcdysis: boolean) =>
-      `Do not upload these to Ecdysis, GBIF or anywhere else until the program has decided what it publishes. They show collectors' names and true coordinates, including where specimens were collected from protected plants.${hasEcdysis ? " To upload to Ecdysis, use the files above instead." : ""}`,
+    filesHeading: "Files by year",
+    /** Built from the columns this reader sees: `has` says which files are listed for each year. */
+    filesIntro: (has: { associations: boolean; archives: boolean; occurrences: boolean }) =>
+      [
+        `For each year: ${[
+          ...(has.associations ? ["the host plant associations file for Ecdysis"] : []),
+          ...(has.occurrences ? ["the occurrences file, in the old Beeline's columns, order and format"] : []),
+          ...(has.archives ? ["the Darwin Core archive"] : []),
+        ].reduce((text, item, i, all) => (i === 0 ? item : i === all.length - 1 ? `${text} and ${item}` : `${text}, ${item}`), "")}.`,
+        has.occurrences ? "The occurrences files are rewritten every night at 4am Pacific." : "",
+        has.archives
+          ? "The archives are written every night and are for looking over. There is also an archive of every year together, and a checklist of the names this program's specimens are identified to."
+          : "",
+      ]
+        .filter((part) => part !== "")
+        .join(" "),
+    noFiles: "No files yet. They appear after the next nightly run.",
+    /** A download link's accessible name: its visible text first (WCAG label in name), then what it is. */
+    linkName: (visible: string, what: string) => `${visible}: ${what}`,
+    specimenCount: (count: number) => `${n(count)} ${count === 1 ? "specimen" : "specimens"}`,
+    archivesCaution:
+      "Do not upload these to Ecdysis, GBIF or anywhere else until the program has decided what it publishes. They show collectors' names and true coordinates, including where specimens were collected from protected plants.",
     archivesMissing:
       "Not written yet. They appear after the next nightly run.",
     archiveNone: (code: string) =>
@@ -2866,7 +2892,7 @@ export const en = {
     colSpecimens: "Specimens",
     colLicense: "Licence",
     colPolicy: "Privacy policy",
-    colArchive: "Archive",
+    colArchive: "Darwin Core archive",
     noLicense: "no licence",
     noPolicy: "none yet",
     policyNoPage: "Agreed, not yet published",
@@ -2874,10 +2900,10 @@ export const en = {
     archiveLicenseNone: "This file does not state a licence yet. Tonight's copy will.",
     archiveLicenseWas: (license: string) => `This file still says ${license}. Tonight's copy will say the licence shown here.`,
     downloadSized: (size: string) => `Download (${size})`,
-    archiveDownload: (program: string, year: number) => `Download the ${program} archive for ${year}`,
+    archiveDownload: (program: string, year: number) => `${program} Darwin Core archive for ${year}`,
     /** A program's checklist, above its years. */
     checklist: (taxa: number) => `Checklist: ${n(taxa)} ${taxa === 1 ? "name" : "names"}, every year together.`,
-    checklistDownload: (program: string) => `Download the ${program} checklist`,
+    checklistDownload: (program: string) => `${program} checklist of names, every year`,
     /** A program's archive of every year together, above its years (beeline-9bnm). */
     allYears: (specimens: number, first: number, last: number) =>
       first === last
@@ -2885,107 +2911,50 @@ export const en = {
         : `Every year together: ${n(specimens)} ${specimens === 1 ? "specimen" : "specimens"}, ${first} to ${last}.`,
     allYearsLicense: (license: string) => `Every year is under ${license}.`,
     allYearsNoLicense: "The years have different licences, so this file states none.",
-    allYearsDownload: (program: string) => `Download the ${program} archive of every year`,
+    allYearsDownload: (program: string) => `${program} Darwin Core archive, every year`,
     /** The file states a licence its years no longer share. */
     allYearsLicenseDropped: (license: string) => `This file still says ${license}. Tonight's copy will state no licence.`,
     /** The files a person uploads to Ecdysis (beeline-8dx9.12). */
     ecdysis: {
-      heading: "Upload to Ecdysis",
-      intro:
-        "Two files for this program's collection: the specimens Ecdysis does not have yet, and the links from those specimens to their iNaturalist observations and host plants. Beeline checks Ecdysis first so that it sends only new records: uploading a record Ecdysis already has would replace what is there. Follow the steps in order.",
-      instructionsHeading: "Steps",
-      readNowButton: "Check Ecdysis now",
-      steps: {
-        readNow: "Check what Ecdysis has. Press the button, wait a few minutes, then reload this page.",
-        download:
-          "Download the specimens file. Upload it today, once, and delete it afterwards: uploading an old file can wipe out identifications made in Ecdysis since.",
-        collection: "In Ecdysis, open the collection named under the heading below.",
-        uploadPage: 'Open "DwC-Archive Import", choose the specimens file and press "Analyze File".',
-        importChecks: 'Check that "Match on Catalog Number" and "Import Identification History" are ticked, then press "Start Upload".',
-        report:
-          'Read the "Pending Data Transfer Report" before going on. It should say "Records to be updated: 0", and "New records" should match the number in the file name. If it does not, or it warns about duplicate catalog numbers, stop: nothing has changed yet. Otherwise press "Transfer Records to Central Specimen Table".',
-        associations: 'Reload this page and download the associations file from "Files made" below.',
-        extendedImport:
-          'In Ecdysis, open "Extended Data Import", choose the file, set Import Type to "Associations" and Association Type to "Occurrence - External Link", and press "Initialize Import".',
-        hasHost: 'Leave the field mapping as it is, choose the relationship "hasHost", and press "Import Data".',
-        readAgain: "Check Ecdysis again (step 1). Until you do, the counts here stay the same and no new specimens file is offered.",
-        localities: "Good to know: only one person should upload to a collection at a time. Localities go up as the labels have them, and trap samples have no associations, because a plant near a trap is not a host.",
-      },
-      collection: (scope: string) => `Ecdysis ${scope}`,
-      /** Under the button for step 1: whether Ecdysis is being checked now, or how the last check ended. */
-      check: {
-        running: "Checking Ecdysis now. Reload this page in a few minutes.",
-        finished: (when: string) => `The last check finished ${when}.`,
-        failed: (when: string) => `The last check did not work (${when}). Try again in five minutes. If it fails again, tell whoever runs Beeline.`,
-        busy: "Beeline is busy with something else right now. Try again in a few minutes.",
-        recent: (when: string) => `Ecdysis was just checked (${when}). Wait five minutes, then check again if you need to.`,
-      },
-      uploadInto: (prefix: string) => `Catalog numbers start with ${prefix}.`,
-      readOn: (when: string) => `Ecdysis last checked ${when}.`,
-      yearHeading: (year: number, specimens: number) => `${year}: ${n(specimens)} ${specimens === 1 ? "specimen" : "specimens"} ready to upload`,
-      leftOut: "Not included:",
-      leftOutTaxon: (count: number) => `${n(count)} collected from a protected plant, whose location iNaturalist hides`,
-      leftOutObserver: (count: number) => `${n(count)} whose observer hid the location`,
-      leftOutNotDigits: (count: number) => `${n(count)} whose label number is not a plain number`,
-      leftOutDisposition: (count: number) => `${n(count)} marked missing, or possibly recorded twice`,
-      leftOutUnusable: (count: number) => `${n(count)} whose label number is shared with another specimen, or is too long for Ecdysis`,
-      leftOutStale: (count: number) => `${n(count)} whose privacy settings changed on iNaturalist recently; they are offered once Beeline has caught up`,
-      choiceLegend: "Hidden locations",
-      includeTaxon: "Include specimens collected from protected plants",
-      includeObserver: "Include specimens whose observer hid the location",
-      choiceWarning: "Ecdysis will show their true coordinates to everyone.",
-      downloadArchive: "Download specimens file",
-      downloadAssociations: "Download associations file",
-      archiveDownload: (program: string, year: number) => `Download the ${program} specimens file for ${year}`,
-      associationsDownload: (year: number) => `Download the associations file for ${year}`,
-      notOfferedHeading: "Other years",
-      /** In three parts so that the view can make the count the link to those specimens in the Specimens listing. */
-      notOfferedYear: {
-        year: (year: number) => `${year}: `,
-        count: (count: number) => `${n(count)} ${count === 1 ? "specimen" : "specimens"}`,
-        /** `offered` is the years as a list (`format.list`); empty for none. */
-        rest: (count: number, offered: string) =>
-          ` ${count === 1 ? "is" : "are"} not in Ecdysis. Only ${offered === "" ? "no year" : offered} can be uploaded from here for now.`,
-      },
-      unspelled: (values: string) => `These places go up as Beeline has them, not spelled out: ${values}.`,
-      nothing: "Nothing to upload. Every labelled specimen is already in Ecdysis or listed above.",
-      downloadsHeading: "Files made",
-      downloadsNote:
-        "Upload a specimens file the day it is made. If you find an older one, delete it. If you did not get the file, check Ecdysis again and download a new one.",
-      downloadItem: (by: string | null, when: string, year: number, specimens: number, notKnown: number | null, established: boolean, state: "prepared" | "preparing" | "unfinished") =>
-        state === "prepared"
-          ? `${by ?? "Someone"} made the ${year} specimens file on ${when}: ${n(specimens)} ${specimens === 1 ? "specimen" : "specimens"}${notKnown === null ? "" : notKnown === 0 ? ", all now in Ecdysis" : established ? `, ${n(notKnown)} not in Ecdysis yet` : `, ${n(notKnown)} not yet confirmed in Ecdysis; check Ecdysis again to find out`}.`
-          : state === "preparing"
-            ? `${by ?? "Someone"} asked for the ${year} specimens file on ${when}. It is being made now.`
-            : `${by ?? "Someone"} asked for the ${year} specimens file on ${when}, but it was not made. Check Ecdysis again, then ask for it again.`,
-      downloadChoice: (taxon: boolean, observer: boolean) =>
-        taxon && observer
-          ? "Includes specimens collected from protected plants, and specimens whose observer hid the location."
-          : taxon
-            ? "Includes specimens collected from protected plants."
-            : observer
-              ? "Includes specimens whose observer hid the location."
-              : "",
+      instructionsHeading: "Instructions",
+      colAssociationsFile: "Host plant associations file",
       downloaded: (by: string | null, when: string, year: number, specimens: number, completed: boolean) =>
         completed
           ? `${by ?? "Someone"} made the ${year} specimens file (${n(specimens)} ${specimens === 1 ? "specimen" : "specimens"}) on ${when}. After uploading it, check Ecdysis again (step 1) to get another. If you did not get the file, check Ecdysis again and download a new one.`
           : `${by ?? "Someone"} asked for the ${year} specimens file on ${when}, but it was not made. Check Ecdysis again (step 1), then ask for it again.`,
       beingWritten: "A specimens file for this collection is being made right now. Reload the Data tab in a moment. If this stays, check Ecdysis again.",
-      postOnly: "Use the Download button on the Data tab to get this file.",
+      postOnly: "The Data tab no longer offers this file.",
       superseded: "Ecdysis was checked again while the file was being made, so the file was thrown away. Go back to the Data tab and try again. If it says a file was already asked for, check Ecdysis again.",
       tooLarge: "This file would be too large (over 50 MB), so it was not made. Tell whoever runs Beeline, and check Ecdysis again before trying again.",
       choiceNeeded: "Every specimen left for this year has a hidden location. Tick a box to include them; otherwise there is nothing to upload.",
       associationsUnfinished: "That specimens file was not made, so it has no associations file.",
+      /** The associations file for a year, which needs no specimens file and no check of Ecdysis (beeline-8dx9.28). */
+      yearAssociations: {
+        heading: "Loading the host plant associations file",
+        intro:
+          "A file for loading after you have added specimens to Ecdysis some other way. It links each labelled specimen of the year, from a net sample whose iNaturalist observation still exists, to that observation and its host plant, whether or not Ecdysis has the specimen yet. It is safe to load again after each new batch of records: Ecdysis skips a row whose catalog number it does not hold yet, and refuses a row it already has.",
+        steps: {
+          download: "Download the file for a year from the list of files above.",
+          extendedImport:
+            'In Ecdysis, open the collection, then "Extended Data Import", choose the file, set Import Type to "Associations" and Association Type to "Occurrence - External Link", and press "Initialize Import".',
+          hasHost: 'Leave the field mapping as it is, choose the relationship "hasHost", and press "Import Data".',
+          again: "After you add more specimens, load the same year's file again. Rows for specimens Ecdysis already linked are refused, and the new ones are added.",
+        },
+        count: (specimens: number) => `${n(specimens)} labelled ${specimens === 1 ? "specimen" : "specimens"} from net samples`,
+        download: "Download",
+        downloadLabel: (year: number) => `host plant associations file for ${year}`,
+      },
+      noSpecimensForAssociations: "There are no labelled specimens for this collection and year.",
       refused: {
         dataset: (scope: string) =>
           `Not available yet. Beeline reads only part of this collection from Ecdysis (${scope}), so it cannot tell which specimens are already there.`,
-        never: 'Beeline has not checked Ecdysis for this collection yet. Press "Check Ecdysis now" in step 1, then reload the Data tab.',
-        stale: (when: string) => `Ecdysis was last checked ${when}, more than 2 hours ago. Press "Check Ecdysis now" in step 1, then reload the Data tab.`,
-        reloaded: 'The last check did not fetch a fresh copy from Ecdysis. Press "Check Ecdysis now" in step 1, then reload the Data tab.',
-        "no-archive": 'Beeline\'s saved copy of Ecdysis needs refreshing. Press "Check Ecdysis now" in step 1, then reload the Data tab.',
-        changed: 'Beeline\'s saved copy of Ecdysis needs refreshing. Press "Check Ecdysis now" in step 1, then reload the Data tab.',
-        unreadable: 'Beeline could not read its saved copy of Ecdysis. Press "Check Ecdysis now" in step 1. If that does not fix it, tell whoever runs Beeline.',
-        incomplete: 'Beeline\'s saved copy of Ecdysis looks incomplete. Press "Check Ecdysis now" in step 1. If that does not fix it, tell whoever runs Beeline.',
+        never: 'Beeline has not checked Ecdysis for this collection yet. The Data tab no longer offers this file; tell whoever runs Beeline.',
+        stale: (when: string) => `Ecdysis was last checked ${when}, more than 2 hours ago. The Data tab no longer offers this file; tell whoever runs Beeline.`,
+        reloaded: 'The last check did not fetch a fresh copy from Ecdysis. The Data tab no longer offers this file; tell whoever runs Beeline.',
+        "no-archive": 'Beeline\'s saved copy of Ecdysis needs refreshing. The Data tab no longer offers this file; tell whoever runs Beeline.',
+        changed: 'Beeline\'s saved copy of Ecdysis needs refreshing. The Data tab no longer offers this file; tell whoever runs Beeline.',
+        unreadable: 'Beeline could not read its saved copy of Ecdysis. The Data tab no longer offers this file; tell whoever runs Beeline.',
+        incomplete: 'Beeline\'s saved copy of Ecdysis looks incomplete. The Data tab no longer offers this file; tell whoever runs Beeline.',
       },
       noSpecimensForFile: "There are no specimens to upload for this collection and year.",
       yearNotOffered: "This year cannot be uploaded from here yet.",
@@ -3003,6 +2972,12 @@ export const en = {
     intro:
       "Records in the old Beeline that new Beeline did not make into specimens, and why. A record was held back when it lacked something Beeline needs to file the bee under a sample: the collector, the sample number, a date it can read, or the specimen number. A record was also held back when it had the same collector, date, sample number and specimen number as a record that was kept. Where the two were plainly one pin printed twice, Beeline tied them together and the record is not listed here. The ones listed differ in some way, so the record may be a second bee: Beeline wrote that on the kept specimen, and the note is shown beside the record. Which they are takes somebody looking at the pins. None of these records is in Beeline's listings or exports.",
     linkFromExports: "Old Beeline records held back, and why",
+    /** On a program's Data tab: the heading of its own page. */
+    programHeading: (program: string) => `${program}: held back from the old Beeline`,
+    backToExports: "Back to Exports",
+    backToData: "Back to the Data tab",
+    unownedNote:
+      "Only the records that belong to no program are here: the ones that wrote no state and have no sample. Each program's own records are on its Data tab, and Master Melittology's include those At large, under no atlas.",
     reasonsHeading: "Why they were held back",
     colReason: "Reason",
     reasonsNote:
@@ -3050,6 +3025,11 @@ export const en = {
     intro:
       "Every value in new Beeline's occurrences file that differs from the old Beeline's record of the same field number, as the old Beeline held it at cutover, sorted by what new Beeline did. Each line says what was done, how many records it touched, whether the old value was wrong or only written another way, and a few records to look at. Each line's download lists every value it changed.",
     linkFromExports: "What new Beeline changed in the old Beeline's records",
+    programHeading: (program: string) => `${program}: what new Beeline changed in the old Beeline's records`,
+    backToExports: "Back to Exports",
+    backToData: "Back to the Data tab",
+    unownedNote:
+      "Only the records that belong to no program are counted here: the ones that wrote no state and have no sample. Each program's own records are on its Data tab, and Master Melittology's include those At large, under no atlas.",
     missing: "Not worked out yet. It appears after the next nightly run, or after running the legacy-changes job on Jobs.",
     written: (when: string, file: string) => `Worked out ${when}, from the occurrences file written ${file}.`,
     duplicated: (count: number) =>
@@ -3071,6 +3051,8 @@ export const en = {
     download: (bytes: string) => `Download every value on this line (CSV, ${bytes} MB)`,
     /** A line's own download that is not a value against a value: what it holds, then its size. */
     downloadAs: (what: string, bytes: string) => `${what} (CSV, ${bytes} MB)`,
+    /** On the staff page, beside the file of the records no program owns: the line's file of every program together. */
+    downloadEveryProgram: (bytes: string) => `Download the rows of every program on this line (CSV, ${bytes} MB)`,
     blank: "blank",
     /** Between old Beeline's value and new Beeline's: "male, now female". */
     now: "now",

@@ -95,9 +95,9 @@ export interface CollectionConstants {
   labelProject?: string;
   /**
    * The collection years a file is offered for: a setting, in code, and not a
-   * rule worked out from the store. British Columbia offers 2026 only, by
-   * Peter's decision (2026-11-21): its older years wait on beeline-2afe, and
-   * adding a year is a change here, made when that is settled. A year that has
+   * rule worked out from the store. No collection offers a year (Peter, 2026-11-30):
+   * British Columbia loads Ecdysis from the old-format occurrences file, and
+   * Washington waits on GitHub #420. Adding a year is a change here. A year that has
    * specimens waiting and is not listed is shown on the page as not offered.
    */
   years: number[];
@@ -105,7 +105,7 @@ export interface CollectionConstants {
 export const UPLOAD_CONSTANTS: Record<string, CollectionConstants> = {
   // Washington is read as a dataset, so no file is offered for it yet (see readsWholeCollection); its years wait on GitHub #420.
   WaBA: { lifeStage: "adult", preparations: "pinned", individualCount: 1, labelProject: "Washington Bee Atlas", years: [] },
-  BC: { lifeStage: "adult", preparations: "pinned", individualCount: 1, years: [2026] },
+  BC: { lifeStage: "adult", preparations: "pinned", individualCount: 1, years: [] },
 };
 const constantsOf = (collection: EcdysisCollection): CollectionConstants => {
   const found = UPLOAD_CONSTANTS[collection.program];
@@ -356,8 +356,8 @@ async function scopeOf(db: Kysely<Database>, collection: EcdysisCollection): Pro
  * mean on the Specimens page. `ids`, when given, asks about those specimens
  * only: the writers ask again about the rows they are about to write.
  */
-async function candidatesOf(db: Kysely<Database>, scope: string, ids?: readonly number[]): Promise<Candidate[]> {
-  const asked = { ...EMPTY_QUERY, scope, labels: "printed" as const, ecdysis: "not" as const };
+async function candidatesOf(db: Kysely<Database>, scope: string, ids?: readonly number[], ecdysis: "not" | "any" = "not"): Promise<Candidate[]> {
+  const asked = { ...EMPTY_QUERY, scope, labels: "printed" as const, ecdysis };
   // No quality filter is asked, so the flag roll-up is not joined.
   const base = await filteredSpecimens(db, asked, 0, STAFF_READER, undefined, {}, false, ids);
   const found = await base
@@ -1089,29 +1089,96 @@ const ASSOCIATION_PAGE = 5_000;
  * transaction.
  */
 export async function associationsCsv(db: Kysely<Database>, recorded: readonly WrittenSpecimen[]): Promise<string> {
+  return db.transaction().execute(async (trx) => (await associationsCsvIn(trx, recorded)).csv);
+}
+
+/** The file and how many rows it has, read through the given connection, so a caller can hold one transaction across what it reads. */
+async function associationsCsvIn(trx: Kysely<Database>, recorded: readonly WrittenSpecimen[]): Promise<{ csv: string; rows: number }> {
   const lines = [csvExactLine(ASSOCIATION_HEADER)];
   const catalogNumbers = new Map(recorded.map((w) => [w.id, w.catalogNumber]));
-  await db.transaction().execute(async (trx) => {
-    for (let from = 0; from < recorded.length; from += ASSOCIATION_PAGE) {
-      const found = await trx
-        .selectFrom("specimen as sp")
-        .innerJoin("sample as s", "s.entity_id", "sp.sample_id")
-        .where("sp.entity_id", "in", recorded.slice(from, from + ASSOCIATION_PAGE).map((w) => w.id))
-        .where("s.inat_observation_id", "is not", null)
-        .where(sql<boolean>`NOT ${observationGone}`)
-        // An inner join: a sample with no method is left out, since a wrong association cannot easily be taken back.
-        .innerJoin("sample_method as smt", "smt.sample_id", "s.entity_id")
-        .innerJoin("method as mth", "mth.code", "smt.method_code")
-        .select(["sp.entity_id as specimen_id", "s.inat_observation_id", "s.host_name_as_observed", "mth.is_trap as near_trap"])
-        .orderBy("sp.entity_id")
-        .execute();
-      for (const r of found) {
-        if (r.inat_observation_id === null || r.near_trap) continue;
-        lines.push(csvExactLine([catalogNumbers.get(Number(r.specimen_id)), observationUrl(r.inat_observation_id), r.host_name_as_observed]));
-      }
-    }
+  const found = await associationRows(trx, recorded.map((w) => w.id));
+  for (const r of found) lines.push(csvExactLine([catalogNumbers.get(r.specimenId), observationUrl(r.observationId), r.host]));
+  return { csv: lines.join(""), rows: found.length };
+}
+
+/**
+ * A program's associations file for one year, with the number of rows it holds, or null where it would hold none.
+ * The selection and the rows are read in one transaction, so the count in the file's name and the empty check
+ * are of the rows written.
+ */
+export async function yearAssociationsFile(db: Kysely<Database>, collection: EcdysisCollection, year: number): Promise<{ csv: string; rows: number } | null> {
+  const file = await db.transaction().execute(async (trx) => {
+    const specimens = (await associationSpecimensIn(trx, collection)).filter((s) => s.year === year);
+    return associationsCsvIn(trx, specimens);
   });
-  return lines.join("");
+  return file.rows === 0 ? null : file;
+}
+
+/**
+ * The specimens among `ids` that have a row in an associations file, in specimen order: those whose sample
+ * has an iNaturalist observation that still exists and a method that is not a trap. The file's rows, and
+ * the Data tab's counts, the empty-file check and the filename's count, all come from this one rule.
+ */
+async function associationRows(
+  db: Kysely<Database>,
+  ids: readonly number[],
+): Promise<Array<{ specimenId: number; observationId: number | bigint; host: string | null }>> {
+  const out: Array<{ specimenId: number; observationId: number | bigint; host: string | null }> = [];
+  for (let from = 0; from < ids.length; from += ASSOCIATION_PAGE) {
+    const found = await db
+      .selectFrom("specimen as sp")
+      .innerJoin("sample as s", "s.entity_id", "sp.sample_id")
+      .where("sp.entity_id", "in", ids.slice(from, from + ASSOCIATION_PAGE))
+      .where("s.inat_observation_id", "is not", null)
+      .where(sql<boolean>`NOT ${observationGone}`)
+      // An inner join: a sample with no method is left out, since a wrong association cannot easily be taken back.
+      .innerJoin("sample_method as smt", "smt.sample_id", "s.entity_id")
+      .innerJoin("method as mth", "mth.code", "smt.method_code")
+      .select(["sp.entity_id as specimen_id", "s.inat_observation_id", "s.host_name_as_observed", "mth.is_trap as near_trap"])
+      .orderBy("sp.entity_id")
+      .execute();
+    for (const r of found) {
+      if (r.inat_observation_id === null || r.near_trap) continue;
+      out.push({ specimenId: Number(r.specimen_id), observationId: r.inat_observation_id, host: r.host_name_as_observed });
+    }
+  }
+  return out;
+}
+
+/**
+ * The specimens a program's associations file for one year holds, whether or
+ * not Ecdysis holds them and whether or not any download was made: every
+ * specimen of the collection's program that was collected in that year, has a
+ * label on paper and a label number of digits only, and carries no disposition
+ * other than "in collection" (rules 1 to 3 of the archive's own, and not the
+ * rule that Ecdysis lacks it, nor the one about how recently it was read).
+ * A specimen whose label number another specimen shares is left out as well:
+ * both would be named by one catalog number, and which of them the association
+ * belongs to cannot be told. Obscured coordinates do not matter here: the file
+ * carries no coordinates, and an observation's page on iNaturalist shows a
+ * protected one only as obscured. Each is named by the catalog number
+ * `catalogNumberOf` writes. Years come from the sample's start date, as the
+ * archive's do. Only a specimen the file has a row for is counted (`associationRows`).
+ */
+export async function associationSpecimens(db: Kysely<Database>, collection: EcdysisCollection): Promise<Array<WrittenSpecimen & { year: number }>> {
+  return db.transaction().execute((trx) => associationSpecimensIn(trx, collection));
+}
+
+async function associationSpecimensIn(db: Kysely<Database>, collection: EcdysisCollection): Promise<Array<WrittenSpecimen & { year: number }>> {
+  const found = await candidatesOf(db, await scopeOf(db, collection), undefined, "any");
+  const labelled = found
+    .filter((c) => c.field_number !== null && c.field_number !== "" && !c.label_not_digits && !c.label_number_shared && !c.disposition_held)
+    .map((c) => ({ id: Number(c.specimen_id), year: Number(c.year), catalogNumber: catalogNumberOf(collection, c.field_number!) }));
+  // Only the specimens the file has a row for: a trap sample, or one whose observation is gone, has none.
+  const rows = new Set((await associationRows(db, labelled.map((s) => s.id))).map((r) => r.specimenId));
+  return labelled.filter((s) => rows.has(s.id));
+}
+
+/** The years that have specimens for an associations file, newest first, with how many specimens each has. */
+export async function associationYears(db: Kysely<Database>, collection: EcdysisCollection): Promise<Array<{ year: number; specimens: number }>> {
+  const counts = new Map<number, number>();
+  for (const s of await associationSpecimens(db, collection)) counts.set(s.year, (counts.get(s.year) ?? 0) + 1);
+  return [...counts].map(([year, specimens]) => ({ year, specimens })).sort((a, b) => b.year - a.year);
 }
 
 // --- File names -------------------------------------------------------------
@@ -1126,15 +1193,8 @@ export async function associationsCsv(db: Kysely<Database>, recorded: readonly W
 export const uploadFileName = (collection: EcdysisCollection, year: number, written: Date, kind: "archive" | "associations", specimens: number): string =>
   exportFilename(`ecdysis-${kind === "archive" ? "upload" : "associations"}-${collection.program}-${year}-${specimens}-specimens`, written, kind === "archive" ? "zip" : "csv");
 
-/** Where an archive is asked for: `/programs/BC/data/ecdysis/2026-upload.zip`; the download is given its own, stamped, name in the response. */
-export const archiveHref = (collection: EcdysisCollection, year: number): string => `${programDataHref(collection.program)}/ecdysis/${year}-upload.zip`;
-
-/** Where the associations file for a completed download is asked for. */
-export const associationsHref = (collection: EcdysisCollection, downloadId: number): string =>
-  `${programDataHref(collection.program)}/ecdysis/downloads/${downloadId}/associations.csv`;
-
-/** Where the check of Ecdysis is started from the program's Data tab. */
-export const checkHref = (collection: EcdysisCollection): string => `${programDataHref(collection.program)}/check-ecdysis`;
+/** Where a collection year's associations file is asked for, with no download behind it: `/programs/BC/data/ecdysis/2026-hosts.csv`. */
+export const yearAssociationsHref = (collection: EcdysisCollection, year: number): string => `${programDataHref(collection.program)}/ecdysis/${year}-hosts.csv`;
 
 /** The jobs that read Ecdysis: the button's, and the nightly one. Only one job runs at a time. */
 export const ECDYSIS_READ_JOBS = ["ecdysis-read-now", "ecdysis-fetch"] as const;

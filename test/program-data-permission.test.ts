@@ -7,10 +7,12 @@ import { ACTING_COOKIE, IMPERSONATING_COOKIE } from "../src/app/acting.js";
 import { completeDownload, INCLUDE_NONE, startDownload } from "../src/app/ecdysis-upload.js";
 import { en } from "../src/app/messages/en.js";
 import { writeProgramArchives } from "../src/app/program-archives.js";
+import { UPLOAD_CONSTANTS } from "../src/app/ecdysis-upload.js";
+import { EMPTY_QUERY, listingHref } from "../src/app/listings.js";
 import { programDataAccess } from "../src/app/programs.js";
 import { createApp } from "../src/app/server.js";
 import { CURRENT_SEASON, rows, scratchPaths } from "./helpers.js";
-import { BC, fixture } from "./ecdysis-upload-fixture.js";
+import { BC, fixture, refusalSaid } from "./ecdysis-upload-fixture.js";
 
 /**
  * Who may open a program's Data tab, and every route under it (beeline-q8di).
@@ -40,20 +42,20 @@ const KINDS = [
 ] as const;
 type Kind = (typeof KINDS)[number];
 
-const ROUTES = ["tab", "archive download", "specimens file", "associations file", "check Ecdysis", "Exports"] as const;
+const ROUTES = ["tab", "archive download", "specimens file", "associations file", "year associations file", "check Ecdysis", "Exports"] as const;
 type Route = (typeof ROUTES)[number];
 
 /** The status each kind of person gets from each route of the British Columbia program (Ecdysis collection 196). */
 const EXPECTED: Record<Kind, Record<Route, number>> = {
-  "signed out": { tab: 401, "archive download": 401, "specimens file": 401, "associations file": 401, "check Ecdysis": 401, Exports: 401 },
-  "signed in, no role": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "check Ecdysis": 404, Exports: 403 },
-  "member of the program, not a lead": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "check Ecdysis": 404, Exports: 403 },
-  "lead of a different program": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "check Ecdysis": 404, Exports: 403 },
-  "lead of this program": { tab: 200, "archive download": 200, "specimens file": 200, "associations file": 200, "check Ecdysis": 302, Exports: 403 },
-  admin: { tab: 200, "archive download": 200, "specimens file": 200, "associations file": 200, "check Ecdysis": 302, Exports: 200 },
+  "signed out": { tab: 401, "archive download": 401, "specimens file": 401, "associations file": 401, "year associations file": 401, "check Ecdysis": 401, Exports: 401 },
+  "signed in, no role": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "year associations file": 404, "check Ecdysis": 404, Exports: 403 },
+  "member of the program, not a lead": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "year associations file": 404, "check Ecdysis": 404, Exports: 403 },
+  "lead of a different program": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "year associations file": 404, "check Ecdysis": 404, Exports: 403 },
+  "lead of this program": { tab: 200, "archive download": 404, "specimens file": 200, "associations file": 200, "year associations file": 200, "check Ecdysis": 302, Exports: 403 },
+  admin: { tab: 200, "archive download": 200, "specimens file": 200, "associations file": 200, "year associations file": 200, "check Ecdysis": 302, Exports: 200 },
   // The tab is drawn as the impersonated lead would see it; nothing is downloaded or started meanwhile.
-  "admin impersonating a lead of this program": { tab: 200, "archive download": 403, "specimens file": 403, "associations file": 403, "check Ecdysis": 403, Exports: 403 },
-  "admin impersonating someone who is not a lead": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "check Ecdysis": 404, Exports: 403 },
+  "admin impersonating a lead of this program": { tab: 200, "archive download": 403, "specimens file": 403, "associations file": 403, "year associations file": 403, "check Ecdysis": 403, Exports: 403 },
+  "admin impersonating someone who is not a lead": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "year associations file": 404, "check Ecdysis": 404, Exports: 403 },
 };
 
 const readNames = (res: Response) => res.headers.get("content-type") ?? "";
@@ -122,6 +124,8 @@ const request = (s: Setup, route: Route, init: { cookie?: string } = {}): [strin
       return [`/programs/BC/data/ecdysis/${CURRENT_SEASON}-upload.zip`, { method: "POST", headers: form, body: "" }];
     case "associations file":
       return [`/programs/BC/data/ecdysis/downloads/${s.downloadId}/associations.csv`, { headers }];
+    case "year associations file":
+      return [`/programs/BC/data/ecdysis/${CURRENT_SEASON}-hosts.csv`, { headers }];
     case "check Ecdysis":
       return ["/programs/BC/data/check-ecdysis", { method: "POST", headers: form, body: "" }];
     case "Exports":
@@ -185,6 +189,55 @@ describe("who may open a program's Data tab", () => {
     });
   }
 
+  it("refuses a lead the specimens file for a year BC is not offered, which is production's default: none is offered, and nothing is recorded", async () => {
+    // The fixture offers BC the two seasons so the matrix above can succeed; the code's own default offers none.
+    const s = await setup();
+    const saved = [...UPLOAD_CONSTANTS.BC!.years];
+    UPLOAD_CONSTANTS.BC!.years = [];
+    try {
+      const app = await s.appFor(s.who.lead);
+      const before = await s.counts();
+      const [path, init] = request(s, "specimens file");
+      const res = await app.request(path, init);
+      // The specific refusal: the year is not one the collection offers.
+      expect(res.status).toBe(409);
+      expect(await refusalSaid(res)).toBe(en.programData.ecdysis.yearNotOffered);
+      expect(res.headers.get("content-disposition")).toBeNull();
+      expect(await s.counts()).toEqual(before);
+    } finally {
+      UPLOAD_CONSTANTS.BC!.years = saved;
+    }
+  });
+
+  it("shows a lead who is not staff the same specimens, and as many, in the listing of a year that is not offered, with the locations iNaturalist hides left out", async () => {
+    // What the review asked to find out (beeline-q8di): the listing applies the ordinary reader's rule for true coordinates.
+    const s = await setup();
+    const year = CURRENT_SEASON - 6;
+    for (let i = 0; i < 3; i++) await s.f.specimen({ field: String(2500100 + i), year });
+    await s.f.specimen({ field: "2500110", year, sample: { geoprivacy: "'private'" } });
+    await s.f.specimen({ field: "2500111", year, sample: { geoprivacy: "'obscured'" } });
+    await s.f.specimen({ field: "2500112", year, sample: { taxon_geoprivacy: "'obscured'" } });
+    const seen: Record<string, { count: string; rows: number; hidden: number; localities: number }> = {};
+    for (const [who, id] of [["lead", s.who.lead], ["admin", s.who.admin]] as const) {
+      const app = await s.appFor(id);
+      // The Data tab no longer links this listing; the listing's own rule is what is guarded.
+      const href = listingHref("/specimens", { ...EMPTY_QUERY, scope: "BC", year, ecdysis: "not", labels: "printed" });
+      const listing = await (await app.request(href)).text();
+      const body = listing.match(/<tbody>[^]*<\/tbody>/)![0];
+      seen[who] = {
+        count: `${(body.match(/<tr>/g) ?? []).length} specimens`,
+        rows: (body.match(/<tr>/g) ?? []).length,
+        hidden: body.split(en.listings.locationHidden).length - 1,
+        localities: body.split("Umtanum Creek").length - 1,
+      };
+    }
+    // The count on the link is the number of rows the lead gets, and the same as the admin's.
+    expect(seen.lead).toMatchObject({ count: "6 specimens", rows: 6 });
+    expect(seen.admin).toMatchObject({ count: "6 specimens", rows: 6, hidden: 0, localities: 6 });
+    // The difference is only the place: three rows, the ones whose location iNaturalist hides, have none for a lead.
+    expect(seen.lead).toMatchObject({ hidden: 3, localities: 3 });
+  });
+
   it("says what a refused download is refused for while impersonating, in the app's own sentence, and shows the tab as the lead would see it", async () => {
     const s = await setup();
     const { id, cookie } = personOf(s, "admin impersonating a lead of this program");
@@ -192,7 +245,7 @@ describe("who may open a program's Data tab", () => {
     const [path, init] = request(s, "specimens file", { cookie });
     expect(await (await app.request(path, init)).text()).toBe(en.errors.readOnlyImpersonating);
     const tab = await (await app.request(...request(s, "tab", { cookie }))).text();
-    expect(tab).toContain(en.programData.ecdysis.heading);
+    expect(tab).toContain(en.programData.filesHeading);
     // As the lead sees it: the tab links, and nothing of an admin's.
     expect(tab).toContain('href="/programs/BC/data"');
   });
@@ -217,8 +270,11 @@ describe("who may open a program's Data tab", () => {
       expect(res.headers.get("content-disposition"), label).toBeNull();
       await res.text();
     }
-    // Oregon's own archive, from Oregon's address, is served to its lead.
-    const own = await app.request(`/programs/OBA/data/dwca/OBA-${CURRENT_SEASON}.zip`);
+    // Oregon's own archive is for admins only: its lead is told it is not found, an admin is served it.
+    const asLead = await app.request(`/programs/OBA/data/dwca/OBA-${CURRENT_SEASON}.zip`);
+    expect(asLead.status).toBe(404);
+    await asLead.text();
+    const own = await (await s.appFor(s.who.admin)).request(`/programs/OBA/data/dwca/OBA-${CURRENT_SEASON}.zip`);
     expect(own.status).toBe(200);
     await own.arrayBuffer();
     expect(await s.counts()).toEqual(before);
@@ -268,35 +324,6 @@ describe("who may open a program's Data tab", () => {
     }
   });
 
-  it("shows a lead who is not staff the same specimens, and as many, at the link on a year that is not offered, with the locations iNaturalist hides left out", async () => {
-    // What the review asked to find out (beeline-q8di): the listing applies the ordinary reader's rule for true coordinates.
-    const s = await setup();
-    const year = CURRENT_SEASON - 6;
-    for (let i = 0; i < 3; i++) await s.f.specimen({ field: String(2500100 + i), year });
-    await s.f.specimen({ field: "2500110", year, sample: { geoprivacy: "'private'" } });
-    await s.f.specimen({ field: "2500111", year, sample: { geoprivacy: "'obscured'" } });
-    await s.f.specimen({ field: "2500112", year, sample: { taxon_geoprivacy: "'obscured'" } });
-    const seen: Record<string, { count: string; rows: number; hidden: number; localities: number }> = {};
-    for (const [who, id] of [["lead", s.who.lead], ["admin", s.who.admin]] as const) {
-      const app = await s.appFor(id);
-      const tab = await (await app.request("/programs/BC/data")).text();
-      const link = /<a href="(\/specimens\?[^"]*ecdysis=not[^"]*)">([^<]+)<\/a>/.exec(tab)!;
-      const listing = await (await app.request(link[1]!.replaceAll("&amp;", "&"))).text();
-      const body = listing.match(/<tbody>[^]*<\/tbody>/)![0];
-      seen[who] = {
-        count: link[2]!,
-        rows: (body.match(/<tr>/g) ?? []).length,
-        hidden: body.split(en.listings.locationHidden).length - 1,
-        localities: body.split("Umtanum Creek").length - 1,
-      };
-    }
-    // The count on the link is the number of rows the lead gets, and the same as the admin's.
-    expect(seen.lead).toMatchObject({ count: "6 specimens", rows: 6 });
-    expect(seen.admin).toMatchObject({ count: "6 specimens", rows: 6, hidden: 0, localities: 6 });
-    // The difference is only the place: three rows, the ones whose location iNaturalist hides, have none for a lead.
-    expect(seen.lead).toMatchObject({ hidden: 3, localities: 3 });
-  });
-
   it("answers an unknown program, and any case of a real one, as the rule does", async () => {
     const s = await setup();
     const lead = await s.appFor(s.who.lead);
@@ -336,7 +363,7 @@ describe("who may open a program's Data tab", () => {
     expect(page).toContain(en.exports.occurrences.replaceAll("'", "&#39;"));
     expect(page).toContain('href="/exports/held-back"');
     // And what is one program's has gone: no archives, no Ecdysis section.
-    expect(page).not.toContain(en.programData.ecdysis.heading);
+    expect(page).not.toContain(en.programData.ecdysis.instructionsHeading);
     expect(page).not.toContain("/dwca/");
   });
 

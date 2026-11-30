@@ -6,12 +6,12 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { en } from "../src/app/messages/en.js";
 import { createApp } from "../src/app/server.js";
 import type { InatClient } from "../src/app/auth.js";
-import { heldBackRecords, type HeldBack } from "../src/app/held-back.js";
+import { heldBackCsvRows, heldBackRecords, UNOWNED_PROGRAMS, type HeldBack } from "../src/app/held-back.js";
 import { HeldBackPage } from "../src/app/views/held-back.js";
-import { AT_LARGE, NO_STATE_WRITTEN } from "../src/legacy-program.js";
+import { AT_LARGE, NO_STATE_WRITTEN, programGroups } from "../src/legacy-program.js";
 import { compareLegacyExport, DEFAULT_RULINGS, dropComparisonTables } from "../src/compare-legacy-export.js";
 import { legacyExportPath, writeLegacyExport } from "../src/legacy-export.js";
-import { changesDir, writeChanges } from "../src/legacy-changes.js";
+import { changesDir, summaryFor, writeChanges } from "../src/legacy-changes.js";
 import { readRulings } from "../src/legacy-export-rulings.js";
 import { LegacyChangesPage } from "../src/app/views/legacy-changes.js";
 import { createKysely } from "../src/db.js";
@@ -135,25 +135,39 @@ describe("the old records new Beeline held back", () => {
     }
   });
 
-  test("shows staff the page and the download, linked from Exports", async () => {
+  test("shows staff the pages and the downloads, linked from Exports: each program's on its Data tab, the rest on Exports", async () => {
     const exportsPage = await (await app.request("/exports")).text();
     expect(exportsPage).toContain(`href="/exports/held-back"`);
-    const page = await (await app.request("/exports/held-back")).text();
+    // The records are shown on the page of the program that owns each, and the rest on /exports/held-back.
+    const codes = ((await (await conn.run(`SELECT code FROM program`)).getRows()) as [string][]).map(([c]) => c);
+    const pages = [await (await app.request("/exports/held-back")).text()];
+    const csvs: string[] = [(await (await app.request("/exports/held-back.csv")).text())];
+    for (const code of codes) {
+      const res = await app.request(`/programs/${code}/data/held-back`);
+      expect(res.status).toBe(200);
+      pages.push(await res.text());
+      const file = await app.request(`/programs/${code}/data/held-back.csv`);
+      expect(file.status).toBe(200);
+      csvs.push(await file.text());
+    }
+    const page = pages.join("\n");
     expect(page).toContain(en.heldBack.heading);
     expect(page).toContain(en.heldBack.reason.duplicate_specimen);
     expect(page).toContain("2127010");
     expect(page).toContain(`href="https://www.inaturalist.org/observations/`);
     expect(page).toContain(en.heldBack.bare(1, "25100000", "25100000", 2).replaceAll("'", "&#39;"));
     expect(page).toContain(en.heldBack.sampleCounts(1, 0));
+    // No record is on two pages.
+    expect(pages.filter((p) => p.includes("2127010"))).toHaveLength(1);
 
     const res = await app.request("/exports/held-back.csv");
-    expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/csv");
-    const lines = (await res.text()).replace(/^﻿/, "").trim().split("\n");
-    expect(lines[0]!.startsWith("_id,")).toBe(true);
-    expect(lines[0]!.endsWith(",held_back_because,beeline_note_specimen,beeline_note,beeline_sample_id,beeline_sample_counts,beeline_sample_holds,beeline_program")).toBe(true);
-    // Every listed record and both bare ones.
-    expect(lines.length - 1).toBe(held.records.length + 2);
+    const lines = csvs.flatMap((c) => c.replace(/^﻿/, "").trim().split("\n").slice(1));
+    const header = csvs[0]!.replace(/^﻿/, "").trim().split("\n")[0]!;
+    expect(header.startsWith("_id,")).toBe(true);
+    expect(header.endsWith(",held_back_because,beeline_note_specimen,beeline_note,beeline_sample_id,beeline_sample_counts,beeline_sample_holds,beeline_program")).toBe(true);
+    // Every listed record and both bare ones, each in one file.
+    expect(lines.length).toBe(held.records.length + 2);
     // Reasons in the page's words, with the note on the kept specimen.
     const pair = lines.find((l) => l.includes(",2127010,"))!;
     // Quoted, since the sentence has commas in it.
@@ -250,6 +264,34 @@ describe("the program each record belongs to (beeline-z0pi)", () => {
     }
   });
 
+  test("cuts the page and the download to the programs named, so a program's page holds only its own records (beeline-xazg)", async () => {
+    const all = (await heldBackRecords(db))!;
+    const programs = [...new Set(all.records.map((r) => r.program))];
+    expect(programs.length).toBeGreaterThan(0);
+    let total = 0;
+    for (const p of programs) {
+      const own = (await heldBackRecords(db, [p]))!;
+      expect(own.records.length).toBeGreaterThan(0);
+      expect(own.records.every((r) => r.program === p)).toBe(true);
+      expect(own.programs).toEqual([p]);
+      expect(own.reasons.every((r) => Object.keys(r.records).every((k) => k === p))).toBe(true);
+      const csv = (await heldBackCsvRows(db, en as never, [p]))!;
+      expect(csv.rows.length).toBeGreaterThanOrEqual(own.records.length);
+      expect(csv.rows.every((r) => r.at(-1) === p)).toBe(true);
+      total += own.records.length;
+    }
+    expect(total).toBe(all.records.length);
+    expect((await heldBackRecords(db, ["NOT A PROGRAM"]))!.records).toEqual([]);
+    // Staff's own page holds what no program owns, and none of a program's.
+    const unowned = (await heldBackRecords(db, UNOWNED_PROGRAMS))!;
+    expect(unowned.records.every((r) => r.program === NO_STATE_WRITTEN)).toBe(true);
+    // Records At large are Master Melittology's: its groups hold them, and the staff page does not.
+    const mm = (await heldBackRecords(db, programGroups("MM", "MM")))!;
+    expect(mm.records.every((r) => r.program === "MM" || r.program === AT_LARGE)).toBe(true);
+    expect(mm.records.length).toBe(all.records.filter((r) => r.program === AT_LARGE).length + all.records.filter((r) => r.program === "MM").length);
+    expect(unowned.records.some((r) => r.program === AT_LARGE)).toBe(false);
+  });
+
   test("puts a carried-over record under its specimen's atlas, and a second record under the specimen it is tied to", async () => {
     const path = join(await mkdtemp(join(tmpdir(), "held-back-program-")), "occurrences.csv");
     await writeLegacyExport(conn, path);
@@ -332,7 +374,10 @@ describe("the second records of a pin, on What new Beeline changed", () => {
     for (const e of line.examples) {
       expect(e.values).toEqual([{ column: "(record)", kind: "tied_second_record", old: "present", new: tied.get(e.fieldNumber) }]);
     }
-    const page = String(await LegacyChangesPage({ m: en as never, summary }));
+    // As the page of the program that owns these records shows it, with that program's own download.
+    const label = Object.keys(line.records)[0]!;
+    const owner = { code: label, name: label, label, groups: [label], admin: true };
+    const page = String(await LegacyChangesPage({ m: en as never, summary: summaryFor(summary, [label])!, program: owner }));
     expect(page).toContain(en.legacyChanges.record.tiedTo(tied.get(line.examples[0]!.fieldNumber)!));
     expect(page).toContain("Download the specimen each record is tied to (CSV,");
   });

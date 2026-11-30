@@ -1,22 +1,34 @@
 import type { Messages } from "../messages/index.js";
 import type { HeldBack, HeldBackRecord } from "../held-back.js";
-import { Absent, DataTable, EmptyState, LinkButton, Meta, PageHeader } from "./components/index.js";
+import { programDataHref, type ProgramDataAccess } from "../programs.js";
+import { Absent, DataTable, EmptyState, Meta, PageHeader } from "./components/index.js";
 
 /**
  * The old Beeline's records new Beeline held back, and why (beeline-cel0,
  * src/app/held-back.ts). Admin-gated like /exports, which links here: the
  * records carry collectors' names and observations.
  *
+ * Shown twice (beeline-xazg): on a program's Data tab for that program's
+ * records, where its leads and admins may open it, and for staff on /exports
+ * for the records no program owns. Both read the same page; a program's names
+ * itself and holds only its own records.
+ *
  * Counts first, a column for each program that has records, then each
  * program's records under a heading of its own, in field-number order.
  * Records holding nothing but a field number are one line: a row each would
  * say nothing.
  */
-export function HeldBackPage({ m, heldBack }: { m: Messages; heldBack: HeldBack | null }) {
+export function HeldBackPage({ m, heldBack, program }: { m: Messages; heldBack: HeldBack | null; program?: ProgramDataAccess }) {
   const h = m.heldBack;
+  const csv = program === undefined ? "/exports/held-back.csv" : `${programDataHref(program.code)}/held-back.csv`;
+  const back = program === undefined ? { href: "/exports", label: h.backToExports } : { href: programDataHref(program.code), label: h.backToData };
   return (
     <>
-      <PageHeader title={h.heading} lede={h.intro} />
+      <PageHeader title={program === undefined ? h.heading : h.programHeading(program.name)} lede={h.intro} />
+      <p>
+        <a href={back.href}>{back.label}</a>
+      </p>
+      {program === undefined && <Meta block>{h.unownedNote}</Meta>}
       {heldBack === null ? (
         <EmptyState>{h.noStaging}</EmptyState>
       ) : heldBack.records.length === 0 && heldBack.bare === null ? (
@@ -24,7 +36,7 @@ export function HeldBackPage({ m, heldBack }: { m: Messages; heldBack: HeldBack 
       ) : (
         <>
           <p>
-            <LinkButton href="/exports/held-back.csv">{h.download}</LinkButton> <Meta>{h.downloadNote}</Meta>
+            <a href={csv}>{h.download}</a> <Meta>{h.downloadNote}</Meta>
           </p>
           <h2>{h.reasonsHeading}</h2>
           <DataTable columns={[h.colReason, ...heldBack.programs]}>

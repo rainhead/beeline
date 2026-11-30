@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { bodyLimit } from "hono/body-limit";
-import { mkdir, open, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { serveStatic } from "@hono/node-server/serve-static";
@@ -73,9 +73,9 @@ import { stepTrend } from "./job-steps.js";
 import { Exports } from "./views/exports.js";
 import { HeldBackPage } from "./views/held-back.js";
 import { LegacyChangesPage } from "./views/legacy-changes.js";
-import { changesDir, GENERATION, LINES, lineFile, readChangesSummary } from "../legacy-changes.js";
-import { heldBackCsvRows, heldBackRecords } from "./held-back.js";
-import { legacyExportPath } from "../legacy-export.js";
+import { changesDir, GENERATION, LINES, lineFile, lineProgramFile, lineUnownedFile, readChangesSummary, summaryFor } from "../legacy-changes.js";
+import { heldBackCsvRows, heldBackRecords, UNOWNED_PROGRAMS } from "./held-back.js";
+import { legacyExportPath, legacyProgramExportDir, legacyProgramExportName, legacyProgramExportPath } from "../legacy-export.js";
 import { PrintRun, PrintRuns } from "./views/print-runs.js";
 import { addressRows, needsLookup, runCollectors, runHasRegistration, type RunCollectors } from "./print-run-addresses.js";
 import { IdealLogicError, type Registrant } from "../ideal-logic.js";
@@ -263,7 +263,7 @@ import {
 import { oregonToday } from "../oregon-today.js";
 import { programArchives } from "./dwc-archive.js";
 import { archiveDir, readArchiveManifest } from "./program-archives.js";
-import { ArchiveTooLarge, ECDYSIS_CHECK_JOB, ECDYSIS_CHECK_MIN_INTERVAL_MS, ecdysisCheckOf, associationsCsv, beingWritten, buildArchive, collectionOf, completeDownload, downloadById, downloadSpecimens, downloadViewsOf, idsOf, ReadSuperseded, startDownload, uploadFileName, uploadStateOf, type DownloadRecord } from "./ecdysis-upload.js";
+import { ArchiveTooLarge, ECDYSIS_CHECK_JOB, ECDYSIS_CHECK_MIN_INTERVAL_MS, ecdysisCheckOf, associationYears, associationsCsv, yearAssociationsFile, beingWritten, buildArchive, collectionOf, completeDownload, readsWholeCollection, downloadById, downloadSpecimens, idsOf, ReadSuperseded, startDownload, uploadFileName, uploadStateOf, type DownloadRecord } from "./ecdysis-upload.js";
 import { describeScope, ECDYSIS_COLLECTIONS, readMarkerOf } from "../fetch-ecdysis.js";
 import { readProgramGovernance, type GovernancePaths } from "../program-governance.js";
 import { SampleListing, SpecimenListing } from "./views/listings.js";
@@ -2421,8 +2421,29 @@ export function createApp({
   // Where the nightly read keeps the archives it downloads from Ecdysis (BEELINE_ECDYSIS).
   const ecdysisDir = () => ecdysisPath ?? config.ecdysisDir ?? deploymentPath("data/ecdysis");
   const occurrencesPath = () => legacyExportPath(exportsDir());
-  const occurrencesFile = async () => {
-    const path = occurrencesPath();
+  /** A file sent by one handle, so its size and bytes are of the same file; not-found where it is not there. */
+  const sendFile = async (c: Context<AppEnv>, path: string, type: string, filename: string | ((written: Date) => string)): Promise<Response> => {
+    let handle;
+    try {
+      handle = await open(path, "r");
+    } catch {
+      return errorResponse(c, "notFound");
+    }
+    let st;
+    try {
+      st = await handle.stat();
+    } catch (err) {
+      await handle.close();
+      throw err;
+    }
+    return c.body(Readable.toWeb(handle.createReadStream({ autoClose: true })) as ReadableStream, 200, {
+      "content-type": type,
+      "content-length": String(st.size),
+      "content-disposition": `attachment; filename="${typeof filename === "string" ? filename : filename(st.mtime)}"`,
+      "cache-control": "no-store",
+    });
+  };
+  const fileInfo = async (path: string) => {
     try {
       const st = await stat(path);
       return { writtenAt: st.mtime, bytes: st.size };
@@ -2430,6 +2451,7 @@ export function createApp({
       return null;
     }
   };
+  const occurrencesFile = () => fileInfo(occurrencesPath());
 
   app.get("/exports", async (c) => {
     if (!c.get("admin")) return c.text("Admins only.", 403);
@@ -2461,19 +2483,16 @@ export function createApp({
     const collection = ECDYSIS_COLLECTIONS.find((x) => x.program === program.code);
     let ecdysis: EcdysisUploadSection | null = null;
     if (collection !== undefined) {
-      const state = await uploadStateOf(db, collection, { ecdysisDir: ecdysisDir() });
-      // The finished downloads are listed whatever the state of the read: the freshness check governs only starting a new archive.
-      const marker = await readMarkerOf(ecdysisDir(), collection);
-      ecdysis = {
-        collection,
-        state,
-        downloads: await downloadViewsOf(db, collection, state.ok ? state.held : null, state.ok ? state.read.readAt : marker === null ? null : new Date(marker.readAt)),
-        check: await ecdysisCheckOf(db, jobsDep.running?.() ?? null),
-        busy: c.req.query("check") === "busy",
-        recent: c.req.query("check") === "recent",
-      };
+      ecdysis = { collection, associationYears: readsWholeCollection(collection) ? await associationYears(db, collection) : [] };
     }
     const scope = (await programArchives(db)).find((p) => p.code === program.code)?.scope ?? null;
+    // This program's occurrences files, one for each year the last night wrote.
+    const occurrences = new Map<number, { writtenAt: Date; bytes: number }>();
+    for (const name of await readdir(legacyProgramExportDir(exportsDir())).catch(() => [] as string[])) {
+      const found = legacyProgramExportName(name);
+      const info = found?.code === program.code ? await fileInfo(join(legacyProgramExportDir(exportsDir()), name)) : null;
+      if (found !== null && info !== null) occurrences.set(found.year, info);
+    }
     // Not kept by a browser or a shared cache: the tab names the people who made files that hold true coordinates.
     c.header("cache-control", "no-store");
     return c.html(
@@ -2487,6 +2506,7 @@ export function createApp({
           archives={{ scope, manifest: await readArchiveManifest(exportsDir()) }}
           governance={await readProgramGovernance(programGovernance)}
           ecdysis={ecdysis}
+          occurrences={occurrences}
         />,
       ),
     );
@@ -2623,6 +2643,31 @@ export function createApp({
     return c.body(await associationsCsv(db, recorded), 200, {
       "content-type": "text/csv; charset=utf-8",
       "content-disposition": `attachment; filename="${uploadFileName(collection, download.year, download.completedAt, "associations", recorded.length)}"`,
+      "cache-control": "no-store",
+    });
+  });
+
+  // A year's associations file with no download behind it (beeline-8dx9.28): every labelled specimen of the program's
+  // collection collected that year, whether or not Ecdysis holds it. Symbiota skips a row whose catalog number it does not
+  // hold yet and rejects one it already has, so it is safe to load after each batch of records. A GET that records nothing.
+  app.get("/programs/:code/data/ecdysis/:file{\\d{4}-hosts\\.csv}", async (c) => {
+    const gate = await dataGate(c, { acts: true });
+    if (gate instanceof Response) return gate;
+    const head = headRefused(c);
+    if (head) return head;
+    const e = c.get("m").programData.ecdysis;
+    const refuse = refusing(c, gate.program.code);
+    const collection = collectionOf(gate.program.code);
+    if (collection === undefined) return errorResponse(c, "notFound");
+    const keys = [...new Set(new URL(c.req.url).searchParams.keys())];
+    if (keys.length > 0) return refuse(400, e.badQuery(keys.join(", ")));
+    if (!readsWholeCollection(collection)) return refuse(409, e.refused.dataset(describeScope(collection)));
+    const year = Number(/^(\d{4})-hosts\.csv$/.exec(c.req.param("file"))![1]);
+    const file = await yearAssociationsFile(db, collection, year);
+    if (file === null) return refuse(404, e.noSpecimensForAssociations);
+    return c.body(file.csv, 200, {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": `attachment; filename="${uploadFileName(collection, year, new Date(), "associations", file.rows)}"`,
       "cache-control": "no-store",
     });
   });
@@ -3174,6 +3219,8 @@ export function createApp({
   app.get("/programs/:code/data/dwca/:file{[A-Za-z0-9]+-(\\d{4}|checklist|all)\\.zip}", async (c) => {
     const gate = await dataGate(c, { acts: true });
     if (gate instanceof Response) return gate;
+    // The archives are for admins only, not for the program's leads (Peter, 2026-11-30): a lead gets the not-found answer.
+    if (!gate.program.admin) return errorResponse(c, "notFound");
     const name = c.req.param("file");
     const manifest = await readArchiveManifest(exportsDir());
     const year = manifest?.entries.find((e) => e.file === name && e.program === gate.program.code);
@@ -3212,10 +3259,11 @@ export function createApp({
 
   // The old Beeline's records new Beeline held back, and why (beeline-cel0),
   // read live: half a second to a second on the production store.
+  // On /exports only the records no program owns; each program's own are on its Data tab (beeline-xazg).
   app.get("/exports/held-back", async (c) => {
     if (!c.get("admin")) return c.text("Admins only.", 403);
     const m = c.get("m");
-    return c.html(await page(c, m.heldBack.title, <HeldBackPage m={m} heldBack={await heldBackRecords(db)} />));
+    return c.html(await page(c, m.heldBack.title, <HeldBackPage m={m} heldBack={await heldBackRecords(db, UNOWNED_PROGRAMS)} />));
   });
 
   // What new Beeline changed in the old Beeline's records (beeline-eznn),
@@ -3224,18 +3272,21 @@ export function createApp({
   app.get("/exports/changes", async (c) => {
     if (!c.get("admin")) return c.text("Admins only.", 403);
     const m = c.get("m");
-    return c.html(await page(c, m.legacyChanges.title, <LegacyChangesPage m={m} summary={await readChangesSummary(exportsDir())} />));
+    const summary = await readChangesSummary(exportsDir());
+    return c.html(
+      await page(c, m.legacyChanges.title, <LegacyChangesPage m={m} summary={summary === null ? null : summaryFor(summary, UNOWNED_PROGRAMS)} />),
+    );
   });
 
   // One line's CSV from the night the page named, which the job keeps for a
   // night after the next is written, so a page loaded before a run still
   // downloads what it shows: only a night's folder and a line's file, by
   // name, and by one handle.
-  app.get("/exports/changes/:generation/:file{[a-z_]+\\.csv}", async (c) => {
+  app.get("/exports/changes/:generation/:file{[a-z_]+(?:\\.unowned)?\\.csv}", async (c) => {
     if (!c.get("admin")) return c.text("Admins only.", 403);
     const generation = c.req.param("generation");
     const name = c.req.param("file");
-    const line = LINES.find((l) => l.download === undefined && lineFile(l.id) === name);
+    const line = LINES.find((l) => l.download === undefined && (lineFile(l.id) === name || lineUnownedFile(l.id) === name));
     if (!GENERATION.test(generation) || line === undefined) return errorResponse(c, "notFound");
     let handle;
     try {
@@ -3259,9 +3310,66 @@ export function createApp({
 
   app.get("/exports/held-back.csv", async (c) => {
     if (!c.get("admin")) return c.text("Admins only.", 403);
-    const held = await heldBackCsvRows(db, c.get("m"));
+    const held = await heldBackCsvRows(db, c.get("m"), UNOWNED_PROGRAMS);
     if (held === null) return errorResponse(c, "notFound");
     return csv(c, toCsv(held.header, held.rows), "beeline-held-back");
+  });
+
+  // --- A program's old Beeline records on its Data tab (beeline-xazg): its own occurrences file, and the held-back and
+  // changes pages cut to its records. The same access as the tab (dataGate); the program in the address is the only one
+  // whose rows are read, so a lead of one program is never sent another's.
+  app.get("/programs/:code/data/held-back", async (c) => {
+    const gate = await dataGate(c, { acts: false });
+    if (gate instanceof Response) return gate;
+    const m = c.get("m");
+    c.header("cache-control", "no-store");
+    return c.html(await page(c, m.heldBack.title, <HeldBackPage m={m} heldBack={await heldBackRecords(db, gate.program.groups)} program={gate.program} />));
+  });
+
+  app.get("/programs/:code/data/held-back.csv", async (c) => {
+    const gate = await dataGate(c, { acts: true });
+    if (gate instanceof Response) return gate;
+    const held = await heldBackCsvRows(db, c.get("m"), gate.program.groups);
+    if (held === null) return errorResponse(c, "notFound");
+    // Not kept by a browser or a shared cache: nothing under the Data tab is.
+    c.header("cache-control", "no-store");
+    return csv(c, toCsv(held.header, held.rows), `beeline-held-back-${gate.program.code}`);
+  });
+
+  app.get("/programs/:code/data/changes", async (c) => {
+    const gate = await dataGate(c, { acts: false });
+    if (gate instanceof Response) return gate;
+    const m = c.get("m");
+    const summary = await readChangesSummary(exportsDir());
+    c.header("cache-control", "no-store");
+    return c.html(
+      await page(
+        c,
+        m.legacyChanges.title,
+        <LegacyChangesPage m={m} summary={summary === null ? null : summaryFor(summary, gate.program.groups)} program={gate.program} />,
+      ),
+    );
+  });
+
+  // One line's CSV for this program only, from the night the page named: `<line>.<program's name>.csv`, and only this program's.
+  app.get("/programs/:code/data/changes/:generation/:file{[a-z_]+\\.[A-Za-z0-9_-]+\\.csv}", async (c) => {
+    const gate = await dataGate(c, { acts: true });
+    if (gate instanceof Response) return gate;
+    const generation = c.req.param("generation");
+    const name = c.req.param("file");
+    const line = LINES.find((l) => l.download === undefined && lineProgramFile(l.id, gate.program.label) === name);
+    if (!GENERATION.test(generation) || line === undefined) return errorResponse(c, "notFound");
+    return sendFile(c, join(changesDir(exportsDir()), generation, name), "text/csv; charset=utf-8", `beeline-changed-${line.id.replaceAll("_", "-")}-${gate.program.code}-${generation.slice(0, 10)}.csv`);
+  });
+
+  app.get("/programs/:code/data/occurrences/:file{[0-9]{4}\\.csv}", async (c) => {
+    const gate = await dataGate(c, { acts: true });
+    if (gate instanceof Response) return gate;
+    const year = Number(c.req.param("file").slice(0, 4));
+    const path = legacyProgramExportPath(exportsDir(), gate.program.code, year);
+    // Named as the whole file is, with the program's code, so a script that picks "the newest" by name still does; the
+    // time is the opened file's own, so the name and the bytes are of one file.
+    return sendFile(c, path, "text/csv; charset=utf-8", (written) => `occurrences_${gate.program.code}_${year}_${written.toISOString().slice(0, 19).replaceAll(":", ".")}.csv`);
   });
 
   app.get("/exports/occurrences.csv", async (c) => {

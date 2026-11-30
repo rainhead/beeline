@@ -8,7 +8,7 @@ import { compareLegacyExport, DEFAULT_RULINGS, dropComparisonTables } from "./co
 import { openDuckDb } from "./db.js";
 import { legacyExportPath, writeLegacyExport } from "./legacy-export.js";
 import { readRulings, type Ruling } from "./legacy-export-rulings.js";
-import { describePrograms, orderPrograms, PROGRAM_ORDER_SQL } from "./legacy-program.js";
+import { CATCH_ALL_CODE, describePrograms, NO_STATE_WRITTEN, orderPrograms, PROGRAM_ORDER_SQL, programGroups } from "./legacy-program.js";
 
 /**
  * What new Beeline did to old Beeline's records, in a taxonomist's words
@@ -521,6 +521,8 @@ export interface ChangeValue {
 }
 
 export interface ChangeExample {
+  /** The program of the record, by the name people read; absent from a summary written before programs had pages of their own. */
+  program?: string;
   fieldNumber: string;
   /** The specimen in new Beeline, where there is one. */
   specimenId: number | null;
@@ -533,12 +535,22 @@ export interface LineSummary {
   records: Record<string, number>;
   /** Values: a record can differ in several columns on one line. */
   values: number;
+  /** The same count for each program; absent from a summary written before programs had pages of their own. */
+  valuesByProgram?: Record<string, number>;
   /** Records under each outcome, commonest first. */
   outcomes: { outcome: string; records: Record<string, number> }[];
   examples: ChangeExample[];
   /** The line's CSV, every difference on it, in the night's folder; null where the line's download is kept elsewhere. */
   file: string | null;
   bytes: number | null;
+  /**
+   * The line's CSV for each program that has records on it (the same rows
+   * as `file`, that program's only), by the program's name, with its size.
+   * Only a program's own name makes one; Master Melittology's also holds the At large rows, and the group with no state has none.
+   */
+  programFiles?: Record<string, number>;
+  /** The size of the line's file of rows in no program (`lineUnownedFile`), where the line has any; absent from a summary written before it. */
+  unownedBytes?: number;
 }
 
 export interface ChangesSummary {
@@ -550,6 +562,8 @@ export interface ChangesSummary {
   matched: Record<string, number>;
   /** Field numbers both sides hold, one of them more than once, which the comparison cannot pair and so leaves off every line. */
   duplicated: number;
+  /** The same count for each program, which a program's page shows in place of the whole; absent from a summary written before it. */
+  duplicatedByProgram?: Record<string, number>;
   /** When the export compared was written: tonight's, unless the export failed and an older file was read. */
   exportWrittenAt: string;
   /**
@@ -566,6 +580,11 @@ export interface ChangesSummary {
 export const changesDir = (exportsDir: string) => join(exportsDir, "changes");
 const SUMMARY = "summary.json";
 export const lineFile = (line: string) => `${line}.csv`;
+/** A program's file for a line: `<line>.<program>.csv`, the program by the name people read (a name that is plain letters and digits). */
+export const lineProgramFile = (line: string, program: string) => `${line}.${program}.csv`;
+const PLAIN_NAME = /^[A-Za-z0-9_-]+$/;
+/** The file of the rows of records in no program (the group that wrote no state and has no sample), which staff's page links: `<line>.unowned.csv`. */
+export const lineUnownedFile = (line: string) => `${line}.unowned.csv`;
 /** A night's folder, named for the instant it was written: 2026-11-16T12-00-00-000Z. */
 export const GENERATION = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/;
 
@@ -587,6 +606,41 @@ async function readSummaryIn(dir: string): Promise<ChangesSummary | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * The summary as a program's own page shows it: only the programs named in
+ * `only`, every count, outcome, example and download cut to them, and a line
+ * with none of their records left out. Null where the summary was written
+ * before the counts were kept for each program, which the next night's run
+ * replaces. A program's page names itself only; the admin page names the
+ * group no program owns (no state written; At large is Master Melittology's).
+ */
+export function summaryFor(summary: ChangesSummary, only: readonly string[]): ChangesSummary | null {
+  if (summary.duplicatedByProgram === undefined || summary.lines.some((l) => l.valuesByProgram === undefined)) return null;
+  const keep = (r: Record<string, number>) => Object.fromEntries(Object.entries(r).filter(([p]) => only.includes(p)));
+  const sum = (r: Record<string, number>) => Object.values(r).reduce((t, x) => t + x, 0);
+  const lines = summary.lines.flatMap((l): LineSummary[] => {
+    const records = keep(l.records);
+    if (sum(records) === 0) return [];
+    const valuesByProgram = keep(l.valuesByProgram!);
+    return [
+      {
+        ...l,
+        records,
+        values: sum(valuesByProgram),
+        valuesByProgram,
+        outcomes: l.outcomes.map((o) => ({ ...o, records: keep(o.records) })).filter((o) => sum(o.records) > 0),
+        examples: l.examples.filter((e) => e.program !== undefined && only.includes(e.program)),
+        programFiles: l.programFiles === undefined ? {} : keep(l.programFiles),
+        // The whole-line file holds every program's rows: only the staff page (the group no program owns) keeps a link to it.
+        file: only.includes(NO_STATE_WRITTEN) ? l.file : null,
+        bytes: only.includes(NO_STATE_WRITTEN) ? l.bytes : null,
+        unownedBytes: only.includes(NO_STATE_WRITTEN) ? l.unownedBytes : undefined,
+      },
+    ];
+  });
+  return { ...summary, programs: summary.programs.filter((p) => only.includes(p)), matched: keep(summary.matched), duplicated: sum(keep(summary.duplicatedByProgram)), duplicatedByProgram: keep(summary.duplicatedByProgram), lines };
 }
 
 /** The night's folder the summary names, whatever shape it is in, or null. */
@@ -627,13 +681,22 @@ export async function writeChanges(
     // is on any line. One held twice on one side only is a record that side
     // alone holds, which a line already counts (the empty records not carried
     // over, say), so the comparison's own `duplicated` overstates the gap.
-    const [[unmatched]] = (await (await conn.run(`
-      SELECT count(*) FROM (
+    // By program too: a field number is in its specimen's program, else in its old record's.
+    const duplicatedByProgram: Record<string, number> = {};
+    for (const [program, n] of (await (await conn.run(`
+      SELECT coalesce(sp.program, (SELECT min(lp.program) FROM legacy_occurrence l JOIN cmp_legacy_program lp ON lp._id = l._id WHERE l."fieldNumber" = x.n)) AS program,
+             count(*)
+      FROM (
         SELECT "fieldNumber" AS n FROM cmp_export GROUP BY 1 HAVING count(*) > 1
         UNION
         SELECT "fieldNumber" FROM legacy_occurrence WHERE nullif("fieldNumber", '') IS NOT NULL GROUP BY 1 HAVING count(*) > 1) x
+      LEFT JOIN cmp_specimen_program sp ON sp.field_number = x.n
       WHERE EXISTS (SELECT 1 FROM cmp_export e WHERE e."fieldNumber" = x.n)
-        AND EXISTS (SELECT 1 FROM legacy_occurrence l WHERE l."fieldNumber" = x.n)`)).getRows()) as [[bigint]];
+        AND EXISTS (SELECT 1 FROM legacy_occurrence l WHERE l."fieldNumber" = x.n)
+      GROUP BY 1`)).getRows()) as [string | null, bigint][]) {
+      duplicatedByProgram[program ?? NO_STATE_WRITTEN] = (duplicatedByProgram[program ?? NO_STATE_WRITTEN] ?? 0) + Number(n);
+    }
+    const unmatched = Object.values(duplicatedByProgram).reduce((t, x) => t + x, 0);
     await conn.run(`
       CREATE OR REPLACE TEMP TABLE chg_line AS
       SELECT k.*, ${LINE_SQL} AS line FROM cmp_kinded k`);
@@ -643,12 +706,17 @@ export async function writeChanges(
     await conn.run(`INSERT INTO chg_outcome VALUES ${Object.entries(OUTCOME_WORDS).map(([o, w]) => `(${sqlString(o)}, ${sqlString(w)})`).join(", ")}`);
 
     const known = ((await (await conn.run(PROGRAM_ORDER_SQL)).getRows()) as [string][]).map(([p]) => p);
-    const byLine = new Map<string, { records: Record<string, number>; values: number }>();
+    // The name the pages count Master Melittology by, found from its code and not assumed to be the code.
+    const [catchAllLabel] = ((await (await conn.run(`
+      SELECT coalesce(ab.abbreviation, p.code) FROM program p LEFT JOIN program_abbreviation ab ON ab.program_id = p.entity_id
+      WHERE p.code = ${sqlString(CATCH_ALL_CODE)}`)).getRows()) as [string][]).map(([l]) => l);
+    const byLine = new Map<string, { records: Record<string, number>; values: number; valuesByProgram: Record<string, number> }>();
     for (const [line, program, records, values] of (await (await conn.run(`
       SELECT line, program, count(DISTINCT field_number), count(*) FROM chg_line GROUP BY 1, 2`)).getRows()) as [string, string, bigint, bigint][]) {
-      const n = byLine.get(line) ?? { records: {}, values: 0 };
+      const n = byLine.get(line) ?? { records: {}, values: 0, valuesByProgram: {} };
       n.records[program] = Number(records);
       n.values += Number(values);
+      n.valuesByProgram[program] = Number(values);
       byLine.set(line, n);
     }
     const outcomes = new Map<string, { outcome: string; records: Record<string, number> }[]>();
@@ -667,21 +735,22 @@ export async function writeChanges(
     // change than that (a record not carried over is one change, however
     // many there are); each with every value the line changed on it.
     const examples = (await (await conn.run(`
-      WITH pairs AS (SELECT line, "column", kind, legacy, exported, count(*) AS n, min(field_number) AS fn
+      -- Each program's own examples, so a program's page shows none of another's records.
+      WITH pairs AS (SELECT line, program, "column", kind, legacy, exported, count(*) AS n, min(field_number) AS fn
                      FROM chg_line GROUP BY ALL),
-           candidate AS (SELECT line, fn, n AS score, 0 AS tier FROM pairs
+           candidate AS (SELECT line, program, fn, n AS score, 0 AS tier FROM pairs
                          UNION ALL
-                         SELECT line, field_number, 0, 1 FROM (
-                           SELECT line, field_number, row_number() OVER (PARTITION BY line ORDER BY field_number) AS k
-                           FROM (SELECT DISTINCT line, field_number FROM chg_line)) WHERE k <= ${EXAMPLES_PER_LINE}),
-           best AS (SELECT line, fn, min(tier) AS tier, max(score) AS score FROM candidate GROUP BY ALL),
-           pick AS (SELECT line, fn, row_number() OVER (PARTITION BY line ORDER BY tier, score DESC, fn) AS r FROM best
+                         SELECT line, program, field_number, 0, 1 FROM (
+                           SELECT line, program, field_number, row_number() OVER (PARTITION BY line, program ORDER BY field_number) AS k
+                           FROM (SELECT DISTINCT line, program, field_number FROM chg_line)) WHERE k <= ${EXAMPLES_PER_LINE}),
+           best AS (SELECT line, program, fn, min(tier) AS tier, max(score) AS score FROM candidate GROUP BY ALL),
+           pick AS (SELECT line, program, fn, row_number() OVER (PARTITION BY line, program ORDER BY tier, score DESC, fn) AS r FROM best
                     QUALIFY r <= ${EXAMPLES_PER_LINE}),
-           vals AS (SELECT p.line, p.fn, p.r, c."column", c.kind, c.legacy, c.exported,
-                           row_number() OVER (PARTITION BY p.line, p.fn ORDER BY c."column") AS v
-                    FROM pick p JOIN chg_line c ON c.line = p.line AND c.field_number = p.fn)
+           vals AS (SELECT p.line, p.program, p.fn, p.r, c."column", c.kind, c.legacy, c.exported,
+                           row_number() OVER (PARTITION BY p.line, p.program, p.fn ORDER BY c."column") AS v
+                    FROM pick p JOIN chg_line c ON c.line = p.line AND c.program = p.program AND c.field_number = p.fn)
       -- The specimen, or for a second record the specimen it is tied to.
-      SELECT v.line, v.fn,
+      SELECT v.line, v.program, v.fn,
              coalesce((SELECT min(sp.entity_id) FROM specimen sp WHERE sp.field_number = v.fn),
                       (SELECT min(r.specimen_id) FROM legacy_duplicate_record r JOIN legacy_occurrence o ON o._id = r._id
                        WHERE o."fieldNumber" = v.fn)),
@@ -689,7 +758,7 @@ export async function writeChanges(
              -- A second record's new value is the specimen it is tied to.
              CASE WHEN v.kind = 'tied_second_record' THEN coalesce(${TIED_TO("v.fn")}, '') ELSE v.exported END
       FROM vals v WHERE v.v <= ${VALUES_PER_EXAMPLE}
-      ORDER BY v.line, v.r, v."column"`)).getRows()) as [string, string, number | bigint | null, string, string, string, string][];
+      ORDER BY v.line, v.program, v.r, v."column"`)).getRows()) as [string, string, string, number | bigint | null, string, string, string, string][];
 
     // Read apart from the shape check: the folder an old-shaped summary names is still being downloaded from.
     const previous = await readGenerationIn(dir);
@@ -701,17 +770,35 @@ export async function writeChanges(
       const n = byLine.get(l.id);
       if (n === undefined) continue;
       const mine: ChangeExample[] = [];
-      for (const [line, fieldNumber, specimenId, column, kind, legacy, exported] of examples) {
+      for (const [line, program, fieldNumber, specimenId, column, kind, legacy, exported] of examples) {
         if (line !== l.id) continue;
         let ex = mine.at(-1);
-        if (ex?.fieldNumber !== fieldNumber) {
-          ex = { fieldNumber, specimenId: specimenId === null ? null : Number(specimenId), values: [] };
+        if (ex?.fieldNumber !== fieldNumber || ex.program !== program) {
+          ex = { program, fieldNumber, specimenId: specimenId === null ? null : Number(specimenId), values: [] };
           mine.push(ex);
         }
         const hidden = HIDDEN_VALUE_COLUMNS.has(column);
         ex.values.push({ column, kind, old: hidden ? null : legacy, new: hidden ? null : exported });
       }
       if (l.download === undefined) await writeLineCsv(conn, l.id, path, l.csv);
+      // One file more for each program that has a record on the line.
+      const programFiles: Record<string, number> = {};
+      if (l.download === undefined) {
+        for (const program of known) {
+          // Master Melittology's file also holds the At large rows (programGroups), whatever its label is.
+          const groups = programGroups(program === catchAllLabel ? CATCH_ALL_CODE : "", program);
+          if (!PLAIN_NAME.test(program) || !groups.some((g) => g in n.records)) continue;
+          const own = join(dir, generation, lineProgramFile(l.id, program));
+          await writeLineCsv(conn, l.id, own, l.csv, groups);
+          programFiles[program] = (await stat(own)).size;
+        }
+      }
+      let unownedBytes: number | undefined;
+      if (l.download === undefined && NO_STATE_WRITTEN in n.records) {
+        const unowned = join(dir, generation, lineUnownedFile(l.id));
+        await writeLineCsv(conn, l.id, unowned, l.csv, [NO_STATE_WRITTEN]);
+        unownedBytes = (await stat(unowned)).size;
+      }
       lines.push({
         line: l.id,
         ...n,
@@ -720,6 +807,8 @@ export async function writeChanges(
         examples: mine,
         file: l.download === undefined ? lineFile(l.id) : null,
         bytes: l.download === undefined ? (await stat(path)).size : null,
+        ...(l.download === undefined ? { programFiles } : {}),
+        ...(unownedBytes === undefined ? {} : { unownedBytes }),
       });
     }
 
@@ -729,7 +818,8 @@ export async function writeChanges(
       programs,
       reference: comparison.reference,
       matched: comparison.matchedByProgram,
-      duplicated: Number(unmatched),
+      duplicated: unmatched,
+      duplicatedByProgram,
       exportWrittenAt: (await stat(exportPath)).mtime.toISOString(),
       generation,
       lines,
@@ -763,7 +853,8 @@ export async function writeChanges(
  * the comparison (file names, issue numbers). With a byte order mark, so a
  * spreadsheet reads the names in it as UTF-8; replaced only once complete.
  */
-async function writeLineCsv(conn: DuckDBConnection, line: string, path: string, csv?: ChangeLine["csv"]): Promise<void> {
+async function writeLineCsv(conn: DuckDBConnection, line: string, path: string, csv?: ChangeLine["csv"], programs?: string[]): Promise<void> {
+  const only = programs === undefined ? "" : ` AND c.program IN (${programs.map(sqlString).join(", ")})`;
   const body = `${path}.body.tmp`;
   const whole = `${path}.tmp`;
   const query =
@@ -774,9 +865,9 @@ async function writeLineCsv(conn: DuckDBConnection, line: string, path: string, 
         FROM chg_line c
         JOIN chg_meta m ON m.line = c.line
         LEFT JOIN chg_outcome o ON o.outcome = c.outcome
-        WHERE c.line = ${sqlString(line)}
+        WHERE c.line = ${sqlString(line)}${only}
         ORDER BY c.field_number, c."column"`
-      : `SELECT ${csv.select} FROM chg_line c WHERE c.line = ${sqlString(line)} ORDER BY c.field_number`;
+      : `SELECT ${csv.select} FROM chg_line c WHERE c.line = ${sqlString(line)}${only} ORDER BY c.field_number`;
   try {
     await conn.run(`
       COPY (${query}) TO ${sqlString(body)} (HEADER, DELIMITER ',', QUOTE '"', ESCAPE '"')`);

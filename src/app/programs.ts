@@ -4,6 +4,7 @@ import { PROGRAM_MEMBERSHIP } from "../model.js";
 import { describeScope, ECDYSIS_COLLECTIONS } from "../fetch-ecdysis.js";
 import type { ProgramContact, ProgramContacts } from "../program-contacts.js";
 import { OUTSIDE } from "./listings.js";
+import { programGroups } from "../legacy-program.js";
 import { personHandle } from "./roster.js";
 
 /**
@@ -255,6 +256,15 @@ export interface ProgramDataAccess {
   /** The program's code as the store spells it, whatever case the address used. */
   code: string;
   name: string;
+  /**
+   * The person is an admin (false while impersonating). Only admins see and may fetch the nightly Darwin Core archives
+   * (Peter, 2026-11-30); a program's leads have the associations files.
+   */
+  admin: boolean;
+  /** The name the old-Beeline pages count the program by (`program_abbreviation`: WABA where the code is WaBA). */
+  label: string;
+  /** The groups of old-Beeline records its pages show: its label, and for Master Melittology At large too (`programGroups`). */
+  groups: string[];
 }
 
 /**
@@ -286,12 +296,12 @@ export async function programDataAccess(
   db: Kysely<Database>,
   { code, personId, admin }: { code: string; personId: number | null; admin: boolean },
 ): Promise<ProgramDataAccess | null> {
-  const { rows } = await sql<{ code: string; name: string; lead: boolean }>`
-    SELECT p.code, p.name,
+  const { rows } = await sql<{ code: string; name: string; label: string; lead: boolean }>`
+    SELECT p.code, p.name, coalesce((SELECT ab.abbreviation FROM program_abbreviation ab WHERE ab.program_id = p.entity_id), p.code) AS label,
            coalesce(${personId} IN (SELECT pl.person_id FROM program_lead pl WHERE pl.program_id = p.entity_id), false) AS lead
     FROM program p
     WHERE lower(p.code) = lower(${code})`.execute(db);
   const program = rows[0];
   if (program === undefined) return null;
-  return admin || program.lead ? { code: program.code, name: program.name } : null;
+  return admin || program.lead ? { code: program.code, name: program.name, label: program.label, groups: programGroups(program.code, program.label), admin } : null;
 }

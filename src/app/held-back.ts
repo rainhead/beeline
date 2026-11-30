@@ -95,9 +95,9 @@ export interface HeldBack {
 
 /**
  * The programs a page shows records of, by the name people read: one program's
- * own page names itself, and the staff page names the two groups that no
- * program owns: a record that writes no state and has no sample. At large is
- * Master Melittology's (`programGroups`).
+ * own page names itself (Master Melittology's also names At large, `programGroups`),
+ * and the staff page names the one group no program owns: a record that writes no
+ * state and has no sample.
  */
 export const UNOWNED_PROGRAMS: readonly string[] = [NO_STATE_WRITTEN];
 

@@ -131,19 +131,6 @@ function Licences({ m, code, entries, governance }: { m: Messages; code: string;
 }
 
 /**
- * Every file the tab offers, by year (beeline-8dx9.28): one row for each year
- * that has any, newest first, and in it each download available for that year,
- * all drawn as the same kind of button, side by side: the specimens file for
- * Ecdysis (a POST, so its button belongs to the one form above the table, which
- * holds the choices about hidden locations), the host plant associations file
- * and the nightly Darwin Core archive. A file that is not available for a year
- * is absent from its row, or says why where the page already had a reason.
- * Above the table, once: the collection, how fresh the last check of Ecdysis
- * is, the button to check again, and the choices that apply to every specimens
- * file. Below it: what was left out, the files for every year together, and
- * the files already made. The instructions are further down (`Instructions`).
- */
-/**
  * The program's pages about its old Beeline records (beeline-xazg). Its occurrences files, in the legacy system's
  * format, are one for each year and so are a column of the files by year, not here.
  */
@@ -238,6 +225,7 @@ function FilesByYear({
                       {d.downloadSized(fileSize(own.bytes))}
                     </a>
                   )}
+                  {own !== undefined && <Meta block>{d.written(m.format.dateTime(own.writtenAt))}</Meta>}
                 </td>
                 {showArchives && (
                   <td>

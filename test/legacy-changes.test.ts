@@ -348,11 +348,11 @@ describe("writing more changes", () => {
     for (const l of pureAtLarge) expect(l.programFiles, l.line).toHaveProperty("MM");
   });
 
-  test("links staff no whole-line file: a record in no program is one new Beeline does not hold, so only a line with its own download has one (beeline-xazg)", async () => {
-    const cut = summaryFor(summary, [NO_STATE_WRITTEN])!;
-    const page = String(await LegacyChangesPage({ m: en as never, summary: cut }));
-    expect(page).not.toMatch(new RegExp(`/exports/changes/${summary.generation}/[a-z_]+\\.csv"`));
-    for (const l of cut.lines) expect([l.file, l.bytes]).toEqual([null, null]);
+  test("keeps the whole-line file for staff's page only: a program's cut never names it, the staff cut does (beeline-xazg)", async () => {
+    for (const l of summaryFor(summary, ["WABA"])!.lines) expect([l.file, l.bytes]).toEqual([null, null]);
+    const whole = summary.lines.find((l) => l.file !== null)!;
+    const staff = summaryFor({ ...summary, lines: summary.lines.map((l) => ({ ...l, records: { ...l.records, [NO_STATE_WRITTEN]: 1 }, valuesByProgram: { ...l.valuesByProgram, [NO_STATE_WRITTEN]: 1 } })) }, [NO_STATE_WRITTEN])!;
+    expect(staff.lines.find((l) => l.line === whole.line)!.file).toBe(whole.file);
   });
 
   test("gives a record new Beeline does not hold the held-back download rather than a file of blanks", async () => {

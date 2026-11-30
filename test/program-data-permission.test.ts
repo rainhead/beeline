@@ -8,6 +8,7 @@ import { completeDownload, INCLUDE_NONE, startDownload } from "../src/app/ecdysi
 import { en } from "../src/app/messages/en.js";
 import { writeProgramArchives } from "../src/app/program-archives.js";
 import { UPLOAD_CONSTANTS } from "../src/app/ecdysis-upload.js";
+import { EMPTY_QUERY, listingHref } from "../src/app/listings.js";
 import { programDataAccess } from "../src/app/programs.js";
 import { createApp } from "../src/app/server.js";
 import { CURRENT_SEASON, rows, scratchPaths } from "./helpers.js";
@@ -206,6 +207,35 @@ describe("who may open a program's Data tab", () => {
     } finally {
       UPLOAD_CONSTANTS.BC!.years = saved;
     }
+  });
+
+  it("shows a lead who is not staff the same specimens, and as many, in the listing of a year that is not offered, with the locations iNaturalist hides left out", async () => {
+    // What the review asked to find out (beeline-q8di): the listing applies the ordinary reader's rule for true coordinates.
+    const s = await setup();
+    const year = CURRENT_SEASON - 6;
+    for (let i = 0; i < 3; i++) await s.f.specimen({ field: String(2500100 + i), year });
+    await s.f.specimen({ field: "2500110", year, sample: { geoprivacy: "'private'" } });
+    await s.f.specimen({ field: "2500111", year, sample: { geoprivacy: "'obscured'" } });
+    await s.f.specimen({ field: "2500112", year, sample: { taxon_geoprivacy: "'obscured'" } });
+    const seen: Record<string, { count: string; rows: number; hidden: number; localities: number }> = {};
+    for (const [who, id] of [["lead", s.who.lead], ["admin", s.who.admin]] as const) {
+      const app = await s.appFor(id);
+      // The Data tab no longer links this listing; the listing's own rule is what is guarded.
+      const href = listingHref("/specimens", { ...EMPTY_QUERY, scope: "BC", year, ecdysis: "not", labels: "printed" });
+      const listing = await (await app.request(href)).text();
+      const body = listing.match(/<tbody>[^]*<\/tbody>/)![0];
+      seen[who] = {
+        count: `${(body.match(/<tr>/g) ?? []).length} specimens`,
+        rows: (body.match(/<tr>/g) ?? []).length,
+        hidden: body.split(en.listings.locationHidden).length - 1,
+        localities: body.split("Umtanum Creek").length - 1,
+      };
+    }
+    // The count on the link is the number of rows the lead gets, and the same as the admin's.
+    expect(seen.lead).toMatchObject({ count: "6 specimens", rows: 6 });
+    expect(seen.admin).toMatchObject({ count: "6 specimens", rows: 6, hidden: 0, localities: 6 });
+    // The difference is only the place: three rows, the ones whose location iNaturalist hides, have none for a lead.
+    expect(seen.lead).toMatchObject({ hidden: 3, localities: 3 });
   });
 
   it("says what a refused download is refused for while impersonating, in the app's own sentence, and shows the tab as the lead would see it", async () => {

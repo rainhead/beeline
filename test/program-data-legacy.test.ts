@@ -79,7 +79,7 @@ async function setup() {
   // A specimen whose sample files under no atlas belongs to Master Melittology.
   const outside = await f.specimen({ field: "MM000001" });
   await f.conn.run(`DELETE FROM sample_atlas WHERE sample_id = ${outside.sample}`);
-  await writeLegacyExport(f.conn, legacyExportPath(f.dir));
+  await writeLegacyExport(f.conn, legacyExportPath(f.dir), { byProgramYear: true });
   // The changes job's night, written by hand: one summary, one whole file and one file for each of two programs.
   const night = join(changesDir(f.dir), GENERATION);
   await mkdir(night, { recursive: true });
@@ -130,11 +130,23 @@ describe("a program's own occurrences files, one for each collection year", () =
     await expect(readFile(`${legacyProgramExportDir(f.dir)}/BC.csv`, "utf8")).rejects.toThrow();
   });
 
+  it("is written only where the caller asks, and fails the night if the files would not hold every row of the whole file", async () => {
+    const { f } = await setup();
+    const quiet = join(f.dir, "quiet");
+    await writeLegacyExport(f.conn, join(quiet, "occurrences.csv"));
+    await expect(readFile(legacyProgramExportPath(quiet, "BC", CURRENT_SEASON), "utf8")).rejects.toThrow();
+    // A program whose code cannot name a file leaves its rows out of the files, so the night fails rather than publishing short files.
+    await f.conn.run(`INSERT INTO program (code, name) VALUES ('Odd Code', 'Odd program')`);
+    await f.conn.run(`INSERT INTO sample_atlas (sample_id, atlas_id) SELECT sample_id, (SELECT entity_id FROM program WHERE code = 'Odd Code') FROM specimen WHERE field_number = 'BC000001' ON CONFLICT DO NOTHING`);
+    await f.conn.run(`UPDATE sample_atlas SET atlas_id = (SELECT entity_id FROM program WHERE code = 'Odd Code') WHERE sample_id = (SELECT sample_id FROM specimen WHERE field_number = 'BC000001')`);
+    await expect(writeLegacyExport(f.conn, legacyExportPath(f.dir), { byProgramYear: true })).rejects.toThrow(/Odd Code/);
+  });
+
   it("is removed on the night a program-year has no specimen left, with an older file of the program's every year", async () => {
     const { f } = await setup();
     await writeFile(`${legacyProgramExportDir(f.dir)}/OBA.csv`, "old kind");
     await f.conn.run(`DELETE FROM specimen WHERE field_number = 'OBA00001'`);
-    await writeLegacyExport(f.conn, legacyExportPath(f.dir));
+    await writeLegacyExport(f.conn, legacyExportPath(f.dir), { byProgramYear: true });
     await expect(part(f.dir, "OBA", CURRENT_SEASON)).rejects.toThrow();
     await expect(readFile(`${legacyProgramExportDir(f.dir)}/OBA.csv`, "utf8")).rejects.toThrow();
     expect(await part(f.dir, "BC", SETTLED_SEASON)).toContain("BC000002");
@@ -263,6 +275,18 @@ describe("the Data tab as production shows it", () => {
 });
 
 describe("the files by year, as each reader sees them", () => {
+  it("shows each occurrences file's written time beside its size, and sets the instructions as one ordered list of steps like the other pages", async () => {
+    const { who, appFor } = await setup();
+    const app = await appFor(who.bcLead);
+    const html = await (await app.request("/programs/BC/data")).text();
+    expect(html).toMatch(/<td><a href="\/programs\/BC\/data\/occurrences\/\d{4}\.csv"[^>]*>Download \(\d+ KB\)<\/a><p class="meta">Written /);
+    // The steps are the shared component's markup: an ordered list with class steps, numbered by the list, one item for each step.
+    const list = /<ol class="steps">([^]*?)<\/ol>/.exec(html)![1]!;
+    expect(list.match(/<li>/g)).toHaveLength(4);
+    expect(list).not.toMatch(/<p>\s*(Step )?\d+[.:)]/);
+    for (const page of ["/how-it-works", "/design/components"]) expect(await (await app.request(page)).text(), page).toContain('<ol class="steps">');
+  });
+
   it("names each download link starting with its visible text, and writes Download with a size or a count in every column", async () => {
     const { f, who, appFor } = await setup();
     await f.cacheArchive(BC, ["BCBA_9999999"], { readHoursAgo: 1 });
@@ -305,9 +329,10 @@ describe("a program's changes page", () => {
     const page = await (await (await appFor(who.admin)).request("/exports/changes")).text();
     expect(page).toContain("NOSTATE1");
     for (const other of ["BCFIELD1", "OBAFIELD1", "LARGEFIELD1"]) expect(page).not.toContain(other);
-    // Its download is the file of those records only, and the line's whole file is not linked.
+    // Its download is the file of those records only.
     expect(page).toContain(`/exports/changes/${GENERATION}/${lineUnownedFile(LINE.id)}`);
-    expect(page).not.toContain(`/exports/changes/${GENERATION}/${lineFile(LINE.id)}"`);
+    // Beside it, the line's file of every program together, which the route still serves.
+    expect(page).toContain(`/exports/changes/${GENERATION}/${lineFile(LINE.id)}"`);
     const file = await (await appFor(who.admin)).request(`/exports/changes/${GENERATION}/${lineUnownedFile(LINE.id)}`);
     expect(await file.text()).toBe("NO STATE ROWS\n");
   });

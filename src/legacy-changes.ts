@@ -8,7 +8,7 @@ import { compareLegacyExport, DEFAULT_RULINGS, dropComparisonTables } from "./co
 import { openDuckDb } from "./db.js";
 import { legacyExportPath, writeLegacyExport } from "./legacy-export.js";
 import { readRulings, type Ruling } from "./legacy-export-rulings.js";
-import { describePrograms, NO_STATE_WRITTEN, orderPrograms, PROGRAM_ORDER_SQL, programGroups } from "./legacy-program.js";
+import { CATCH_ALL_CODE, describePrograms, NO_STATE_WRITTEN, orderPrograms, PROGRAM_ORDER_SQL, programGroups } from "./legacy-program.js";
 
 /**
  * What new Beeline did to old Beeline's records, in a taxonomist's words
@@ -614,7 +614,7 @@ async function readSummaryIn(dir: string): Promise<ChangesSummary | null> {
  * with none of their records left out. Null where the summary was written
  * before the counts were kept for each program, which the next night's run
  * replaces. A program's page names itself only; the admin page names the
- * groups no program owns (At large, no state written).
+ * group no program owns (no state written; At large is Master Melittology's).
  */
 export function summaryFor(summary: ChangesSummary, only: readonly string[]): ChangesSummary | null {
   if (summary.duplicatedByProgram === undefined || summary.lines.some((l) => l.valuesByProgram === undefined)) return null;
@@ -633,9 +633,9 @@ export function summaryFor(summary: ChangesSummary, only: readonly string[]): Ch
         outcomes: l.outcomes.map((o) => ({ ...o, records: keep(o.records) })).filter((o) => sum(o.records) > 0),
         examples: l.examples.filter((e) => e.program !== undefined && only.includes(e.program)),
         programFiles: l.programFiles === undefined ? {} : keep(l.programFiles),
-        // The whole-line file holds every program's rows, so a cut summary names only the files cut to its programs.
-        file: null,
-        bytes: null,
+        // The whole-line file holds every program's rows: only the staff page (the group no program owns) keeps a link to it.
+        file: only.includes(NO_STATE_WRITTEN) ? l.file : null,
+        bytes: only.includes(NO_STATE_WRITTEN) ? l.bytes : null,
         unownedBytes: only.includes(NO_STATE_WRITTEN) ? l.unownedBytes : undefined,
       },
     ];
@@ -706,6 +706,10 @@ export async function writeChanges(
     await conn.run(`INSERT INTO chg_outcome VALUES ${Object.entries(OUTCOME_WORDS).map(([o, w]) => `(${sqlString(o)}, ${sqlString(w)})`).join(", ")}`);
 
     const known = ((await (await conn.run(PROGRAM_ORDER_SQL)).getRows()) as [string][]).map(([p]) => p);
+    // The name the pages count Master Melittology by, found from its code and not assumed to be the code.
+    const [catchAllLabel] = ((await (await conn.run(`
+      SELECT coalesce(ab.abbreviation, p.code) FROM program p LEFT JOIN program_abbreviation ab ON ab.program_id = p.entity_id
+      WHERE p.code = ${sqlString(CATCH_ALL_CODE)}`)).getRows()) as [string][]).map(([l]) => l);
     const byLine = new Map<string, { records: Record<string, number>; values: number; valuesByProgram: Record<string, number> }>();
     for (const [line, program, records, values] of (await (await conn.run(`
       SELECT line, program, count(DISTINCT field_number), count(*) FROM chg_line GROUP BY 1, 2`)).getRows()) as [string, string, bigint, bigint][]) {
@@ -781,8 +785,8 @@ export async function writeChanges(
       const programFiles: Record<string, number> = {};
       if (l.download === undefined) {
         for (const program of known) {
-          // Master Melittology's file also holds the At large rows (programGroups; its label is its code).
-          const groups = programGroups(program, program);
+          // Master Melittology's file also holds the At large rows (programGroups), whatever its label is.
+          const groups = programGroups(program === catchAllLabel ? CATCH_ALL_CODE : "", program);
           if (!PLAIN_NAME.test(program) || !groups.some((g) => g in n.records)) continue;
           const own = join(dir, generation, lineProgramFile(l.id, program));
           await writeLineCsv(conn, l.id, own, l.csv, groups);

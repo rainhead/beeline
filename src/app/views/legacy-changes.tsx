@@ -167,11 +167,15 @@ function Line({
           {download !== undefined ? (
             <a href={program === undefined ? download.href : `${programDataHref(program.code)}/held-back.csv`}>{download.label}</a>
           ) : program === undefined ? (
-            sum.unownedBytes !== undefined && (
-              <a href={`/exports/changes/${generation}/${lineUnownedFile(id)}`}>
-                {csvLabel === undefined ? c.download((sum.unownedBytes / 1e6).toFixed(1)) : c.downloadAs(csvLabel, (sum.unownedBytes / 1e6).toFixed(1))}
-              </a>
-            )
+            <>
+              {sum.unownedBytes !== undefined && (
+                <a href={`/exports/changes/${generation}/${lineUnownedFile(id)}`}>
+                  {csvLabel === undefined ? c.download((sum.unownedBytes / 1e6).toFixed(1)) : c.downloadAs(csvLabel, (sum.unownedBytes / 1e6).toFixed(1))}
+                </a>
+              )}
+              {sum.unownedBytes !== undefined && sum.file !== null && <br />}
+              {sum.file !== null && <a href={`/exports/changes/${generation}/${sum.file}`}>{c.downloadEveryProgram(((sum.bytes ?? 0) / 1e6).toFixed(1))}</a>}
+            </>
           ) : (
             own !== undefined && (
               <a href={`${programDataHref(program.code)}/changes/${generation}/${lineProgramFile(id, program.label)}`}>

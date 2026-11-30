@@ -674,7 +674,12 @@ const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
  * done and released before the sort begins, and the same store exports at
  * every budget from 768 MB up, as fast, byte for byte the same.
  */
-export async function writeLegacyExport(conn: DuckDBConnection, path: string): Promise<{ rows: number; staged: boolean; programs: Record<string, number>; files: number }> {
+export async function writeLegacyExport(
+  conn: DuckDBConnection,
+  path: string,
+  /** `byProgramYear`: also write each program's file for each year beside the whole file, and remove stale ones. Only the nightly job asks (beeline-xazg). */
+  options: { byProgramYear?: boolean } = {},
+): Promise<{ rows: number; staged: boolean; programs: Record<string, number>; files: number }> {
   await mkdir(dirname(path), { recursive: true });
   const { staging, rowSource } = await legacyExportSources(conn);
   const body = `${path}.body.tmp`;
@@ -704,14 +709,24 @@ export async function writeLegacyExport(conn: DuckDBConnection, path: string): P
       SELECT r.*, g.program AS export_program, g.year AS export_year
       FROM (${sql.rows}) r LEFT JOIN (${SPECIMEN_EXPORT_PROGRAM}) g USING (sort_tiebreak)`);
     await write("legacy_export_rows", path);
+    if (options.byProgramYear !== true) return { rows: await scalar(conn, "SELECT count(*) FROM specimen"), staged: staging !== null, programs, files };
     const dir = legacyProgramExportDir(dirname(path));
     await mkdir(dir, { recursive: true });
     const held = (await (await conn.run(
       `SELECT export_program, export_year, count(*) FROM legacy_export_rows WHERE export_program IS NOT NULL GROUP BY 1, 2 ORDER BY 1, 2`,
     )).getRows()) as [string, number, bigint][];
+    // Before any file is written: the files must hold every row of the whole file once, or the night fails with the reason.
+    const total = await scalar(conn, "SELECT count(*) FROM legacy_export_rows");
+    const unfiled = held.filter(([code]) => !/^[A-Za-z0-9_]+$/.test(code)).map(([code]) => code);
+    const filed = held.reduce((t, [, , n]) => t + Number(n), 0);
+    if (unfiled.length > 0 || filed !== total) {
+      throw new Error(
+        `the program-year files would hold ${filed} of the whole file's ${total} rows` +
+          (unfiled.length > 0 ? `; program codes that cannot name a file: ${unfiled.join(", ")}` : "; some specimens have no program (is Master Melittology's program missing?)"),
+      );
+    }
     const kept = new Set<string>();
     for (const [code, year, n] of held) {
-      if (!/^[A-Za-z0-9_]+$/.test(code)) continue;
       await write(
         `(SELECT r.* FROM legacy_export_rows r WHERE r.export_program = '${code.replaceAll("'", "''")}' AND r.export_year = ${Number(year)}) AS r`,
         legacyProgramExportPath(dirname(path), code, Number(year)),

@@ -2848,7 +2848,6 @@ export const en = {
     backToTab: "Go back to the Data tab",
     title: (program: string) => `${program}: Data`,
     intro: "Files that leave Beeline for this program. They hold collectors' names, and the true coordinates of hidden locations.",
-    occurrencesMissing: "Not written yet. It appears after the next nightly run.",
     colOccurrences: "Occurrences, old Beeline format",
     occurrencesLabel: (program: string, year: number) => `${program} occurrences file for ${year}, in the old Beeline format`,
     legacyHeading: "The old Beeline's records",
@@ -3052,6 +3051,8 @@ export const en = {
     download: (bytes: string) => `Download every value on this line (CSV, ${bytes} MB)`,
     /** A line's own download that is not a value against a value: what it holds, then its size. */
     downloadAs: (what: string, bytes: string) => `${what} (CSV, ${bytes} MB)`,
+    /** On the staff page, beside the file of the records no program owns: the line's file of every program together. */
+    downloadEveryProgram: (bytes: string) => `Download the rows of every program on this line (CSV, ${bytes} MB)`,
     blank: "blank",
     /** Between old Beeline's value and new Beeline's: "male, now female". */
     now: "now",

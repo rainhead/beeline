@@ -1193,18 +1193,8 @@ export async function associationYears(db: Kysely<Database>, collection: Ecdysis
 export const uploadFileName = (collection: EcdysisCollection, year: number, written: Date, kind: "archive" | "associations", specimens: number): string =>
   exportFilename(`ecdysis-${kind === "archive" ? "upload" : "associations"}-${collection.program}-${year}-${specimens}-specimens`, written, kind === "archive" ? "zip" : "csv");
 
-/** Where an archive is asked for: `/programs/BC/data/ecdysis/2026-upload.zip`; the download is given its own, stamped, name in the response. */
-export const archiveHref = (collection: EcdysisCollection, year: number): string => `${programDataHref(collection.program)}/ecdysis/${year}-upload.zip`;
-
 /** Where a collection year's associations file is asked for, with no download behind it: `/programs/BC/data/ecdysis/2026-hosts.csv`. */
 export const yearAssociationsHref = (collection: EcdysisCollection, year: number): string => `${programDataHref(collection.program)}/ecdysis/${year}-hosts.csv`;
-
-/** Where the associations file for a completed download is asked for. */
-export const associationsHref = (collection: EcdysisCollection, downloadId: number): string =>
-  `${programDataHref(collection.program)}/ecdysis/downloads/${downloadId}/associations.csv`;
-
-/** Where the check of Ecdysis is started from the program's Data tab. */
-export const checkHref = (collection: EcdysisCollection): string => `${programDataHref(collection.program)}/check-ecdysis`;
 
 /** The jobs that read Ecdysis: the button's, and the nightly one. Only one job runs at a time. */
 export const ECDYSIS_READ_JOBS = ["ecdysis-read-now", "ecdysis-fetch"] as const;

@@ -690,6 +690,8 @@ export async function writeLegacyExport(conn: DuckDBConnection, path: string): P
       `COPY (${sql.ordered(from)}) TO '${body.replaceAll("'", "''")}'
        (FORMAT csv, HEADER true, DELIMITER ',', QUOTE '"', ESCAPE '"', NULLSTR '')`,
     );
+    // The same body-then-rename as the whole file: written to a temporary name and renamed once complete, so a
+    // download never reads half a file, nor what a failed write left.
     const out = createWriteStream(whole);
     out.write(BOM);
     await pipeline(createReadStream(body), out);

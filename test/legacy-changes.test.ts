@@ -21,7 +21,7 @@ import {
   type ChangesSummary,
 } from "../src/legacy-changes.js";
 import { readRulings, RECORD_COLUMN } from "../src/legacy-export-rulings.js";
-import { AT_LARGE } from "../src/legacy-program.js";
+import { AT_LARGE, NO_STATE_WRITTEN } from "../src/legacy-program.js";
 import { legacyExportPath, writeLegacyExport } from "../src/legacy-export.js";
 import { scratchPaths } from "./helpers.js";
 import { promotedStore } from "./promoted-store.js";
@@ -346,6 +346,13 @@ describe("writing more changes", () => {
     }
     const pureAtLarge = summaryFor(night, ["MM", AT_LARGE])!.lines.filter((l) => Object.keys(l.records).every((p) => p === AT_LARGE));
     for (const l of pureAtLarge) expect(l.programFiles, l.line).toHaveProperty("MM");
+  });
+
+  test("links staff no whole-line file: a record in no program is one new Beeline does not hold, so only a line with its own download has one (beeline-xazg)", async () => {
+    const cut = summaryFor(summary, [NO_STATE_WRITTEN])!;
+    const page = String(await LegacyChangesPage({ m: en as never, summary: cut }));
+    expect(page).not.toMatch(new RegExp(`/exports/changes/${summary.generation}/[a-z_]+\\.csv"`));
+    for (const l of cut.lines) expect([l.file, l.bytes]).toEqual([null, null]);
   });
 
   test("gives a record new Beeline does not hold the held-back download rather than a file of blanks", async () => {

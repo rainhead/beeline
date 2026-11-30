@@ -7,6 +7,7 @@ import { ACTING_COOKIE, IMPERSONATING_COOKIE } from "../src/app/acting.js";
 import { completeDownload, INCLUDE_NONE, startDownload } from "../src/app/ecdysis-upload.js";
 import { en } from "../src/app/messages/en.js";
 import { writeProgramArchives } from "../src/app/program-archives.js";
+import { UPLOAD_CONSTANTS } from "../src/app/ecdysis-upload.js";
 import { programDataAccess } from "../src/app/programs.js";
 import { createApp } from "../src/app/server.js";
 import { CURRENT_SEASON, rows, scratchPaths } from "./helpers.js";
@@ -186,6 +187,25 @@ describe("who may open a program's Data tab", () => {
       }
     });
   }
+
+  it("refuses a lead the specimens file for a year BC is not offered, which is production's default: none is offered, and nothing is recorded", async () => {
+    // The fixture offers BC the two seasons so the matrix above can succeed; the code's own default offers none.
+    const s = await setup();
+    const saved = [...UPLOAD_CONSTANTS.BC!.years];
+    UPLOAD_CONSTANTS.BC!.years = [];
+    try {
+      const app = await s.appFor(s.who.lead);
+      const before = await s.counts();
+      const [path, init] = request(s, "specimens file");
+      const res = await app.request(path, init);
+      expect(res.status).toBeGreaterThanOrEqual(400);
+      expect(res.headers.get("content-disposition")).toBeNull();
+      await res.arrayBuffer();
+      expect(await s.counts()).toEqual(before);
+    } finally {
+      UPLOAD_CONSTANTS.BC!.years = saved;
+    }
+  });
 
   it("says what a refused download is refused for while impersonating, in the app's own sentence, and shows the tab as the lead would see it", async () => {
     const s = await setup();

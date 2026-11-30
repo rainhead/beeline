@@ -545,7 +545,7 @@ describe("the associations file for a year, with no download behind it", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("text/csv; charset=utf-8");
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(res.headers.get("content-disposition")).toMatch(/filename="ecdysis-associations-BC-\d{4}-5-specimens-/);
+    expect(res.headers.get("content-disposition")).toMatch(/filename="ecdysis-associations-BC-\d{4}-3-specimens-/);
     expect(await res.text()).toBe(
       HEADER +
         "BCBA_2500001,https://www.inaturalist.org/observations/111,Salvia\n" +
@@ -572,8 +572,9 @@ describe("the associations file for a year, with no download behind it", () => {
     const { f, app } = await setup();
     await f.writeMarker(BC, 30); // the read is too old for a specimens file
     await f.specimen({ field: "2500001", sample: observed(111) });
-    await f.specimen({ field: "2500002", year: SETTLED_SEASON });
-    await f.specimen({ field: "2500003", year: SETTLED_SEASON });
+    // A specimen is counted where the file has a row for it: its sample has an observation that still exists, and is not a trap.
+    await f.specimen({ field: "2500002", year: SETTLED_SEASON, sample: observed(112) });
+    await f.specimen({ field: "2500003", year: SETTLED_SEASON, sample: observed(113) });
     await f.specimen({ field: "2500004", program: "WaBA" });
     const page = await textOf(await app.request(TAB));
     expect(page).toContain(e.yearAssociations.heading);

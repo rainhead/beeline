@@ -73,7 +73,7 @@ import { stepTrend } from "./job-steps.js";
 import { Exports } from "./views/exports.js";
 import { HeldBackPage } from "./views/held-back.js";
 import { LegacyChangesPage } from "./views/legacy-changes.js";
-import { changesDir, GENERATION, LINES, lineFile, lineProgramFile, readChangesSummary, summaryFor } from "../legacy-changes.js";
+import { changesDir, GENERATION, LINES, lineFile, lineProgramFile, lineUnownedFile, readChangesSummary, summaryFor } from "../legacy-changes.js";
 import { heldBackCsvRows, heldBackRecords, UNOWNED_PROGRAMS } from "./held-back.js";
 import { legacyExportPath, legacyProgramExportDir, legacyProgramExportName, legacyProgramExportPath } from "../legacy-export.js";
 import { PrintRun, PrintRuns } from "./views/print-runs.js";
@@ -3293,11 +3293,11 @@ export function createApp({
   // night after the next is written, so a page loaded before a run still
   // downloads what it shows: only a night's folder and a line's file, by
   // name, and by one handle.
-  app.get("/exports/changes/:generation/:file{[a-z_]+\\.csv}", async (c) => {
+  app.get("/exports/changes/:generation/:file{[a-z_]+(?:\\.unowned)?\\.csv}", async (c) => {
     if (!c.get("admin")) return c.text("Admins only.", 403);
     const generation = c.req.param("generation");
     const name = c.req.param("file");
-    const line = LINES.find((l) => l.download === undefined && lineFile(l.id) === name);
+    const line = LINES.find((l) => l.download === undefined && (lineFile(l.id) === name || lineUnownedFile(l.id) === name));
     if (!GENERATION.test(generation) || line === undefined) return errorResponse(c, "notFound");
     let handle;
     try {

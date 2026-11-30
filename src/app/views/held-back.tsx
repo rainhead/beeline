@@ -1,7 +1,7 @@
 import type { Messages } from "../messages/index.js";
 import type { HeldBack, HeldBackRecord } from "../held-back.js";
 import { programDataHref, type ProgramDataAccess } from "../programs.js";
-import { Absent, DataTable, EmptyState, LinkButton, Meta, PageHeader } from "./components/index.js";
+import { Absent, DataTable, EmptyState, Meta, PageHeader } from "./components/index.js";
 
 /**
  * The old Beeline's records new Beeline held back, and why (beeline-cel0,
@@ -36,7 +36,7 @@ export function HeldBackPage({ m, heldBack, program }: { m: Messages; heldBack: 
       ) : (
         <>
           <p>
-            <LinkButton href={csv}>{h.download}</LinkButton> <Meta>{h.downloadNote}</Meta>
+            <a href={csv}>{h.download}</a> <Meta>{h.downloadNote}</Meta>
           </p>
           <h2>{h.reasonsHeading}</h2>
           <DataTable columns={[h.colReason, ...heldBack.programs]}>

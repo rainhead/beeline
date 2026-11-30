@@ -1092,26 +1092,42 @@ export async function associationsCsv(db: Kysely<Database>, recorded: readonly W
   const lines = [csvExactLine(ASSOCIATION_HEADER)];
   const catalogNumbers = new Map(recorded.map((w) => [w.id, w.catalogNumber]));
   await db.transaction().execute(async (trx) => {
-    for (let from = 0; from < recorded.length; from += ASSOCIATION_PAGE) {
-      const found = await trx
-        .selectFrom("specimen as sp")
-        .innerJoin("sample as s", "s.entity_id", "sp.sample_id")
-        .where("sp.entity_id", "in", recorded.slice(from, from + ASSOCIATION_PAGE).map((w) => w.id))
-        .where("s.inat_observation_id", "is not", null)
-        .where(sql<boolean>`NOT ${observationGone}`)
-        // An inner join: a sample with no method is left out, since a wrong association cannot easily be taken back.
-        .innerJoin("sample_method as smt", "smt.sample_id", "s.entity_id")
-        .innerJoin("method as mth", "mth.code", "smt.method_code")
-        .select(["sp.entity_id as specimen_id", "s.inat_observation_id", "s.host_name_as_observed", "mth.is_trap as near_trap"])
-        .orderBy("sp.entity_id")
-        .execute();
-      for (const r of found) {
-        if (r.inat_observation_id === null || r.near_trap) continue;
-        lines.push(csvExactLine([catalogNumbers.get(Number(r.specimen_id)), observationUrl(r.inat_observation_id), r.host_name_as_observed]));
-      }
+    for (const r of await associationRows(trx, recorded.map((w) => w.id))) {
+      lines.push(csvExactLine([catalogNumbers.get(r.specimenId), observationUrl(r.observationId), r.host]));
     }
   });
   return lines.join("");
+}
+
+/**
+ * The specimens among `ids` that have a row in an associations file, in specimen order: those whose sample
+ * has an iNaturalist observation that still exists and a method that is not a trap. The file's rows, and
+ * the Data tab's counts, the empty-file check and the filename's count, all come from this one rule.
+ */
+async function associationRows(
+  db: Kysely<Database>,
+  ids: readonly number[],
+): Promise<Array<{ specimenId: number; observationId: number | bigint; host: string | null }>> {
+  const out: Array<{ specimenId: number; observationId: number | bigint; host: string | null }> = [];
+  for (let from = 0; from < ids.length; from += ASSOCIATION_PAGE) {
+    const found = await db
+      .selectFrom("specimen as sp")
+      .innerJoin("sample as s", "s.entity_id", "sp.sample_id")
+      .where("sp.entity_id", "in", ids.slice(from, from + ASSOCIATION_PAGE))
+      .where("s.inat_observation_id", "is not", null)
+      .where(sql<boolean>`NOT ${observationGone}`)
+      // An inner join: a sample with no method is left out, since a wrong association cannot easily be taken back.
+      .innerJoin("sample_method as smt", "smt.sample_id", "s.entity_id")
+      .innerJoin("method as mth", "mth.code", "smt.method_code")
+      .select(["sp.entity_id as specimen_id", "s.inat_observation_id", "s.host_name_as_observed", "mth.is_trap as near_trap"])
+      .orderBy("sp.entity_id")
+      .execute();
+    for (const r of found) {
+      if (r.inat_observation_id === null || r.near_trap) continue;
+      out.push({ specimenId: Number(r.specimen_id), observationId: r.inat_observation_id, host: r.host_name_as_observed });
+    }
+  }
+  return out;
 }
 
 /**
@@ -1127,13 +1143,16 @@ export async function associationsCsv(db: Kysely<Database>, recorded: readonly W
  * carries no coordinates, and an observation's page on iNaturalist shows a
  * protected one only as obscured. Each is named by the catalog number
  * `catalogNumberOf` writes. Years come from the sample's start date, as the
- * archive's do.
+ * archive's do. Only a specimen the file has a row for is counted (`associationRows`).
  */
 export async function associationSpecimens(db: Kysely<Database>, collection: EcdysisCollection): Promise<Array<WrittenSpecimen & { year: number }>> {
   const found = await candidatesOf(db, await scopeOf(db, collection), undefined, "any");
-  return found
+  const labelled = found
     .filter((c) => c.field_number !== null && c.field_number !== "" && !c.label_not_digits && !c.label_number_shared && !c.disposition_held)
     .map((c) => ({ id: Number(c.specimen_id), year: Number(c.year), catalogNumber: catalogNumberOf(collection, c.field_number!) }));
+  // Only the specimens the file has a row for: a trap sample, or one whose observation is gone, has none.
+  const rows = new Set((await db.transaction().execute((trx) => associationRows(trx, labelled.map((s) => s.id)))).map((r) => r.specimenId));
+  return labelled.filter((s) => rows.has(s.id));
 }
 
 /** The years that have specimens for an associations file, newest first, with how many specimens each has. */

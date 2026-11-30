@@ -11,7 +11,7 @@ import { HeldBackPage } from "../src/app/views/held-back.js";
 import { AT_LARGE, NO_STATE_WRITTEN, programGroups } from "../src/legacy-program.js";
 import { compareLegacyExport, DEFAULT_RULINGS, dropComparisonTables } from "../src/compare-legacy-export.js";
 import { legacyExportPath, writeLegacyExport } from "../src/legacy-export.js";
-import { changesDir, writeChanges } from "../src/legacy-changes.js";
+import { changesDir, summaryFor, writeChanges } from "../src/legacy-changes.js";
 import { readRulings } from "../src/legacy-export-rulings.js";
 import { LegacyChangesPage } from "../src/app/views/legacy-changes.js";
 import { createKysely } from "../src/db.js";
@@ -374,7 +374,10 @@ describe("the second records of a pin, on What new Beeline changed", () => {
     for (const e of line.examples) {
       expect(e.values).toEqual([{ column: "(record)", kind: "tied_second_record", old: "present", new: tied.get(e.fieldNumber) }]);
     }
-    const page = String(await LegacyChangesPage({ m: en as never, summary }));
+    // As the page of the program that owns these records shows it, with that program's own download.
+    const label = Object.keys(line.records)[0]!;
+    const owner = { code: label, name: label, label, groups: [label], admin: true };
+    const page = String(await LegacyChangesPage({ m: en as never, summary: summaryFor(summary, [label])!, program: owner }));
     expect(page).toContain(en.legacyChanges.record.tiedTo(tied.get(line.examples[0]!.fieldNumber)!));
     expect(page).toContain("Download the specimen each record is tied to (CSV,");
   });

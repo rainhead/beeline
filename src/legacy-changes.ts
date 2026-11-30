@@ -8,7 +8,7 @@ import { compareLegacyExport, DEFAULT_RULINGS, dropComparisonTables } from "./co
 import { openDuckDb } from "./db.js";
 import { legacyExportPath, writeLegacyExport } from "./legacy-export.js";
 import { readRulings, type Ruling } from "./legacy-export-rulings.js";
-import { describePrograms, orderPrograms, PROGRAM_ORDER_SQL, programGroups } from "./legacy-program.js";
+import { describePrograms, NO_STATE_WRITTEN, orderPrograms, PROGRAM_ORDER_SQL, programGroups } from "./legacy-program.js";
 
 /**
  * What new Beeline did to old Beeline's records, in a taxonomist's words
@@ -549,6 +549,8 @@ export interface LineSummary {
    * Only a program's own name makes one; Master Melittology's also holds the At large rows, and the group with no state has none.
    */
   programFiles?: Record<string, number>;
+  /** The size of the line's file of rows in no program (`lineUnownedFile`), where the line has any; absent from a summary written before it. */
+  unownedBytes?: number;
 }
 
 export interface ChangesSummary {
@@ -579,6 +581,8 @@ export const lineFile = (line: string) => `${line}.csv`;
 /** A program's file for a line: `<line>.<program>.csv`, the program by the name people read (a name that is plain letters and digits). */
 export const lineProgramFile = (line: string, program: string) => `${line}.${program}.csv`;
 const PLAIN_NAME = /^[A-Za-z0-9_-]+$/;
+/** The file of the rows of records in no program (the group that wrote no state and has no sample), which staff's page links: `<line>.unowned.csv`. */
+export const lineUnownedFile = (line: string) => `${line}.unowned.csv`;
 /** A night's folder, named for the instant it was written: 2026-11-16T12-00-00-000Z. */
 export const GENERATION = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/;
 
@@ -627,6 +631,10 @@ export function summaryFor(summary: ChangesSummary, only: readonly string[]): Ch
         outcomes: l.outcomes.map((o) => ({ ...o, records: keep(o.records) })).filter((o) => sum(o.records) > 0),
         examples: l.examples.filter((e) => e.program !== undefined && only.includes(e.program)),
         programFiles: l.programFiles === undefined ? {} : keep(l.programFiles),
+        // The whole-line file holds every program's rows, so a cut summary names only the files cut to its programs.
+        file: null,
+        bytes: null,
+        unownedBytes: only.includes(NO_STATE_WRITTEN) ? l.unownedBytes : undefined,
       },
     ];
   });
@@ -770,6 +778,12 @@ export async function writeChanges(
           programFiles[program] = (await stat(own)).size;
         }
       }
+      let unownedBytes: number | undefined;
+      if (l.download === undefined && NO_STATE_WRITTEN in n.records) {
+        const unowned = join(dir, generation, lineUnownedFile(l.id));
+        await writeLineCsv(conn, l.id, unowned, l.csv, [NO_STATE_WRITTEN]);
+        unownedBytes = (await stat(unowned)).size;
+      }
       lines.push({
         line: l.id,
         ...n,
@@ -779,6 +793,7 @@ export async function writeChanges(
         file: l.download === undefined ? lineFile(l.id) : null,
         bytes: l.download === undefined ? (await stat(path)).size : null,
         ...(l.download === undefined ? { programFiles } : {}),
+        ...(unownedBytes === undefined ? {} : { unownedBytes }),
       });
     }
 

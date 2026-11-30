@@ -5,8 +5,9 @@ import type { InatClient } from "../src/app/auth.js";
 import { IMPERSONATING_COOKIE } from "../src/app/acting.js";
 import { createApp } from "../src/app/server.js";
 import { AT_LARGE, NO_STATE_WRITTEN, programGroups } from "../src/legacy-program.js";
-import { changesDir, LINES, lineFile, lineProgramFile, summaryFor, type ChangesSummary } from "../src/legacy-changes.js";
+import { changesDir, LINES, lineFile, lineProgramFile, lineUnownedFile, summaryFor, type ChangesSummary } from "../src/legacy-changes.js";
 import { legacyExportPath, legacyProgramExportDir, legacyProgramExportPath, writeLegacyExport } from "../src/legacy-export.js";
+import { en } from "../src/app/messages/en.js";
 import { UPLOAD_CONSTANTS } from "../src/app/ecdysis-upload.js";
 import { CURRENT_SEASON, SETTLED_SEASON, rows, scratchPaths } from "./helpers.js";
 import { BC, fixture } from "./ecdysis-upload-fixture.js";
@@ -56,6 +57,7 @@ function summary(): ChangesSummary {
         file: lineFile(LINE.id),
         bytes: 100,
         programFiles: { BCBA: 10, OBA: 20, MM: 30 },
+        unownedBytes: 9,
       },
     ],
   };
@@ -83,6 +85,7 @@ async function setup() {
   await writeFile(join(night, lineFile(LINE.id)), "EVERYONE\n");
   await writeFile(join(night, lineProgramFile(LINE.id, "BCBA")), "BC ROWS\n");
   await writeFile(join(night, lineProgramFile(LINE.id, "OBA")), "OBA ROWS\n");
+  await writeFile(join(night, lineUnownedFile(LINE.id)), "NO STATE ROWS\n");
   const appFor = async (personId: number | null) =>
     createApp({
       ...(await scratchPaths()),
@@ -241,6 +244,16 @@ describe("the Data tab as production shows it", () => {
       expect(html).toContain(`href="/programs/BC/data/occurrences/${SETTLED_SEASON}.csv"`);
       expect(html).toContain('href="/programs/BC/data/changes"');
       expect(html).toContain('href="/programs/BC/data/held-back"');
+      // A year whose only labelled specimens are trap samples has no row in the associations file, so none is offered.
+      await f.specimen({ field: "2300001", year: SETTLED_SEASON - 1, sample: { kind: "'trap'", protocol: "'blue vane trap'", inat_observation_id: "222", host_name_as_observed: "'Ceanothus'", host_rank: "'genus'" } });
+      const app = await appFor(who.bcLead);
+      const again = await (await app.request("/programs/BC/data")).text();
+      expect(again).not.toContain(`/ecdysis/${SETTLED_SEASON - 1}-hosts.csv`);
+      expect((await app.request(`/programs/BC/data/ecdysis/${SETTLED_SEASON - 1}-hosts.csv`)).status).toBe(404);
+      // Washington is read as a dataset: no yearly associations files, so no column and no instructions for them.
+      const waba = await (await (await appFor(who.admin)).request("/programs/WaBA/data")).text();
+      expect(waba).not.toContain(en.programData.ecdysis.colAssociationsFile);
+      expect(waba).not.toContain(en.programData.ecdysis.yearAssociations.heading);
     } finally {
       UPLOAD_CONSTANTS.BC!.years = saved;
     }
@@ -261,6 +274,11 @@ describe("a program's changes page", () => {
     const page = await (await (await appFor(who.admin)).request("/exports/changes")).text();
     expect(page).toContain("NOSTATE1");
     for (const other of ["BCFIELD1", "OBAFIELD1", "LARGEFIELD1"]) expect(page).not.toContain(other);
+    // Its download is the file of those records only, and the line's whole file is not linked.
+    expect(page).toContain(`/exports/changes/${GENERATION}/${lineUnownedFile(LINE.id)}`);
+    expect(page).not.toContain(`/exports/changes/${GENERATION}/${lineFile(LINE.id)}"`);
+    const file = await (await appFor(who.admin)).request(`/exports/changes/${GENERATION}/${lineUnownedFile(LINE.id)}`);
+    expect(await file.text()).toBe("NO STATE ROWS\n");
   });
 
   it("shows Master Melittology's page the records At large, and no other program's page them", async () => {

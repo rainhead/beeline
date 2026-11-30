@@ -3,6 +3,7 @@ import {
   CATEGORIES,
   LINES,
   lineProgramFile,
+  lineUnownedFile,
   OUTCOME_WORDS,
   type ChangeExample,
   type ChangesSummary,
@@ -11,7 +12,7 @@ import {
 import { RECORD_COLUMN } from "../../legacy-export-rulings.js";
 import { describePrograms } from "../../legacy-program.js";
 import { programDataHref, type ProgramDataAccess } from "../programs.js";
-import { Absent, DataTable, EmptyState, LinkButton, Meta, PageHeader } from "./components/index.js";
+import { Absent, DataTable, EmptyState, Meta, PageHeader } from "./components/index.js";
 
 /**
  * What new Beeline changed in the old Beeline's records, line by line, for
@@ -164,20 +165,18 @@ function Line({
       {download !== null && (
         <p>
           {download !== undefined ? (
-            <LinkButton href={program === undefined ? download.href : `${programDataHref(program.code)}/held-back.csv`}>{download.label}</LinkButton>
+            <a href={program === undefined ? download.href : `${programDataHref(program.code)}/held-back.csv`}>{download.label}</a>
           ) : program === undefined ? (
-            sum.file !== null && (
-              <LinkButton href={`/exports/changes/${generation}/${sum.file}`}>
-                {csvLabel === undefined
-                  ? c.download(((sum.bytes ?? 0) / 1e6).toFixed(1))
-                  : c.downloadAs(csvLabel, ((sum.bytes ?? 0) / 1e6).toFixed(1))}
-              </LinkButton>
+            sum.unownedBytes !== undefined && (
+              <a href={`/exports/changes/${generation}/${lineUnownedFile(id)}`}>
+                {csvLabel === undefined ? c.download((sum.unownedBytes / 1e6).toFixed(1)) : c.downloadAs(csvLabel, (sum.unownedBytes / 1e6).toFixed(1))}
+              </a>
             )
           ) : (
             own !== undefined && (
-              <LinkButton href={`${programDataHref(program.code)}/changes/${generation}/${lineProgramFile(id, program.label)}`}>
+              <a href={`${programDataHref(program.code)}/changes/${generation}/${lineProgramFile(id, program.label)}`}>
                 {csvLabel === undefined ? c.download((own / 1e6).toFixed(1)) : c.downloadAs(csvLabel, (own / 1e6).toFixed(1))}
-              </LinkButton>
+              </a>
             )
           )}
         </p>

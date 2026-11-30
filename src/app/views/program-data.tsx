@@ -13,6 +13,7 @@ import {
   type EcdysisCheck,
   type UploadState,
   type UploadYear,
+  readsWholeCollection,
   yearAssociationsHref,
 } from "../ecdysis-upload.js";
 import { EMPTY_QUERY, listingHref } from "../listings.js";
@@ -89,7 +90,9 @@ export function ProgramData({
       <Licences m={m} code={program.code} entries={entries} governance={governance} />
       <OldBeelineFiles m={m} program={program} />
       <FilesByYear m={m} program={program} ecdysis={ecdysis} archives={archives} entries={entries} governance={governance} occurrences={occurrences} />
-      {ecdysis !== null && <Instructions m={m} upload={offersUpload(ecdysis.collection)} />}
+      {ecdysis !== null && (offersUpload(ecdysis.collection) || readsWholeCollection(ecdysis.collection)) && (
+        <Instructions m={m} upload={offersUpload(ecdysis.collection)} associations={readsWholeCollection(ecdysis.collection)} />
+      )}
     </>
   );
 }
@@ -213,6 +216,8 @@ function FilesByYear({
   const e = d.ecdysis;
   // The specimens file is offered to no collection today (Peter, 2026-11-30), and everything about it hides with it.
   const upload = ecdysis !== null && offersUpload(ecdysis.collection);
+  // Yearly associations files exist only for a collection Beeline reads whole; Washington is read as a dataset.
+  const withAssociations = ecdysis !== null && readsWholeCollection(ecdysis.collection);
   // The nightly archives are for admins only (Peter, 2026-11-30).
   const showArchives = program.admin;
   const state = upload ? (ecdysis?.state ?? null) : null;
@@ -237,13 +242,13 @@ function FilesByYear({
       .filter((line): line is string => line !== false)
       .map((line) => e.leftOutLine(y.year, line)),
   );
-  const columns = [d.colYear, ...(upload ? [e.colSpecimensFile] : []), ...(ecdysis === null ? [] : [e.colAssociationsFile]), d.colOccurrences, ...(showArchives ? [d.colArchive] : [])];
+  const columns = [d.colYear, ...(upload ? [e.colSpecimensFile] : []), ...(withAssociations ? [e.colAssociationsFile] : []), d.colOccurrences, ...(showArchives ? [d.colArchive] : [])];
   const allYears = archivesHere ? archives.manifest!.allYears?.find((a) => a.program === program.code) ?? null : null;
   const checklist = archivesHere ? archives.manifest!.checklists?.find((c) => c.program === program.code) ?? null : null;
   return (
     <>
       <h2>{d.filesHeading}</h2>
-      <p>{d.filesIntro({ upload, associations: ecdysis !== null, archives: showArchives, occurrences: occurrences.size > 0 })}</p>
+      <p>{d.filesIntro({ upload, associations: withAssociations, archives: showArchives, occurrences: occurrences.size > 0 })}</p>
       {upload && ecdysis !== null && state !== null && (
         <>
           <h3>{e.heading}</h3>
@@ -333,7 +338,7 @@ function FilesByYear({
                     )}
                   </td>
                 )}
-                {ecdysis !== null && (
+                {withAssociations && ecdysis !== null && (
                   <td>
                     {holds !== undefined && (
                       <>
@@ -434,7 +439,7 @@ const offersUpload = (collection: EcdysisCollection): boolean => (UPLOAD_CONSTAN
 const SPECIMENS_FORM = "ecdysis-specimens";
 
 /** How to load each Ecdysis file, below the list of files: the specimens file's steps and the associations file's. */
-function Instructions({ m, upload }: { m: Messages; upload: boolean }) {
+function Instructions({ m, upload, associations }: { m: Messages; upload: boolean; associations: boolean }) {
   const e = m.programData.ecdysis;
   return (
     <>
@@ -457,14 +462,18 @@ function Instructions({ m, upload }: { m: Messages; upload: boolean }) {
       </Steps>
         </>
       )}
-      <h3>{e.yearAssociations.heading}</h3>
-      <p>{e.yearAssociations.intro}</p>
-      <Steps>
-        <Step>{e.yearAssociations.steps.download}</Step>
-        <Step>{e.yearAssociations.steps.extendedImport}</Step>
-        <Step>{e.yearAssociations.steps.hasHost}</Step>
-        <Step>{e.yearAssociations.steps.again}</Step>
-      </Steps>
+      {associations && (
+        <>
+          <h3>{e.yearAssociations.heading}</h3>
+          <p>{e.yearAssociations.intro}</p>
+          <Steps>
+            <Step>{e.yearAssociations.steps.download}</Step>
+            <Step>{e.yearAssociations.steps.extendedImport}</Step>
+            <Step>{e.yearAssociations.steps.hasHost}</Step>
+            <Step>{e.yearAssociations.steps.again}</Step>
+          </Steps>
+        </>
+      )}
     </>
   );
 }

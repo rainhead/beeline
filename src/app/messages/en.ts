@@ -3093,7 +3093,7 @@ export const en = {
     backToExports: "Back to Exports",
     backToData: "Back to the Data tab",
     unownedNote:
-      "Only the records that belong to no program are counted here: the ones that wrote no state and have no sample. Each program's own records are on its Data tab, and Master Melittology's include those At large, under no atlas. A line's download holds every program's rows.",
+      "Only the records that belong to no program are counted here: the ones that wrote no state and have no sample. Each program's own records are on its Data tab, and Master Melittology's include those At large, under no atlas.",
     missing: "Not worked out yet. It appears after the next nightly run, or after running the legacy-changes job on Jobs.",
     written: (when: string, file: string) => `Worked out ${when}, from the occurrences file written ${file}.`,
     duplicated: (count: number) =>

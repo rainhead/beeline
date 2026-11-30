@@ -769,7 +769,6 @@ const OCCURRENCE_COLUMNS = [
   ["county", `${DWC}county`],
   ["locality", `${DWC}locality`],
   // Ecdysis has no verbatimLocality, so Washington keeps the label's text here (ecdysis-upload-files.md, row 15).
-  ["verbatimCoordinates", `${DWC}verbatimCoordinates`],
   ["decimalLatitude", `${DWC}decimalLatitude`],
   ["decimalLongitude", `${DWC}decimalLongitude`],
   ["geodeticDatum", `${DWC}geodeticDatum`],
@@ -816,6 +815,27 @@ export const UPLOAD_IDENTIFICATION_COLUMNS = [
   ["sourceIdentifier", `${SYMBIOTA}sourceIdentifier`],
 ] as const satisfies readonly (readonly [string, string])[];
 
+/**
+ * sample_id → the full name of the British Columbia regional district the
+ * sample's point lies in, as the gazetteer has it (`area.name` of its bc-abms
+ * area, through sample_area_current, so a sample whose point has moved since
+ * the areas were found falls back to its stored county until they are found
+ * again). Regional districts do not overlap, but where a sample somehow has two
+ * the first name in alphabetical order is taken, so the file is the same each
+ * time. A sample with none is absent.
+ */
+async function districtsOf(db: Kysely<Database>, sampleIds: readonly number[]): Promise<Map<number, string>> {
+  if (sampleIds.length === 0) return new Map();
+  const found = await db
+    .selectFrom("sample_area_current as sa")
+    .select(["sa.sample_id", sql<string>`min(sa.name)`.as("name")])
+    .where("sa.sample_id", "in", [...sampleIds])
+    .where("sa.source", "=", "bc-abms")
+    .groupBy("sa.sample_id")
+    .execute();
+  return new Map(found.map((r) => [Number(r.sample_id), r.name]));
+}
+
 /** One occurrence row, starting with the specimen's id; the cells follow `uploadOccurrenceColumns`. */
 export function uploadOccurrenceRow(r: SpecimenRow, page: ArchivePage, collection: EcdysisCollection): unknown[] {
   const cell = csvCellsOf(r, page);
@@ -835,9 +855,9 @@ export function uploadOccurrenceRow(r: SpecimenRow, page: ArchivePage, collectio
     recordedBy: cell("recordedBy"),
     country: r.country === null ? null : (COUNTRY_NAMES[r.country] ?? r.country),
     stateProvince: r.state_province === null ? null : (STATE_NAMES[r.state_province] ?? r.state_province),
-    county: cell("county"),
+    // The regional district's full name where the point lies in one: the label's abbreviations are old Beeline's, and "CRD" means Capital here and Cariboo to the province.
+    county: page.districts?.get(r.sample_id) ?? cell("county"),
     locality: cell("locality"),
-    verbatimCoordinates: cell("locality"),
     decimalLatitude: cell("decimalLatitude"),
     decimalLongitude: cell("decimalLongitude"),
     geodeticDatum: cell("geodeticDatum"),
@@ -952,7 +972,11 @@ export function uploadArchiveStream(
           withTotal: false,
           hostNames: names,
         });
-        return { ...listed, identifications: await identificationsOf(trx, listed.rows.map((r) => r.specimen_id)) };
+        return {
+          ...listed,
+          identifications: await identificationsOf(trx, listed.rows.map((r) => r.specimen_id)),
+          districts: await districtsOf(trx, listed.rows.map((r) => r.sample_id)),
+        };
       });
       opts.written?.push(...page.rows.map((r) => ({ id: r.specimen_id, catalogNumber: catalogNumberOf(collection, r.field_number ?? "") })));
       return { ...page, last: cursor >= specimenIds.length };

@@ -1,6 +1,7 @@
 import { writeFile, utimes } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
+import { loadSpatial } from "../src/db.js";
 import { cachedArchivePath } from "../src/fetch-ecdysis.js";
 import {
   ASSOCIATION_HEADER,
@@ -413,6 +414,33 @@ describe("the upload archive", () => {
     expect([a.occurrence.cell(0, "labelProject"), a.occurrence.cell(0, "catalogNumber"), a.occurrence.cell(0, "stateProvince")]).toEqual(["Washington Bee Atlas", "WSDA_2500001", "Washington"]);
   });
 
+  it("writes the regional district's full name as the county where the sample's point lies in one, and the stored county where it does not", async () => {
+    const f = await fixture();
+    await loadSpatial(f.conn);
+    const inside = await f.specimen({ field: "2500001", sample: { county: "'RDOS'" } });
+    const twice = await f.specimen({ field: "2500002", sample: { county: "'CRD'" } });
+    const outside = await f.specimen({ field: "2500003", sample: { county: "'MVRD'" } });
+    for (const [id, name] of [["1", "Regional District of Okanagan-Similkameen"], ["2", "Capital Regional District"], ["3", "Census-like place"]] as const) {
+      await f.conn.run(`INSERT INTO area (source, source_id, kind, name, geom, gazetteer_build) VALUES ('${id === "3" ? "census" : "bc-abms"}', '${id}', 'county', '${name}', ST_GeomFromText('POINT(0 0)'), 'b')`);
+    }
+    const moved = await f.specimen({ field: "2500004", sample: { county: "'TNRD'" } });
+    await f.conn.run(`INSERT INTO sample_area VALUES (${inside.sample}, 'bc-abms', '1'), (${twice.sample}, 'bc-abms', '2'), (${twice.sample}, 'bc-abms', '1'), (${outside.sample}, 'census', '3'), (${moved.sample}, 'bc-abms', '1')`);
+    // The areas were found at each sample's present point, except the one whose point has moved since.
+    await f.conn.run(
+      `INSERT INTO sample_area_derivation (sample_id, latitude, longitude, gazetteer_build, rule_version, derived_at)
+       SELECT sample_id, latitude + CASE WHEN sample_id = ${moved.sample} THEN 0.01 ELSE 0 END, longitude, 'b', 1, current_timestamp
+       FROM sample_location WHERE sample_id IN (${inside.sample}, ${twice.sample}, ${outside.sample}, ${moved.sample})`,
+    );
+    expect(await rows(f.conn, `SELECT count(*) FROM sample_area_derivation WHERE sample_id IN (${inside.sample}, ${twice.sample}, ${outside.sample}, ${moved.sample})`)).toEqual([[4n]]);
+    const a = await archiveOf(f, [inside.id, twice.id, outside.id, moved.id]);
+    const countyOf = (catalog: string) => a.occurrence.cell(a.occurrence.body.findIndex((r) => r[a.occurrence.header.indexOf("catalogNumber")] === catalog), "county");
+    expect(countyOf("BCBA_2500001")).toBe("Regional District of Okanagan-Similkameen");
+    expect(countyOf("BCBA_2500002")).toBe("Capital Regional District");
+    expect(countyOf("BCBA_2500003")).toBe("MVRD");
+    expect(countyOf("BCBA_2500004")).toBe("TNRD");
+    expect(await rows(f.conn, `SELECT county FROM sample WHERE entity_id IN (${inside.sample}, ${twice.sample}, ${outside.sample}) ORDER BY entity_id`)).toEqual([["RDOS"], ["CRD"], ["MVRD"]]);
+  });
+
   it("writes a net sample's specimen as the label has it, with the constants as real columns", async () => {
     const f = await fixture();
     const s = await f.specimen({ field: "2500001", n: 4, sample: { host_name_as_observed: "'Salvia officinalis'", host_rank: "'species'", inat_observation_id: "123456" } });
@@ -429,7 +457,8 @@ describe("the upload archive", () => {
     expect(cell("stateProvince")).toBe("British Columbia");
     expect(cell("county")).toBe("Kittitas");
     expect(cell("locality")).toBe("Umtanum Creek");
-    expect(cell("verbatimCoordinates")).toBe("Umtanum Creek");
+    expect(uploadOccurrenceColumns(BC).map(([h]) => h)).not.toContain("verbatimCoordinates");
+    expect(uploadOccurrenceColumns(WABA).map(([h]) => h)).not.toContain("verbatimCoordinates");
     expect(cell("decimalLatitude")).toBe("44.5646");
     expect(cell("decimalLongitude")).toBe("-123.262");
     expect(cell("geodeticDatum")).toBe("WGS84");

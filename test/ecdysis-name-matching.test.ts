@@ -135,6 +135,12 @@ describe("a subspecies the tree lacks", () => {
     expect(await record(1)).toEqual(["Bombus vosnesenskii nearctica", "Bombus vosnesenskii nearctica", null]);
   });
 
+  test("is recorded under its species whatever its case", async () => {
+    const result = await load(await archive([[["Bombus VOSNESENSKII NEARCTICA", true]]]));
+    expect(result).toMatchObject({ loaded: 1 });
+    expect((await record(1))?.[0]).toBe("Bombus vosnesenskii");
+  });
+
   test("waits when the species is not in the tree, or the name is not a trinomial", async () => {
     const result = await load(await archive([[["Bombus nonesuch nearctica", true]], [["Bombus vosnesenskii x nearctica", true]], [["Bombus (Pyrobombus)", true]]]));
     expect(result).toMatchObject({ loaded: 0, filedUnder: [] });

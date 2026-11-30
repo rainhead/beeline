@@ -446,7 +446,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                 -- says is a bee: 'Bombus vancouverensis nearcticus' under
                 -- 'Bombus vancouverensis' (beeline-0kj5). Only where exactly
                 -- one species node carries the first two words.
-                CASE WHEN nodes = 0 AND regexp_full_match(scientific_name, '[A-Za-z]+ [a-z]+ [a-z]+') THEN
+                CASE WHEN nodes = 0 AND regexp_full_match(lower(scientific_name), '[a-z]+ [a-z]+ [a-z]+') THEN
                   (SELECT CASE WHEN count(*) = 1 THEN min(a.entity_id) END FROM animal a
                     WHERE a.rank = 'species'
                       AND lower(a.scientific_name) = lower(concat_ws(' ', split_part(counted.scientific_name, ' ', 1), split_part(counted.scientific_name, ' ', 2))))

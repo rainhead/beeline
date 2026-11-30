@@ -13,6 +13,7 @@ import {
   type EcdysisCheck,
   type UploadState,
   type UploadYear,
+  yearAssociationsHref,
 } from "../ecdysis-upload.js";
 import { EMPTY_QUERY, listingHref } from "../listings.js";
 import { programDataHref, type ProgramDataAccess } from "../programs.js";
@@ -28,6 +29,8 @@ export interface EcdysisUploadSection {
   downloads: DownloadView[];
   /** Whether Ecdysis is being checked, or how the last check ended; null before any. */
   check: EcdysisCheck;
+  /** The years with labelled specimens, newest first, each with a host plant associations file of its own; empty where the collection is not read whole. */
+  associationYears: Array<{ year: number; specimens: number }>;
   /** Set when pressing the button started nothing because another job was running. */
   busy: boolean;
   /** Set when pressing the button started nothing because Ecdysis was checked a few minutes ago. */
@@ -263,6 +266,28 @@ function EcdysisUploads({ m, section }: { m: Messages; section: EcdysisUploadSec
               </>
             )}
             {state.plan.unspelled.length > 0 && <Meta block>{e.unspelled(state.plan.unspelled.join(", "))}</Meta>}
+          </>
+        )}
+        {section.associationYears.length > 0 && (
+          <>
+            <h4>{e.yearAssociations.heading}</h4>
+            <Meta block>{e.yearAssociations.intro}</Meta>
+            <Steps>
+              <Step>{e.yearAssociations.steps.download}</Step>
+              <Step>{e.yearAssociations.steps.extendedImport}</Step>
+              <Step>{e.yearAssociations.steps.hasHost}</Step>
+              <Step>{e.yearAssociations.steps.again}</Step>
+            </Steps>
+            <ul>
+              {section.associationYears.map((y) => (
+                <li>
+                  {e.yearAssociations.yearItem(y.year, y.specimens)}
+                  <a href={yearAssociationsHref(collection, y.year)} aria-label={e.yearAssociations.downloadLabel(y.year)}>
+                    {e.yearAssociations.download}
+                  </a>
+                </li>
+              ))}
+            </ul>
           </>
         )}
         {downloads.length > 0 && (

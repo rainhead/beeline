@@ -263,7 +263,7 @@ import {
 import { oregonToday } from "../oregon-today.js";
 import { programArchives } from "./dwc-archive.js";
 import { archiveDir, readArchiveManifest } from "./program-archives.js";
-import { ArchiveTooLarge, ECDYSIS_CHECK_JOB, ECDYSIS_CHECK_MIN_INTERVAL_MS, ecdysisCheckOf, associationsCsv, beingWritten, buildArchive, collectionOf, completeDownload, downloadById, downloadSpecimens, downloadViewsOf, idsOf, ReadSuperseded, startDownload, uploadFileName, uploadStateOf, type DownloadRecord } from "./ecdysis-upload.js";
+import { ArchiveTooLarge, ECDYSIS_CHECK_JOB, ECDYSIS_CHECK_MIN_INTERVAL_MS, ecdysisCheckOf, associationSpecimens, associationYears, associationsCsv, beingWritten, buildArchive, collectionOf, completeDownload, readsWholeCollection, downloadById, downloadSpecimens, downloadViewsOf, idsOf, ReadSuperseded, startDownload, uploadFileName, uploadStateOf, type DownloadRecord } from "./ecdysis-upload.js";
 import { describeScope, ECDYSIS_COLLECTIONS, readMarkerOf } from "../fetch-ecdysis.js";
 import { readProgramGovernance, type GovernancePaths } from "../program-governance.js";
 import { SampleListing, SpecimenListing } from "./views/listings.js";
@@ -2469,6 +2469,7 @@ export function createApp({
         state,
         downloads: await downloadViewsOf(db, collection, state.ok ? state.held : null, state.ok ? state.read.readAt : marker === null ? null : new Date(marker.readAt)),
         check: await ecdysisCheckOf(db, jobsDep.running?.() ?? null),
+        associationYears: readsWholeCollection(collection) ? await associationYears(db, collection) : [],
         busy: c.req.query("check") === "busy",
         recent: c.req.query("check") === "recent",
       };
@@ -2623,6 +2624,31 @@ export function createApp({
     return c.body(await associationsCsv(db, recorded), 200, {
       "content-type": "text/csv; charset=utf-8",
       "content-disposition": `attachment; filename="${uploadFileName(collection, download.year, download.completedAt, "associations", recorded.length)}"`,
+      "cache-control": "no-store",
+    });
+  });
+
+  // A year's associations file with no download behind it (beeline-8dx9.28): every labelled specimen of the program's
+  // collection collected that year, whether or not Ecdysis holds it. Symbiota skips a row whose catalog number it does not
+  // hold yet and rejects one it already has, so it is safe to load after each batch of records. A GET that records nothing.
+  app.get("/programs/:code/data/ecdysis/:file{\\d{4}-hosts\\.csv}", async (c) => {
+    const gate = await dataGate(c, { acts: true });
+    if (gate instanceof Response) return gate;
+    const head = headRefused(c);
+    if (head) return head;
+    const e = c.get("m").programData.ecdysis;
+    const refuse = refusing(c, gate.program.code);
+    const collection = collectionOf(gate.program.code);
+    if (collection === undefined) return errorResponse(c, "notFound");
+    const keys = [...new Set(new URL(c.req.url).searchParams.keys())];
+    if (keys.length > 0) return refuse(400, e.badQuery(keys.join(", ")));
+    if (!readsWholeCollection(collection)) return refuse(409, e.refused.dataset(describeScope(collection)));
+    const year = Number(/^(\d{4})-hosts\.csv$/.exec(c.req.param("file"))![1]);
+    const specimens = (await associationSpecimens(db, collection)).filter((s) => s.year === year);
+    if (specimens.length === 0) return refuse(404, e.noSpecimensForAssociations);
+    return c.body(await associationsCsv(db, specimens), 200, {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": `attachment; filename="${uploadFileName(collection, year, new Date(), "associations", specimens.length)}"`,
       "cache-control": "no-store",
     });
   });

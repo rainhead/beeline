@@ -150,7 +150,7 @@ describe("the Ecdysis section of the Data tab", () => {
     await rm(cachedArchivePath(f.dir, BC));
     const gone = await textOf(await app.request(TAB));
     expect(gone).toContain(html(e.refused["no-archive"]));
-    expect(gone).not.toContain(`${TAB}/ecdysis/20`);
+    expect(gone).not.toContain("-upload.zip");
     await writeFile(cachedArchivePath(f.dir, BC), "not a zip");
     await f.writeMarker(BC, 1);
     expect(await textOf(await app.request(TAB))).toContain(html(e.refused.unreadable));
@@ -502,5 +502,74 @@ describe("the associations file of a finished download", () => {
     expect(after).toContain(`>${e.downloadAssociations}</a>`);
     const items = [...after.matchAll(/<li>([^]*?)<\/li>/g)].map((m) => m[1]!);
     expect(items.some((li) => li.includes("Sam Staff") && li.includes("associations.csv"))).toBe(true);
+  });
+});
+
+describe("the associations file for a year, with no download behind it", () => {
+  const hostsPath = (year: number, code = "BC") => `/programs/${code}/data/ecdysis/${year}-hosts.csv`;
+  const HEADER = "subject identifier: catalogNumber,resourceUrl,verbatimSciname\n";
+  const observed = (id: number, host = "Salvia") => ({ inat_observation_id: String(id), host_name_as_observed: `'${host}'`, host_rank: "'genus'" });
+
+  it("holds the year's labelled specimens whether or not Ecdysis holds them, and no download was made", async () => {
+    const { f, app } = await setup();
+    await f.specimen({ field: "2500001", sample: observed(111) });
+    await f.specimen({ field: "2500002", sample: observed(112, "Ceanothus") });
+    // Ecdysis holds this one already: it is still in the file, since Symbiota refuses a row it has.
+    await f.cacheArchive(BC, ["BCBA_9999999", "BCBA_2500002"], { readHoursAgo: 1 });
+    // Obscured coordinates stay in: the file carries no coordinates.
+    await f.specimen({ field: "2500003", sample: { ...observed(113), taxon_geoprivacy: "'obscured'", geoprivacy: "'private'" } });
+    // A trap sample has no row, and nor does one with no observation.
+    await f.specimen({ field: "2500004", sample: { kind: "'trap'", protocol: "'blue vane trap'", ...observed(114) } });
+    await f.specimen({ field: "2500005" });
+    // Another year, another program, and one whose label number is not digits are absent.
+    await f.specimen({ field: "2500006", year: SETTLED_SEASON, sample: observed(116) });
+    await f.specimen({ field: "2500007", program: "WaBA", sample: observed(117) });
+    await f.specimen({ field: "Zed Zebra 12", sample: observed(118) });
+    const res = await app.request(hostsPath(CURRENT_SEASON));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/csv; charset=utf-8");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("content-disposition")).toMatch(/filename="ecdysis-associations-BC-\d{4}-5-specimens-/);
+    expect(await res.text()).toBe(
+      HEADER +
+        "BCBA_2500001,https://www.inaturalist.org/observations/111,Salvia\n" +
+        "BCBA_2500002,https://www.inaturalist.org/observations/112,Ceanothus\n" +
+        "BCBA_2500003,https://www.inaturalist.org/observations/113,Salvia\n",
+    );
+    const other = await (await app.request(hostsPath(SETTLED_SEASON))).text();
+    expect(other).toBe(HEADER + "BCBA_2500006,https://www.inaturalist.org/observations/116,Salvia\n");
+    expect(await rows(f.conn, `SELECT count(*) FROM ecdysis_upload_download`)).toEqual([[0n]]);
+  });
+
+  it("is refused where the year has no labelled specimen, with a query, or by HEAD", async () => {
+    const { f, app } = await setup();
+    await f.specimen({ field: "2500001", sample: observed(111) });
+    const none = await app.request(hostsPath(CURRENT_SEASON - 3));
+    expect(none.status).toBe(404);
+    expect(await refusalSaid(none)).toBe(e.noSpecimensForAssociations);
+    expect((await app.request(`${hostsPath(CURRENT_SEASON)}?kind=trap`)).status).toBe(400);
+    const head = await app.request(hostsPath(CURRENT_SEASON), { method: "HEAD" });
+    expect(head.status).toBe(405);
+  });
+
+  it("is offered on the Data tab for each year with labelled specimens, without a check of Ecdysis", async () => {
+    const { f, app } = await setup();
+    await f.writeMarker(BC, 30); // the read is too old for a specimens file
+    await f.specimen({ field: "2500001", sample: observed(111) });
+    await f.specimen({ field: "2500002", year: SETTLED_SEASON });
+    await f.specimen({ field: "2500003", year: SETTLED_SEASON });
+    await f.specimen({ field: "2500004", program: "WaBA" });
+    const page = await textOf(await app.request(TAB));
+    expect(page).toContain(e.yearAssociations.heading);
+    expect(page).toContain(`href="${hostsPath(CURRENT_SEASON)}"`);
+    expect(page).toContain(`href="${hostsPath(SETTLED_SEASON)}"`);
+    expect(page).toContain(e.yearAssociations.yearItem(SETTLED_SEASON, 2));
+    expect(page).not.toContain(hostsPath(CURRENT_SEASON + 1));
+  });
+
+  it("is not found for a volunteer and for a lead of another program (the matrix is in program-data-permission.test.ts)", async () => {
+    const { f, volunteerApp } = await setup();
+    await f.specimen({ field: "2500001", sample: observed(111) });
+    expect((await volunteerApp.request(hostsPath(CURRENT_SEASON))).status).toBe(404);
   });
 });

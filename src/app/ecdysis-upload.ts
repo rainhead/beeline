@@ -356,8 +356,8 @@ async function scopeOf(db: Kysely<Database>, collection: EcdysisCollection): Pro
  * mean on the Specimens page. `ids`, when given, asks about those specimens
  * only: the writers ask again about the rows they are about to write.
  */
-async function candidatesOf(db: Kysely<Database>, scope: string, ids?: readonly number[]): Promise<Candidate[]> {
-  const asked = { ...EMPTY_QUERY, scope, labels: "printed" as const, ecdysis: "not" as const };
+async function candidatesOf(db: Kysely<Database>, scope: string, ids?: readonly number[], ecdysis: "not" | "any" = "not"): Promise<Candidate[]> {
+  const asked = { ...EMPTY_QUERY, scope, labels: "printed" as const, ecdysis };
   // No quality filter is asked, so the flag roll-up is not joined.
   const base = await filteredSpecimens(db, asked, 0, STAFF_READER, undefined, {}, false, ids);
   const found = await base
@@ -1114,6 +1114,35 @@ export async function associationsCsv(db: Kysely<Database>, recorded: readonly W
   return lines.join("");
 }
 
+/**
+ * The specimens a program's associations file for one year holds, whether or
+ * not Ecdysis holds them and whether or not any download was made: every
+ * specimen of the collection's program that was collected in that year, has a
+ * label on paper and a label number of digits only, and carries no disposition
+ * other than "in collection" (rules 1 to 3 of the archive's own, and not the
+ * rule that Ecdysis lacks it, nor the one about how recently it was read).
+ * A specimen whose label number another specimen shares is left out as well:
+ * both would be named by one catalog number, and which of them the association
+ * belongs to cannot be told. Obscured coordinates do not matter here: the file
+ * carries no coordinates, and an observation's page on iNaturalist shows a
+ * protected one only as obscured. Each is named by the catalog number
+ * `catalogNumberOf` writes. Years come from the sample's start date, as the
+ * archive's do.
+ */
+export async function associationSpecimens(db: Kysely<Database>, collection: EcdysisCollection): Promise<Array<WrittenSpecimen & { year: number }>> {
+  const found = await candidatesOf(db, await scopeOf(db, collection), undefined, "any");
+  return found
+    .filter((c) => c.field_number !== null && c.field_number !== "" && !c.label_not_digits && !c.label_number_shared && !c.disposition_held)
+    .map((c) => ({ id: Number(c.specimen_id), year: Number(c.year), catalogNumber: catalogNumberOf(collection, c.field_number!) }));
+}
+
+/** The years that have specimens for an associations file, newest first, with how many specimens each has. */
+export async function associationYears(db: Kysely<Database>, collection: EcdysisCollection): Promise<Array<{ year: number; specimens: number }>> {
+  const counts = new Map<number, number>();
+  for (const s of await associationSpecimens(db, collection)) counts.set(s.year, (counts.get(s.year) ?? 0) + 1);
+  return [...counts].map(([year, specimens]) => ({ year, specimens })).sort((a, b) => b.year - a.year);
+}
+
 // --- File names -------------------------------------------------------------
 
 /**
@@ -1128,6 +1157,9 @@ export const uploadFileName = (collection: EcdysisCollection, year: number, writ
 
 /** Where an archive is asked for: `/programs/BC/data/ecdysis/2026-upload.zip`; the download is given its own, stamped, name in the response. */
 export const archiveHref = (collection: EcdysisCollection, year: number): string => `${programDataHref(collection.program)}/ecdysis/${year}-upload.zip`;
+
+/** Where a collection year's associations file is asked for, with no download behind it: `/programs/BC/data/ecdysis/2026-hosts.csv`. */
+export const yearAssociationsHref = (collection: EcdysisCollection, year: number): string => `${programDataHref(collection.program)}/ecdysis/${year}-hosts.csv`;
 
 /** Where the associations file for a completed download is asked for. */
 export const associationsHref = (collection: EcdysisCollection, downloadId: number): string =>

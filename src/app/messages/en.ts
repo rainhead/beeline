@@ -2976,6 +2976,23 @@ export const en = {
       tooLarge: "This file would be too large (over 50 MB), so it was not made. Tell whoever runs Beeline, and check Ecdysis again before trying again.",
       choiceNeeded: "Every specimen left for this year has a hidden location. Tick a box to include them; otherwise there is nothing to upload.",
       associationsUnfinished: "That specimens file was not made, so it has no associations file.",
+      /** The associations file for a year, which needs no specimens file and no check of Ecdysis (beeline-8dx9.28). */
+      yearAssociations: {
+        heading: "Host plant associations for a year",
+        intro:
+          "The associations file on its own, for loading after you have added specimens to Ecdysis some other way. It links every labelled specimen of the year to its iNaturalist observation and host plant, whether or not Ecdysis has the specimen yet. It is safe to load again after each new batch of records: Ecdysis skips a row whose catalog number it does not hold yet, and refuses a row it already has.",
+        steps: {
+          download: "Download the file for a year from the list below.",
+          extendedImport:
+            'In Ecdysis, open the collection, then "Extended Data Import", choose the file, set Import Type to "Associations" and Association Type to "Occurrence - External Link", and press "Initialize Import".',
+          hasHost: 'Leave the field mapping as it is, choose the relationship "hasHost", and press "Import Data".',
+          again: "After you add more specimens, load the same year's file again. Rows for specimens Ecdysis already linked are refused, and the new ones are added.",
+        },
+        yearItem: (year: number, specimens: number) => `${year}: ${n(specimens)} labelled ${specimens === 1 ? "specimen" : "specimens"}. `,
+        download: "Download associations file",
+        downloadLabel: (year: number) => `Download the host plant associations file for ${year}`,
+      },
+      noSpecimensForAssociations: "There are no labelled specimens for this collection and year.",
       refused: {
         dataset: (scope: string) =>
           `Not available yet. Beeline reads only part of this collection from Ecdysis (${scope}), so it cannot tell which specimens are already there.`,

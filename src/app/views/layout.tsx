@@ -92,6 +92,8 @@ function MoreLinks({ m, admin, jobsFailing }: { m: Messages; admin: boolean; job
         { href: "/jobs", label: m.layout.nav.jobs, shown: admin },
         { href: "/print-runs", label: m.layout.nav.printRuns, shown: admin },
         { href: "/exports", label: m.layout.nav.exports, shown: admin },
+        // Edited copies of the specimens download, compared before they are applied; staff's, like the link on /specimens.
+        { href: "/uploads", label: m.layout.nav.uploads, shown: admin },
         { href: "/design", label: m.layout.nav.design, shown: admin },
       ]
         .filter((link) => link.shown)

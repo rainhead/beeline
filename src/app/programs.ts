@@ -260,6 +260,8 @@ export interface ProgramDataAccess {
    * (Peter, 2026-11-30); a program's leads have the associations files.
    */
   admin: boolean;
+  /** The name the old-Beeline pages count the program by (`program_abbreviation`: WABA where the code is WaBA). */
+  label: string;
 }
 
 /**
@@ -291,12 +293,12 @@ export async function programDataAccess(
   db: Kysely<Database>,
   { code, personId, admin }: { code: string; personId: number | null; admin: boolean },
 ): Promise<ProgramDataAccess | null> {
-  const { rows } = await sql<{ code: string; name: string; lead: boolean }>`
-    SELECT p.code, p.name,
+  const { rows } = await sql<{ code: string; name: string; label: string; lead: boolean }>`
+    SELECT p.code, p.name, coalesce((SELECT ab.abbreviation FROM program_abbreviation ab WHERE ab.program_id = p.entity_id), p.code) AS label,
            coalesce(${personId} IN (SELECT pl.person_id FROM program_lead pl WHERE pl.program_id = p.entity_id), false) AS lead
     FROM program p
     WHERE lower(p.code) = lower(${code})`.execute(db);
   const program = rows[0];
   if (program === undefined) return null;
-  return admin || program.lead ? { code: program.code, name: program.name, admin } : null;
+  return admin || program.lead ? { code: program.code, name: program.name, label: program.label, admin } : null;
 }

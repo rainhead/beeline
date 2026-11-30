@@ -19,6 +19,7 @@ import { EMPTY_QUERY, listingHref } from "../listings.js";
 import { programDataHref, type ProgramDataAccess } from "../programs.js";
 import { sharedLicense, type AllYearsEntry, type ArchiveEntry, type ArchiveManifest, type ChecklistEntry } from "../program-archives.js";
 import { governanceFor, LICENSES, type LicenseId, type ProgramGovernance } from "../../program-governance.js";
+import type { ExportFile } from "./exports.js";
 import { Absent, Button, Callout, DataTable, EmptyState, LinkButton, Meta, PageHeader, Step, Steps } from "./components/index.js";
 
 /** The program's collection in Ecdysis, and what can be made for it, or why nothing can. */
@@ -67,6 +68,7 @@ export function ProgramData({
   archives,
   governance,
   ecdysis,
+  occurrences,
 }: {
   m: Messages;
   program: ProgramDataAccess;
@@ -75,6 +77,8 @@ export function ProgramData({
   archives: ProgramArchives;
   governance: ProgramGovernance;
   ecdysis: EcdysisUploadSection | null;
+  /** This program's own occurrences file in the legacy system's format; null before a night has written it. */
+  occurrences: ExportFile | null;
 }) {
   const d = m.programData;
   const entries = archives.manifest?.entries.filter((a) => a.program === program.code) ?? [];
@@ -83,6 +87,7 @@ export function ProgramData({
       <PageHeader title={d.title(program.name)} lede={d.intro} />
       {tabs}
       <Licences m={m} code={program.code} entries={entries} governance={governance} />
+      <OldBeelineFiles m={m} program={program} occurrences={occurrences} />
       <FilesByYear m={m} program={program} ecdysis={ecdysis} archives={archives} entries={entries} governance={governance} />
       {ecdysis !== null && <Instructions m={m} upload={offersUpload(ecdysis.collection)} />}
     </>
@@ -167,6 +172,41 @@ function CheckState({ m, check, busy, recent }: { m: Messages; check: EcdysisChe
  * file. Below it: what was left out, the files for every year together, and
  * the files already made. The instructions are further down (`Instructions`).
  */
+/**
+ * The program's old Beeline files (beeline-xazg): its occurrences file in the legacy system's format, which covers
+ * every year and so is not a row of the files by year, in the same button style, and the two pages about the records
+ * the old Beeline held, which are for reading and not downloads.
+ */
+function OldBeelineFiles({ m, program, occurrences }: { m: Messages; program: ProgramDataAccess; occurrences: ExportFile | null }) {
+  const d = m.programData;
+  const base = programDataHref(program.code);
+  return (
+    <>
+      <h2>{d.occurrencesHeading}</h2>
+      <p>{d.occurrencesIntro}</p>
+      {occurrences === null ? (
+        <EmptyState>{d.occurrencesMissing}</EmptyState>
+      ) : (
+        <p>
+          <LinkButton href={`${base}/occurrences.csv`} variant="tonal">
+            {d.occurrencesDownload}
+          </LinkButton>{" "}
+          <Meta>
+            {d.written(m.format.dateTime(occurrences.writtenAt))} · {d.occurrencesSize((occurrences.bytes / 1e6).toFixed(1))}
+          </Meta>
+        </p>
+      )}
+      <h3>{d.legacyHeading}</h3>
+      <p>{d.legacyIntro}</p>
+      <p>
+        <a href={`${base}/changes`}>{d.legacyChangesLink}</a>
+        <br />
+        <a href={`${base}/held-back`}>{d.legacyHeldBackLink}</a>
+      </p>
+    </>
+  );
+}
+
 function FilesByYear({
   m,
   program,

@@ -10,29 +10,32 @@ export interface ExportFile {
 }
 
 /**
- * Files for work outside Beeline that span programs: the legacy system's
- * occurrences format (beeline-6q8), which reporting built on that file reads
- * unchanged, and the links to the other cross-program pages. Admin-gated like
- * /jobs, since the file carries names and true coordinates.
- *
- * What belongs to one program, its licence and privacy policy, its nightly
- * Darwin Core archives and its files for Ecdysis, is on that program's Data
- * tab (beeline-q8di), open to its leads as well as to admins; this page lists
- * each program with the link to its tab.
+ * Admin-gated like /jobs, since what it links to carries names and true
+ * coordinates. Data is handled program by program (Peter, 2026-11-30,
+ * beeline-xazg), so what belongs to one program is on that program's Data tab
+ * (beeline-q8di), open to its leads as well as to admins: its occurrences
+ * file in the legacy system's format (beeline-6q8), its old Beeline records
+ * held back and changed, its licence and privacy policy, its nightly Darwin
+ * Core archives and its files for Ecdysis. This page lists each program with
+ * the link to its tab, keeps the one file that spans every program, and links
+ * the pages for old Beeline records that belong to no program.
  */
 export function Exports({ m, occurrences, programs }: { m: Messages; occurrences: ExportFile | null; programs: ProgramArchive[] }) {
   const e = m.exports;
   return (
     <>
       <PageHeader title={e.heading} lede={e.intro} />
-      <p>
-        <a href="/exports/changes">{m.legacyChanges.linkFromExports}</a>
-        <br />
-        <a href="/exports/held-back">{m.heldBack.linkFromExports}</a>
-        <br />
-        <a href="/uploads">{m.uploads.linkFromExports}</a>
-      </p>
+      <h2>{e.programsHeading}</h2>
+      <p>{e.programsIntro}</p>
+      <ul>
+        {programs.map((p) => (
+          <li>
+            <a href={programDataHref(p.code)}>{e.programData(p.name)}</a>
+          </li>
+        ))}
+      </ul>
       <h2>{e.occurrences}</h2>
+      <Meta block>{e.occurrencesNote}</Meta>
       {occurrences === null ? (
         <EmptyState>{e.missing}</EmptyState>
       ) : (
@@ -43,15 +46,12 @@ export function Exports({ m, occurrences, programs }: { m: Messages; occurrences
           <LinkButton href="/exports/occurrences.csv">{e.download}</LinkButton>
         </p>
       )}
-      <h2>{e.programsHeading}</h2>
-      <p>{e.programsIntro}</p>
-      <ul>
-        {programs.map((p) => (
-          <li>
-            <a href={programDataHref(p.code)}>{e.programData(p.name)}</a>
-          </li>
-        ))}
-      </ul>
+      <h2>{e.noProgramHeading}</h2>
+      <p>
+        <a href="/exports/changes">{m.legacyChanges.linkFromExports}</a>
+        <br />
+        <a href="/exports/held-back">{m.heldBack.linkFromExports}</a>
+      </p>
     </>
   );
 }

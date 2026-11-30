@@ -14,7 +14,9 @@ import {
   GENERATION,
   LINE_SQL,
   LINES,
+  lineProgramFile,
   readChangesSummary,
+  summaryFor,
   writeChanges,
   type ChangesSummary,
 } from "../src/legacy-changes.js";
@@ -263,6 +265,32 @@ describe("a night of changes", () => {
     await stat(join(changesDir(exportsDir), "dwca"));
   });
 
+  test("writes each program a file of its own rows on a line, with examples and value counts of its own (beeline-xazg)", async () => {
+    const dir = join(changesDir(exportsDir), summary.generation);
+    const sex = summary.lines.find((l) => l.line === "newer_expert_sex")!;
+    expect(sex.examples.every((e) => e.program === "WABA")).toBe(true);
+    expect(sex.valuesByProgram).toEqual({ WABA: sex.values });
+    expect(Object.keys(sex.programFiles!)).toEqual(["WABA"]);
+    const own = (await readFile(join(dir, lineProgramFile("newer_expert_sex", "WABA")))).subarray(3).toString("utf8");
+    expect(own).toBe((await readFile(join(dir, sex.file!))).subarray(3).toString("utf8"));
+    expect(sex.programFiles!.WABA).toBe((await stat(join(dir, lineProgramFile("newer_expert_sex", "WABA")))).size);
+    // Every program's file holds that program's rows and no other's, and they are the whole file's rows between them.
+    for (const l of summary.lines) {
+      const whole = l.file === null ? [] : (await readFile(join(dir, l.file))).subarray(3).toString("utf8").trim().split("\n").slice(1);
+      const parts: string[] = [];
+      for (const program of Object.keys(l.programFiles ?? {})) {
+        const rows = (await readFile(join(dir, lineProgramFile(l.line, program)))).subarray(3).toString("utf8").trim().split("\n").slice(1);
+        if (l.line !== "tied_second_record") expect(rows.every((r) => r.split(",")[1] === program)).toBe(true);
+        parts.push(...rows);
+      }
+      // Rows of a program with no file (At large) are the rest.
+      expect(parts.every((r) => whole.includes(r))).toBe(true);
+    }
+    // A program's page shows its own and not another's.
+    expect(summaryFor(summary, ["NOT A PROGRAM"])!.lines).toEqual([]);
+    expect(summaryFor(summary, ["WABA"])!.lines.find((l) => l.line === "newer_expert_sex")!.records).toEqual(sex.records);
+  });
+
   test("leaves no temporary table behind and puts the thread count back", async () => {
     const [[left]] = (await (await conn.run(`
       SELECT count(*) FROM (SELECT table_name AS n FROM duckdb_tables() WHERE temporary
@@ -360,19 +388,28 @@ describe("writing more changes", () => {
       resolveSession: async () => ({ personId: who, login: "someone", iconUrl: null }),
     });
     expect(await (await app.request("/exports")).text()).toContain(`href="/exports/changes"`);
-    const page = await (await app.request("/exports/changes")).text();
-    expect(page).toContain(en.legacyChanges.heading.replaceAll("'", "&#39;"));
+    // The line's records are Washington's, so they are on Washington's page and not on the page for records in no program.
+    const unowned = await (await app.request("/exports/changes")).text();
+    expect(unowned).toContain(en.legacyChanges.heading.replaceAll("'", "&#39;"));
+    expect(unowned).not.toContain("Sex or caste from a newer expert identification");
+    const page = await (await app.request("/programs/WaBA/data/changes")).text();
     expect(page).toContain("Sex or caste from a newer expert identification");
     expect(page).toContain(`href="#newer_expert_sex"`);
     expect(page).toContain("Not yet explained");
     // The page links to the night it shows, and the night before stays downloadable.
     const shown = (await readChangesSummary(exportsDir))!.generation;
-    expect(page).toContain(`href="/exports/changes/${shown}/newer_expert_sex.csv"`);
+    expect(page).toContain(`href="/programs/WaBA/data/changes/${shown}/newer_expert_sex.WABA.csv"`);
     for (const night of [shown, nightBefore]) {
       const res = await app.request(`/exports/changes/${night}/newer_expert_sex.csv`);
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toContain("text/csv");
     }
+    const own = await app.request(`/programs/WaBA/data/changes/${shown}/newer_expert_sex.WABA.csv`);
+    expect(own.status).toBe(200);
+    await own.arrayBuffer();
+    // Another program's file by Washington's address, and Washington's by another's, are nobody's.
+    expect((await app.request(`/programs/WaBA/data/changes/${shown}/newer_expert_sex.OBA.csv`)).status).toBe(404);
+    expect((await app.request(`/programs/OBA/data/changes/${shown}/newer_expert_sex.WABA.csv`)).status).toBe(404);
     // A night removed, a line with nothing on it, a folder that is no night, a file that is no line's.
     expect((await app.request(`/exports/changes/${summary.generation}/newer_expert_sex.csv`)).status).toBe(404);
     expect((await app.request(`/exports/changes/${shown}/coarser.csv`)).status).toBe(404);

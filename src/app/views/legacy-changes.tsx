@@ -2,6 +2,7 @@ import type { Messages } from "../messages/index.js";
 import {
   CATEGORIES,
   LINES,
+  lineProgramFile,
   OUTCOME_WORDS,
   type ChangeExample,
   type ChangesSummary,
@@ -9,6 +10,7 @@ import {
 } from "../../legacy-changes.js";
 import { RECORD_COLUMN } from "../../legacy-export-rulings.js";
 import { describePrograms } from "../../legacy-program.js";
+import { programDataHref, type ProgramDataAccess } from "../programs.js";
 import { Absent, DataTable, EmptyState, LinkButton, Meta, PageHeader } from "./components/index.js";
 
 /**
@@ -16,17 +18,26 @@ import { Absent, DataTable, EmptyState, LinkButton, Meta, PageHeader } from "./c
  * Lincoln Best (beeline-eznn, src/legacy-changes.ts). Admin-gated like
  * /exports, which links here: the examples carry collectors' names.
  *
+ * Shown twice (beeline-xazg): on a program's Data tab for that program's
+ * records, and for staff on /exports for the records no program owns. The
+ * caller cuts the summary to the programs the page may show (`summaryFor`).
+ *
  * Read from the summary the legacy-changes job writes each night, never
  * worked out on request. A contents table first, each line's counts in a
  * column for each program, then each heading's lines with what was done,
  * the outcome, a few records, and the line's download.
  */
-export function LegacyChangesPage({ m, summary }: { m: Messages; summary: ChangesSummary | null }) {
+export function LegacyChangesPage({ m, summary, program }: { m: Messages; summary: ChangesSummary | null; program?: ProgramDataAccess }) {
   const c = m.legacyChanges;
+  const heading = program === undefined ? c.heading : c.programHeading(program.name);
+  const back = program === undefined ? { href: "/exports", label: c.backToExports } : { href: programDataHref(program.code), label: c.backToData };
   if (summary === null) {
     return (
       <>
-        <PageHeader title={c.heading} lede={c.intro} />
+        <PageHeader title={heading} lede={c.intro} />
+        <p>
+          <a href={back.href}>{back.label}</a>
+        </p>
         <EmptyState>{c.missing}</EmptyState>
       </>
     );
@@ -38,7 +49,11 @@ export function LegacyChangesPage({ m, summary }: { m: Messages; summary: Change
   })).filter((s) => s.lines.length > 0);
   return (
     <>
-      <PageHeader title={c.heading} lede={c.intro} />
+      <PageHeader title={heading} lede={c.intro} />
+      <p>
+        <a href={back.href}>{back.label}</a>
+      </p>
+      {program === undefined && <Meta block>{c.unownedNote}</Meta>}
       <Meta block>
         {c.written(m.format.dateTime(new Date(summary.writtenAt)), m.format.dateTime(new Date(summary.exportWrittenAt)))}{" "}
         {c.matched(
@@ -75,7 +90,7 @@ export function LegacyChangesPage({ m, summary }: { m: Messages; summary: Change
           <h2>{s.cat.title}</h2>
           <p>{s.cat.intro}</p>
           {s.lines.map(({ def, sum }) => (
-            <Line m={m} id={def.id} title={def.title} did={def.did} sum={sum} programs={summary.programs} generation={summary.generation} download={def.download} csvLabel={def.csv?.label} />
+            <Line m={m} id={def.id} title={def.title} did={def.did} sum={sum} programs={summary.programs} generation={summary.generation} download={def.download} csvLabel={def.csv?.label} program={program} />
           ))}
         </section>
       ))}
@@ -94,6 +109,7 @@ function Line({
   generation,
   download,
   csvLabel,
+  program,
 }: {
   m: Messages;
   id: string;
@@ -106,15 +122,18 @@ function Line({
   download: { href: string; label: string } | null | undefined;
   /** What the line's own download's button says, where it is not a value against a value (ChangeLine.csv). */
   csvLabel: string | undefined;
+  /** Set on a program's own page, whose downloads are that program's rows only. */
+  program: ProgramDataAccess | undefined;
 }) {
   const c = m.legacyChanges;
+  const own = program === undefined ? undefined : sum.programFiles?.[program.label];
   return (
     <article id={id}>
       <h3>{title}</h3>
       <p>{did}</p>
       {id === "held_back" && (
         <p>
-          <a href="/exports/held-back">{c.heldBackLink}</a>
+          <a href={program === undefined ? "/exports/held-back" : `${programDataHref(program.code)}/held-back`}>{c.heldBackLink}</a>
         </p>
       )}
       <p>
@@ -145,13 +164,19 @@ function Line({
       {download !== null && (
         <p>
           {download !== undefined ? (
-            <LinkButton href={download.href}>{download.label}</LinkButton>
-          ) : (
+            <LinkButton href={program === undefined ? download.href : `${programDataHref(program.code)}/held-back.csv`}>{download.label}</LinkButton>
+          ) : program === undefined ? (
             sum.file !== null && (
               <LinkButton href={`/exports/changes/${generation}/${sum.file}`}>
                 {csvLabel === undefined
                   ? c.download(((sum.bytes ?? 0) / 1e6).toFixed(1))
                   : c.downloadAs(csvLabel, ((sum.bytes ?? 0) / 1e6).toFixed(1))}
+              </LinkButton>
+            )
+          ) : (
+            own !== undefined && (
+              <LinkButton href={`${programDataHref(program.code)}/changes/${generation}/${lineProgramFile(id, program.label)}`}>
+                {csvLabel === undefined ? c.download((own / 1e6).toFixed(1)) : c.downloadAs(csvLabel, (own / 1e6).toFixed(1))}
               </LinkButton>
             )
           )}

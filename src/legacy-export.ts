@@ -1,6 +1,6 @@
 import type { DuckDBConnection } from "@duckdb/node-api";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, rename, rm } from "node:fs/promises";
+import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { methodNamesTrapSql } from "./trap-method.js";
@@ -612,6 +612,28 @@ ORDER BY concat_ws('|', ${sortNumber('"fieldNumber"')}, ${sortText('"lastName"')
 /** Where the app keeps the current export, inside its exports directory. */
 export const legacyExportPath = (exportsDir: string) => `${exportsDir.replace(/\/$/, "")}/occurrences.csv`;
 
+/**
+ * Where a program's own occurrences file is: the same rows as the whole file
+ * that belong to it, in the same order and format, written by the same night's
+ * run (beeline-xazg). The program's code is the store's (`program.code`).
+ */
+export const legacyProgramExportDir = (exportsDir: string) => `${exportsDir.replace(/\/$/, "")}/occurrences-by-program`;
+export const legacyProgramExportPath = (exportsDir: string, code: string) => `${legacyProgramExportDir(exportsDir)}/${code}.csv`;
+
+/**
+ * The program each specimen's row belongs to, as a SELECT of `(sort_tiebreak, program)`:
+ * the program of the atlas its sample files under (`sample_atlas`), which is what the
+ * listings and the Darwin Core archives scope a program by, and Master Melittology's
+ * where the sample files under none, the samples no atlas covers (CONTEXT.md). So a row
+ * belongs to exactly one program.
+ */
+export const SPECIMEN_EXPORT_PROGRAM = `
+  SELECT sp.entity_id AS sort_tiebreak,
+         coalesce(pr.code, (SELECT code FROM program WHERE code = 'MM')) AS program
+  FROM specimen sp
+  LEFT JOIN sample_atlas sa ON sa.sample_id = sp.sample_id
+  LEFT JOIN program pr ON pr.entity_id = sa.atlas_id`;
+
 /** UTF-8 byte order mark, which csv-stringify's `bom: true` puts first. */
 const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
 
@@ -641,7 +663,7 @@ const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
  * done and released before the sort begins, and the same store exports at
  * every budget from 768 MB up, as fast, byte for byte the same.
  */
-export async function writeLegacyExport(conn: DuckDBConnection, path: string): Promise<{ rows: number; staged: boolean }> {
+export async function writeLegacyExport(conn: DuckDBConnection, path: string): Promise<{ rows: number; staged: boolean; programs: Record<string, number> }> {
   await mkdir(dirname(path), { recursive: true });
   const { staging, rowSource } = await legacyExportSources(conn);
   const body = `${path}.body.tmp`;
@@ -649,16 +671,39 @@ export async function writeLegacyExport(conn: DuckDBConnection, path: string): P
   const [[threads]] = (await (await conn.run(`SELECT current_setting('threads')`)).getRows()) as [[bigint | number]];
   await conn.run("SET threads = 1");
   const sql = legacyExportSql(staging, rowSource);
-  try {
-    await conn.run(`CREATE OR REPLACE TEMP TABLE legacy_export_rows AS ${sql.rows}`);
+  // Each program's own file is cut from the rows already made, not from a second run of the joins.
+  const programs: Record<string, number> = {};
+  const write = async (from: string, to: string) => {
     await conn.run(
-      `COPY (${sql.ordered("legacy_export_rows")}) TO '${body.replaceAll("'", "''")}'
+      `COPY (${sql.ordered(from)}) TO '${body.replaceAll("'", "''")}'
        (FORMAT csv, HEADER true, DELIMITER ',', QUOTE '"', ESCAPE '"', NULLSTR '')`,
     );
     const out = createWriteStream(whole);
     out.write(BOM);
     await pipeline(createReadStream(body), out);
-    await rename(whole, path);
+    await rename(whole, to);
+  };
+  try {
+    await conn.run(`CREATE OR REPLACE TEMP TABLE legacy_export_rows AS ${sql.rows}`);
+    await write("legacy_export_rows", path);
+    await conn.run(`CREATE OR REPLACE TEMP TABLE legacy_export_program AS ${SPECIMEN_EXPORT_PROGRAM}`);
+    const dir = legacyProgramExportDir(dirname(path));
+    await mkdir(dir, { recursive: true });
+    const held = (await (await conn.run(
+      `SELECT program, count(*) FROM legacy_export_program WHERE program IS NOT NULL GROUP BY 1 ORDER BY 1`,
+    )).getRows()) as [string, bigint][];
+    for (const [code, n] of held) {
+      if (!/^[A-Za-z0-9_-]+$/.test(code)) continue;
+      await write(
+        `(SELECT r.* FROM legacy_export_rows r JOIN legacy_export_program g USING (sort_tiebreak) WHERE g.program = '${code.replaceAll("'", "''")}') AS r`,
+        legacyProgramExportPath(dirname(path), code),
+      );
+      programs[code] = Number(n);
+    }
+    // A program that no longer has a specimen keeps no file from an earlier night.
+    for (const f of await readdir(dir)) {
+      if (f.endsWith(".csv") && !(f.slice(0, -4) in programs)) await rm(`${dir}/${f}`, { force: true });
+    }
   } finally {
     try {
       await conn.run(`SET threads = ${Number(threads)}`);
@@ -666,11 +711,12 @@ export async function writeLegacyExport(conn: DuckDBConnection, path: string): P
       try {
         await conn.run("DROP TABLE IF EXISTS temp.legacy_export_rows");
       } finally {
+        await conn.run("DROP TABLE IF EXISTS temp.legacy_export_program");
         await rm(body, { force: true });
         await rm(whole, { force: true });
       }
     }
   }
   const rows = await scalar(conn, "SELECT count(*) FROM specimen");
-  return { rows, staged: staging !== null };
+  return { rows, staged: staging !== null, programs };
 }

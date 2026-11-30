@@ -1,0 +1,248 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import type { InatClient } from "../src/app/auth.js";
+import { IMPERSONATING_COOKIE } from "../src/app/acting.js";
+import { createApp } from "../src/app/server.js";
+import { AT_LARGE, NO_STATE_WRITTEN } from "../src/legacy-program.js";
+import { changesDir, LINES, lineFile, lineProgramFile, summaryFor, type ChangesSummary } from "../src/legacy-changes.js";
+import { legacyExportPath, legacyProgramExportPath, writeLegacyExport } from "../src/legacy-export.js";
+import { rows, scratchPaths } from "./helpers.js";
+import { fixture } from "./ecdysis-upload-fixture.js";
+
+/**
+ * A program's own old Beeline files on its Data tab (beeline-xazg): the
+ * occurrences file in the legacy format, and the changes and held-back pages,
+ * each holding that program's records only and open to the program's leads
+ * and to admins, on the same rule as the tab (programDataAccess).
+ */
+
+const unusedInat: InatClient = {
+  authorizeUrl: () => "unused",
+  exchangeCode: () => Promise.reject(new Error("not under test")),
+  identity: () => Promise.reject(new Error("not under test")),
+};
+
+const GENERATION = "2026-11-30T04-00-00-000Z";
+const LINE = LINES.find((l) => l.download === undefined)!;
+/** The names the old-Beeline pages count programs by: British Columbia's code is BC and its name there BCBA. */
+const LABEL: Record<string, string> = { BC: "BCBA", OBA: "OBA" };
+
+/** A summary with a record of each of BC, OBA and At large on one line, each with its own example and files. */
+function summary(): ChangesSummary {
+  const example = (program: string, fieldNumber: string) => ({
+    program,
+    fieldNumber,
+    specimenId: null,
+    values: [{ column: "locality", kind: "tidied", old: `${program} before`, new: `${program} after` }],
+  });
+  return {
+    writtenAt: "2026-11-30T12:00:00.000Z",
+    programs: ["BCBA", "OBA", AT_LARGE],
+    reference: { rows: 3, fingerprint: "x" },
+    matched: { BCBA: 5, OBA: 7, [AT_LARGE]: 11 },
+    duplicated: 0,
+    exportWrittenAt: "2026-11-30T11:00:00.000Z",
+    generation: GENERATION,
+    lines: [
+      {
+        line: LINE.id,
+        records: { BCBA: 1, OBA: 2, [AT_LARGE]: 3 },
+        values: 12,
+        valuesByProgram: { BCBA: 1, OBA: 4, [AT_LARGE]: 7 },
+        outcomes: [{ outcome: "unexplained", records: { BCBA: 1, OBA: 2, [AT_LARGE]: 3 } }],
+        examples: [example("BCBA", "BCFIELD1"), example("OBA", "OBAFIELD1"), example(AT_LARGE, "LARGEFIELD1")],
+        file: lineFile(LINE.id),
+        bytes: 100,
+        programFiles: { BCBA: 10, OBA: 20 },
+      },
+    ],
+  };
+}
+
+async function setup() {
+  const f = await fixture();
+  const person = async (name: string) => ((await rows(f.conn, `INSERT INTO person (display_name) VALUES ('${name}') RETURNING entity_id`)) as [[number]])[0][0];
+  const who = { noRole: f.vic, bcLead: await person("Lena Lead"), obaLead: f.casey, admin: await person("Sam Staff") };
+  const program = (code: string) => `(SELECT entity_id FROM program WHERE code = '${code}')`;
+  await f.conn.run(`INSERT INTO program_lead (program_id, person_id) VALUES (${program("OBA")}, ${who.obaLead}), (${program("BC")}, ${who.bcLead})`);
+  await f.conn.run(`INSERT INTO person_admin (person_id) VALUES (${who.admin})`);
+  await f.specimen({ field: "BC000001" });
+  await f.specimen({ field: "BC000002" });
+  await f.specimen({ field: "OBA00001", program: "OBA" });
+  await f.specimen({ field: "WABA0001", program: "WaBA" });
+  // A specimen whose sample files under no atlas belongs to Master Melittology.
+  const outside = await f.specimen({ field: "MM000001" });
+  await f.conn.run(`DELETE FROM sample_atlas WHERE sample_id = ${outside.sample}`);
+  await writeLegacyExport(f.conn, legacyExportPath(f.dir));
+  // The changes job's night, written by hand: one summary, one whole file and one file for each of two programs.
+  const night = join(changesDir(f.dir), GENERATION);
+  await mkdir(night, { recursive: true });
+  await writeFile(join(changesDir(f.dir), "summary.json"), JSON.stringify(summary()));
+  await writeFile(join(night, lineFile(LINE.id)), "EVERYONE\n");
+  await writeFile(join(night, lineProgramFile(LINE.id, "BCBA")), "BC ROWS\n");
+  await writeFile(join(night, lineProgramFile(LINE.id, "OBA")), "OBA ROWS\n");
+  const appFor = async (personId: number | null) =>
+    createApp({
+      ...(await scratchPaths()),
+      ecdysisDir: f.dir,
+      db: f.db,
+      config: { environment: "sandbox" as const, origin: "http://localhost:3054", exportsDir: f.dir },
+      inat: unusedInat,
+      resolveSession: async () => (personId === null ? null : { personId, login: "someone", iconUrl: null }),
+    });
+  return { f, who, appFor };
+}
+
+/** The fixture's field numbers in a file, in the order the file gives them. */
+const fieldNumbers = (csv: string) => csv.match(/\b(?:BC|OBA|WABA|MM)0+\d\b/g) ?? [];
+
+describe("a program's own occurrences file", () => {
+  it("holds that program's specimens only, which together are the whole file's, in its order", async () => {
+    const { f } = await setup();
+    const whole = await readFile(legacyExportPath(f.dir), "utf8");
+    const all = fieldNumbers(whole);
+    const parts: Record<string, string[]> = {};
+    for (const code of ["BC", "OBA", "WaBA", "MM"]) parts[code] = fieldNumbers(await readFile(legacyProgramExportPath(f.dir, code), "utf8"));
+    expect(parts.BC).toEqual(expect.arrayContaining(["BC000001", "BC000002"]));
+    expect(parts.BC).toHaveLength(2);
+    expect(parts.OBA).toEqual(["OBA00001"]);
+    expect(parts.WaBA).toEqual(["WABA0001"]);
+    expect(all).toHaveLength(5);
+    // The specimen filed under no atlas is Master Melittology's, and nobody else's.
+    expect(parts.MM).toEqual(["MM000001"]);
+    expect(Object.values(parts).flat().sort()).toEqual([...all].sort());
+    // The same header and the same order as the whole file.
+    const header = whole.split("\n")[0];
+    for (const code of Object.keys(parts)) expect((await readFile(legacyProgramExportPath(f.dir, code), "utf8")).split("\n")[0]).toBe(header);
+    // Rows keep the whole file's relative order.
+    expect(all.filter((n) => n.startsWith("BC"))).toEqual(parts.BC);
+  });
+
+  it("is removed on the night a program has no specimen left", async () => {
+    const { f } = await setup();
+    await f.conn.run(`DELETE FROM specimen WHERE field_number = 'OBA00001'`);
+    await writeLegacyExport(f.conn, legacyExportPath(f.dir));
+    await expect(readFile(legacyProgramExportPath(f.dir, "OBA"), "utf8")).rejects.toThrow();
+    expect(await readFile(legacyProgramExportPath(f.dir, "BC"), "utf8")).toContain("BC000001");
+  });
+});
+
+describe("who may open a program's old Beeline files", () => {
+  const paths = (code: string) => [
+    `/programs/${code}/data/occurrences.csv`,
+    `/programs/${code}/data/changes`,
+    `/programs/${code}/data/changes/${GENERATION}/${lineProgramFile(LINE.id, LABEL[code]!)}`,
+    `/programs/${code}/data/held-back`,
+    `/programs/${code}/data/held-back.csv`,
+  ];
+
+  it("serves a lead of BC BC's files and pages, and a not-found answer for OBA's", async () => {
+    const { who, appFor } = await setup();
+    const app = await appFor(who.bcLead);
+    for (const path of paths("BC")) {
+      const res = await app.request(path);
+      // The held-back page and file need old Beeline's staging, which this store has none of: the page says so, the file is not found.
+      expect(res.status, path).toBe(path.endsWith("held-back.csv") ? 404 : 200);
+      if (res.status === 200) expect(res.headers.get("cache-control"), path).toBe("no-store");
+      await res.arrayBuffer();
+    }
+    for (const path of paths("OBA")) {
+      const res = await app.request(path);
+      expect(res.status, path).toBe(404);
+      expect(res.headers.get("content-disposition"), path).toBeNull();
+      await res.arrayBuffer();
+    }
+    // Another program's file by BC's address is no file of BC's.
+    const mixed = await app.request(`/programs/BC/data/changes/${GENERATION}/${lineProgramFile(LINE.id, "OBA")}`);
+    expect(mixed.status).toBe(404);
+    expect(await mixed.text()).not.toContain("OBA ROWS");
+  });
+
+  it("serves an admin every program's, nobody else's, and a volunteer or signed-out person none", async () => {
+    const { who, appFor } = await setup();
+    const admin = await appFor(who.admin);
+    for (const code of ["BC", "OBA"]) {
+      for (const path of paths(code).filter((p) => !p.endsWith("held-back.csv"))) {
+        const res = await admin.request(path);
+        expect(res.status, path).toBe(200);
+        await res.arrayBuffer();
+      }
+    }
+    for (const [name, id, status] of [["volunteer", who.noRole, 404], ["signed out", null, 401]] as const) {
+      const app = await appFor(id);
+      for (const path of paths("BC")) {
+        const res = await app.request(path);
+        expect(res.status, `${name}: ${path}`).toBe(status);
+        expect(res.headers.get("content-disposition")).toBeNull();
+        await res.arrayBuffer();
+      }
+    }
+  });
+
+  it("sends a download nothing while an admin is impersonating, and shows the pages as the lead sees them", async () => {
+    const { who, appFor } = await setup();
+    const app = await appFor(who.admin);
+    const cookie = `${IMPERSONATING_COOKIE}=${encodeURIComponent("Lena Lead")}`;
+    expect((await app.request("/programs/BC/data/changes", { headers: { cookie } })).status).toBe(200);
+    const file = await app.request("/programs/BC/data/occurrences.csv", { headers: { cookie } });
+    expect(file.status).toBe(403);
+    await file.arrayBuffer();
+  });
+
+  it("downloads this program's file from the occurrences address and this program's rows from a changes line", async () => {
+    const { who, appFor } = await setup();
+    const app = await appFor(who.bcLead);
+    const occurrences = await app.request("/programs/BC/data/occurrences.csv");
+    expect(occurrences.headers.get("content-disposition")).toMatch(/^attachment; filename="occurrences_BC_/);
+    const text = await occurrences.text();
+    expect(text).toContain("BC000001");
+    expect(text).not.toContain("OBA00001");
+    const changes = await app.request(`/programs/BC/data/changes/${GENERATION}/${lineProgramFile(LINE.id, "BCBA")}`);
+    expect(await changes.text()).toBe("BC ROWS\n");
+  });
+
+  it("keeps /exports to admins, with the all-programs file, the links to each tab and the pages for records in no program", async () => {
+    const { who, appFor } = await setup();
+    expect((await (await appFor(who.bcLead)).request("/exports")).status).toBe(403);
+    const page = await (await (await appFor(who.admin)).request("/exports")).text();
+    expect(page).toContain('href="/programs/BC/data"');
+    expect(page).toContain('href="/programs/OBA/data"');
+    expect(page).toContain('href="/exports/occurrences.csv"');
+    expect(page).toContain('href="/exports/changes"');
+    expect(page).toContain('href="/exports/held-back"');
+    // The menu offers Uploads now; the page itself does not.
+    expect(page.slice(page.indexOf("<main>"))).not.toContain('href="/uploads"');
+  });
+});
+
+describe("a program's changes page", () => {
+  it("shows that program's counts, examples and download, and nothing of another program", async () => {
+    const { who, appFor } = await setup();
+    const page = await (await (await appFor(who.bcLead)).request("/programs/BC/data/changes")).text();
+    expect(page).toContain("BCFIELD1");
+    expect(page).toContain(`/programs/BC/data/changes/${GENERATION}/${lineProgramFile(LINE.id, "BCBA")}`);
+    for (const other of ["OBAFIELD1", "LARGEFIELD1", "OBA before", "/exports/changes/", lineProgramFile(LINE.id, "OBA")]) expect(page).not.toContain(other);
+  });
+
+  it("shows staff on /exports only the records no program owns", async () => {
+    const { who, appFor } = await setup();
+    const page = await (await (await appFor(who.admin)).request("/exports/changes")).text();
+    expect(page).toContain("LARGEFIELD1");
+    expect(page).not.toContain("BCFIELD1");
+    expect(page).not.toContain("OBAFIELD1");
+  });
+
+  it("cuts a summary to the named programs, and refuses one written before counts were kept for each program", () => {
+    const only = summaryFor(summary(), ["BCBA"])!;
+    expect(only.programs).toEqual(["BCBA"]);
+    expect(only.matched).toEqual({ BCBA: 5 });
+    expect(only.lines[0]).toMatchObject({ records: { BCBA: 1 }, values: 1, programFiles: { BCBA: 10 } });
+    expect(only.lines[0]!.examples.map((e) => e.fieldNumber)).toEqual(["BCFIELD1"]);
+    expect(summaryFor(summary(), ["NONE"])!.lines).toEqual([]);
+    expect(summaryFor(summary(), [AT_LARGE, NO_STATE_WRITTEN])!.lines[0]!.records).toEqual({ [AT_LARGE]: 3 });
+    const old = summary();
+    delete old.lines[0]!.valuesByProgram;
+    expect(summaryFor(old, ["BCBA"])).toBeNull();
+  });
+});

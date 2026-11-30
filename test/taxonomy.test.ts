@@ -174,6 +174,7 @@ describe("the taxonomy pages", () => {
       "/registrations",
       "/taxonomy",
       "/unclaimed",
+      "/uploads",
     ]);
   });
 

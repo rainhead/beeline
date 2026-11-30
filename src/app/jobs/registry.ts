@@ -984,8 +984,8 @@ export function buildJobs(
       async run(ctx) {
         const path = legacyExportPath(config.exportsDir ?? deploymentPath("data/exports"));
         // On one thread, as writeLegacyExport always runs, for its memory.
-        const { rows, staged } = await ctx.step("write the export", () => writeLegacyExport(ctx.conn, path));
-        return `${rows} rows written to ${path}${staged ? "" : " (no legacy staging: legacy-only columns blank)"}`;
+        const { rows, staged, programs } = await ctx.step("write the export", () => writeLegacyExport(ctx.conn, path));
+        return `${rows} rows written to ${path}, and each program's own rows (${Object.keys(programs).join(", ")}) beside it${staged ? "" : " (no legacy staging: legacy-only columns blank)"}`;
       },
     },
     {

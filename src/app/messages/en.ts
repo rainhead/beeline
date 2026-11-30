@@ -287,6 +287,7 @@ export const en = {
       areas: "Areas",
       printRuns: "Print runs",
       exports: "Exports",
+      uploads: "Uploads",
       identify: "Identify specimens",
       unclaimed: "Unknown collectors",
       registrations: "Registrations",
@@ -2494,7 +2495,6 @@ export const en = {
     introVolunteer:
       "Upload the Excel file you downloaded from Specimens and edited. Beeline says how many of your identifications it can save, and saves them when you choose. If some can't be saved, you can download your file with a note on each row saying why.",
     linkFromSpecimens: "Upload an edited Excel file",
-    linkFromExports: "Compare an edited copy of the specimens download",
     form: {
       heading: "Upload a file",
       fileLabel: "Excel file",
@@ -2821,15 +2821,18 @@ export const en = {
     title: "Exports",
     heading: "Exports",
     intro:
-      "Files for work outside Beeline. The occurrences file has the old system's columns, in its order and format, so reports and uploads built on that file read it unchanged. It is rewritten every night at 4am Pacific; run the legacy-export job on Jobs to write it now.",
-    occurrences: "Occurrences, in the old system's format",
+      "Data is handled program by program, so each program's files are on its Data tab, which its leads and admins can open. Here are the links to those tabs, the occurrences file for every program at once, and the old Beeline's records that belong to no program.",
+    occurrences: "Every program's occurrences, in the old system's format",
+    occurrencesNote:
+      "The old system's columns, in its order and format, so reports and uploads built on that file read it unchanged. It is rewritten every night at 4am Pacific; run the legacy-export job on Jobs to write it now.",
+    noProgramHeading: "Old Beeline records in no program",
     written: (when: string) => `Written ${when}`,
     size: (megabytes: string) => `${megabytes} MB`,
     download: "Download",
     missing: "Not written yet. It appears after the next nightly run, or after running the legacy-export job on Jobs.",
     programsHeading: "Files for each program",
     programsIntro:
-      "A program's archives and the files for uploading to Ecdysis are on its Data tab, which its leads and admins can open.",
+      "A program's occurrences file, its old Beeline records held back and changed, its Darwin Core archives and its files for uploading to Ecdysis are on its Data tab.",
     programData: (program: string) => `${program}: Data`,
   },
   /**
@@ -2845,6 +2848,16 @@ export const en = {
     backToTab: "Go back to the Data tab",
     title: (program: string) => `${program}: Data`,
     intro: "Files that leave Beeline for this program. They hold collectors' names, and the true coordinates of hidden locations.",
+    occurrencesHeading: "Occurrences, in the old system's format",
+    occurrencesIntro:
+      "This program's specimens, with the old system's columns in its order and format, so reports built on the old occurrences file read it unchanged. A specimen is this program's when its sample files under this program's atlas, or, for Master Melittology, under no atlas. Rewritten every night at 4am Pacific.",
+    occurrencesDownload: "Download",
+    occurrencesMissing: "Not written yet. It appears after the next nightly run.",
+    occurrencesSize: (megabytes: string) => `${megabytes} MB`,
+    legacyHeading: "The old Beeline's records",
+    legacyIntro: "Where this program's records from the old Beeline went in new Beeline.",
+    legacyChangesLink: "What new Beeline changed in this program's old Beeline records",
+    legacyHeldBackLink: "This program's old Beeline records held back, and why",
     written: (when: string) => `Written ${when}`,
     licencesHeading: "Licence and privacy policy",
     licencesNone: "No specimens as of the last nightly run, so there is nothing to license yet.",
@@ -3026,6 +3039,12 @@ export const en = {
     intro:
       "Records in the old Beeline that new Beeline did not make into specimens, and why. A record was held back when it lacked something Beeline needs to file the bee under a sample: the collector, the sample number, a date it can read, or the specimen number. A record was also held back when it had the same collector, date, sample number and specimen number as a record that was kept. Where the two were plainly one pin printed twice, Beeline tied them together and the record is not listed here. The ones listed differ in some way, so the record may be a second bee: Beeline wrote that on the kept specimen, and the note is shown beside the record. Which they are takes somebody looking at the pins. None of these records is in Beeline's listings or exports.",
     linkFromExports: "Old Beeline records held back, and why",
+    /** On a program's Data tab: the heading of its own page. */
+    programHeading: (program: string) => `${program}: held back from the old Beeline`,
+    backToExports: "Back to Exports",
+    backToData: "Back to the Data tab",
+    unownedNote:
+      "Only the records that belong to no program are here: At large, and the ones that wrote no state and have no sample. Each program's own records are on its Data tab.",
     reasonsHeading: "Why they were held back",
     colReason: "Reason",
     reasonsNote:
@@ -3073,6 +3092,11 @@ export const en = {
     intro:
       "Every value in new Beeline's occurrences file that differs from the old Beeline's record of the same field number, as the old Beeline held it at cutover, sorted by what new Beeline did. Each line says what was done, how many records it touched, whether the old value was wrong or only written another way, and a few records to look at. Each line's download lists every value it changed.",
     linkFromExports: "What new Beeline changed in the old Beeline's records",
+    programHeading: (program: string) => `${program}: what new Beeline changed in the old Beeline's records`,
+    backToExports: "Back to Exports",
+    backToData: "Back to the Data tab",
+    unownedNote:
+      "Only the records that belong to no program are counted here: At large, and the ones that wrote no state and have no sample. Each program's own records are on its Data tab. A line's download holds every program's rows.",
     missing: "Not worked out yet. It appears after the next nightly run, or after running the legacy-changes job on Jobs.",
     written: (when: string, file: string) => `Worked out ${when}, from the occurrences file written ${file}.`,
     duplicated: (count: number) =>

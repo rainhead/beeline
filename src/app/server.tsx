@@ -73,9 +73,9 @@ import { stepTrend } from "./job-steps.js";
 import { Exports } from "./views/exports.js";
 import { HeldBackPage } from "./views/held-back.js";
 import { LegacyChangesPage } from "./views/legacy-changes.js";
-import { changesDir, GENERATION, LINES, lineFile, readChangesSummary } from "../legacy-changes.js";
-import { heldBackCsvRows, heldBackRecords } from "./held-back.js";
-import { legacyExportPath } from "../legacy-export.js";
+import { changesDir, GENERATION, LINES, lineFile, lineProgramFile, readChangesSummary, summaryFor } from "../legacy-changes.js";
+import { heldBackCsvRows, heldBackRecords, UNOWNED_PROGRAMS } from "./held-back.js";
+import { legacyExportPath, legacyProgramExportPath } from "../legacy-export.js";
 import { PrintRun, PrintRuns } from "./views/print-runs.js";
 import { addressRows, needsLookup, runCollectors, runHasRegistration, type RunCollectors } from "./print-run-addresses.js";
 import { IdealLogicError, type Registrant } from "../ideal-logic.js";
@@ -2421,8 +2421,29 @@ export function createApp({
   // Where the nightly read keeps the archives it downloads from Ecdysis (BEELINE_ECDYSIS).
   const ecdysisDir = () => ecdysisPath ?? config.ecdysisDir ?? deploymentPath("data/ecdysis");
   const occurrencesPath = () => legacyExportPath(exportsDir());
-  const occurrencesFile = async () => {
-    const path = occurrencesPath();
+  /** A file sent by one handle, so its size and bytes are of the same file; not-found where it is not there. */
+  const sendFile = async (c: Context<AppEnv>, path: string, type: string, filename: string): Promise<Response> => {
+    let handle;
+    try {
+      handle = await open(path, "r");
+    } catch {
+      return errorResponse(c, "notFound");
+    }
+    let st;
+    try {
+      st = await handle.stat();
+    } catch (err) {
+      await handle.close();
+      throw err;
+    }
+    return c.body(Readable.toWeb(handle.createReadStream({ autoClose: true })) as ReadableStream, 200, {
+      "content-type": type,
+      "content-length": String(st.size),
+      "content-disposition": `attachment; filename="${filename}"`,
+      "cache-control": "no-store",
+    });
+  };
+  const fileInfo = async (path: string) => {
     try {
       const st = await stat(path);
       return { writtenAt: st.mtime, bytes: st.size };
@@ -2430,6 +2451,7 @@ export function createApp({
       return null;
     }
   };
+  const occurrencesFile = () => fileInfo(occurrencesPath());
 
   app.get("/exports", async (c) => {
     if (!c.get("admin")) return c.text("Admins only.", 403);
@@ -2475,6 +2497,7 @@ export function createApp({
       };
     }
     const scope = (await programArchives(db)).find((p) => p.code === program.code)?.scope ?? null;
+    const occurrences = await fileInfo(legacyProgramExportPath(exportsDir(), program.code));
     // Not kept by a browser or a shared cache: the tab names the people who made files that hold true coordinates.
     c.header("cache-control", "no-store");
     return c.html(
@@ -2488,6 +2511,7 @@ export function createApp({
           archives={{ scope, manifest: await readArchiveManifest(exportsDir()) }}
           governance={await readProgramGovernance(programGovernance)}
           ecdysis={ecdysis}
+          occurrences={occurrences}
         />,
       ),
     );
@@ -3240,10 +3264,11 @@ export function createApp({
 
   // The old Beeline's records new Beeline held back, and why (beeline-cel0),
   // read live: half a second to a second on the production store.
+  // On /exports only the records no program owns; each program's own are on its Data tab (beeline-xazg).
   app.get("/exports/held-back", async (c) => {
     if (!c.get("admin")) return c.text("Admins only.", 403);
     const m = c.get("m");
-    return c.html(await page(c, m.heldBack.title, <HeldBackPage m={m} heldBack={await heldBackRecords(db)} />));
+    return c.html(await page(c, m.heldBack.title, <HeldBackPage m={m} heldBack={await heldBackRecords(db, UNOWNED_PROGRAMS)} />));
   });
 
   // What new Beeline changed in the old Beeline's records (beeline-eznn),
@@ -3252,7 +3277,10 @@ export function createApp({
   app.get("/exports/changes", async (c) => {
     if (!c.get("admin")) return c.text("Admins only.", 403);
     const m = c.get("m");
-    return c.html(await page(c, m.legacyChanges.title, <LegacyChangesPage m={m} summary={await readChangesSummary(exportsDir())} />));
+    const summary = await readChangesSummary(exportsDir());
+    return c.html(
+      await page(c, m.legacyChanges.title, <LegacyChangesPage m={m} summary={summary === null ? null : summaryFor(summary, UNOWNED_PROGRAMS)} />),
+    );
   });
 
   // One line's CSV from the night the page named, which the job keeps for a
@@ -3287,9 +3315,65 @@ export function createApp({
 
   app.get("/exports/held-back.csv", async (c) => {
     if (!c.get("admin")) return c.text("Admins only.", 403);
-    const held = await heldBackCsvRows(db, c.get("m"));
+    const held = await heldBackCsvRows(db, c.get("m"), UNOWNED_PROGRAMS);
     if (held === null) return errorResponse(c, "notFound");
     return csv(c, toCsv(held.header, held.rows), "beeline-held-back");
+  });
+
+  // --- A program's old Beeline records on its Data tab (beeline-xazg): its own occurrences file, and the held-back and
+  // changes pages cut to its records. The same access as the tab (dataGate); the program in the address is the only one
+  // whose rows are read, so a lead of one program is never sent another's.
+  app.get("/programs/:code/data/held-back", async (c) => {
+    const gate = await dataGate(c, { acts: false });
+    if (gate instanceof Response) return gate;
+    const m = c.get("m");
+    c.header("cache-control", "no-store");
+    return c.html(await page(c, m.heldBack.title, <HeldBackPage m={m} heldBack={await heldBackRecords(db, [gate.program.label])} program={gate.program} />));
+  });
+
+  app.get("/programs/:code/data/held-back.csv", async (c) => {
+    const gate = await dataGate(c, { acts: true });
+    if (gate instanceof Response) return gate;
+    const held = await heldBackCsvRows(db, c.get("m"), [gate.program.label]);
+    if (held === null) return errorResponse(c, "notFound");
+    return csv(c, toCsv(held.header, held.rows), `beeline-held-back-${gate.program.code}`);
+  });
+
+  app.get("/programs/:code/data/changes", async (c) => {
+    const gate = await dataGate(c, { acts: false });
+    if (gate instanceof Response) return gate;
+    const m = c.get("m");
+    const summary = await readChangesSummary(exportsDir());
+    c.header("cache-control", "no-store");
+    return c.html(
+      await page(
+        c,
+        m.legacyChanges.title,
+        <LegacyChangesPage m={m} summary={summary === null ? null : summaryFor(summary, [gate.program.label])} program={gate.program} />,
+      ),
+    );
+  });
+
+  // One line's CSV for this program only, from the night the page named: `<line>.<program's name>.csv`, and only this program's.
+  app.get("/programs/:code/data/changes/:generation/:file{[a-z_]+\\.[A-Za-z0-9_-]+\\.csv}", async (c) => {
+    const gate = await dataGate(c, { acts: true });
+    if (gate instanceof Response) return gate;
+    const generation = c.req.param("generation");
+    const name = c.req.param("file");
+    const line = LINES.find((l) => l.download === undefined && lineProgramFile(l.id, gate.program.label) === name);
+    if (!GENERATION.test(generation) || line === undefined) return errorResponse(c, "notFound");
+    return sendFile(c, join(changesDir(exportsDir()), generation, name), "text/csv; charset=utf-8", `beeline-changed-${line.id.replaceAll("_", "-")}-${gate.program.code}-${generation.slice(0, 10)}.csv`);
+  });
+
+  app.get("/programs/:code/data/occurrences.csv", async (c) => {
+    const gate = await dataGate(c, { acts: true });
+    if (gate instanceof Response) return gate;
+    const path = legacyProgramExportPath(exportsDir(), gate.program.code);
+    const info = await fileInfo(path);
+    if (info === null) return errorResponse(c, "notFound", { message: c.get("m").programData.occurrencesMissing });
+    // Named as the whole file is, with the program's code, so a script that picks "the newest" by name still does.
+    const stamp = info.writtenAt.toISOString().slice(0, 19).replaceAll(":", ".");
+    return sendFile(c, path, "text/csv; charset=utf-8", `occurrences_${gate.program.code}_${stamp}.csv`);
   });
 
   app.get("/exports/occurrences.csv", async (c) => {

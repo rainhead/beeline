@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { InatClient } from "../src/app/auth.js";
 import { IMPERSONATING_COOKIE } from "../src/app/acting.js";
 import { createApp } from "../src/app/server.js";
-import { AT_LARGE, NO_STATE_WRITTEN } from "../src/legacy-program.js";
+import { AT_LARGE, NO_STATE_WRITTEN, programGroups } from "../src/legacy-program.js";
 import { changesDir, LINES, lineFile, lineProgramFile, summaryFor, type ChangesSummary } from "../src/legacy-changes.js";
 import { legacyExportPath, legacyProgramExportPath, writeLegacyExport } from "../src/legacy-export.js";
 import { rows, scratchPaths } from "./helpers.js";
@@ -38,23 +38,23 @@ function summary(): ChangesSummary {
   });
   return {
     writtenAt: "2026-11-30T12:00:00.000Z",
-    programs: ["BCBA", "OBA", AT_LARGE],
+    programs: ["BCBA", "OBA", "MM", AT_LARGE, NO_STATE_WRITTEN],
     reference: { rows: 3, fingerprint: "x" },
-    matched: { BCBA: 5, OBA: 7, [AT_LARGE]: 11 },
+    matched: { BCBA: 5, OBA: 7, [AT_LARGE]: 11, [NO_STATE_WRITTEN]: 2 },
     duplicated: 0,
     exportWrittenAt: "2026-11-30T11:00:00.000Z",
     generation: GENERATION,
     lines: [
       {
         line: LINE.id,
-        records: { BCBA: 1, OBA: 2, [AT_LARGE]: 3 },
-        values: 12,
-        valuesByProgram: { BCBA: 1, OBA: 4, [AT_LARGE]: 7 },
-        outcomes: [{ outcome: "unexplained", records: { BCBA: 1, OBA: 2, [AT_LARGE]: 3 } }],
-        examples: [example("BCBA", "BCFIELD1"), example("OBA", "OBAFIELD1"), example(AT_LARGE, "LARGEFIELD1")],
+        records: { BCBA: 1, OBA: 2, [AT_LARGE]: 3, [NO_STATE_WRITTEN]: 1 },
+        values: 13,
+        valuesByProgram: { BCBA: 1, OBA: 4, [AT_LARGE]: 7, [NO_STATE_WRITTEN]: 1 },
+        outcomes: [{ outcome: "unexplained", records: { BCBA: 1, OBA: 2, [AT_LARGE]: 3, [NO_STATE_WRITTEN]: 1 } }],
+        examples: [example("BCBA", "BCFIELD1"), example("OBA", "OBAFIELD1"), example(AT_LARGE, "LARGEFIELD1"), example(NO_STATE_WRITTEN, "NOSTATE1")],
         file: lineFile(LINE.id),
         bytes: 100,
-        programFiles: { BCBA: 10, OBA: 20 },
+        programFiles: { BCBA: 10, OBA: 20, MM: 30 },
       },
     ],
   };
@@ -222,15 +222,24 @@ describe("a program's changes page", () => {
     const page = await (await (await appFor(who.bcLead)).request("/programs/BC/data/changes")).text();
     expect(page).toContain("BCFIELD1");
     expect(page).toContain(`/programs/BC/data/changes/${GENERATION}/${lineProgramFile(LINE.id, "BCBA")}`);
-    for (const other of ["OBAFIELD1", "LARGEFIELD1", "OBA before", "/exports/changes/", lineProgramFile(LINE.id, "OBA")]) expect(page).not.toContain(other);
+    for (const other of ["OBAFIELD1", "LARGEFIELD1", "NOSTATE1", "OBA before", "/exports/changes/", lineProgramFile(LINE.id, "OBA")]) expect(page).not.toContain(other);
   });
 
-  it("shows staff on /exports only the records no program owns", async () => {
+  it("shows staff on /exports only the records no program owns: none of a program's, and none At large", async () => {
     const { who, appFor } = await setup();
     const page = await (await (await appFor(who.admin)).request("/exports/changes")).text();
-    expect(page).toContain("LARGEFIELD1");
-    expect(page).not.toContain("BCFIELD1");
-    expect(page).not.toContain("OBAFIELD1");
+    expect(page).toContain("NOSTATE1");
+    for (const other of ["BCFIELD1", "OBAFIELD1", "LARGEFIELD1"]) expect(page).not.toContain(other);
+  });
+
+  it("shows Master Melittology's page the records At large, and no other program's page them", async () => {
+    const { who, appFor } = await setup();
+    const app = await appFor(who.admin);
+    const mm = await (await app.request("/programs/MM/data/changes")).text();
+    expect(mm).toContain("LARGEFIELD1");
+    expect(mm).toContain(`/programs/MM/data/changes/${GENERATION}/${lineProgramFile(LINE.id, "MM")}`);
+    for (const other of ["BCFIELD1", "OBAFIELD1", "NOSTATE1"]) expect(mm).not.toContain(other);
+    expect(await (await app.request("/programs/BC/data/changes")).text()).not.toContain("LARGEFIELD1");
   });
 
   it("cuts a summary to the named programs, and refuses one written before counts were kept for each program", () => {
@@ -240,7 +249,9 @@ describe("a program's changes page", () => {
     expect(only.lines[0]).toMatchObject({ records: { BCBA: 1 }, values: 1, programFiles: { BCBA: 10 } });
     expect(only.lines[0]!.examples.map((e) => e.fieldNumber)).toEqual(["BCFIELD1"]);
     expect(summaryFor(summary(), ["NONE"])!.lines).toEqual([]);
-    expect(summaryFor(summary(), [AT_LARGE, NO_STATE_WRITTEN])!.lines[0]!.records).toEqual({ [AT_LARGE]: 3 });
+    expect(summaryFor(summary(), [NO_STATE_WRITTEN])!.lines[0]!.records).toEqual({ [NO_STATE_WRITTEN]: 1 });
+    expect(programGroups("MM", "MM")).toEqual(["MM", AT_LARGE]);
+    expect(programGroups("BC", "BCBA")).toEqual(["BCBA"]);
     const old = summary();
     delete old.lines[0]!.valuesByProgram;
     expect(summaryFor(old, ["BCBA"])).toBeNull();

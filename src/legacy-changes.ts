@@ -8,7 +8,7 @@ import { compareLegacyExport, DEFAULT_RULINGS, dropComparisonTables } from "./co
 import { openDuckDb } from "./db.js";
 import { legacyExportPath, writeLegacyExport } from "./legacy-export.js";
 import { readRulings, type Ruling } from "./legacy-export-rulings.js";
-import { describePrograms, orderPrograms, PROGRAM_ORDER_SQL } from "./legacy-program.js";
+import { describePrograms, orderPrograms, PROGRAM_ORDER_SQL, programGroups } from "./legacy-program.js";
 
 /**
  * What new Beeline did to old Beeline's records, in a taxonomist's words
@@ -546,7 +546,7 @@ export interface LineSummary {
   /**
    * The line's CSV for each program that has records on it (the same rows
    * as `file`, that program's only), by the program's name, with its size.
-   * Only a program's own name makes one, never At large or the group with no state.
+   * Only a program's own name makes one; Master Melittology's also holds the At large rows, and the group with no state has none.
    */
   programFiles?: Record<string, number>;
 }
@@ -761,10 +761,12 @@ export async function writeChanges(
       // One file more for each program that has a record on the line.
       const programFiles: Record<string, number> = {};
       if (l.download === undefined) {
-        for (const program of Object.keys(n.records)) {
-          if (!known.includes(program) || !PLAIN_NAME.test(program)) continue;
+        for (const program of known) {
+          // Master Melittology's file also holds the At large rows (programGroups; its label is its code).
+          const groups = programGroups(program, program);
+          if (!PLAIN_NAME.test(program) || !groups.some((g) => g in n.records)) continue;
           const own = join(dir, generation, lineProgramFile(l.id, program));
-          await writeLineCsv(conn, l.id, own, l.csv, program);
+          await writeLineCsv(conn, l.id, own, l.csv, groups);
           programFiles[program] = (await stat(own)).size;
         }
       }
@@ -820,8 +822,8 @@ export async function writeChanges(
  * the comparison (file names, issue numbers). With a byte order mark, so a
  * spreadsheet reads the names in it as UTF-8; replaced only once complete.
  */
-async function writeLineCsv(conn: DuckDBConnection, line: string, path: string, csv?: ChangeLine["csv"], program?: string): Promise<void> {
-  const only = program === undefined ? "" : ` AND c.program = ${sqlString(program)}`;
+async function writeLineCsv(conn: DuckDBConnection, line: string, path: string, csv?: ChangeLine["csv"], programs?: string[]): Promise<void> {
+  const only = programs === undefined ? "" : ` AND c.program IN (${programs.map(sqlString).join(", ")})`;
   const body = `${path}.body.tmp`;
   const whole = `${path}.tmp`;
   const query =

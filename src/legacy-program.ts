@@ -16,6 +16,12 @@
  * that writes no state and has no sample is a different case and has its own
  * group, which the pages show only where it has records.
  *
+ * Whose page shows a group (beeline-xazg): a program's Data tab shows its own
+ * records, and Master Melittology's also shows At large, the records no atlas
+ * covers, as the occurrences file gives MM a specimen under no atlas
+ * (`programGroups`). Only the group with no state is in no program's pages, and
+ * is shown to staff on /exports.
+ *
  * The records this reads are the ones new Beeline does not hold, which have
  * no specimen to ask; a pair both sides hold takes its specimen's program
  * (src/compare-legacy-export.ts), and this is its fallback only where no
@@ -27,6 +33,17 @@
  */
 
 export const AT_LARGE = "At large";
+/** Master Melittology's program code, and the name the pages count it by (its abbreviation is its code). */
+export const CATCH_ALL_CODE = "MM";
+
+/**
+ * The groups a program's own pages show, by the name pages count them by: its
+ * own, and for Master Melittology also At large, since its records are those
+ * no atlas covers, which is where the occurrences file puts a specimen whose
+ * sample files under none (beeline-xazg, Peter, 2026-11-30). Only a record that
+ * wrote no state and has no sample is in no program's list.
+ */
+export const programGroups = (code: string, label: string): string[] => (code === CATCH_ALL_CODE ? [label, AT_LARGE] : [label]);
 export const NO_STATE_WRITTEN = "No state written";
 
 /** Programs in the order the program table holds them, by the name people read: the SELECT that gives them. */

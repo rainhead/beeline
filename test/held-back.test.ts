@@ -8,7 +8,7 @@ import { createApp } from "../src/app/server.js";
 import type { InatClient } from "../src/app/auth.js";
 import { heldBackCsvRows, heldBackRecords, UNOWNED_PROGRAMS, type HeldBack } from "../src/app/held-back.js";
 import { HeldBackPage } from "../src/app/views/held-back.js";
-import { AT_LARGE, NO_STATE_WRITTEN } from "../src/legacy-program.js";
+import { AT_LARGE, NO_STATE_WRITTEN, programGroups } from "../src/legacy-program.js";
 import { compareLegacyExport, DEFAULT_RULINGS, dropComparisonTables } from "../src/compare-legacy-export.js";
 import { legacyExportPath, writeLegacyExport } from "../src/legacy-export.js";
 import { changesDir, writeChanges } from "../src/legacy-changes.js";
@@ -284,7 +284,12 @@ describe("the program each record belongs to (beeline-z0pi)", () => {
     expect((await heldBackRecords(db, ["NOT A PROGRAM"]))!.records).toEqual([]);
     // Staff's own page holds what no program owns, and none of a program's.
     const unowned = (await heldBackRecords(db, UNOWNED_PROGRAMS))!;
-    expect(unowned.records.every((r) => UNOWNED_PROGRAMS.includes(r.program))).toBe(true);
+    expect(unowned.records.every((r) => r.program === NO_STATE_WRITTEN)).toBe(true);
+    // Records At large are Master Melittology's: its groups hold them, and the staff page does not.
+    const mm = (await heldBackRecords(db, programGroups("MM", "MM")))!;
+    expect(mm.records.every((r) => r.program === "MM" || r.program === AT_LARGE)).toBe(true);
+    expect(mm.records.length).toBe(all.records.filter((r) => r.program === AT_LARGE).length + all.records.filter((r) => r.program === "MM").length);
+    expect(unowned.records.some((r) => r.program === AT_LARGE)).toBe(false);
   });
 
   test("puts a carried-over record under its specimen's atlas, and a second record under the specimen it is tied to", async () => {

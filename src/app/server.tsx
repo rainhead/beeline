@@ -3328,13 +3328,13 @@ export function createApp({
     if (gate instanceof Response) return gate;
     const m = c.get("m");
     c.header("cache-control", "no-store");
-    return c.html(await page(c, m.heldBack.title, <HeldBackPage m={m} heldBack={await heldBackRecords(db, [gate.program.label])} program={gate.program} />));
+    return c.html(await page(c, m.heldBack.title, <HeldBackPage m={m} heldBack={await heldBackRecords(db, gate.program.groups)} program={gate.program} />));
   });
 
   app.get("/programs/:code/data/held-back.csv", async (c) => {
     const gate = await dataGate(c, { acts: true });
     if (gate instanceof Response) return gate;
-    const held = await heldBackCsvRows(db, c.get("m"), [gate.program.label]);
+    const held = await heldBackCsvRows(db, c.get("m"), gate.program.groups);
     if (held === null) return errorResponse(c, "notFound");
     return csv(c, toCsv(held.header, held.rows), `beeline-held-back-${gate.program.code}`);
   });
@@ -3349,7 +3349,7 @@ export function createApp({
       await page(
         c,
         m.legacyChanges.title,
-        <LegacyChangesPage m={m} summary={summary === null ? null : summaryFor(summary, [gate.program.label])} program={gate.program} />,
+        <LegacyChangesPage m={m} summary={summary === null ? null : summaryFor(summary, gate.program.groups)} program={gate.program} />,
       ),
     );
   });

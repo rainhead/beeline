@@ -2,7 +2,7 @@ import { sql, type Kysely } from "kysely";
 import type { Database } from "../model.js";
 import type { Messages } from "./messages/index.js";
 import { REMARK_SOURCE } from "../repair-legacy-skipped.js";
-import { AT_LARGE, NO_STATE_WRITTEN, orderPrograms, PROGRAM_CTES, PROGRAM_ORDER_SQL } from "../legacy-program.js";
+import { NO_STATE_WRITTEN, orderPrograms, PROGRAM_CTES, PROGRAM_ORDER_SQL } from "../legacy-program.js";
 
 /**
  * The old Beeline's records that new Beeline holds back (beeline-cel0): for
@@ -96,9 +96,10 @@ export interface HeldBack {
 /**
  * The programs a page shows records of, by the name people read: one program's
  * own page names itself, and the staff page names the two groups that no
- * program owns, At large and a record that writes no state.
+ * program owns: a record that writes no state and has no sample. At large is
+ * Master Melittology's (`programGroups`).
  */
-export const UNOWNED_PROGRAMS: readonly string[] = [AT_LARGE, NO_STATE_WRITTEN];
+export const UNOWNED_PROGRAMS: readonly string[] = [NO_STATE_WRITTEN];
 
 const NEEDS = ["legacy_occurrence", "legacy_parsed", "legacy_specimen_number", "legacy_duplicate_record", "legacy_promotion_finding"];
 

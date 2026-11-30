@@ -4,6 +4,7 @@ import { PROGRAM_MEMBERSHIP } from "../model.js";
 import { describeScope, ECDYSIS_COLLECTIONS } from "../fetch-ecdysis.js";
 import type { ProgramContact, ProgramContacts } from "../program-contacts.js";
 import { OUTSIDE } from "./listings.js";
+import { programGroups } from "../legacy-program.js";
 import { personHandle } from "./roster.js";
 
 /**
@@ -262,6 +263,8 @@ export interface ProgramDataAccess {
   admin: boolean;
   /** The name the old-Beeline pages count the program by (`program_abbreviation`: WABA where the code is WaBA). */
   label: string;
+  /** The groups of old-Beeline records its pages show: its label, and for Master Melittology At large too (`programGroups`). */
+  groups: string[];
 }
 
 /**
@@ -300,5 +303,5 @@ export async function programDataAccess(
     WHERE lower(p.code) = lower(${code})`.execute(db);
   const program = rows[0];
   if (program === undefined) return null;
-  return admin || program.lead ? { code: program.code, name: program.name, label: program.label, admin } : null;
+  return admin || program.lead ? { code: program.code, name: program.name, label: program.label, groups: programGroups(program.code, program.label), admin } : null;
 }

@@ -399,6 +399,8 @@ export const metaXml = (license: string | null = null) =>
 /** A page of specimens with every determination of each. */
 export interface ArchivePage extends Page<SpecimenRow> {
   identifications: IdentificationRow[];
+  /** sample_id → the British Columbia regional district its point lies in; only the upload to Ecdysis reads it. */
+  districts?: Map<number, string>;
 }
 
 /**

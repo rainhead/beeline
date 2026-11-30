@@ -7,8 +7,9 @@ import { createApp } from "../src/app/server.js";
 import { AT_LARGE, NO_STATE_WRITTEN, programGroups } from "../src/legacy-program.js";
 import { changesDir, LINES, lineFile, lineProgramFile, summaryFor, type ChangesSummary } from "../src/legacy-changes.js";
 import { legacyExportPath, legacyProgramExportPath, writeLegacyExport } from "../src/legacy-export.js";
+import { UPLOAD_CONSTANTS } from "../src/app/ecdysis-upload.js";
 import { rows, scratchPaths } from "./helpers.js";
-import { fixture } from "./ecdysis-upload-fixture.js";
+import { BC, fixture } from "./ecdysis-upload-fixture.js";
 
 /**
  * A program's own old Beeline files on its Data tab (beeline-xazg): the
@@ -213,6 +214,27 @@ describe("who may open a program's old Beeline files", () => {
     expect(page).toContain('href="/exports/held-back"');
     // The menu offers Uploads now; the page itself does not.
     expect(page.slice(page.indexOf("<main>"))).not.toContain('href="/uploads"');
+  });
+});
+
+describe("the Data tab as production shows it", () => {
+  it("offers BC no specimens-file upload, with each year's associations file and the old Beeline section", async () => {
+    const { f, who, appFor } = await setup();
+    await f.cacheArchive(BC, ["BCBA_9999999"], { readHoursAgo: 1 });
+    await f.specimen({ field: "2600001", sample: { inat_observation_id: "111", host_name_as_observed: "'Salvia officinalis'", host_rank: "'species'" } });
+    // The fixture offers BC two years for other tests' sake; production offers none.
+    const saved = [...UPLOAD_CONSTANTS.BC!.years];
+    UPLOAD_CONSTANTS.BC!.years = [];
+    try {
+      const html = await (await (await appFor(who.bcLead)).request("/programs/BC/data")).text();
+      for (const absent of ["Upload to Ecdysis", "Check Ecdysis now", "Ecdysis specimens file"]) expect(html).not.toContain(absent);
+      expect(html).toContain("Download associations file");
+      expect(html).toContain('href="/programs/BC/data/occurrences.csv"');
+      expect(html).toContain('href="/programs/BC/data/changes"');
+      expect(html).toContain('href="/programs/BC/data/held-back"');
+    } finally {
+      UPLOAD_CONSTANTS.BC!.years = saved;
+    }
   });
 });
 

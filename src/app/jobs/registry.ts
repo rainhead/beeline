@@ -15,7 +15,7 @@ import { describeFetch, ECDYSIS_COLLECTIONS, fetchEcdysis } from "../../fetch-ec
 import { backUp, describeBackup } from "../../store-backup.js";
 import type { Kysely } from "kysely";
 import type { StoreFiles } from "../../db.js";
-import { DEFAULT_DETERMINER_ALIASES } from "../../load-ecdysis.js";
+import { DEFAULT_DETERMINER_ALIASES, DEFAULT_TAXON_ALIASES } from "../../load-ecdysis.js";
 import { deriveElevations } from "../../derive-elevation.js";
 import { deriveLocalities, describeLocalities } from "../../derive-locality.js";
 import { deriveAreas, describeAreas } from "../../derive-area.js";
@@ -450,8 +450,8 @@ export function storeFiles(
       // The Ecdysis archive is unpacked into a folder here and read with read_csv (loadEcdysis).
       config.ecdysisDir,
     ],
-    // The spellings of determiners' names, read with the Ecdysis archive.
-    files: [DEFAULT_DETERMINER_ALIASES],
+    // The spellings of determiners' names and the taxon aliases, read with the Ecdysis archive.
+    files: [DEFAULT_DETERMINER_ALIASES, DEFAULT_TAXON_ALIASES],
     // Attached read-only to name areas and localities (deriveAreas, deriveLocalities).
     databases: [gazetteerPath],
   };

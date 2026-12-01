@@ -63,17 +63,14 @@ export function Uploads({
       {uploads.length === 0 ? (
         <EmptyState>{u.none}</EmptyState>
       ) : (
-        <DataTable columns={[u.colFile, u.colWhen, u.colRows]}>
-          {uploads.map((row) => (
-            <tr>
-              <td>
-                <a href={uploadHref(row.entity_id)}>{row.file_name}</a>
-              </td>
-              <td>{m.format.dateTime(row.uploaded_at)}</td>
-              <td>{m.format.number(row.row_count)}</td>
-            </tr>
-          ))}
-        </DataTable>
+        <DataTable
+          rows={uploads}
+          columns={[
+            { label: u.colFile, cell: (row) => <a href={uploadHref(row.entity_id)}>{row.file_name}</a> },
+            { label: u.colWhen, align: "date", cell: (row) => m.format.dateTime(row.uploaded_at) },
+            { label: u.colRows, align: "number", cell: (row) => m.format.number(row.row_count) },
+          ]}
+        />
       )}
     </>
   );
@@ -272,20 +269,24 @@ export function UploadPreview({
             <>
               <h2>{p.heldHeading}</h2>
               <p>{p.heldRule}</p>
-              <DataTable columns={[p.heldColumns.row, p.heldColumns.number, p.heldColumns.like, p.heldColumns.anyway]}>
-                {samplesSummary.held.map((h) => (
-                  <tr>
-                    <td>{m.format.number(h.row)}</td>
-                    <td>{h.sampleNumber}</td>
-                    <td>
-                      {h.likeRow !== null ? p.heldRowOfFile(h.likeRow, h.likeNumber) : <a href={`/samples/${h.likeId}`}>{h.likeNumber}</a>}
-                    </td>
-                    <td>
+              <DataTable
+                rows={samplesSummary.held}
+                columns={[
+                  { label: p.heldColumns.row, align: "number", cell: (h) => m.format.number(h.row) },
+                  { label: p.heldColumns.number, align: "code", cell: (h) => h.sampleNumber },
+                  {
+                    label: p.heldColumns.like,
+                    cell: (h) =>
+                      h.likeRow !== null ? p.heldRowOfFile(h.likeRow, h.likeNumber) : <a href={`/samples/${h.likeId}`}>{h.likeNumber}</a>,
+                  },
+                  {
+                    label: p.heldColumns.anyway,
+                    cell: (h) => (
                       <input type="checkbox" name="anyway" value={String(h.row)} checked={h.ticked} aria-label={p.heldAnyway(h.row)} />
-                    </td>
-                  </tr>
-                ))}
-              </DataTable>
+                    ),
+                  },
+                ]}
+              />
             </>
           )}
           {samplesSummary.changes !== null && (

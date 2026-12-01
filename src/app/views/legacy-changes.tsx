@@ -64,7 +64,8 @@ export function LegacyChangesPage({ m, summary, program }: { m: Messages; summar
         {c.duplicated(summary.duplicated)}
       </Meta>
       <h2>{c.contents}</h2>
-      <DataTable columns={[c.colLine, ...summary.programs]}>
+      {/* Children form: a heading row spans the table, which a column cannot say. */}
+      <DataTable columns={[c.colLine, ...summary.programs.map((label) => ({ label, align: "number" as const }))]}>
         {sections.map((s) => (
           <>
             <tr>
@@ -78,7 +79,7 @@ export function LegacyChangesPage({ m, summary, program }: { m: Messages; summar
                   <a href={`#${def.id}`}>{def.title}</a>
                 </td>
                 {summary.programs.map((p) => (
-                  <td>{m.format.number(sum.records[p] ?? 0)}</td>
+                  <td class="align-number">{m.format.number(sum.records[p] ?? 0)}</td>
                 ))}
               </tr>
             ))}

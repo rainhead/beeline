@@ -105,66 +105,66 @@ export function Jobs(props: { m: Messages; jobs: Job[]; runs: JobRunRow[]; steps
       <Troubles m={m} troubles={props.troubles} />
 
       <h2>{m.jobs.registered}</h2>
-      <DataTable columns={[m.jobs.colJob, m.jobs.colSchedule, m.jobs.colWindow, ""]}>
-        {props.jobs.map((job) => (
-          <tr>
-            <td>
-              <code>{job.name}</code>
-              {troubled.has(job.name) ? (
-                <>
-                  {" "}
-                  <Chip tone="blocking">{m.jobs.trouble.chip[troubled.get(job.name)!.kind]}</Chip>
-                </>
-              ) : null}
-              <Meta block>{m.jobs.descriptions[job.name]}</Meta>
-            </td>
-            <td>{scheduleLabel(m, job.schedule)}</td>
-            <td>{job.window === "night" ? m.jobs.windowNight : m.jobs.windowInteractive}</td>
-            <td>
+      <DataTable
+        rows={props.jobs}
+        columns={[
+          {
+            label: m.jobs.colJob,
+            cell: (job) => (
+              <>
+                <code>{job.name}</code>
+                {troubled.has(job.name) ? (
+                  <>
+                    {" "}
+                    <Chip tone="blocking">{m.jobs.trouble.chip[troubled.get(job.name)!.kind]}</Chip>
+                  </>
+                ) : null}
+                <Meta block>{m.jobs.descriptions[job.name]}</Meta>
+              </>
+            ),
+          },
+          { label: m.jobs.colSchedule, cell: (job) => scheduleLabel(m, job.schedule) },
+          { label: m.jobs.colWindow, cell: (job) => (job.window === "night" ? m.jobs.windowNight : m.jobs.windowInteractive) },
+          {
+            label: "",
+            cell: (job) => (
               <form method="post" action={`/jobs/run/${job.name}`}>
                 <Button variant="tonal">{m.jobs.runNow}</Button>
               </form>
-            </td>
-          </tr>
-        ))}
-      </DataTable>
+            ),
+          },
+        ]}
+      />
 
       <h2>{m.jobs.recentRuns}</h2>
       {props.runs.length === 0 ? (
         <EmptyState>{m.jobs.noRuns}</EmptyState>
       ) : (
         <DataTable
+          rows={props.runs}
           columns={[
-            m.jobs.colJob,
-            m.jobs.colStarted,
-            m.jobs.colDuration,
-            m.jobs.colOutcome,
-            m.jobs.colBreaches,
-            m.jobs.colDetail,
+            { label: m.jobs.colJob, cell: (run) => <code>{run.job_name}</code> },
+            { label: m.jobs.colStarted, align: "date", cell: (run) => m.format.dateTime(run.started_at) },
+            {
+              label: m.jobs.colDuration,
+              align: "number",
+              cell: (run) =>
+                run.completed_at === null ? (
+                  <Absent label={m.jobs.stillRunning} spelled />
+                ) : (
+                  m.jobs.durationSeconds(Math.round((run.completed_at.getTime() - run.started_at.getTime()) / 1000))
+                ),
+            },
+            { label: m.jobs.colOutcome, cell: (run) => <Outcome m={m} run={run} /> },
+            // Almost every run breaches nothing, so a dash rather than a column of noughts.
+            {
+              label: m.jobs.colBreaches,
+              align: "number",
+              cell: (run) => (run.sla_breaches > 0 ? run.sla_breaches : <Absent label={m.absence.none} />),
+            },
+            { label: m.jobs.colDetail, cell: (run) => <OrAbsent value={run.detail} label={m.absence.none} /> },
           ]}
-        >
-          {props.runs.map((run) => (
-            <tr>
-              <td>
-                <code>{run.job_name}</code>
-              </td>
-              <td>{m.format.dateTime(run.started_at)}</td>
-              <td>
-                {run.completed_at === null
-                  ? <Absent label={m.jobs.stillRunning} spelled />
-                  : m.jobs.durationSeconds(Math.round((run.completed_at.getTime() - run.started_at.getTime()) / 1000))}
-              </td>
-              <td>
-                <Outcome m={m} run={run} />
-              </td>
-              {/* Almost every run breaches nothing, so a dash rather than a column of noughts. */}
-              <td>{run.sla_breaches > 0 ? run.sla_breaches : <Absent label={m.absence.none} />}</td>
-              <td>
-                <OrAbsent value={run.detail} label={m.absence.none} />
-              </td>
-            </tr>
-          ))}
-        </DataTable>
+        />
       )}
 
       <h2>{m.jobs.steps}</h2>
@@ -178,48 +178,31 @@ export function Jobs(props: { m: Messages; jobs: Job[]; runs: JobRunRow[]; steps
               <code>{jobName}</code>
             </h3>
             <DataTable
+              rows={steps}
               columns={[
-                m.jobs.colStep,
-                m.jobs.colLastRun,
-                m.jobs.colTook,
-                m.jobs.colMemory,
-                m.jobs.colDuckDb,
-                m.jobs.colQuarterAgo,
-                m.jobs.colMonthAgo,
-                m.jobs.colThisWeek,
+                {
+                  label: m.jobs.colStep,
+                  cell: (step) => (
+                    <>
+                      {step.label}
+                      {step.last_failed ? (
+                        <>
+                          {" "}
+                          <Chip tone="blocking">{m.jobs.stepFailed}</Chip>
+                        </>
+                      ) : null}
+                    </>
+                  ),
+                },
+                { label: m.jobs.colLastRun, align: "date", cell: (step) => m.format.dateTime(step.last_started_at) },
+                { label: m.jobs.colTook, align: "number", cell: (step) => m.jobs.duration(step.last_duration_ms) },
+                { label: m.jobs.colMemory, align: "number", cell: (step) => <Megabytes m={m} value={step.last_peak_mb} /> },
+                { label: m.jobs.colDuckDb, align: "number", cell: (step) => <Megabytes m={m} value={step.last_duckdb_mb} /> },
+                { label: m.jobs.colQuarterAgo, align: "number", cell: (step) => <Megabytes m={m} value={step.peak_quarter_ago_mb} /> },
+                { label: m.jobs.colMonthAgo, align: "number", cell: (step) => <Megabytes m={m} value={step.peak_month_ago_mb} /> },
+                { label: m.jobs.colThisWeek, align: "number", cell: (step) => <Megabytes m={m} value={step.peak_week_mb} /> },
               ]}
-            >
-              {steps.map((step) => (
-                <tr>
-                  <td>
-                    {step.label}
-                    {step.last_failed ? (
-                      <>
-                        {" "}
-                        <Chip tone="blocking">{m.jobs.stepFailed}</Chip>
-                      </>
-                    ) : null}
-                  </td>
-                  <td>{m.format.dateTime(step.last_started_at)}</td>
-                  <td>{m.jobs.duration(step.last_duration_ms)}</td>
-                  <td>
-                    <Megabytes m={m} value={step.last_peak_mb} />
-                  </td>
-                  <td>
-                    <Megabytes m={m} value={step.last_duckdb_mb} />
-                  </td>
-                  <td>
-                    <Megabytes m={m} value={step.peak_quarter_ago_mb} />
-                  </td>
-                  <td>
-                    <Megabytes m={m} value={step.peak_month_ago_mb} />
-                  </td>
-                  <td>
-                    <Megabytes m={m} value={step.peak_week_mb} />
-                  </td>
-                </tr>
-              ))}
-            </DataTable>
+            />
           </>
         ))
       )}

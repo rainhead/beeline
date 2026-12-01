@@ -133,34 +133,35 @@ function TaxonTable({
   filedUnder?: boolean;
 }) {
   const t = m.taxonomy;
-  const columns = filedUnder
-    ? [t.colName, t.colRank, t.colFiledUnder, t.colEcdysis, t.colSpecimens]
-    : [t.colName, t.colRank, t.colEcdysis, t.colSpecimens];
   return (
-    <DataTable columns={columns}>
-      {rows.map((row) => (
-        <tr>
-          <td>
-            <LinkedName taxon={row} />
-          </td>
-          <td>{row.rank}</td>
-          {filedUnder && (
-            <td>{row.parent === null ? <Absent label={m.absence.none} /> : <LinkedName taxon={row.parent} />}</td>
-          )}
-          <td>
-            <StandingCell m={m} row={row} />
-          </td>
-          <td>
-            {/* Everyone's specimens, counted, and a link to exactly those. */}
-            {row.specimens > 0 ? (
+    <DataTable
+      rows={rows}
+      columns={[
+        { label: t.colName, cell: (row) => <LinkedName taxon={row} /> },
+        { label: t.colRank, cell: (row) => row.rank },
+        ...(filedUnder
+          ? [
+              {
+                label: t.colFiledUnder,
+                cell: (row: TaxonRow) =>
+                  row.parent === null ? <Absent label={m.absence.none} /> : <LinkedName taxon={row.parent} />,
+              },
+            ]
+          : []),
+        { label: t.colEcdysis, cell: (row) => <StandingCell m={m} row={row} /> },
+        {
+          label: t.colSpecimens,
+          align: "number",
+          // Everyone's specimens, counted, and a link to exactly those.
+          cell: (row) =>
+            row.specimens > 0 ? (
               <a href={taxonSpecimensHref(row)}>{m.format.number(row.specimens)}</a>
             ) : (
               m.format.number(row.specimens)
-            )}
-          </td>
-        </tr>
-      ))}
-    </DataTable>
+            ),
+        },
+      ]}
+    />
   );
 }
 

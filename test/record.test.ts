@@ -168,7 +168,7 @@ describe("the determination history", () => {
     const { app, conn, specimen } = await recordApp();
     await conn.run(`UPDATE determination SET determined_on = DATE '2025-01-01', determined_on_precision = 'year' WHERE specimen_id = ${specimen} AND is_expert`);
     const body = await get(app, `/specimens/${specimen}`);
-    expect(body).toContain("<td>2025</td>");
+    expect(body).toContain(`<td class="align-date">2025</td>`);
     expect(body).not.toContain("Jan 1, 2025");
   });
 

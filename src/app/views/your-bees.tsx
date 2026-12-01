@@ -103,17 +103,18 @@ export function YearChart({ m, years }: { m: Messages; years: YearOfBees[] }) {
       </svg>
       <details>
         <summary>{t.asTable}</summary>
-        <DataTable columns={[t.col.season, t.col.collected, t.legend.species, t.legend.genus, t.legend.coarser, t.legend.none]}>
-          {years.map((yr) => (
-            <tr>
-              <td>{String(yr.season)}</td>
-              <td>{m.format.number(yr.collected)}</td>
-              {PARTS.map((p) => (
-                <td>{m.format.number(yr[p])}</td>
-              ))}
-            </tr>
-          ))}
-        </DataTable>
+        <DataTable
+          rows={years}
+          columns={[
+            { label: t.col.season, align: "date", cell: (yr) => String(yr.season) },
+            { label: t.col.collected, align: "number", cell: (yr) => m.format.number(yr.collected) },
+            ...PARTS.map((p) => ({
+              label: t.legend[p],
+              align: "number" as const,
+              cell: (yr: (typeof years)[number]) => m.format.number(yr[p]),
+            })),
+          ]}
+        />
       </details>
     </figure>
   );

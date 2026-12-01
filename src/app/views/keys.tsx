@@ -26,38 +26,45 @@ export function KeysTable({
   const k = m.keys;
   const working = (key: KeyListing) => key.revokedAt === null && key.expiresAt > now;
   return (
-    <DataTable columns={[k.col.name, k.col.scope, k.col.created, k.col.expires, k.col.lastUsed, k.col.reference, ""]}>
-      {keys.map((key) => {
-        const action = working(key) ? revokeAction(key.ref) : null;
-        return (
-          <tr>
-            <td>{key.name}</td>
-            <td>{k.scope[key.scope].label}</td>
-            <td>{m.format.date(key.createdAt)}</td>
-            <td>
-              {key.revokedAt !== null ? (
-                <Chip>{k.revoked(m.format.date(key.revokedAt), key.revokedBy, key.revokedReason, audience)}</Chip>
-              ) : key.expiresAt <= now ? (
-                <Chip>{k.expired(m.format.date(key.expiresAt))}</Chip>
-              ) : (
-                m.format.date(key.expiresAt)
-              )}
-            </td>
-            <td>{key.lastUsedAt === null ? <Meta>{k.neverUsed}</Meta> : m.format.dateTime(key.lastUsedAt)}</td>
-            <td>
-              <code>{key.ref}</code>
-            </td>
-            <td>
-              {action !== null && (
+    <DataTable
+      rows={keys}
+      columns={[
+        { label: k.col.name, cell: (key) => key.name },
+        { label: k.col.scope, cell: (key) => k.scope[key.scope].label },
+        { label: k.col.created, align: "date", cell: (key) => m.format.date(key.createdAt) },
+        {
+          label: k.col.expires,
+          align: "date",
+          cell: (key) =>
+            key.revokedAt !== null ? (
+              <Chip>{k.revoked(m.format.date(key.revokedAt), key.revokedBy, key.revokedReason, audience)}</Chip>
+            ) : key.expiresAt <= now ? (
+              <Chip>{k.expired(m.format.date(key.expiresAt))}</Chip>
+            ) : (
+              m.format.date(key.expiresAt)
+            ),
+        },
+        {
+          label: k.col.lastUsed,
+          align: "date",
+          cell: (key) => (key.lastUsedAt === null ? <Meta>{k.neverUsed}</Meta> : m.format.dateTime(key.lastUsedAt)),
+        },
+        { label: k.col.reference, cell: (key) => <code>{key.ref}</code> },
+        {
+          label: "",
+          cell: (key) => {
+            const action = working(key) ? revokeAction(key.ref) : null;
+            return (
+              action !== null && (
                 <form method="post" action={action}>
                   <Button variant="outlined">{k.revoke}</Button>
                 </form>
-              )}
-            </td>
-          </tr>
-        );
-      })}
-    </DataTable>
+              )
+            );
+          },
+        },
+      ]}
+    />
   );
 }
 

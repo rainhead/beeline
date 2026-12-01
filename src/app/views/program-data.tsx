@@ -106,30 +106,36 @@ function Licences({ m, code, entries, governance }: { m: Messages; code: string;
       {entries.length === 0 ? (
         <EmptyState>{d.licencesNone}</EmptyState>
       ) : (
-        <DataTable columns={[d.colYear, d.colLicense, d.colPolicy]}>
-          {[...entries]
-            .sort((a, b) => b.year - a.year)
-            .map((entry) => {
-              const { license, policy } = governanceFor(governance, code, entry.year);
-              return (
-                <tr>
-                  <td>{entry.year}</td>
-                  <td>
-                    {license === null ? <Absent label={d.noLicense} spelled /> : <a href={LICENSES[license.license].url}>{LICENSES[license.license].name}</a>}
-                  </td>
-                  <td>
-                    {policy === null ? (
-                      <Absent label={d.noPolicy} spelled />
-                    ) : policy.url === "" ? (
-                      d.policyNoPage
-                    ) : (
-                      <a href={policy.url}>{d.policyLink}</a>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-        </DataTable>
+        <DataTable
+          rows={[...entries].sort((a, b) => b.year - a.year)}
+          columns={[
+            { label: d.colYear, align: "date", cell: (entry) => entry.year },
+            {
+              label: d.colLicense,
+              cell: (entry) => {
+                const { license } = governanceFor(governance, code, entry.year);
+                return license === null ? (
+                  <Absent label={d.noLicense} spelled />
+                ) : (
+                  <a href={LICENSES[license.license].url}>{LICENSES[license.license].name}</a>
+                );
+              },
+            },
+            {
+              label: d.colPolicy,
+              cell: (entry) => {
+                const { policy } = governanceFor(governance, code, entry.year);
+                return policy === null ? (
+                  <Absent label={d.noPolicy} spelled />
+                ) : policy.url === "" ? (
+                  d.policyNoPage
+                ) : (
+                  <a href={policy.url}>{d.policyLink}</a>
+                );
+              },
+            },
+          ]}
+        />
       )}
     </>
   );
@@ -189,7 +195,6 @@ function FilesByYear({
   const archiveByYear = new Map(entries.map((a) => [a.year, a] as const));
   const archivesHere = showArchives && archives.manifest !== null && archives.scope !== null;
   const years = [...new Set([...associations.keys(), ...occurrences.keys(), ...(archivesHere ? archiveByYear.keys() : [])])].sort((a, b) => b - a);
-  const columns = [d.colYear, ...(withAssociations ? [e.colAssociationsFile] : []), d.colOccurrences, ...(showArchives ? [d.colArchive] : [])];
   const allYears = archivesHere ? archives.manifest!.allYears?.find((a) => a.program === program.code) ?? null : null;
   const checklist = archivesHere ? archives.manifest!.checklists?.find((c) => c.program === program.code) ?? null : null;
   return (
@@ -201,57 +206,76 @@ function FilesByYear({
           {showArchives ? (archives.scope === null ? d.archiveNone(program.code) : archives.manifest === null ? d.archivesMissing : d.noSpecimens) : d.noFiles}
         </EmptyState>
       ) : (
-        <DataTable columns={columns}>
-          {years.map((year) => {
-            const entry = archiveByYear.get(year);
-            const holds = associations.get(year);
-            const own = occurrences.get(year);
-            return (
-              <tr>
-                <td>{year}</td>
-                {withAssociations && ecdysis !== null && (
-                  <td>
-                    {holds !== undefined && (
-                      <>
-                        <a href={yearAssociationsHref(ecdysis.collection, year)} aria-label={d.linkName(e.yearAssociations.download, e.yearAssociations.downloadLabel(year))}>
-                          {e.yearAssociations.download}
-                        </a>
-                        <Meta block>{e.yearAssociations.count(holds)}</Meta>
-                      </>
+        <DataTable
+          rows={years}
+          columns={[
+            { label: d.colYear, align: "date", cell: (year) => year },
+            ...(withAssociations && ecdysis !== null
+              ? [
+                  {
+                    label: e.colAssociationsFile,
+                    cell: (year: number) => {
+                      const holds = associations.get(year);
+                      return (
+                        holds !== undefined && (
+                          <>
+                            <a href={yearAssociationsHref(ecdysis.collection, year)} aria-label={d.linkName(e.yearAssociations.download, e.yearAssociations.downloadLabel(year))}>
+                              {e.yearAssociations.download}
+                            </a>
+                            <Meta block>{e.yearAssociations.count(holds)}</Meta>
+                          </>
+                        )
+                      );
+                    },
+                  },
+                ]
+              : []),
+            {
+              label: d.colOccurrences,
+              cell: (year) => {
+                const own = occurrences.get(year);
+                return (
+                  <>
+                    {own !== undefined && (
+                      <a
+                        href={`${programDataHref(program.code)}/occurrences/${year}.csv`}
+                        aria-label={d.linkName(d.downloadSized(fileSize(own.bytes)), d.occurrencesLabel(program.name, year))}
+                      >
+                        {d.downloadSized(fileSize(own.bytes))}
+                      </a>
                     )}
-                  </td>
-                )}
-                <td>
-                  {own !== undefined && (
-                    <a
-                      href={`${programDataHref(program.code)}/occurrences/${year}.csv`}
-                      aria-label={d.linkName(d.downloadSized(fileSize(own.bytes)), d.occurrencesLabel(program.name, year))}
-                    >
-                      {d.downloadSized(fileSize(own.bytes))}
-                    </a>
-                  )}
-                  {own !== undefined && <Meta block>{d.written(m.format.dateTime(own.writtenAt))}</Meta>}
-                </td>
-                {showArchives && (
-                  <td>
-                    {archivesHere && entry !== undefined && (
-                      <>
-                        <a href={dwcaHref(program.code, entry.file)} aria-label={d.linkName(d.downloadSized(fileSize(entry.bytes)), d.archiveDownload(program.name, year))}>
-                          {d.downloadSized(fileSize(entry.bytes))}
-                        </a>
-                        <Meta block>{d.specimenCount(entry.specimens)}</Meta>
-                        {/* The licence column reads the decisions as they stand; the file states the licence of the night it was written. */}
-                        {entry.license !== (governanceFor(governance, entry.program, entry.year).license?.license ?? null) && (
-                          <Meta block>{entry.license === null ? d.archiveLicenseNone : d.archiveLicenseWas(LICENSES[entry.license].name)}</Meta>
-                        )}
-                      </>
-                    )}
-                  </td>
-                )}
-              </tr>
-            );
-          })}
-        </DataTable>
+                    {own !== undefined && <Meta block>{d.written(m.format.dateTime(own.writtenAt))}</Meta>}
+                  </>
+                );
+              },
+            },
+            ...(showArchives
+              ? [
+                  {
+                    label: d.colArchive,
+                    cell: (year: number) => {
+                      const entry = archiveByYear.get(year);
+                      return (
+                        archivesHere &&
+                        entry !== undefined && (
+                          <>
+                            <a href={dwcaHref(program.code, entry.file)} aria-label={d.linkName(d.downloadSized(fileSize(entry.bytes)), d.archiveDownload(program.name, year))}>
+                              {d.downloadSized(fileSize(entry.bytes))}
+                            </a>
+                            <Meta block>{d.specimenCount(entry.specimens)}</Meta>
+                            {/* The licence column reads the decisions as they stand; the file states the licence of the night it was written. */}
+                            {entry.license !== (governanceFor(governance, entry.program, entry.year).license?.license ?? null) && (
+                              <Meta block>{entry.license === null ? d.archiveLicenseNone : d.archiveLicenseWas(LICENSES[entry.license].name)}</Meta>
+                            )}
+                          </>
+                        )
+                      );
+                    },
+                  },
+                ]
+              : []),
+          ]}
+        />
       )}
       {checklist !== null && (
         <p>

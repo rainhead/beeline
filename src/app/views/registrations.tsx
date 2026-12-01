@@ -6,7 +6,7 @@ import type {
   UndecidedCollector,
   UnplacedRegistrant,
 } from "../registrations.js";
-import { Absent, Button, Callout, Chip, DataTable, EmptyState, Meta, PageHeader, TextField } from "./components/index.js";
+import { Absent, Button, type CellColumn, Callout, Chip, DataTable, EmptyState, Meta, PageHeader, TextField } from "./components/index.js";
 
 /**
  * Registrations in Ideal Logic (beeline-w8ab.2): the collectors nobody has
@@ -63,89 +63,103 @@ function Suggestion({ m, c, s }: { m: Messages; c: UndecidedCollector; s: Regist
   );
 }
 
-function CollectorRow({ m, c }: { m: Messages; c: UndecidedCollector }) {
+function collectorColumns(m: Messages): CellColumn<UndecidedCollector>[] {
   const r = m.registrations;
-  return (
-    <tr>
-      <td>
-        <a href={`/people/${c.person_id}`}>{c.display_name}</a>
-        {c.waiting > 0 && (
-          <>
-            {" "}
-            <Chip tone="warning">{r.labelsWaiting}</Chip>
-          </>
-        )}
-        {c.waiting === 0 && c.in_unmailed_run > 0 && (
-          <>
-            {" "}
-            <Chip>{r.labelsInRun}</Chip>
-          </>
-        )}
-      </td>
-      <td>{c.login === null ? <Absent label={r.noLogin} /> : <code>@{c.login}</code>}</td>
-      <td>
-        <Program m={m} c={c} />
-      </td>
-      <td>{m.format.number(c.samples)}</td>
-      <td>
-        {c.suggestions.length === 0 ? (
-          <Absent label={r.noSuggestion} />
-        ) : (
-          c.suggestions.map((s) => <Suggestion m={m} c={c} s={s} />)
-        )}
-        <details>
-          <summary>{r.byId}</summary>
-          <form method="post" action={`/registrations/${c.person_id}/link`} class="form-column">
-            <TextField
-              id={`id-${c.person_id}`}
-              name="ideal_logic_id"
-              label={r.byIdLabel(c.display_name)}
-              hint={r.byIdHint}
-            />
-            <p class="row">
-              <Button variant="outlined">{r.link}</Button>
-            </p>
-          </form>
-        </details>
-      </td>
-      <td class="actions">
+  return [
+    {
+      label: r.colPerson,
+      cell: (c) => (
+        <>
+          <a href={`/people/${c.person_id}`}>{c.display_name}</a>
+          {c.waiting > 0 && (
+            <>
+              {" "}
+              <Chip tone="warning">{r.labelsWaiting}</Chip>
+            </>
+          )}
+          {c.waiting === 0 && c.in_unmailed_run > 0 && (
+            <>
+              {" "}
+              <Chip>{r.labelsInRun}</Chip>
+            </>
+          )}
+        </>
+      ),
+    },
+    { label: r.colLogin, cell: (c) => (c.login === null ? <Absent label={r.noLogin} /> : <code>@{c.login}</code>) },
+    { label: r.colProgram, cell: (c) => <Program m={m} c={c} /> },
+    { label: r.colSamples, align: "number", cell: (c) => m.format.number(c.samples) },
+    {
+      label: r.colSuggested,
+      cell: (c) => (
+        <>
+          {c.suggestions.length === 0 ? (
+            <Absent label={r.noSuggestion} />
+          ) : (
+            c.suggestions.map((s) => <Suggestion m={m} c={c} s={s} />)
+          )}
+          <details>
+            <summary>{r.byId}</summary>
+            <form method="post" action={`/registrations/${c.person_id}/link`} class="form-column">
+              <TextField
+                id={`id-${c.person_id}`}
+                name="ideal_logic_id"
+                label={r.byIdLabel(c.display_name)}
+                hint={r.byIdHint}
+              />
+              <p class="row">
+                <Button variant="outlined">{r.link}</Button>
+              </p>
+            </form>
+          </details>
+        </>
+      ),
+    },
+    {
+      label: "",
+      cellClass: "actions",
+      cell: (c) => (
         <form method="post" action={`/registrations/${c.person_id}/none`}>
           <Button variant="outlined">
             {r.none}
             <span class="visually-hidden"> {r.noneFor(c.display_name)}</span>
           </Button>
         </form>
-      </td>
-    </tr>
-  );
+      ),
+    },
+  ];
 }
 
-function RegistrantRow({ m, x }: { m: Messages; x: UnplacedRegistrant }) {
-  return (
-    <tr>
-      <td>
-        {x.given_name} {x.family_name} <Meta>{m.registrations.idealLogicId} </Meta>
-        <small>
-          <code>{x.ideal_logic_id}</code>
-        </small>
-      </td>
-      <td>
-        <Atlases m={m} atlases={x.atlases} />
-      </td>
-      <td>
-        {x.inat_handle === null ? (
+function registrantColumns(m: Messages): CellColumn<UnplacedRegistrant>[] {
+  const r = m.registrations;
+  return [
+    {
+      label: r.colName,
+      cell: (x) => (
+        <>
+          {x.given_name} {x.family_name} <Meta>{r.idealLogicId} </Meta>
+          <small>
+            <code>{x.ideal_logic_id}</code>
+          </small>
+        </>
+      ),
+    },
+    { label: r.colAtlases, cell: (x) => <Atlases m={m} atlases={x.atlases} /> },
+    {
+      label: r.colHandle,
+      cell: (x) =>
+        x.inat_handle === null ? (
           <Handle m={m} handle={null} />
         ) : x.unclaimed_user_id === null ? (
           <code>{x.inat_handle}</code>
         ) : (
-          <a href={`/unclaimed/${x.unclaimed_user_id}`} title={m.registrations.openObserver(x.inat_handle)}>
+          <a href={`/unclaimed/${x.unclaimed_user_id}`} title={r.openObserver(x.inat_handle)}>
             <code>{x.inat_handle}</code>
           </a>
-        )}
-      </td>
-      <td>{m.format.date(x.first_seen_at)}</td>
-    </tr>
-  );
+        ),
+    },
+    { label: r.colFirstSeen, align: "date", cell: (x) => m.format.date(x.first_seen_at) },
+  ];
 }
 
 export function RegistrationsPage({
@@ -174,11 +188,7 @@ export function RegistrationsPage({
         {listing.collectors.length === 0 ? (
           <EmptyState heading={r.collectorsEmptyHeading}>{r.collectorsEmpty}</EmptyState>
         ) : (
-          <DataTable columns={[r.colPerson, r.colLogin, r.colProgram, r.colSamples, r.colSuggested, ""]}>
-            {listing.collectors.map((c) => (
-              <CollectorRow m={m} c={c} />
-            ))}
-          </DataTable>
+          <DataTable rows={listing.collectors} columns={collectorColumns(m)} />
         )}
       </section>
 
@@ -188,11 +198,7 @@ export function RegistrationsPage({
         {listing.registrants.length === 0 ? (
           <EmptyState heading={r.registrantsEmptyHeading}>{r.registrantsEmpty}</EmptyState>
         ) : (
-          <DataTable columns={[r.colName, r.colAtlases, r.colHandle, r.colFirstSeen]}>
-            {listing.registrants.map((x) => (
-              <RegistrantRow m={m} x={x} />
-            ))}
-          </DataTable>
+          <DataTable rows={listing.registrants} columns={registrantColumns(m)} />
         )}
       </section>
     </>

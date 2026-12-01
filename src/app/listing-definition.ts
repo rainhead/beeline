@@ -6,7 +6,7 @@ import type { Messages } from "./messages/index.js";
  * A listing's query is a set of fields that live in the query string. Most are
  * filters; a few are not (the scope, the sort and its direction, the page, the
  * bulk action), and those are named apart because the Clear link leaves them
- * alone. Each field is defined once, here: the parameter's name, the value
+ * alone; the toolbar's Clear link sets the page back to 1 itself. Each field is defined once, here: the parameter's name, the value
  * that stays out of the URL, how to read it from the URL and write it back,
  * and for a filter the pill that shows it and whether it counts as in use.
  * From those definitions {@link defineListing} gives the query type, the empty

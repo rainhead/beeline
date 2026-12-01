@@ -2,13 +2,13 @@ import { PROGRAM_MEMBERSHIP } from "../../model.js";
 import type { Messages } from "../messages/index.js";
 import type { AtlasOption } from "../listings.js";
 import {
-  DEFAULT_ROSTER_SORT,
   LEAD_OFF,
   LEAD_SOME,
   MEMBER_ANY,
   MEMBER_UNRECORDED,
   isRosterFiltered,
   personHandle,
+  ROSTER,
   rosterHref,
   rosterParams,
   type BindingVerdict,
@@ -19,7 +19,6 @@ import {
   type RosterRow,
   type RosterQuery,
   type RosterSort,
-  type SortDirection,
 } from "../roster.js";
 import type { PersonChange } from "../../person-change.js";
 import { orcidUrl } from "../../orcid.js";
@@ -48,7 +47,7 @@ import {
   type FilterPill,
   type TableColumn,
 } from "./components/index.js";
-import { columnCopy, type SortKind } from "./listings.js";
+import { menuColumn, type SortKind } from "./listings.js";
 
 /**
  * The roster. Two screens: everyone, and one person.
@@ -257,29 +256,22 @@ function column({
   fields?: ReadonlyArray<keyof RosterQuery>;
   controls?: Child;
 }): TableColumn {
-  if (sort === null && fields.length === 0) return { label };
-  const copy = columnCopy(m, label, kind, sort !== null, fields.length > 0);
-  const sortHref = (dir: SortDirection) => rosterHref(query, { sort: sort ?? DEFAULT_ROSTER_SORT, dir, page: 1 });
-  return {
+  return menuColumn({
+    m,
     label,
-    menu: {
-      menuLabel: copy.menuLabel,
-      sort:
-        sort === null
-          ? undefined
-          : {
-              current: query.sort === sort ? query.dir : null,
-              ascHref: sortHref("asc"),
-              descHref: sortHref("desc"),
-              ascLabel: copy.ascLabel,
-              descLabel: copy.descLabel,
-            },
-      filter:
-        fields.length === 0
-          ? undefined
-          : { action: "/people", params: rosterParams(query), fields, applyLabel: m.people.apply, controls },
-    },
-  };
+    kind,
+    sort:
+      sort === null
+        ? null
+        : {
+            current: query.sort === sort ? query.dir : null,
+            href: (dir) => rosterHref(query, { sort, dir, page: 1 }),
+          },
+    filter:
+      fields.length === 0
+        ? null
+        : { action: "/people", params: rosterParams(query), fields, applyLabel: m.people.apply, controls: controls ?? null },
+  });
 }
 
 /** The filters in force, as pills; scope and sort are not filters. */
@@ -289,43 +281,12 @@ function pills(
   atlases: readonly AtlasOption[],
   programs: readonly ProgramOption[],
 ): FilterPill[] {
-  const p = m.people;
-  const clear = (override: Partial<RosterQuery>) => rosterHref(query, { ...override, page: 1 });
-  const out: FilterPill[] = [];
-  if (query.search !== "") out.push({ label: p.search, value: query.search, clearHref: clear({ search: "" }) });
-  if (query.suspect) out.push({ label: p.colAccount, value: p.onlySuspect, clearHref: clear({ suspect: false }) });
-  if (query.active !== "any") {
-    out.push({
-      label: p.activity,
-      value: query.active === "active" ? p.activityActive : p.activityInactive,
-      clearHref: clear({ active: "any" }),
-    });
-  }
-  if (query.member !== MEMBER_ANY) {
-    const value =
-      query.member === PROGRAM_MEMBERSHIP
-        ? p.membershipProgram
-        : query.member === MEMBER_UNRECORDED
-          ? p.memberUnrecorded
-          : (atlases.find((a) => a.code === query.member)?.name ?? query.member);
-    out.push({ label: p.colMembership, value, clearHref: clear({ member: MEMBER_ANY }) });
-  }
-  if (query.admin) out.push({ label: p.colAdmin, value: p.onlyAdmins, clearHref: clear({ admin: false }) });
-  if (query.lead !== LEAD_OFF) {
-    const value = query.lead === LEAD_SOME ? p.leadSome : (programs.find((x) => x.code === query.lead)?.name ?? query.lead);
-    out.push({ label: p.colLeads, value, clearHref: clear({ lead: LEAD_OFF }) });
-  }
-  return out;
+  return ROSTER.pills(query, m, { atlases, programs }).map((pill) => ({
+    label: pill.label,
+    value: pill.value,
+    clearHref: rosterHref(query, { ...pill.clear, page: 1 }),
+  }));
 }
-
-const emptyRosterFilters: Omit<RosterQuery, "sort" | "dir" | "page"> = {
-  search: "",
-  suspect: false,
-  active: "any",
-  member: MEMBER_ANY,
-  admin: false,
-  lead: LEAD_OFF,
-};
 
 export function Roster({
   m,
@@ -357,7 +318,7 @@ export function Roster({
       </div>
       <FilterPills
         filters={pills(m, query, atlases, programs)}
-        clearAllHref={isRosterFiltered(query) ? rosterHref(query, { ...emptyRosterFilters, page: 1 }) : null}
+        clearAllHref={isRosterFiltered(query) ? rosterHref(query, { ...ROSTER.clearFilters, page: 1 }) : null}
         clearAllLabel={p.clear}
         groupLabel={p.inForce}
         removeLabel={p.remove}

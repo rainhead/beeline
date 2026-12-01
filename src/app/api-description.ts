@@ -1,24 +1,13 @@
 import { KEY_SCOPES } from "./api-keys.js";
 import {
-  ALL,
   COUNT_GROUPS,
-  DETERMINATION_STATES,
-  KIND_FILTERS,
-  LABEL_FILTERS,
-  ECDYSIS_FILTERS,
-  MEMBER_UNRECORDED,
-  MINE,
   CATCH_ALL,
-  OUTSIDE,
-  QC_RULE_NAMES,
-  QC_STATUSES,
+  LISTING,
   SAMPLE_CSV_HEADER,
   SAMPLE_SORT_KEYS,
-  SORT_KEYS,
   SPECIMEN_SORT_KEYS,
   SPECIMEN_CSV_HEADER,
 } from "./listings.js";
-import { PROGRAM_MEMBERSHIP } from "../model.js";
 import { COUNT_PARAMETERS, DEFAULT_PAGE_SIZE, LISTING_PARAMETERS, MAX_PAGE_SIZE, SAMPLE_RECORD_PARAMETERS } from "./api-read.js";
 
 /**
@@ -86,26 +75,11 @@ const COLUMN_MEANING: Record<(typeof SAMPLE_CSV_HEADER)[number] | (typeof SPECIM
   identifiedByExpert: "true when the determination of record was made by an expert, false when by a volunteer.",
 };
 
-const FILTER_MEANING: Record<string, string> = {
-  scope: `Whose samples. ${MINE} (the default) is the key holder's own collecting; ${ALL} is every sample; ${OUTSIDE} (shown as "At large" on the pages) is samples collected where no atlas covers, and MM names the same ones; an atlas code is the samples collected in that atlas; NWR is the National Wildlife Refuges program's, the samples whose true point lies inside a refuge, which are also their atlas's (a sample whose location is withheld from the reader is not found by it); BLM is the BLM surveys', which have no samples yet. Everyone may use every scope; what a scope cannot show someone is the withheld locations, row by row.`,
-  q: "Free text, matched against part of a sample number, a collector's name or iNaturalist login, and (on samples) the field numbers of its specimens or (on specimens) the specimen's field number. It matches part of a value, so for one record use the exact lookups below.",
-  from: "Earliest collecting day, as YYYY-MM-DD. A sample that was out across the day matches.",
-  to: "Latest collecting day, as YYYY-MM-DD.",
-  place: "Words that must each appear in the locality, county, state or province, country or a named area (wilderness, county, ecoregion) the point lies in. A location withheld from the reader is not searched.",
-  collector: "A collector's name or iNaturalist login. Matches anyone on the sample, not only the primary collector.",
-  member: `Whose collectors belong to which program: an atlas code, ${PROGRAM_MEMBERSHIP} (Master Melittology), or ${MEMBER_UNRECORDED}.`,
-  taxon: "A taxon name. Anything below it in the taxonomy matches too, so a family name finds its genera.",
-  host: "Part of the floral host's name, in any case. It matches the name as the observation gave it, what iNaturalist calls the host now, or its common name, so a row can be found by a name it does not show.",
-  det: "How far the determination of record goes. determined is any name, undetermined none. coarse is a name above genus only (family, order and so on), genus a genus or subgenus and no finer, species a species or subspecies, and from_genus a genus or anything finer. On samples, coarse, genus, species and from_genus need at least one specimen so named, undetermined means at least one is still waiting for a name, and determined means the sample has specimens and every one has a name.",
-  year: "One collection year, the calendar year of the sample's first day, as YYYY. Beside from and to, which narrow further.",
-  labels: "Whether labels are on paper: waiting, or printed.",
-  ecdysis: "Whether Ecdysis holds the specimen: in, not, or expected. expected is a specimen not in Ecdysis that should be: its label is on paper (printed, or imported from before field numbering; a number from a run not yet printed does not count), its program has an Ecdysis collection, it is not marked missing, and Ecdysis already holds a specimen of that program collected in the same year. 'In Ecdysis' means in what Beeline last read from Ecdysis, which for Washington is the Washington Bee Atlas dataset (dataset 44) and not the whole museum collection. On samples: the samples that have such a specimen.",
-  kind: "net, or trap.",
-  qc: "The sample's quality-control status: flagged is any flag, blocking or warning, and locality is a locality that will not do for a label.",
-  flag: "One kind of flag, by rule name. On specimens it is the sample's flag.",
-  sort: "The column to order by. The default is date, newest first, then the collector's own numbering.",
-  dir: "asc or desc. Each sort has its own default direction: desc for date and determined, asc for the rest.",
-  page: "Which page of rows, from 1.",
+/**
+ * What the parameters that are not fields of the listings mean. The fields' own
+ * meanings and permitted values are in their definitions (src/app/listings.ts).
+ */
+const OTHER_MEANING: Record<string, string> = {
   page_size: `Rows in a page, from 1 to ${MAX_PAGE_SIZE}. The default is ${DEFAULT_PAGE_SIZE}, which is the pages' own.`,
   sample_number: "Exactly this collector's sample number, ignoring case.",
   field_number: "Exactly this field number, ignoring case. On samples: the samples that have a specimen with it.",
@@ -114,26 +88,20 @@ const FILTER_MEANING: Record<string, string> = {
   group_by: `Divide the total into groups. season is the calendar year of the sample's first day, atlas is the atlas code (null for a sample in none), kind is net or trap.`,
 };
 
-const ENUMERATIONS: Record<string, readonly string[] | undefined> = {
-  scope: [MINE, ALL, OUTSIDE],
-  member: [PROGRAM_MEMBERSHIP, MEMBER_UNRECORDED],
-  det: DETERMINATION_STATES,
-  labels: LABEL_FILTERS,
-  ecdysis: ECDYSIS_FILTERS,
-  kind: KIND_FILTERS,
-  qc: QC_STATUSES,
-  flag: QC_RULE_NAMES,
-  sort: SORT_KEYS,
-  dir: ["asc", "desc"],
+const OTHER_VALUES: Record<string, readonly string[] | undefined> = {
   group_by: COUNT_GROUPS,
 };
+
+/** The listings' own fields that the API offers, with their meanings and permitted values. */
+const FIELD_TEXT = new Map(LISTING.apiParameters());
 
 const parametersOf = (names: readonly string[], sortKeys?: readonly string[]) =>
   Object.fromEntries(
     names.map((name) => {
       // Each listing has its own sorts; the rest of the lists are shared.
-      const values = name === "sort" && sortKeys !== undefined ? sortKeys : ENUMERATIONS[name];
-      return [name, { meaning: FILTER_MEANING[name] ?? "", ...(values === undefined ? {} : { values }) }];
+      const field = FIELD_TEXT.get(name);
+      const values = name === "sort" && sortKeys !== undefined ? sortKeys : field !== undefined ? field.values : OTHER_VALUES[name];
+      return [name, { meaning: field?.meaning ?? OTHER_MEANING[name] ?? "", ...(values === undefined ? {} : { values }) }];
     }),
   );
 

@@ -2,7 +2,6 @@ import type { Child } from "hono/jsx";
 import { PROGRAM_MEMBERSHIP } from "../../model.js";
 import {
   ALL,
-  DEFAULT_SORT,
   MEMBER_ANY,
   MEMBER_UNRECORDED,
   MINE,
@@ -21,7 +20,6 @@ import {
   type ListingQuery,
   type Page,
   type SampleRow,
-  type SortDirection,
   type SortKey,
   type SpecimenRow,
 } from "../listings.js";

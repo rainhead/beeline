@@ -1002,6 +1002,8 @@ describe("paging through people who tie on every sort key", () => {
       }
       expect(seen).toHaveLength(120);
       expect(new Set(seen).size).toBe(120);
+      // Everyone ties on the sort keys, so the id alone decides the order.
+      expect(seen).toEqual([...seen].sort((a, b) => a - b));
     }
   });
 });

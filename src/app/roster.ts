@@ -178,6 +178,7 @@ export const ROSTER = defineListing<RosterParseOptions, RosterUseContext, Roster
       write: (v) => v,
       pill: (v, m) => ({ label: m.people.search, value: v }),
     }),
+    /** Only rows whose account does not match the records behind it. */
     suspect: flagField("suspect", (m) => ({ label: m.people.colAccount, value: m.people.onlySuspect })),
     active: field<ActivityFilter>({
       param: "active",
@@ -207,7 +208,9 @@ export const ROSTER = defineListing<RosterParseOptions, RosterUseContext, Roster
               : (view.atlases.find((a) => a.code === v)?.name ?? v),
       }),
     }),
+    /** Only the admins. */
     admin: flagField("admin", (m) => ({ label: m.people.colAdmin, value: m.people.onlyAdmins })),
+    /** Only the leads of one program, or of any (LEAD_SOME); LEAD_OFF for everyone. */
     lead: field<string>({
       param: "lead",
       empty: LEAD_OFF,

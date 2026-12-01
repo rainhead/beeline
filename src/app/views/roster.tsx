@@ -2,7 +2,6 @@ import { PROGRAM_MEMBERSHIP } from "../../model.js";
 import type { Messages } from "../messages/index.js";
 import type { AtlasOption } from "../listings.js";
 import {
-  DEFAULT_ROSTER_SORT,
   LEAD_OFF,
   LEAD_SOME,
   MEMBER_ANY,
@@ -20,7 +19,6 @@ import {
   type RosterRow,
   type RosterQuery,
   type RosterSort,
-  type SortDirection,
 } from "../roster.js";
 import type { PersonChange } from "../../person-change.js";
 import { orcidUrl } from "../../orcid.js";

@@ -229,25 +229,35 @@ async function oldRecords(conn: DuckDBConnection, sampleId: number): Promise<{ _
   );
 }
 
-function warningsFor(before: readonly MatchedCollector[], after: readonly MatchedCollector[], sample: SampleRow, reprints: number): string[] {
+/**
+ * The sentences for staff about what a change does. A dry run has saved
+ * nothing, so it says what would happen; a save says what has.
+ */
+function warningsFor(before: readonly MatchedCollector[], after: readonly MatchedCollector[], sample: SampleRow, reprints: number, dryRun: boolean): string[] {
   const out: string[] = [];
   const names = (list: readonly MatchedCollector[]) => list.map((c) => c.display_name).join(", ");
   if (before[0]!.person_id !== after[0]!.person_id) {
     out.push(
-      `${after[0]!.display_name} is now the first collector, in place of ${before[0]!.display_name}: sample ${sample.sample_number} of ${sample.date_start} is numbered as theirs and its labels are mailed to them. An iNaturalist observation with this number on these dates, by the observer of the observation the sample cites or by the new first collector, would be linked to it.`,
+      dryRun
+        ? `${after[0]!.display_name} would be the first collector, in place of ${before[0]!.display_name}: sample ${sample.sample_number} of ${sample.date_start} would be numbered as theirs and its labels mailed to them. An iNaturalist observation with this number on these dates, by the observer of the observation the sample cites or by the new first collector, would be linked to it.`
+        : `${after[0]!.display_name} is now the first collector, in place of ${before[0]!.display_name}: sample ${sample.sample_number} of ${sample.date_start} is numbered as theirs and its labels are mailed to them. An iNaturalist observation with this number on these dates, by the observer of the observation the sample cites or by the new first collector, would be linked to it.`,
     );
   }
   const added = after.filter((c) => !before.some((b) => b.person_id === c.person_id));
   const removed = before.filter((c) => !after.some((a) => a.person_id === c.person_id));
   if (added.length > 0) {
-    out.push(`${names(added)} now ${added.length === 1 ? "has" : "have"} what its collectors have: they see where it was collected even where iNaturalist hides that, and may correct it.`);
+    out.push(
+      `${names(added)} ${dryRun ? "would have" : added.length === 1 ? "now has" : "now have"} what its collectors have: ${dryRun ? "they would see" : "they see"} where it was collected even where iNaturalist hides that, and ${dryRun ? "could" : "may"} correct it.`,
+    );
   }
   if (removed.length > 0) {
     out.push(
-      `${names(removed)} ${removed.length === 1 ? "is" : "are"} no longer among its collectors, so that no longer lets them see where it was collected where iNaturalist hides that, or correct it (whoever entered a sample may still edit it on the trap form until it prints).`,
+      `${names(removed)} ${dryRun ? "would be" : removed.length === 1 ? "is" : "are"} no longer among its collectors, so that ${dryRun ? "would no longer let them" : "no longer lets them"} see where it was collected where iNaturalist hides that, or correct it (whoever entered a sample may still edit it on the trap form until it prints).`,
     );
   }
-  if (reprints > 0) out.push(`${reprints} label${reprints === 1 ? "" : "s"} on paper print the old collectors: ask for a reprint once the change is made.`);
+  if (reprints > 0) {
+    out.push(`${reprints} label${reprints === 1 ? "" : "s"} on paper print the old collectors: ask for a reprint ${dryRun ? "once the change is saved" : "now the change is made"}.`);
+  }
   return out;
 }
 
@@ -295,7 +305,7 @@ export async function setStaffCollectors(deps: CollectorsDeps, sampleId: number,
     collectors: lines(after),
     first_changed: firstChanged,
     reprint_needed: reprints,
-    warnings: before.length === 0 ? [] : warningsFor(before, after, sample, reprints),
+    warnings: before.length === 0 ? [] : warningsFor(before, after, sample, reprints, input.dryRun),
   };
   if (input.dryRun) return { outcome: "planned", ...answer };
 

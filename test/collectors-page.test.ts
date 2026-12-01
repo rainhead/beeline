@@ -80,7 +80,7 @@ describe("the Change link and page for a sample's collectors", () => {
     const text = await res.text();
     expect(res.status).toBe(200);
     expect(text).toContain(t.resultHeading);
-    expect(text).toContain("Bob Brown is now the first collector, in place of Alice Adams");
+    expect(text).toContain("Bob Brown would be the first collector, in place of Alice Adams");
     expect(text).toContain("1 label on paper print the old collectors");
     expect(text).toContain(esc(t.nobodySignsIn));
     expect(text).toContain(t.confirm);

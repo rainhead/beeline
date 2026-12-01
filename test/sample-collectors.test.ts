@@ -108,7 +108,7 @@ describe("staff correcting a sample's collectors", { timeout: 120_000 }, () => {
     });
     if (!result.ok) throw new Error("refused");
     expect(result.warnings[0]).toMatch(/^Ada Collector is now the first collector, in place of Bea Trapper/);
-    expect(result.warnings.at(-1)).toBe("1 label on paper print the old collectors: ask for a reprint once the change is made.");
+    expect(result.warnings.at(-1)).toBe("1 label on paper print the old collectors: ask for a reprint now the change is made.");
     expect(await listOf(s.conn, s.pair)).toEqual(["Ada Collector", "Bea Trapper"]);
     expect((await correctionsIn(s.paths.correctionsPath)).map((e) => [e._id, e.field, e.base_value, e.new_value, e.author, e.reason])).toEqual([
       ["eeee5555", "recordedBy", "Bea Trapper | Ada Collector", "Ada Collector | Bea Trapper", "samstaff", "Ada set the traps"],

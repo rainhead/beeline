@@ -1052,10 +1052,10 @@ export const en = {
     otherField: (n: number) => `Collector ${n} (optional)`,
     hint: "Choose a name from the list. Leave a box empty to take that collector away.",
     noteField: "Reason (optional)",
-    check: "Check the change",
+    check: "Preview",
     cancel: "Cancel",
     resultHeading: "If you save",
-    listLabel: "The collectors would be",
+    listLabel: "The collectors would be:",
     nobodySignsIn:
       "Nobody left on this sample can sign in to Beeline: none has an iNaturalist account, and nobody acts for them. Give one of them an account, or let someone act for them, so that someone can see and correct this sample.",
     confirm: "Save these collectors",

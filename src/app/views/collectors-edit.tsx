@@ -33,7 +33,8 @@ export function CollectorsEditPage({
 }) {
   const t = m.collectorsEdit;
   const people = choices.map((p) => ({ value: p.name, note: p.trap ? m.trapSample.trapCollectorNote : undefined }));
-  const slots = Math.max(3, names.length + 1);
+  // The first collector and one more, or a box for each of the sample's own where it has more.
+  const slots = Math.max(2, names.filter((n) => n.trim() !== "").length);
   const action = `/samples/${sampleId}/collectors`;
   return (
     <>
@@ -69,7 +70,7 @@ export function CollectorsEditPage({
             ))}
           </ol>
           {answer.warnings.map((w) => (
-            <Callout tone="warning">{w}</Callout>
+            <p>{w}</p>
           ))}
           {answer.nobodySignsIn && <Callout tone="warning">{t.nobodySignsIn}</Callout>}
           <form method="post" action={action} class="form-column">

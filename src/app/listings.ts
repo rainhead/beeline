@@ -11,7 +11,7 @@ import { orcidUrl } from "../orcid.js";
 import { ECDYSIS_COLLECTIONS } from "../fetch-ecdysis.js";
 import { plantRelationship } from "../trap-method.js";
 import { areaDisplayName } from "../area-name.js";
-import { defineListing, fieldOf, type QueryOf } from "./listing-definition.js";
+import { defineListing, fieldOf, type ApiText, type QueryOf, type Reject } from "./listing-definition.js";
 import type { Messages } from "./messages/index.js";
 import { xlsxWriter, type XlsxWriterOptions } from "./xlsx.js";
 
@@ -364,17 +364,23 @@ const LEAD_FIELDS = {
     param: "scope",
     empty: MINE,
     // Every scope is open to everyone; what a scope cannot show somebody is decided row by row, by `withheld`.
-    parse(params, opts) {
+    parse(params, opts, _soFar, reject) {
       const requested = params.get("scope") ?? opts.preferred ?? MINE;
       const permitted =
+        requested === MINE ||
         requested === ALL ||
         requested === OUTSIDE ||
         requested === CATCH_ALL ||
         opts.atlasCodes.includes(requested) ||
         (opts.programCodes ?? []).includes(requested);
+      const named = params.get("scope") ?? "";
+      if (named !== "" && !permitted) {
+        reject(`${JSON.stringify(named)} is not a scope. Use one of: ${[MINE, ALL, OUTSIDE, CATCH_ALL, ...opts.atlasCodes, ...(opts.programCodes ?? [])].join(", ")}.`);
+      }
       return permitted ? requested : MINE;
     },
     write: (v) => v,
+    api: { meaning: `Whose samples. ${MINE} (the default) is the key holder's own collecting; ${ALL} is every sample; ${OUTSIDE} (shown as "At large" on the pages) is samples collected where no atlas covers, and MM names the same ones; an atlas code is the samples collected in that atlas; NWR is the National Wildlife Refuges program's, the samples whose true point lies inside a refuge, which are also their atlas's (a sample whose location is withheld from the reader is not found by it); BLM is the BLM surveys', which have no samples yet. Everyone may use every scope; what a scope cannot show someone is the withheld locations, row by row.`, values: [MINE, ALL, OUTSIDE] },
     // Defaults stay out of the URL, so the plain path is the plain listing, with one exception, because scope has
     // no single default. MINE is the default for somebody who has never chosen; after that, parsing falls back to
     // the remembered scope cookie, so a link that omits scope resolves to whatever that person last browsed.
@@ -396,14 +402,22 @@ const LEAD_FIELDS = {
   }),
 };
 
+/** The longest search text the pages keep; the API refuses a longer one. */
+export const MAX_TEXT_CHARS = 100;
+
 /** Free-text fields are trimmed and bounded: a filter is not an essay. */
-const textField = (param: string, label: (m: Messages) => string) =>
+const textField = (param: string, label: (m: Messages) => string, api?: ApiText) =>
   field<string>({
     param,
     empty: "",
-    parse: (params) => text(params.get(param)),
+    parse: (params, _opts, _soFar, reject) => {
+      // The pages cut a long text and carry on. A program is told instead, since a cut search term finds something other than what it asked for.
+      if ((params.get(param) ?? "").trim().length > MAX_TEXT_CHARS) reject(`${param} may be at most ${MAX_TEXT_CHARS} characters.`);
+      return text(params.get(param));
+    },
     write: (v) => v,
     pill: (v, m) => ({ label: label(m), value: v }),
+    api,
   });
 
 /**
@@ -415,16 +429,19 @@ function choiceField<V extends string>(
   empty: V,
   choices: readonly string[],
   pill?: (v: V, m: Messages, view: ListingViewContext) => { label: string; value: string },
+  api?: ApiText,
 ) {
   return field<V>({
     param,
     empty,
-    parse: (params) => {
+    parse: (params, _opts, _soFar, reject) => {
       const raw = params.get(param) ?? "";
+      if (raw !== "" && !choices.includes(raw)) reject(`${JSON.stringify(raw)} is not a ${param}. Use one of: ${choices.join(", ")}.`);
       return choices.includes(raw) ? (raw as V) : empty;
     },
     write: (v) => v,
     pill,
+    api,
   });
 }
 
@@ -436,24 +453,36 @@ function choiceField<V extends string>(
  */
 const FILTER_FIELDS = {
   /** Free text: sample number, collector name, field number. */
-  q: textField("q", (m) => m.listings.filters.search),
+  q: textField("q", (m) => m.listings.filters.search, { meaning: "Free text, matched against part of a sample number, a collector's name or iNaturalist login, and (on samples) the field numbers of its specimens or (on specimens) the specimen's field number. It matches part of a value, so for one record use the exact lookups below." }),
   /** Inclusive ISO dates bounding the collecting window; null = unbounded. */
   from: field<string | null>({
     param: "from",
     empty: null,
-    parse: (params) => isoDay(params.get("from") ?? ""),
+    parse: (params, _opts, _soFar, reject) => {
+      const raw = params.get("from") ?? "";
+      const day = isoDay(raw);
+      if (raw !== "" && day === null) reject("from must be a date as YYYY-MM-DD.");
+      return day;
+    },
     write: (v) => v as string,
     pill: (v, m) => ({ label: m.listings.filters.from, value: m.format.date(v as string) }),
+    api: { meaning: "Earliest collecting day, as YYYY-MM-DD. A sample that was out across the day matches." },
   }),
   to: field<string | null>({
     param: "to",
     empty: null,
-    parse: (params) => isoDay(params.get("to") ?? ""),
+    parse: (params, _opts, _soFar, reject) => {
+      const raw = params.get("to") ?? "";
+      const day = isoDay(raw);
+      if (raw !== "" && day === null) reject("to must be a date as YYYY-MM-DD.");
+      return day;
+    },
     write: (v) => v as string,
     pill: (v, m) => ({ label: m.listings.filters.to, value: m.format.date(v as string) }),
+    api: { meaning: "Latest collecting day, as YYYY-MM-DD." },
   }),
   /** Matches any of locality, county, state/province, country, or an area the point lies inside (a wilderness, county or ecoregion). */
-  place: textField("place", (m) => m.listings.filters.place),
+  place: textField("place", (m) => m.listings.filters.place, { meaning: "Words that must each appear in the locality, county, state or province, country or a named area (wilderness, county, ecoregion) the point lies in. A location withheld from the reader is not searched." }),
   /**
    * One area the sample's point lies inside, as `<source>:<source_id>` (areaKey): what the Areas page links a
    * count by (beeline-9jd4). Exact, where the place filter matches words. "" for none. It has no box of its own,
@@ -470,17 +499,21 @@ const FILTER_FIELDS = {
     }),
   }),
   /** A collector's name or iNat login. Matches anyone on the sample, not just its primary (beeline-77j). */
-  collector: textField("collector", (m) => m.listings.filters.collector),
+  collector: textField("collector", (m) => m.listings.filters.collector, { meaning: "A collector's name or iNaturalist login. Matches anyone on the sample, not only the primary collector." }),
   /** An atlas code, PROGRAM_MEMBERSHIP, MEMBER_UNRECORDED, or MEMBER_ANY, matching any collector on the sample, as the collector filter does. */
   member: field<MemberFilter>({
     param: "member",
     empty: MEMBER_ANY,
-    parse: (params, opts) => {
+    parse: (params, opts, _soFar, reject) => {
       const member = params.get("member") ?? "";
       const permitted = member === PROGRAM_MEMBERSHIP || member === MEMBER_UNRECORDED || opts.atlasCodes.includes(member);
+      if (member !== "" && !permitted) {
+        reject(`${JSON.stringify(member)} is not a member. Use one of: ${[PROGRAM_MEMBERSHIP, MEMBER_UNRECORDED, ...opts.atlasCodes].join(", ")}.`);
+      }
       return permitted ? member : MEMBER_ANY;
     },
     write: (v) => v,
+    api: { meaning: `Whose collectors belong to which program: an atlas code, ${PROGRAM_MEMBERSHIP} (Master Melittology), or ${MEMBER_UNRECORDED}.`, values: [PROGRAM_MEMBERSHIP, MEMBER_UNRECORDED] },
     pill: (v, m, view) => {
       const f = m.listings.filters;
       return {
@@ -490,9 +523,9 @@ const FILTER_FIELDS = {
     },
   }),
   /** A taxon name; anything below it in the taxonomy matches too. */
-  taxon: textField("taxon", (m) => m.listings.filters.taxon),
+  taxon: textField("taxon", (m) => m.listings.filters.taxon, { meaning: "A taxon name. Anything below it in the taxonomy matches too, so a family name finds its genera." }),
   /** The floral host, as the observation named it. */
-  host: textField("host", (m) => m.listings.filters.host),
+  host: textField("host", (m) => m.listings.filters.host, { meaning: "Part of the floral host's name, in any case. It matches the name as the observation gave it, what iNaturalist calls the host now, or its common name, so a row can be found by a name it does not show." }),
   /**
    * On specimens, whether this specimen carries a determination of record. On samples, whether every specimen
    * does: "undetermined" is a sample with at least one specimen still waiting for a name.
@@ -500,7 +533,7 @@ const FILTER_FIELDS = {
   det: choiceField<DeterminationState>("det", "any", DETERMINATION_STATES, (v, m) => ({
     label: m.listings.filters.det,
     value: detLabel(m.listings.filters, v),
-  })),
+  }), { meaning: "How far the determination of record goes. determined is any name, undetermined none. coarse is a name above genus only (family, order and so on), genus a genus or subgenus and no finer, species a species or subspecies, and from_genus a genus or anything finer. On samples, coarse, genus, species and from_genus need at least one specimen so named, undetermined means at least one is still waiting for a name, and determined means the sample has specimens and every one has a name.", values: DETERMINATION_STATES }),
   /**
    * One collection year, the calendar year of a sample's first day (the season, as the Identify page says
    * "collection year"); null for any. Beside the from and to dates, which it does not replace.
@@ -508,12 +541,15 @@ const FILTER_FIELDS = {
   year: field<number | null>({
     param: "year",
     empty: null,
-    parse: (params) => {
+    parse: (params, _opts, _soFar, reject) => {
       const year = params.get("year") ?? "";
+      // The pages read any four digits from 1900. The API holds to the years the data has, 1900 to 2099.
+      if (year !== "" && !/^(19|20)\d{2}$/.test(year)) reject("year must be a four-digit year, such as 2025.");
       return /^\d{4}$/.test(year) && Number(year) >= 1900 ? Number(year) : null;
     },
     write: (v) => String(v),
     pill: (v, m) => ({ label: m.listings.filters.year, value: String(v) }),
+    api: { meaning: "One collection year, the calendar year of the sample's first day, as YYYY. Beside from and to, which narrow further." },
   }),
   /** Whether the labels are on paper yet (LabelFilter): a sample's labels, or a specimen's own, in each listing's words. */
   labels: choiceField<LabelFilter>("labels", "any", LABEL_FILTERS, (v, m, view) => {
@@ -524,34 +560,38 @@ const FILTER_FIELDS = {
       value:
         v === "waiting" ? (specimens ? f.labelWaiting : f.labelsWaiting) : specimens ? f.labelPrinted : f.labelsPrinted,
     };
-  }),
+  }, { meaning: "Whether labels are on paper: waiting, or printed.", values: LABEL_FILTERS }),
   /** Whether Ecdysis holds the specimen (EcdysisFilter); on samples, a specimen of the sample. */
   ecdysis: choiceField<EcdysisFilter>("ecdysis", "any", ECDYSIS_FILTERS, (v, m) => {
     const f = m.listings.filters;
     return { label: f.ecdysis, value: { any: "", in: f.ecdysisIn, not: f.ecdysisNot, expected: f.ecdysisExpected }[v] };
-  }),
+  }, { meaning: "Whether Ecdysis holds the specimen: in, not, or expected. expected is a specimen not in Ecdysis that should be: its label is on paper (printed, or imported from before field numbering; a number from a run not yet printed does not count), its program has an Ecdysis collection, it is not marked missing, and Ecdysis already holds a specimen of that program collected in the same year. 'In Ecdysis' means in what Beeline last read from Ecdysis, which for Washington is the Washington Bee Atlas dataset (dataset 44) and not the whole museum collection. On samples: the samples that have such a specimen.", values: ECDYSIS_FILTERS }),
   /** Net or trap; on specimens, the kind of the sample each came from. */
   kind: choiceField<KindFilter>("kind", "any", KIND_FILTERS, (v, m) => ({
     label: m.listings.filters.method,
     value: v === "net" ? m.listings.filters.methodNet : m.listings.filters.methodTrap,
-  })),
+  }), { meaning: "net, or trap.", values: KIND_FILTERS }),
   qc: choiceField<QcStatus>("qc", "any", QC_STATUSES, (v, m) => {
     const f = m.listings.filters;
     return {
       label: f.qc,
       value: { any: "", flagged: f.qcFlagged, blocking: f.qcBlocking, warning: f.qcWarning, clean: f.qcClean, locality: f.qcLocality }[v],
     };
-  }),
+  }, { meaning: "The sample's quality-control status: flagged is any flag, blocking or warning, and locality is a locality that will not do for a label.", values: QC_STATUSES }),
   /** One kind of flag (a QC rule's name), or "" for any; on specimens, their sample's. */
   flag: field<QcRuleName | "">({
     param: "flag",
     empty: "",
-    parse: (params) => {
+    parse: (params, _opts, _soFar, reject) => {
       const flag = params.get("flag") ?? "";
+      if (flag !== "" && !(QC_RULE_NAMES as readonly string[]).includes(flag)) {
+        reject(`${JSON.stringify(flag)} is not a flag. Use one of: ${QC_RULE_NAMES.join(", ")}.`);
+      }
       return (QC_RULE_NAMES as readonly string[]).includes(flag) ? (flag as QcRuleName) : "";
     },
     write: (v) => v,
     pill: (v, m) => ({ label: m.listings.filters.flagKind, value: m.listings.status.flag[v as QcRuleName] }),
+    api: { meaning: "One kind of flag, by rule name. On specimens it is the sample's flag.", values: QC_RULE_NAMES },
   }),
 };
 
@@ -559,33 +599,40 @@ const TAIL_FIELDS = {
   sort: field<SortKey>({
     param: "sort",
     empty: DEFAULT_SORT,
+    // The sorts differ by listing, so the API checks a sort against its own listing's list (SAMPLE_SORT_KEYS, SPECIMEN_SORT_KEYS) and not here.
     parse: (params) => {
       const raw = params.get("sort") ?? "";
       return (SORT_KEYS as readonly string[]).includes(raw) ? (raw as SortKey) : DEFAULT_SORT;
     },
     write: (v) => v,
+    api: { meaning: "The column to order by. The default is date, newest first, then the collector's own numbering.", values: SORT_KEYS },
   }),
   // In the URL only when it is not the sort's own default, so a link that sorts by date newest-first is the plain listing.
   dir: field<SortDirection>({
     param: "dir",
     empty: defaultDirection(DEFAULT_SORT),
-    parse: (params, _opts, soFar) => {
+    parse: (params, _opts, soFar, reject) => {
       const raw = params.get("dir");
+      if (raw !== null && raw !== "" && raw !== "asc" && raw !== "desc") reject(`${JSON.stringify(raw)} is not a dir. Use one of: asc, desc.`);
       return raw === "asc" || raw === "desc" ? raw : defaultDirection(soFar.sort as SortKey);
     },
     write: (v) => v,
+    api: { meaning: "asc or desc. Each sort has its own default direction: desc for date and determined, asc for the rest.", values: ["asc", "desc"] },
     emit: (v, { merged }) => (v !== defaultDirection(merged.sort as SortKey) ? v : null),
   }),
   /** 1-based. */
   page: field<number>({
     param: "page",
     empty: 1,
-    parse: (params) => {
+    parse: (params, _opts, _soFar, reject) => {
+      const named = params.get("page");
+      if (named !== null && !/^[1-9]\d{0,3}$|^10000$/.test(named)) reject("page must be a whole number from 1 to 10000.");
       const page = Number.parseInt(params.get("page") ?? "1", 10);
       return Number.isFinite(page) && page >= 1 ? Math.min(page, 10_000) : 1;
     },
     write: (v) => String(v),
     emit: (v) => (v > 1 ? String(v) : null),
+    api: { meaning: "Which page of rows, from 1." },
   }),
   /** The bulk action being taken, if any (ListingAction). */
   act: choiceField<ListingAction>("act", "", LISTING_ACTIONS),
@@ -614,12 +661,12 @@ function isoDay(value: string): string | null {
   return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value ? null : value;
 }
 function text(value: string | null) {
-  return (value ?? "").trim().slice(0, 100);
+  return (value ?? "").trim().slice(0, MAX_TEXT_CHARS);
 }
 
 /** Query string → a query; see {@link LISTING}. */
-export function parseListingQuery(params: URLSearchParams, opts: ListingParseOptions): ListingQuery {
-  return LISTING.parse(params, opts);
+export function parseListingQuery(params: URLSearchParams, opts: ListingParseOptions, reject?: Reject): ListingQuery {
+  return LISTING.parse(params, opts, reject);
 }
 
 /**

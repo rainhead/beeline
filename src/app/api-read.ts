@@ -1,28 +1,18 @@
 import type { Context, Hono } from "hono";
 import type { Kysely } from "kysely";
 import type { Database } from "../model.js";
-import { PROGRAM_MEMBERSHIP } from "../model.js";
 import { apiError, type ApiEnv } from "./api.js";
 import {
-  ALL,
   atlasOptions,
   scopePrograms,
   COUNT_GROUPS,
   countSamples,
   countSpecimens,
-  DETERMINATION_STATES,
-  KIND_FILTERS,
-  LABEL_FILTERS,
+  LISTING,
   listSamples,
   listSpecimens,
-  MEMBER_UNRECORDED,
-  MINE,
-  CATCH_ALL,
-  OUTSIDE,
   PAGE_SIZE,
   parseListingQuery,
-  QC_RULE_NAMES,
-  QC_STATUSES,
   SAMPLE_CSV_HEADER,
   sampleCsvRow,
   SAMPLE_SORT_KEYS,
@@ -32,7 +22,6 @@ import {
   type CountGroup,
   type ExactLookup,
   type ListingQuery,
-  ECDYSIS_FILTERS,
   type Reader,
 } from "./listings.js";
 import type { SampleChange } from "../sample-change.js";
@@ -74,26 +63,17 @@ export interface ReadDeps {
 export const MAX_PAGE_SIZE = 500;
 export const DEFAULT_PAGE_SIZE = PAGE_SIZE;
 
-/** The filters and ordering of a listing, as the pages take them in the query string (`act` is the pages' bulk action, which the API has none of). */
-export const LISTING_FILTERS = [
-  "scope",
-  "q",
-  "from",
-  "to",
-  "place",
-  "collector",
-  "member",
-  "taxon",
-  "host",
-  "det",
-  "year",
-  "labels",
-  "ecdysis",
-  "kind",
-  "qc",
-  "flag",
-] as const;
-export const LISTING_ORDER = ["sort", "dir"] as const;
+/**
+ * The listing's own parameters, as the pages take them in the query string:
+ * every field of the listing that has an `api` text in its definition
+ * (src/app/listings.ts), so a field is offered here by saying so there and
+ * not by being added to a second list. `area` and the pages' bulk action
+ * (`act`) have none, and are refused as unknown.
+ */
+const LISTING_FIELD_PARAMETERS = LISTING.apiParameters().map(([name]) => name);
+export const LISTING_ORDER = ["sort", "dir"];
+/** The filters (with the scope), which a count takes as well. The page is listed beside the page size. */
+export const LISTING_FILTERS = LISTING_FIELD_PARAMETERS.filter((name) => name !== "page" && !LISTING_ORDER.includes(name));
 /** Whole-value lookups, which the API has beside the filters. */
 export const EXACT_LOOKUPS = ["sample_number", "field_number", "catalog_number", "inat_observation_id"] as const;
 
@@ -103,12 +83,10 @@ export const EXACT_LOOKUPS = ["sample_number", "field_number", "catalog_number",
  * an old link and wrong for a program, whose misspelt filter would otherwise
  * quietly answer with everything.
  */
-export const LISTING_PARAMETERS = [...LISTING_FILTERS, ...LISTING_ORDER, "page", "page_size", ...EXACT_LOOKUPS] as const;
-export const COUNT_PARAMETERS = [...LISTING_FILTERS, ...EXACT_LOOKUPS, "group_by"] as const;
+export const LISTING_PARAMETERS: readonly string[] = [...LISTING_FILTERS, ...LISTING_ORDER, "page", "page_size", ...EXACT_LOOKUPS];
+/** What a count takes: the filters, but no order and no paging. */
+export const COUNT_PARAMETERS: readonly string[] = [...LISTING_FILTERS, ...EXACT_LOOKUPS, "group_by"];
 export const SAMPLE_RECORD_PARAMETERS = ["page"] as const;
-
-/** The longest search text the pages keep (`text` in src/app/listings.ts). */
-const MAX_TEXT_CHARS = 100;
 
 /** A problem with a request's parameters, said in a sentence. */
 class BadRequest extends Error {}
@@ -116,12 +94,6 @@ class BadRequest extends Error {}
 const refuse = (c: Context<ApiEnv>, err: unknown) => {
   if (!(err instanceof BadRequest)) throw err;
   return apiError(c, 400, "invalid_request", err.message);
-};
-
-const isIsoDay = (v: string) => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
-  const d = new Date(`${v}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 };
 
 /**
@@ -147,35 +119,21 @@ function readQuery(
     if (seen.has(name)) throw new BadRequest(`The parameter ${JSON.stringify(name)} was sent more than once.`);
     seen.add(name);
   }
-  const oneOf = (name: string, values: readonly string[], blank = true) => {
-    const v = params.get(name);
-    if (v === null || (blank && v === "")) return;
-    if (!values.includes(v)) throw new BadRequest(`${JSON.stringify(v)} is not a ${name}. Use one of: ${values.join(", ")}.`);
-  };
-  oneOf("scope", [MINE, ALL, OUTSIDE, CATCH_ALL, ...atlasCodes, ...programCodes]);
-  oneOf("member", [PROGRAM_MEMBERSHIP, MEMBER_UNRECORDED, ...atlasCodes]);
-  oneOf("qc", QC_STATUSES);
-  oneOf("flag", QC_RULE_NAMES);
-  oneOf("det", DETERMINATION_STATES);
-  oneOf("labels", LABEL_FILTERS);
-  oneOf("ecdysis", ECDYSIS_FILTERS);
-  oneOf("kind", KIND_FILTERS);
-  oneOf("sort", sortKeys);
-  oneOf("dir", ["asc", "desc"]);
-  for (const name of ["from", "to"]) {
-    const v = params.get(name);
-    if (v !== null && v !== "" && !isIsoDay(v)) throw new BadRequest(`${name} must be a date as YYYY-MM-DD.`);
+  // The sorts differ by listing, so a sort is checked against its own listing's list. Every other field's strict
+  // rule is in its definition (src/app/listings.ts), and is reported by the pages' own parser below.
+  const sort = params.get("sort");
+  if (sort !== null && sort !== "" && !sortKeys.includes(sort)) {
+    throw new BadRequest(`${JSON.stringify(sort)} is not a sort. Use one of: ${sortKeys.join(", ")}.`);
   }
-  const year = params.get("year");
-  if (year !== null && year !== "" && !/^(19|20)\d{2}$/.test(year)) throw new BadRequest("year must be a four-digit year, such as 2025.");
-  const page = params.get("page");
-  if (page !== null && !/^[1-9]\d{0,3}$|^10000$/.test(page)) throw new BadRequest("page must be a whole number from 1 to 10000.");
-  // The pages cut these at 100 characters and carry on. A program is told
-  // instead, since a cut search term finds something other than what it asked for.
-  for (const name of ["q", "place", "collector", "taxon", "host"]) {
-    if ((params.get(name) ?? "").trim().length > MAX_TEXT_CHARS) throw new BadRequest(`${name} may be at most ${MAX_TEXT_CHARS} characters.`);
-  }
+  // The pages' own parser, with no remembered scope (there is no cookie here) and no bulk action. It says what is
+  // wrong with a value the pages would quietly replace or cut; the API refuses the request with that sentence.
+  const query = parseListingQuery(params, { atlasCodes, programCodes }, (problem) => {
+    throw new BadRequest(problem);
+  });
+  return { query: { ...query, act: "" }, exact: readExact(params) };
+}
 
+function readExact(params: URLSearchParams): ExactLookup {
   const exact: ExactLookup = {};
   for (const name of ["sample_number", "field_number", "catalog_number"] as const) {
     const v = params.get(name);
@@ -188,10 +146,7 @@ function readQuery(
     if (!/^[1-9]\d{0,17}$/.test(observation)) throw new BadRequest("inat_observation_id must be a whole number.");
     exact.inat_observation_id = BigInt(observation);
   }
-  // The pages' own parser, with no remembered scope (there is no cookie here)
-  // and no bulk action. Every value it would replace has been refused above.
-  const query = parseListingQuery(params, { atlasCodes, programCodes });
-  return { query: { ...query, act: "" }, exact };
+  return exact;
 }
 
 function readPageSize(params: URLSearchParams): number {

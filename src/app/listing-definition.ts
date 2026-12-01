@@ -27,6 +27,21 @@ export interface PillText {
   clear?: Readonly<Record<string, unknown>>;
 }
 
+/**
+ * What the API says about a field that is one of its parameters. A field with
+ * none is not offered by the API: it is not accepted, and not listed in the
+ * description.
+ */
+export interface ApiText {
+  /** What the parameter means, for a program reading the description. */
+  meaning: string;
+  /** The values it takes, where that is a fixed list. The atlas codes, which vary, are added when the description is made. */
+  values?: readonly string[];
+}
+
+/** Says what is wrong with a value, in a sentence. The API turns it into a 400; the pages pass one that does nothing. */
+export type Reject = (problem: string) => void;
+
 /** What a field has to say about itself, over a value of type V. */
 export interface FieldDef<V, Parse, Use, View> {
   /** The URL parameter. */
@@ -39,9 +54,14 @@ export interface FieldDef<V, Parse, Use, View> {
   /**
    * Reads the field from the query string. It returns the field's own default
    * for anything unusable (the pages fall back, as they always have). `soFar`
-   * is what the fields before it in the definition read.
+   * is what the fields before it in the definition read. Where the value is
+   * unusable, or the pages would quietly change it (cut a long text, take a
+   * four-digit year), it also calls `reject` with a sentence saying so: the
+   * pages pass a `reject` that does nothing, and the API refuses the request
+   * with that sentence. The sort deliberately does not reject: the sorts differ by listing, so the API checks it against each listing's own list. The field's strict rule is stated here, once, beside
+   * the lenient one.
    */
-  parse(params: URLSearchParams, ctx: Parse, soFar: Readonly<Record<string, unknown>>): V;
+  parse(params: URLSearchParams, ctx: Parse, soFar: Readonly<Record<string, unknown>>, reject: Reject): V;
   /** The value as it goes in the URL, for any value but the empty one. */
   write(v: V): string;
   /**
@@ -54,6 +74,8 @@ export interface FieldDef<V, Parse, Use, View> {
   inUse?(v: V, use: Use): boolean;
   /** The pill that shows the field while it is in use. A field without one has no pill. */
   pill?(v: V, m: Messages, view: Use & View): PillText;
+  /** The API's parameter of this name, if there is one. */
+  api?: ApiText;
 }
 
 // The type parameters are invariant in the value, so a record of definitions is held as `any` and read back through `Values`.
@@ -110,9 +132,12 @@ function build<
   /** What Clear sets: every filter off, and nothing else touched. */
   const clearFilters = Object.fromEntries(filters.map(([key, def]) => [key, def.empty])) as ValuesOf<F>;
 
-  function parse(params: URLSearchParams, ctx: Parse): Q {
+  const ignore: Reject = () => {};
+
+  /** Reads the query string. A caller that wants to know what is wrong with it passes `reject`; the pages do not. */
+  function parse(params: URLSearchParams, ctx: Parse, reject: Reject = ignore): Q {
     const read: Record<string, unknown> = {};
-    for (const [key, def] of all) read[key] = def.parse(params, ctx, read);
+    for (const [key, def] of all) read[key] = def.parse(params, ctx, read, reject);
     return read as Q;
   }
 
@@ -137,6 +162,10 @@ function build<
     /** The definitions, by field name. */
     fields: Object.fromEntries(all) as L & F & T,
     filters: spec.filters,
+    /** The parameters the API offers, in definition order (the lead fields, the filters, then the tail), with what it says of each. */
+    apiParameters(): Array<[string, ApiText]> {
+      return all.flatMap(([, def]) => (def.api === undefined ? [] : [[def.param, def.api] as [string, ApiText]]));
+    },
     parse,
     params: writeParams,
     /** The listing's own URL, with some parts changed. */

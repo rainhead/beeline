@@ -48,7 +48,7 @@ import {
   type FilterPill,
   type TableColumn,
 } from "./components/index.js";
-import { menuColumn, type SortKind } from "./listings.js";
+import { menuColumn } from "./listings.js";
 
 /**
  * The roster. Two screens: everyone, and one person.

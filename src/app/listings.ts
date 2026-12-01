@@ -317,8 +317,8 @@ export type SortKind = "text" | "number" | "date";
 export type Grain = "sample" | "specimen";
 
 /**
- * How a sort is ordered. `order` is the sort's own ORDER BY expression in the direction asked; the sort is then
- * made total by {@link listingOrder}, which appends a tie-breaker in one place. Three endings exist, because
+ * How a sort is ordered. `order` is the sort's own ORDER BY expression in the direction asked; {@link listingOrder} appends a tie-breaker for equal
+ * values in one place (the order is total once each caller adds its listing's unique key). Three endings exist, because
  * three behaviours are recorded in the stored statements and must not change:
  *   "full" (the default): `, s.date_start DESC, <sample number>`: equal values come newest first, then by number;
  *   "date": `, s.date_start DESC`, for a sort that already ends in the sample number;
@@ -328,7 +328,7 @@ export interface SortDef {
   kind: SortKind;
   /** The listings that have a column for this sort. A listing that lacks it orders by date instead. */
   grains: readonly Grain[];
-  order(dir: SortDirection, grain: Grain, p: PlaceColumns): RawBuilder<unknown>;
+  order(dir: SortDirection, p: PlaceColumns): RawBuilder<unknown>;
   tie?: "full" | "date" | "none";
   /** Joins the page's inner query must add for the order to read its columns. */
   needs?: readonly Join[];
@@ -361,7 +361,7 @@ export const SORTS: { [K in SortKey]: SortDef } = {
   place: {
     kind: "text",
     grains: BOTH,
-    order: (dir, _g, p) =>
+    order: (dir, p) =>
       sql`lower(${p.locality}) ${dirSql(dir)} ${NULLS_LAST}, lower(${p.county}) ${dirSql(dir)} ${NULLS_LAST}, s.state_province ${dirSql(dir)} ${NULLS_LAST}`,
   },
   host: { kind: "text", grains: BOTH, order: (dir) => sql`lower(s.host_name_as_observed) ${dirSql(dir)} ${NULLS_LAST}` },
@@ -1258,14 +1258,15 @@ const PRIMARY_COLLECTOR_SORT = sql`(SELECT concat_ws(' ', p.family_name, p.given
   WHERE pc.sample_id = s.entity_id)`;
 
 /**
- * A listing's ORDER BY: the chosen sort, then the tie-breaker that makes the order total so paging is stable across
- * equal values. A sort the listing lacks falls back to the default order rather than erroring: the URL is typed by
+ * A listing's ORDER BY: the chosen sort, then a tie-breaker that orders equal values (newest first, then by sample
+ * number). The order is total only once the caller appends the listing's own key (`s.entity_id`, or `sp.sample_id` and
+ * `sp.specimen_number`), which it does after this. A sort the listing lacks falls back to the default order rather than erroring: the URL is typed by
  * hand sometimes.
  */
 function listingOrder(query: ListingQuery, grain: Grain, p: PlaceColumns) {
   const chosen = SORTS[query.sort];
   const def = chosen.grains.includes(grain) ? chosen : SORTS.date;
-  const body = def.order(query.dir, grain, p);
+  const body = def.order(query.dir, p);
   switch (def.tie ?? "full") {
     case "none":
       return body;

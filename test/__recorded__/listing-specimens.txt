@@ -1837,6 +1837,17 @@ specimens / staff / extra: exact observation id + kind=trap / specimenListingBas
 specimens / staff / extra: exact observation id + kind=trap / countSpecimens
   1. 7e478346  ["trap", 9000003n]
 
+specimens / staff / extra: sort=flags (not a specimens sort) / listSpecimens
+  1. 9296489d  []
+  2. ce06cf8d  [50, 0]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / staff / extra: sort=flags (not a specimens sort) / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / extra: sort=flags (not a specimens sort) / countSpecimens
+  1. 2390fc40  []
+
 specimens / staff / extra: page options ids + year / listSpecimens
   1. bc59ea34  [2024, 1, 2, 3, 50, 0]
   2. da0850c9  [2024, 1, 2, 3]
@@ -3695,6 +3706,17 @@ specimens / volunteer / extra: exact observation id + kind=trap / specimenListin
 
 specimens / volunteer / extra: exact observation id + kind=trap / countSpecimens
   1. 61c2ac15  [9, "trap", 9000003n]
+
+specimens / volunteer / extra: sort=flags (not a specimens sort) / listSpecimens
+  1. 111a53e4  [9, 50, 0, 9]
+  2. 4331456d  [9]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / volunteer / extra: sort=flags (not a specimens sort) / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / extra: sort=flags (not a specimens sort) / countSpecimens
+  1. ba8640dc  [9]
 
 specimens / volunteer / extra: page options ids + year / listSpecimens
   1. 2c4b3a59  [9, 2024, 1, 2, 3, 50, 0, 9]

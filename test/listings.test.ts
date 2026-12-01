@@ -2690,10 +2690,17 @@ describe("a listing's total (beeline-amdt.1)", () => {
     });
   }
 
-  it("lists each listing's sort keys as the sorts whose grains name it, and the API lists them in that order", () => {
+  it("lists each listing's sort keys as the sorts whose grains name it, and each sort's joins are ones its listing reads", () => {
     const has = (grain: "sample" | "specimen") => SORT_KEYS.filter((k) => SORTS[k].grains.includes(grain)).sort();
     expect([...SAMPLE_SORT_KEYS].sort()).toEqual(has("sample"));
     expect([...SPECIMEN_SORT_KEYS].sort()).toEqual(has("specimen"));
+    // listSamples reads only the roll-up from a sort, and listSpecimens only the name of record and its determiner.
+    for (const k of SORT_KEYS) {
+      for (const j of SORTS[k].needs ?? []) {
+        if (SORTS[k].grains.includes("sample")) expect(["rollup"], `${k} on samples`).toContain(j);
+        if (SORTS[k].grains.includes("specimen")) expect(["determination", "determiner"], `${k} on specimens`).toContain(j);
+      }
+    }
     expect(defaultDirection("date")).toBe("desc");
     expect(defaultDirection("determined")).toBe("desc");
     expect(defaultDirection("host")).toBe("asc");

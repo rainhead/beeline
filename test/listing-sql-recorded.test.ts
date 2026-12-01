@@ -239,6 +239,12 @@ function extraCases(det: boolean): Extra[] {
     out.push({ label: `exact ${name} + labels=printed`, query: { ...base, labels: "printed" }, opts: { exact } });
     out.push({ label: `exact ${name} + kind=trap`, query: { ...base, kind: "trap" }, opts: { exact } });
   }
+  // A sort the listing has no column for falls back to the default order, and so must not join what that sort reads.
+  out.push(
+    det
+      ? { label: "sort=determiner (not a samples sort)", query: { ...base, sort: "determiner" }, opts: {} }
+      : { label: "sort=flags (not a specimens sort)", query: { ...base, sort: "flags" }, opts: {} },
+  );
   out.push({ label: "page options ids + year", query: base, opts: { ids: [1, 2, 3], year: 2024 } });
   out.push({ label: "page options ids + year, with filters", query: { ...base, det: "species", labels: "printed" }, opts: { ids: [1, 2, 3], year: 2024 } });
   return out;

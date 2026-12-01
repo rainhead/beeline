@@ -1834,6 +1834,18 @@ samples / staff / extra: exact observation id + kind=trap / samplesCountQuery
 samples / staff / extra: exact observation id + kind=trap / countSamples
   1. ac6a09dc  ["trap", 9000003n]
 
+samples / staff / extra: sort=determiner (not a samples sort) / listSamples
+  1. 3a6b1bcc  []
+  2. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. da9953d5  [50, 0, 11, 11, 11]
+
+samples / staff / extra: sort=determiner (not a samples sort) / samplesCountQuery
+  1. 3a6b1bcc  []
+
+samples / staff / extra: sort=determiner (not a samples sort) / countSamples
+  1. 3a6b1bcc  []
+
 samples / staff / extra: page options ids + year / listSamples
   1. 09d396e6  [1, 2, 3, 50, 0, 11, 11, 11]
   2. 81796fc7  [1, 2, 3]
@@ -3689,6 +3701,18 @@ samples / volunteer / extra: exact observation id + kind=trap / samplesCountQuer
 
 samples / volunteer / extra: exact observation id + kind=trap / countSamples
   1. cca636e7  [9, "trap", 9000003n]
+
+samples / volunteer / extra: sort=determiner (not a samples sort) / listSamples
+  1. 1207a63d  [9]
+  2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
+  3. b1a776c5  [9, 50, 0, 9, 9, 9, 9]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+samples / volunteer / extra: sort=determiner (not a samples sort) / samplesCountQuery
+  1. 1207a63d  [9]
+
+samples / volunteer / extra: sort=determiner (not a samples sort) / countSamples
+  1. 1207a63d  [9]
 
 samples / volunteer / extra: page options ids + year / listSamples
   1. 3b16ffe5  [9, 1, 2, 3, 50, 0, 9, 9, 9, 9]

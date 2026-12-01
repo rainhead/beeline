@@ -79,6 +79,16 @@ const answer = async (s: World, id: number, collectors: string[]) => {
   return r.ok ? r.outcome : r.refusal === "invalid" ? r.problem : r.refusal;
 };
 
+  /** Observation 250000001, which the sample cites, as synced: Ada's, with the sample's number on its day. */
+  const syncCitedObservation = async (s: World) => {
+    const [[start]] = (await rows(s.conn, `SELECT date_start FROM sample WHERE entity_id = ${s.linked}`)) as [[unknown]];
+    const [[adaUser]] = (await rows(s.conn, `SELECT inat_user_id FROM inat_account WHERE person_id = ${s.people.ada}`)) as [[bigint]];
+    await s.conn.run(
+      `INSERT INTO observation_field (inat_id, user_id, user_login, sample_number_raw, specimen_count_raw, observed_on)
+       VALUES (250000001, ${adaUser}, 'adacollects', '1', '4', DATE '${String(start).slice(0, 10)}')`,
+    );
+  };
+
 const invariantHolds = async (conn: DuckDBConnection) => expect(await rows(conn, `SELECT count(*) FROM sample_primary_collector_invalid`)).toEqual([[0n]]);
 
 describe("staff correcting a sample's collectors", { timeout: 120_000 }, () => {
@@ -216,10 +226,54 @@ describe("staff correcting a sample's collectors", { timeout: 120_000 }, () => {
       expect(await correctionsIn(s.paths.correctionsPath)).toEqual([]);
     });
 
-    it("refuses a new first collector where an observation is tied to the sample through its first collector", async () => {
+    it("lets a sample that cites an observation change first collector, since the observer's observations keep matching it", async () => {
       const s = await setup();
-      // The sample cites one.
+      await syncCitedObservation(s);
+      const result = await send(s, s.linked, ["Bea Trapper", "Ada Collector"]);
+      expect(result).toMatchObject({ ok: true, outcome: "saved", first_changed: true });
+      expect(await listOf(s.conn, s.linked)).toEqual(["Bea Trapper", "Ada Collector"]);
+      // The cited observation, 250000001, is Ada's: still found through her account.
+      expect(await rows(s.conn, `SELECT inat_id FROM sample_claiming_observation WHERE sample_id = ${s.linked}`)).toEqual([[250000001n]]);
+      expect(await rows(s.conn, `SELECT count(*) FROM sample_match_account WHERE sample_id = ${s.linked}`)).toEqual([[2n]]);
+      // No account is made or moved by it.
+      expect(await rows(s.conn, `SELECT person_id, login FROM inat_account WHERE login IN ('adacollects', 'trapline') ORDER BY login`)).toEqual([
+        [s.people.ada, "adacollects"],
+        [s.people.bea, "trapline"],
+      ]);
+      await invariantHolds(s.conn);
+    });
+
+    it("still refuses a change of first collector where an observation matches the sample through an account other than the cited observer's", async () => {
+      const s = await setup();
+      await syncCitedObservation(s);
+      // Bea becomes first; the observation cited is still Ada's.
+      expect(await answer(s, s.linked, ["Bea Trapper", "Ada Collector"])).toBe("saved");
+      const [[start]] = (await rows(s.conn, `SELECT date_start FROM sample WHERE entity_id = ${s.linked}`)) as [[unknown]];
+      const [[beeUser]] = (await rows(s.conn, `SELECT inat_user_id FROM inat_account WHERE person_id = ${s.people.bea}`)) as [[bigint]];
+      // Bea's own login posted another observation of the same number on the same day: it matches through her account only.
+      await s.conn.run(
+        `INSERT INTO observation_field (inat_id, user_id, sample_number_raw, specimen_count_raw, observed_on)
+         VALUES (777010, ${beeUser}, '1', '4', DATE '${String(start).slice(0, 10)}')`,
+      );
+      expect(await answer(s, s.linked, ["Cy Newcomer", "Ada Collector"])).toBe("observation_tied");
+      expect(await listOf(s.conn, s.linked)).toEqual(["Bea Trapper", "Ada Collector"]);
+    });
+
+    it("refuses a change of first collector where an observation of the new first collector carries the sample's number and dates", async () => {
+      const s = await setup();
+      await syncCitedObservation(s);
+      const [[start]] = (await rows(s.conn, `SELECT date_start FROM sample WHERE entity_id = ${s.linked}`)) as [[unknown]];
+      const [[beeUser]] = (await rows(s.conn, `SELECT inat_user_id FROM inat_account WHERE person_id = ${s.people.bea}`)) as [[bigint]];
+      await s.conn.run(
+        `INSERT INTO observation_field (inat_id, user_id, sample_number_raw, specimen_count_raw, observed_on)
+         VALUES (777011, ${beeUser}, '1', '4', DATE '${String(start).slice(0, 10)}')`,
+      );
+      // Even though the sample cites an observation, whose observer would otherwise keep it findable.
       expect(await answer(s, s.linked, ["Bea Trapper", "Ada Collector"])).toBe("observation_tied");
+    });
+
+    it("refuses a new first collector where an observation is tied to a sample that cites none", async () => {
+      const s = await setup();
       // An unlinked observation of the new first collector's carries the number on the sample's dates.
       const [[start, end]] = (await rows(s.conn, `SELECT date_start, date_end FROM sample WHERE entity_id = ${s.solo}`)) as [[unknown, unknown]];
       await s.conn.run(
@@ -230,7 +284,7 @@ describe("staff correcting a sample's collectors", { timeout: 120_000 }, () => {
       expect(await answer(s, s.solo, ["Ada Collector"])).toBe("observation_tied");
       // Collectors after the first may still change.
       expect(await answer(s, s.solo, ["Bea Trapper", "Ada Collector"])).toBe("saved");
-      // And the old first collector's unlinked observation ties it too (sample_mint_match, sample_claiming_observation).
+      // And the old first collector's unlinked observation ties it too (sample_mint_match, sample_claiming_observation), the sample citing none.
       await s.conn.run(`UPDATE observation_field SET user_id = 100002 WHERE inat_id = 777001`);
       expect(await answer(s, s.solo, ["Cy Newcomer"])).toBe("observation_tied");
       expect(await listOf(s.conn, s.solo)).toEqual(["Bea Trapper", "Ada Collector"]);
@@ -422,6 +476,22 @@ describe("staff correcting a sample's collectors", { timeout: 120_000 }, () => {
       // Bea filed the record under trapline; Cy has no iNaturalist account, so the record has no login now.
       expect(await out.record("bbbb2222")).toEqual(["Cy Newcomer", null, null, null, null, null]);
       expect((await out.kinds("bbbb2222")).filter(([, kind]) => kind !== "staff_correction")).toEqual([]);
+    });
+
+    it("writes the observer of the cited observation as the login of a first collector who has none", async () => {
+      const s = await setup();
+      await syncCitedObservation(s);
+      await send(s, s.linked, ["Cy Newcomer", "Ada Collector"]);
+      const dir = await mkdtemp(join(tmpdir(), "sample-collectors-"));
+      const path = join(dir, "occurrences.csv");
+      await writeLegacyExport(s.conn, path);
+      // The household case: the first collector holds no login, and the record carries the one the sample's observation was posted from.
+      expect(
+        await rows(
+          s.conn,
+          `SELECT DISTINCT "recordedBy", "userLogin", "userId" FROM read_csv('${path}', header = true, all_varchar = true) WHERE "recordedBy" = 'Cy Newcomer | Ada Collector'`,
+        ),
+      ).toEqual([["Cy Newcomer | Ada Collector", "adacollects", "100001"]]);
     });
 
     it("keeps the old record's own login where the first collector stays and has no account", async () => {

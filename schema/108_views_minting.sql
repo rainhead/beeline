@@ -319,6 +319,34 @@ LEFT JOIN atlas_region reg ON reg.state_province = pl.state_province
 JOIN program pr ON pr.entity_id = coalesce(reg.atlas_id, (SELECT entity_id FROM program WHERE code = 'MM'));
 COMMENT ON VIEW unclaimed_record IS 'An unresolved collection record (observation_sample_unresolved) with the program whose region it fell in: the atlas covering its state, or Master Melittology outside every atlas and where the state is unknown. Read by the unclaimed screen (beeline-e85), which groups observers by it.';
 
+-- ── Whose observations find a sample ─────────────────────────────────────
+-- Matching, claiming and the several-observations check find a sample's
+-- observations through an iNaturalist account. A sample's first collector
+-- used to be the only way to one, which tied the sample to its first
+-- collector for good: change the first collector and the old observer's
+-- other observations carrying the same number would match no sample, so they
+-- would be minted beside a printed one (beeline-v0j). Two households share
+-- one login (one person holds it, both collect), so staff must be able to
+-- name the other member as first collector.
+--
+-- So a sample is found through two accounts: its first collector's, and the
+-- account that posted the observation the sample cites. For every sample
+-- whose first collector is the observer, and for every sample citing
+-- nothing, the second account is the first or absent, so nothing changes
+-- there; on production's copy of 2026-12-01 no existing sample gained a claim.
+-- One row per sample and account, so a sample whose first collector is the
+-- observer is not matched twice.
+CREATE VIEW sample_match_account AS
+SELECT pc.sample_id, a.inat_user_id AS user_id
+FROM sample_primary_collector pc
+JOIN inat_account a ON a.person_id = pc.person_id
+UNION
+SELECT s.entity_id AS sample_id, f.user_id
+FROM sample s
+JOIN observation_field f ON f.inat_id = s.inat_observation_id
+WHERE f.user_id IS NOT NULL;
+COMMENT ON VIEW sample_match_account IS 'The iNaturalist accounts through which a sample''s observations are found: its first collector''s account, and the account that posted the observation the sample cites. One row per sample and account; minting, claims and the several-observations check read it in place of the first collector''s account alone (beeline-v0j).';
+
 -- ── The reconcile ────────────────────────────────────────────────────────
 -- Every unlinked candidate whose observer resolves, one row per observation:
 -- one observation is one sample (Peter, 2026-10-04, beeline-0199), so two
@@ -333,6 +361,7 @@ COMMENT ON VIEW unclaimed_record IS 'An unresolved collection record (observatio
 -- those specimens are already on pins, under that sample.
 CREATE VIEW sample_mint_group AS
 SELECT a.person_id,
+       c.user_id,
        c.sample_number,
        c.observed_on,
        CAST(1 AS INTEGER)               AS observations,
@@ -342,7 +371,7 @@ FROM observation_sample_candidate c
 JOIN inat_account a ON a.inat_user_id = c.user_id
 WHERE NOT EXISTS (SELECT 1 FROM sample s WHERE s.inat_observation_id = c.inat_id)
   AND NOT EXISTS (SELECT 1 FROM sample_legacy_observation lo WHERE lo.inat_observation_id = c.inat_id);
-COMMENT ON VIEW sample_mint_group IS 'Unlinked collection records, one per observation, each the sample it will become: one observation is one sample (beeline-0199). lead_inat_id is the observation; an observation an imported sample''s legacy records came from is excluded, since those specimens are on pins already.';
+COMMENT ON VIEW sample_mint_group IS 'Unlinked collection records, one per observation, each the sample it will become: one observation is one sample (beeline-0199). person_id is the observer''s person, who becomes the new sample''s first collector, and user_id is the observer''s iNaturalist account, by which an existing sample is matched (sample_match_account). lead_inat_id is the observation; an observation an imported sample''s legacy records came from is excluded, since those specimens are on pins already.';
 
 -- Which existing sample, if any, a group is already recorded as.
 --
@@ -359,11 +388,11 @@ SELECT g.person_id, g.sample_number, g.observed_on, g.lead_inat_id,
        s.entity_id AS sample_id,
        s.inat_observation_id
 FROM sample_mint_group g
-JOIN sample_primary_collector pc ON pc.person_id = g.person_id
-JOIN sample s ON s.entity_id = pc.sample_id
+JOIN sample_match_account ma ON ma.user_id = g.user_id
+JOIN sample s ON s.entity_id = ma.sample_id
              AND s.sample_number = g.sample_number
              AND g.observed_on BETWEEN s.date_start AND s.date_end;
-COMMENT ON VIEW sample_mint_match IS 'A group of unlinked observations against the existing sample it is already recorded as, keyed on the collector, the sample number, and the observed date falling inside the sample''s date range.';
+COMMENT ON VIEW sample_mint_match IS 'A group of unlinked observations against the existing sample it is already recorded as, keyed on the observer''s account (the sample''s first collector''s, or that of the observation it cites: sample_match_account), the sample number, and the observed date falling inside the sample''s date range.';
 
 -- A group matching more than one existing sample.
 --
@@ -506,9 +535,8 @@ SELECT s.entity_id AS sample_id, s.inat_observation_id AS cited_inat_id,
        CAST(count(*) AS INTEGER) AS other_observations,
        CAST(sum(c.specimen_count) AS INTEGER) AS other_specimen_count
 FROM sample s
-JOIN sample_primary_collector pc ON pc.sample_id = s.entity_id
-JOIN inat_account a ON a.person_id = pc.person_id
-JOIN observation_sample_candidate c ON c.user_id = a.inat_user_id
+JOIN sample_match_account ma ON ma.sample_id = s.entity_id
+JOIN observation_sample_candidate c ON c.user_id = ma.user_id
                                    AND c.sample_number = s.sample_number
                                    AND c.observed_on BETWEEN s.date_start AND s.date_end
 WHERE s.inat_observation_id IS NOT NULL
@@ -516,8 +544,8 @@ WHERE s.inat_observation_id IS NOT NULL
 GROUP BY s.entity_id, s.inat_observation_id;
 COMMENT ON VIEW sample_multi_observation IS 'A sample more than one observation claims, which is a collector error (beeline-0199). It cites one; a scalar link cannot say more. This is what explains a count_mismatch finding on a sample whose count is the total over all of them.';
 
--- Every observation that claims a sample: any observation by its collector
--- carrying its number on its dates now, and the ones its legacy records came
+-- Every observation that claims a sample: any observation by its first
+-- collector, or by the observer of the observation it cites, carrying its number on its dates now, and the ones its legacy records came
 -- from. One is the rule; several is a collector's error that both minting and
 -- legacy promotion merge into one sample, which is why
 -- duplicate_sample_number, counting samples, never saw it (beeline-0199).
@@ -543,18 +571,16 @@ SELECT now_claims.sample_id, now_claims.inat_id
 FROM (
   SELECT s.entity_id AS sample_id, c.inat_id
   FROM sample s
-  JOIN sample_primary_collector pc ON pc.sample_id = s.entity_id
-  JOIN inat_account a ON a.person_id = pc.person_id
-  JOIN observation_sample_candidate c ON c.user_id = a.inat_user_id
+  JOIN sample_match_account ma ON ma.sample_id = s.entity_id
+  JOIN observation_sample_candidate c ON c.user_id = ma.user_id
                                      AND c.sample_number = s.sample_number
                                      AND c.observed_on = s.date_start
   WHERE s.date_end = s.date_start
   UNION ALL
   SELECT s.entity_id AS sample_id, c.inat_id
   FROM sample s
-  JOIN sample_primary_collector pc ON pc.sample_id = s.entity_id
-  JOIN inat_account a ON a.person_id = pc.person_id
-  JOIN observation_sample_candidate c ON c.user_id = a.inat_user_id
+  JOIN sample_match_account ma ON ma.sample_id = s.entity_id
+  JOIN observation_sample_candidate c ON c.user_id = ma.user_id
                                      AND c.sample_number = s.sample_number
                                      AND c.observed_on BETWEEN s.date_start AND s.date_end
   WHERE s.date_end > s.date_start
@@ -564,7 +590,7 @@ WHERE NOT EXISTS (SELECT 1 FROM sample other
                     AND other.entity_id <> now_claims.sample_id)
 UNION
 SELECT sample_id, inat_observation_id FROM sample_legacy_observation;
-COMMENT ON VIEW sample_claiming_observation IS 'Each iNaturalist observation that claims a sample: its collector''s observations carrying its number on its dates now, and those its legacy records came from (sample_legacy_observation). A cited observation since renumbered claims it no longer.';
+COMMENT ON VIEW sample_claiming_observation IS 'Each iNaturalist observation that claims a sample: the observations of its first collector''s account and of the account that posted the observation it cites (sample_match_account) carrying its number on its dates now, and those its legacy records came from (sample_legacy_observation). A cited observation since renumbered claims it no longer.';
 
 -- The claims are counted before they are listed. Listing them in order for
 -- every sample, and then keeping the 216 with more than one, sorted 64,000

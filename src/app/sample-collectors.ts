@@ -32,14 +32,19 @@ import { mirrorCorrectionsOn } from "./correction-store.js";
  *
  * What the first collector carries, and so what changing it is refused for:
  *
- * - `observation_tied`: the sample cites an observation, or one claims it
- *   (`sample_claiming_observation`), or an unlinked observation of the old or
- *   new first collector carries its number on its dates. Minting and account
- *   harvesting find a sample through its first collector's iNaturalist
- *   account (schema/108, ingest/harvest-inat-accounts.sql), so the trap's
- *   other observation, which minting deliberately passed over, could be
- *   minted as a new sample and its pins labelled twice. That case waits for
- *   minting to key on the observer (beeline-kgyd.4.7).
+ * - `observation_tied`: an observation claims the sample
+ *   (`sample_claiming_observation`) or minting matches it (`sample_mint_match`)
+ *   through an account other than the observer of the observation the sample
+ *   cites, or an unlinked observation of the new first collector carries its
+ *   number on its dates. Minting and claims find a sample through its first
+ *   collector's iNaturalist account and through the observer of the
+ *   observation it cites (`sample_match_account`, schema/108), so a sample
+ *   that cites an observation may change first collector (two households
+ *   share one login: beeline-v0j) and the observer's other observations
+ *   still match it. Any other match would stop, and the trap's other
+ *   observation, which minting deliberately passed over, could be minted as a
+ *   new sample and its pins labelled twice. A sample citing nothing has no
+ *   observer to keep them, so any claim or match refuses it.
  * - `number_taken`: the new first collector already has a sample with this
  *   number on this start date, since the number is theirs for the day.
  *
@@ -166,16 +171,45 @@ const numberTaken = (conn: DuckDBConnection, sampleId: number, sample: SampleRow
   );
 
 /**
- * Whether an observation is tied to the sample through its first collector:
- * one it cites, one that claims it, or an unlinked one of the old first
- * collector's that minting matches to it. And for the new first collector, an
- * unlinked one of theirs with its number on its dates, which sample_mint_match
- * cannot answer while they are not first yet.
+ * Whether changing the first collector would leave an observation that finds
+ * this sample through the old one with nothing to match.
+ *
+ * Minting and claims find a sample through two iNaturalist accounts: its first
+ * collector's, and the account that posted the observation it cites
+ * (`sample_match_account`, schema/108). So the cited observation's own
+ * observer keeps matching after the change, and a sample that cites an
+ * observation is not refused for that. What is refused, for every sample:
+ *
+ * - an observation that claims or matches the sample through any other
+ *   account, which is the old first collector's own login where it differs
+ *   from the observer's, since that would stop matching;
+ * - for a sample citing nothing, any claim or match at all, since there is no
+ *   observer to keep them;
+ * - an unlinked observation of the new first collector with the sample's
+ *   number on its dates, which `sample_mint_match` cannot answer while they
+ *   are not first yet, and which could be minted as a second sample.
  */
 async function observationTied(conn: DuckDBConnection, sampleId: number, sample: SampleRow, newFirst: number): Promise<boolean> {
-  if (sample.inat_observation_id !== null) return true;
-  if (await exists(conn, `SELECT 1 FROM sample_claiming_observation WHERE sample_id = $1`, [sampleId])) return true;
-  if (await exists(conn, `SELECT 1 FROM sample_mint_match WHERE sample_id = $1`, [sampleId])) return true;
+  // coalesce on both sides so that an observation missing from observation_field, or a
+  // sample citing nothing, is never taken to share an observer.
+  const otherObserver = `coalesce(f.user_id, -2) <> coalesce((SELECT o.user_id FROM observation_field o WHERE o.inat_id = $2), -1)`;
+  const cited = sample.inat_observation_id;
+  if (
+    await exists(
+      conn,
+      `SELECT 1 FROM sample_claiming_observation c LEFT JOIN observation_field f ON f.inat_id = c.inat_id
+       WHERE c.sample_id = $1 AND c.inat_id <> coalesce($2, -1) AND ${otherObserver}`,
+      [sampleId, cited],
+    )
+  ) return true;
+  if (
+    await exists(
+      conn,
+      `SELECT 1 FROM sample_mint_match m LEFT JOIN observation_field f ON f.inat_id = m.lead_inat_id
+       WHERE m.sample_id = $1 AND ${otherObserver}`,
+      [sampleId, cited],
+    )
+  ) return true;
   return exists(
     conn,
     `SELECT 1 FROM sample_mint_group g
@@ -201,7 +235,7 @@ function warningsFor(before: readonly MatchedCollector[], after: readonly Matche
   const names = (list: readonly MatchedCollector[]) => list.map((c) => c.display_name).join(", ");
   if (before[0]!.person_id !== after[0]!.person_id) {
     out.push(
-      `${after[0]!.display_name} is now the first collector, in place of ${before[0]!.display_name}: sample ${sample.sample_number} of ${sample.date_start} is numbered as theirs, its labels are mailed to them, and an iNaturalist observation of theirs with this number on these dates would be linked to it.`,
+      `${after[0]!.display_name} is now the first collector, in place of ${before[0]!.display_name}: sample ${sample.sample_number} of ${sample.date_start} is numbered as theirs and its labels are mailed to them. An iNaturalist observation with this number on these dates, by the observer of the observation the sample cites or by the new first collector, would be linked to it.`,
     );
   }
   const added = after.filter((c) => !before.some((b) => b.person_id === c.person_id));

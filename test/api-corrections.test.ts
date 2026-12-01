@@ -1322,9 +1322,9 @@ describe("a sample's collectors", () => {
     });
     expect((body.warnings as string[])[0]).toMatch(/^Alice Adams is now the first collector, in place of Bea Trapper/);
     expect(await json(await w.send(w.keys.sam, path, { collectors: ["Alice Adams", "Bea Trapper"] }))).toMatchObject({ outcome: "unchanged" });
-    // A sample an observation cites keeps its first collector.
-    const tied = await w.send(w.keys.sam, `/samples/${w.linked}/collectors`, { collectors: ["Bob Barnes"] });
-    expect([tied.status, (await json(tied)).error]).toEqual([409, "observation_tied"]);
+    // A sample an observation cites may change its first collector: the observer's observations keep matching it (beeline-v0j).
+    const cited = await w.send(w.keys.sam, `/samples/${w.linked}/collectors`, { collectors: ["Bob Barnes"], dry_run: true });
+    expect([cited.status, (await json(cited)).outcome]).toEqual([200, "would_save"]);
     expect((await w.send(w.keys.sam, `/samples/${w.linked}/collectors`, { collectors: ["Alice Adams", "Bob Barnes"], note: "Bob helped" })).status).toBe(200);
     // (A first collector who changes is followed in the history by the sample's id only on a store that was built: test/sample-collectors.test.ts.)
     expect(await w.entries("A-1")).toEqual([{ field: "co_collectors", to: "name:Bob Barnes", author: "samstaff", reason: "Bob helped", source: "api" }]);

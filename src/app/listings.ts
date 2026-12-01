@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { sql, type Kysely, type RawBuilder, type SelectQueryBuilder } from "kysely";
+import { sql, type Expression, type ExpressionBuilder, type Kysely, type RawBuilder, type SelectQueryBuilder, type SqlBool } from "kysely";
 import { REPRINT_BLOCKER, type ReprintBlocker } from "../print-run.js";
 import { reportError } from "./error-reporting.js";
 import type { CsvTiming } from "./request-timing.js";
@@ -10,6 +10,9 @@ import { labelName } from "../person-name.js";
 import { orcidUrl } from "../orcid.js";
 import { ECDYSIS_COLLECTIONS } from "../fetch-ecdysis.js";
 import { plantRelationship } from "../trap-method.js";
+import { areaDisplayName } from "../area-name.js";
+import { defineListing, fieldOf, type QueryOf } from "./listing-definition.js";
+import type { Messages } from "./messages/index.js";
 import { xlsxWriter, type XlsxWriterOptions } from "./xlsx.js";
 
 /**
@@ -313,90 +316,296 @@ export const DEFAULT_SORT: SortKey = "date";
 export const defaultDirection = (key: SortKey): SortDirection =>
   key === "date" || key === "determined" ? "desc" : "asc";
 
-export interface ListingQuery {
-  /** MINE, ALL, or an atlas code. */
-  scope: string;
-  /** Free text: sample number, collector name, field number. */
-  q: string;
-  /** Inclusive ISO dates bounding the collecting window; null = unbounded. */
-  from: string | null;
-  to: string | null;
-  /** Matches any of locality, county, state/province, country, or an area the point lies inside (a wilderness, county or ecoregion). */
-  place: string;
-  /**
-   * One area the sample's point lies inside, as `<source>:<source_id>`
-   * (areaKey): what the Areas page links a count by (beeline-9jd4). Exact,
-   * where the place filter matches words. "" for none.
-   */
-  area: string;
-  /**
-   * A collector's name or iNat login. Matches anyone on the sample, not just
-   * its primary (beeline-77j).
-   */
-  collector: string;
-  /**
-   * An atlas code, PROGRAM_MEMBERSHIP, MEMBER_UNRECORDED, or MEMBER_ANY —
-   * matching any collector on the sample, as the collector filter does.
-   */
-  member: MemberFilter;
-  /** A taxon name; anything below it in the taxonomy matches too. */
-  taxon: string;
-  /** The floral host, as the observation named it. */
-  host: string;
-  /**
-   * On specimens, whether this specimen carries a determination of record. On
-   * samples, whether every specimen does: "undetermined" is a sample with at
-   * least one specimen still waiting for a name.
-   */
-  det: DeterminationState;
-  /**
-   * One collection year, the calendar year of a sample's first day (the
-   * season, as the Identify page says "collection year"); null for any.
-   * Beside the from and to dates, which it does not replace.
-   */
-  year: number | null;
-  /** Whether the labels are on paper yet (LabelFilter). */
-  labels: LabelFilter;
-  /** Whether Ecdysis holds the specimen (EcdysisFilter); on samples, a specimen of the sample. */
-  ecdysis: EcdysisFilter;
-  /** Net or trap; on specimens, the kind of the sample each came from. */
-  kind: KindFilter;
-  qc: QcStatus;
-  /** One kind of flag (a QC rule's name), or "" for any; on specimens, their sample's. */
-  flag: QcRuleName | "";
-  sort: SortKey;
-  dir: SortDirection;
-  /** 1-based. */
-  page: number;
-  /** The bulk action being taken, if any (ListingAction). */
-  act: ListingAction;
+/** Which listing a filter is read at: a sample's own, or one of its specimens'. */
+export type Grain = "sample" | "specimen";
+
+/** What reading a query string needs to know. */
+export interface ListingParseOptions {
+  atlasCodes: readonly string[];
+  programCodes?: readonly string[];
+  /** The scope this person last chose (remembered in a cookie), used only when the URL doesn't say. */
+  preferred?: string | null;
+}
+/** What a field needs to know to say whether it is narrowing the listing. */
+export interface ListingUseContext {
+  /** The reader's own atlas, a position of the scope toggle rather than a choice in a menu. */
+  homeAtlasCode?: string;
+}
+/** What a pill needs to know to be worded. */
+export interface ListingViewContext {
+  grain: Grain;
+  /** A program's name from its code, or the code itself where the list lacks it. */
+  atlasName(code: string): string;
+  /** The area the `area` filter names, where it could be found. */
+  area: ListedArea | null | undefined;
 }
 
-export const EMPTY_QUERY: ListingQuery = {
-  scope: MINE,
-  q: "",
-  from: null,
-  to: null,
-  place: "",
-  area: "",
-  collector: "",
-  member: MEMBER_ANY,
-  taxon: "",
-  host: "",
-  det: "any",
-  year: null,
-  labels: "any",
-  ecdysis: "any",
-  kind: "any",
-  qc: "any",
-  flag: "",
-  sort: DEFAULT_SORT,
-  dir: defaultDirection(DEFAULT_SORT),
-  page: 1,
-  act: "",
+const field = fieldOf<ListingParseOptions, ListingUseContext, ListingViewContext>();
+
+const detLabel = (f: Messages["listings"]["filters"], det: DeterminationState): string =>
+  ({
+    any: f.detAny,
+    determined: f.detDetermined,
+    undetermined: f.detUndetermined,
+    coarse: f.detCoarse,
+    genus: f.detGenus,
+    species: f.detSpecies,
+    from_genus: f.detFromGenus,
+  })[det];
+
+/**
+ * The fields of a listing's query string that are not filters, and so are not
+ * cleared by Clear. The scope is written by hand: it has no single default
+ * (see `emit`), two controls, and only some of its values count as in use.
+ */
+const LEAD_FIELDS = {
+  /** MINE, ALL, or an atlas code. */
+  scope: field<string>({
+    param: "scope",
+    empty: MINE,
+    // Every scope is open to everyone; what a scope cannot show somebody is decided row by row, by `withheld`.
+    parse(params, opts) {
+      const requested = params.get("scope") ?? opts.preferred ?? MINE;
+      const permitted =
+        requested === ALL ||
+        requested === OUTSIDE ||
+        requested === CATCH_ALL ||
+        opts.atlasCodes.includes(requested) ||
+        (opts.programCodes ?? []).includes(requested);
+      return permitted ? requested : MINE;
+    },
+    write: (v) => v,
+    // Defaults stay out of the URL, so the plain path is the plain listing, with one exception, because scope has
+    // no single default. MINE is the default for somebody who has never chosen; after that, parsing falls back to
+    // the remembered scope cookie, so a link that omits scope resolves to whatever that person last browsed.
+    // Dropping an explicitly requested MINE therefore turned the QC home's "1 older sample of yours still carries
+    // a flag / Show them" into a link to everybody's, the count and the destination disagreeing about whose
+    // samples they were (beeline-3kl). So naming scope in `overrides` is a statement, and it is honoured even
+    // when the value is the default. A caller that passes no scope keeps the old rule and stays out of the URL.
+    emit: (v, { overrides }) => (overrides.scope !== undefined || v !== MINE ? v : null),
+    // "mine", "all" and the reader's own atlas are positions of the toggle above the table, so only a program
+    // chosen in the Atlas column's menu counts.
+    inUse: (v, use) => v !== MINE && v !== ALL && v !== use.homeAtlasCode,
+    // A scope the toggle has no position for reads as a pill, and clearing it goes back to everything rather
+    // than to mine: it was reached from there.
+    pill: (v, m, view) => ({
+      label: m.listings.scope.program,
+      value: v === OUTSIDE || v === CATCH_ALL ? m.listings.scope.outside : view.atlasName(v),
+      clear: { scope: ALL } satisfies Partial<{ scope: string }>,
+    }),
+  }),
 };
 
-/** A real calendar date in ISO form — shape alone would admit 2026-13-99. */
+/** Free-text fields are trimmed and bounded: a filter is not an essay. */
+const textField = (param: string, label: (m: Messages) => string) =>
+  field<string>({
+    param,
+    empty: "",
+    parse: (params) => text(params.get(param)),
+    write: (v) => v,
+    pill: (v, m) => ({ label: label(m), value: v }),
+  });
+
+/**
+ * A field that is one of a fixed list of words, "any" or another empty value
+ * when the URL holds something else.
+ */
+function choiceField<V extends string>(
+  param: string,
+  empty: V,
+  choices: readonly string[],
+  pill?: (v: V, m: Messages, view: ListingViewContext) => { label: string; value: string },
+) {
+  return field<V>({
+    param,
+    empty,
+    parse: (params) => {
+      const raw = params.get(param) ?? "";
+      return choices.includes(raw) ? (raw as V) : empty;
+    },
+    write: (v) => v,
+    pill,
+  });
+}
+
+/**
+ * The filters, in the order the URL writes them and the pills show them. Each
+ * is defined once, here; the SQL each means on a listing is in the tables
+ * further down (SAMPLE_WHERE, SPECIMEN_WHERE), which have to name every one.
+ * Words come from the message catalog, never from here.
+ */
+const FILTER_FIELDS = {
+  /** Free text: sample number, collector name, field number. */
+  q: textField("q", (m) => m.listings.filters.search),
+  /** Inclusive ISO dates bounding the collecting window; null = unbounded. */
+  from: field<string | null>({
+    param: "from",
+    empty: null,
+    parse: (params) => isoDay(params.get("from") ?? ""),
+    write: (v) => v as string,
+    pill: (v, m) => ({ label: m.listings.filters.from, value: m.format.date(v as string) }),
+  }),
+  to: field<string | null>({
+    param: "to",
+    empty: null,
+    parse: (params) => isoDay(params.get("to") ?? ""),
+    write: (v) => v as string,
+    pill: (v, m) => ({ label: m.listings.filters.to, value: m.format.date(v as string) }),
+  }),
+  /** Matches any of locality, county, state/province, country, or an area the point lies inside (a wilderness, county or ecoregion). */
+  place: textField("place", (m) => m.listings.filters.place),
+  /**
+   * One area the sample's point lies inside, as `<source>:<source_id>` (areaKey): what the Areas page links a
+   * count by (beeline-9jd4). Exact, where the place filter matches words. "" for none. It has no box of its own,
+   * and its pill names the area.
+   */
+  area: field<string>({
+    param: "area",
+    empty: "",
+    parse: (params) => (parseAreaKey(text(params.get("area"))) === null ? "" : text(params.get("area"))),
+    write: (v) => v,
+    pill: (v, m, view) => ({
+      label: m.areas.filter,
+      value: view.area == null ? m.areas.filterUnknown : areaDisplayName(view.area.name),
+    }),
+  }),
+  /** A collector's name or iNat login. Matches anyone on the sample, not just its primary (beeline-77j). */
+  collector: textField("collector", (m) => m.listings.filters.collector),
+  /** An atlas code, PROGRAM_MEMBERSHIP, MEMBER_UNRECORDED, or MEMBER_ANY, matching any collector on the sample, as the collector filter does. */
+  member: field<MemberFilter>({
+    param: "member",
+    empty: MEMBER_ANY,
+    parse: (params, opts) => {
+      const member = params.get("member") ?? "";
+      const permitted = member === PROGRAM_MEMBERSHIP || member === MEMBER_UNRECORDED || opts.atlasCodes.includes(member);
+      return permitted ? member : MEMBER_ANY;
+    },
+    write: (v) => v,
+    pill: (v, m, view) => {
+      const f = m.listings.filters;
+      return {
+        label: f.member,
+        value: v === PROGRAM_MEMBERSHIP ? f.memberProgram : v === MEMBER_UNRECORDED ? f.memberUnrecorded : view.atlasName(v),
+      };
+    },
+  }),
+  /** A taxon name; anything below it in the taxonomy matches too. */
+  taxon: textField("taxon", (m) => m.listings.filters.taxon),
+  /** The floral host, as the observation named it. */
+  host: textField("host", (m) => m.listings.filters.host),
+  /**
+   * On specimens, whether this specimen carries a determination of record. On samples, whether every specimen
+   * does: "undetermined" is a sample with at least one specimen still waiting for a name.
+   */
+  det: choiceField<DeterminationState>("det", "any", DETERMINATION_STATES, (v, m) => ({
+    label: m.listings.filters.det,
+    value: detLabel(m.listings.filters, v),
+  })),
+  /**
+   * One collection year, the calendar year of a sample's first day (the season, as the Identify page says
+   * "collection year"); null for any. Beside the from and to dates, which it does not replace.
+   */
+  year: field<number | null>({
+    param: "year",
+    empty: null,
+    parse: (params) => {
+      const year = params.get("year") ?? "";
+      return /^\d{4}$/.test(year) && Number(year) >= 1900 ? Number(year) : null;
+    },
+    write: (v) => String(v),
+    pill: (v, m) => ({ label: m.listings.filters.year, value: String(v) }),
+  }),
+  /** Whether the labels are on paper yet (LabelFilter): a sample's labels, or a specimen's own, in each listing's words. */
+  labels: choiceField<LabelFilter>("labels", "any", LABEL_FILTERS, (v, m, view) => {
+    const f = m.listings.filters;
+    const specimens = view.grain === "specimen";
+    return {
+      label: f.labels,
+      value:
+        v === "waiting" ? (specimens ? f.labelWaiting : f.labelsWaiting) : specimens ? f.labelPrinted : f.labelsPrinted,
+    };
+  }),
+  /** Whether Ecdysis holds the specimen (EcdysisFilter); on samples, a specimen of the sample. */
+  ecdysis: choiceField<EcdysisFilter>("ecdysis", "any", ECDYSIS_FILTERS, (v, m) => {
+    const f = m.listings.filters;
+    return { label: f.ecdysis, value: { any: "", in: f.ecdysisIn, not: f.ecdysisNot, expected: f.ecdysisExpected }[v] };
+  }),
+  /** Net or trap; on specimens, the kind of the sample each came from. */
+  kind: choiceField<KindFilter>("kind", "any", KIND_FILTERS, (v, m) => ({
+    label: m.listings.filters.method,
+    value: v === "net" ? m.listings.filters.methodNet : m.listings.filters.methodTrap,
+  })),
+  qc: choiceField<QcStatus>("qc", "any", QC_STATUSES, (v, m) => {
+    const f = m.listings.filters;
+    return {
+      label: f.qc,
+      value: { any: "", flagged: f.qcFlagged, blocking: f.qcBlocking, warning: f.qcWarning, clean: f.qcClean, locality: f.qcLocality }[v],
+    };
+  }),
+  /** One kind of flag (a QC rule's name), or "" for any; on specimens, their sample's. */
+  flag: field<QcRuleName | "">({
+    param: "flag",
+    empty: "",
+    parse: (params) => {
+      const flag = params.get("flag") ?? "";
+      return (QC_RULE_NAMES as readonly string[]).includes(flag) ? (flag as QcRuleName) : "";
+    },
+    write: (v) => v,
+    pill: (v, m) => ({ label: m.listings.filters.flagKind, value: m.listings.status.flag[v as QcRuleName] }),
+  }),
+};
+
+const TAIL_FIELDS = {
+  sort: field<SortKey>({
+    param: "sort",
+    empty: DEFAULT_SORT,
+    parse: (params) => {
+      const raw = params.get("sort") ?? "";
+      return (SORT_KEYS as readonly string[]).includes(raw) ? (raw as SortKey) : DEFAULT_SORT;
+    },
+    write: (v) => v,
+  }),
+  // In the URL only when it is not the sort's own default, so a link that sorts by date newest-first is the plain listing.
+  dir: field<SortDirection>({
+    param: "dir",
+    empty: defaultDirection(DEFAULT_SORT),
+    parse: (params, _opts, soFar) => {
+      const raw = params.get("dir");
+      return raw === "asc" || raw === "desc" ? raw : defaultDirection(soFar.sort as SortKey);
+    },
+    write: (v) => v,
+    emit: (v, { merged }) => (v !== defaultDirection(merged.sort as SortKey) ? v : null),
+  }),
+  /** 1-based. */
+  page: field<number>({
+    param: "page",
+    empty: 1,
+    parse: (params) => {
+      const page = Number.parseInt(params.get("page") ?? "1", 10);
+      return Number.isFinite(page) && page >= 1 ? Math.min(page, 10_000) : 1;
+    },
+    write: (v) => String(v),
+    emit: (v) => (v > 1 ? String(v) : null),
+  }),
+  /** The bulk action being taken, if any (ListingAction). */
+  act: choiceField<ListingAction>("act", "", LISTING_ACTIONS),
+};
+
+/** The Samples and Specimens listings' URL side: the one place its fields are defined. */
+export const LISTING = defineListing<ListingParseOptions, ListingUseContext, ListingViewContext>()({
+  lead: LEAD_FIELDS,
+  filters: FILTER_FIELDS,
+  tail: TAIL_FIELDS,
+});
+
+/** The query a listing is asked, computed from the fields above. */
+export type ListingQuery = QueryOf<typeof LEAD_FIELDS, typeof FILTER_FIELDS, typeof TAIL_FIELDS>;
+/** A filter's name: every field of the query that Clear clears. */
+export type FilterKey = keyof typeof FILTER_FIELDS;
+
+export const EMPTY_QUERY: ListingQuery = LISTING.EMPTY;
+
+/** A real calendar date in ISO form: shape alone would admit 2026-13-99. */
 function isoDay(value: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const parsed = new Date(`${value}T00:00:00Z`);
@@ -404,141 +613,32 @@ function isoDay(value: string): string | null {
   // parses to March, and month 13 does not parse at all.
   return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value ? null : value;
 }
-/** Free-text fields are trimmed and bounded — a filter is not an essay. */
-const text = (value: string | null) => (value ?? "").trim().slice(0, 100);
+function text(value: string | null) {
+  return (value ?? "").trim().slice(0, 100);
+}
 
-/**
- * Query string → a query. Every scope is open to everyone; what a scope
- * cannot show somebody is decided row by row, by `withheld`. `preferred` is
- * the scope this person last chose (remembered in a cookie), used only when
- * the URL doesn't say.
- */
-export function parseListingQuery(
-  params: URLSearchParams,
-  opts: { atlasCodes: readonly string[]; programCodes?: readonly string[]; preferred?: string | null },
-): ListingQuery {
-  const requested = params.get("scope") ?? opts.preferred ?? MINE;
-  const permitted =
-    requested === ALL ||
-    requested === OUTSIDE ||
-    requested === CATCH_ALL ||
-    opts.atlasCodes.includes(requested) ||
-    (opts.programCodes ?? []).includes(requested);
-  const member = params.get("member") ?? "";
-  const memberPermitted =
-    member === PROGRAM_MEMBERSHIP || member === MEMBER_UNRECORDED || opts.atlasCodes.includes(member);
-  const from = params.get("from") ?? "";
-  const to = params.get("to") ?? "";
-  const qc = params.get("qc") ?? "";
-  const flag = params.get("flag") ?? "";
-  const det = params.get("det") ?? "";
-  const year = params.get("year") ?? "";
-  const labels = params.get("labels") ?? "";
-  const ecdysis = params.get("ecdysis") ?? "";
-  const kind = params.get("kind") ?? "";
-  const sortParam = params.get("sort") ?? "";
-  const sort = (SORT_KEYS as readonly string[]).includes(sortParam) ? (sortParam as SortKey) : DEFAULT_SORT;
-  const dirParam = params.get("dir");
-  const page = Number.parseInt(params.get("page") ?? "1", 10);
-  const act = params.get("act") ?? "";
-  return {
-    scope: permitted ? requested : MINE,
-    q: text(params.get("q")),
-    from: isoDay(from),
-    to: isoDay(to),
-    place: text(params.get("place")),
-    area: parseAreaKey(text(params.get("area"))) === null ? "" : text(params.get("area")),
-    collector: text(params.get("collector")),
-    member: memberPermitted ? member : MEMBER_ANY,
-    taxon: text(params.get("taxon")),
-    host: text(params.get("host")),
-    det: (DETERMINATION_STATES as readonly string[]).includes(det) ? (det as DeterminationState) : "any",
-    year: /^\d{4}$/.test(year) && Number(year) >= 1900 ? Number(year) : null,
-    labels: (LABEL_FILTERS as readonly string[]).includes(labels) ? (labels as LabelFilter) : "any",
-    ecdysis: (ECDYSIS_FILTERS as readonly string[]).includes(ecdysis) ? (ecdysis as EcdysisFilter) : "any",
-    kind: (KIND_FILTERS as readonly string[]).includes(kind) ? (kind as KindFilter) : "any",
-    sort,
-    dir: dirParam === "asc" || dirParam === "desc" ? dirParam : defaultDirection(sort),
-    qc: (QC_STATUSES as readonly string[]).includes(qc) ? (qc as QcStatus) : "any",
-    flag: (QC_RULE_NAMES as readonly string[]).includes(flag) ? (flag as QcRuleName) : "",
-    page: Number.isFinite(page) && page >= 1 ? Math.min(page, 10_000) : 1,
-    act: (LISTING_ACTIONS as readonly string[]).includes(act) ? (act as ListingAction) : "",
-  };
+/** Query string → a query; see {@link LISTING}. */
+export function parseListingQuery(params: URLSearchParams, opts: ListingParseOptions): ListingQuery {
+  return LISTING.parse(params, opts);
 }
 
 /**
- * The query as URL parameters, with some parts changed — paging, scope,
- * reset. One function, because a column menu's form has to carry the rest
- * of the query as hidden inputs and a link has to carry it in its href, and
- * the two must agree about what a default looks like.
+ * The query as URL parameters, with some parts changed (paging, scope, reset).
+ * One function, because a column menu's form has to carry the rest of the
+ * query as hidden inputs and a link has to carry it in its href, and the two
+ * must agree about what a default looks like.
  */
 export function listingParams(query: ListingQuery, overrides: Partial<ListingQuery> = {}): URLSearchParams {
-  const merged = { ...query, ...overrides };
-  const params = new URLSearchParams();
-  // Defaults stay out of the URL, so the plain path is the plain listing —
-  // with one exception, because scope has no single default. MINE is the
-  // default for somebody who has never chosen; after that,
-  // parseListingQuery falls back to the remembered scope cookie, so a link
-  // that omits scope resolves to whatever that person last browsed. Dropping
-  // an explicitly requested MINE therefore turned the QC home's "1 older
-  // sample of yours still carries a flag / Show them" into a link to
-  // everybody's, the count and the destination disagreeing about whose
-  // samples they were (beeline-3kl).
-  //
-  // So naming scope in `overrides` is a statement, and it is honoured even
-  // when the value is the default. A caller that passes no scope keeps the
-  // old rule and stays out of the URL.
-  if (overrides.scope !== undefined || merged.scope !== MINE) params.set("scope", merged.scope);
-  if (merged.q !== "") params.set("q", merged.q);
-  if (merged.from !== null) params.set("from", merged.from);
-  if (merged.to !== null) params.set("to", merged.to);
-  if (merged.place !== "") params.set("place", merged.place);
-  if (merged.area !== "") params.set("area", merged.area);
-  if (merged.collector !== "") params.set("collector", merged.collector);
-  if (merged.member !== MEMBER_ANY) params.set("member", merged.member);
-  if (merged.taxon !== "") params.set("taxon", merged.taxon);
-  if (merged.host !== "") params.set("host", merged.host);
-  if (merged.det !== "any") params.set("det", merged.det);
-  if (merged.year !== null) params.set("year", String(merged.year));
-  if (merged.labels !== "any") params.set("labels", merged.labels);
-  if (merged.ecdysis !== "any") params.set("ecdysis", merged.ecdysis);
-  if (merged.kind !== "any") params.set("kind", merged.kind);
-  if (merged.qc !== "any") params.set("qc", merged.qc);
-  if (merged.flag !== "") params.set("flag", merged.flag);
-  // The sort is in the URL only when it is not the default, and the
-  // direction only when it is not the key's own default — so a link that
-  // sorts by date newest-first is the plain listing.
-  if (merged.sort !== DEFAULT_SORT) params.set("sort", merged.sort);
-  if (merged.dir !== defaultDirection(merged.sort)) params.set("dir", merged.dir);
-  if (merged.page > 1) params.set("page", String(merged.page));
-  if (merged.act !== "") params.set("act", merged.act);
-  return params;
+  return LISTING.params(query, overrides);
 }
 
-/** The listing's own URL, with some parts changed — paging, scope, reset. */
+/** The listing's own URL, with some parts changed: paging, scope, reset. */
 export function listingHref(path: string, query: ListingQuery, overrides: Partial<ListingQuery> = {}): string {
-  const search = listingParams(query, overrides).toString();
-  return search === "" ? path : `${path}?${search}`;
+  return LISTING.href(path, query, overrides);
 }
 
 /** Whether any filter (scope aside) is narrowing the listing. */
-export const isFiltered = (q: ListingQuery) =>
-  q.q !== "" ||
-  q.from !== null ||
-  q.to !== null ||
-  q.place !== "" ||
-  q.area !== "" ||
-  q.collector !== "" ||
-  q.member !== MEMBER_ANY ||
-  q.taxon !== "" ||
-  q.host !== "" ||
-  q.det !== "any" ||
-  q.year !== null ||
-  q.labels !== "any" ||
-  q.ecdysis !== "any" ||
-  q.kind !== "any" ||
-  q.qc !== "any" ||
-  q.flag !== "";
+export const isFiltered = (q: ListingQuery) => LISTING.isFiltered(q);
 
 export interface AtlasOption {
   code: string;
@@ -1067,9 +1167,6 @@ function sampleOrder(query: ListingQuery, p: PlaceColumns) {
 export const sortsOnDetermination = (query: ListingQuery) =>
   query.sort === "determination" || query.sort === "determiner" || query.sort === "determined";
 
-/** The specimens' filters that read the name of record: a taxon, and any state of being named. */
-export const filtersOnDetermination = (query: ListingQuery) => query.taxon !== "" || query.det !== "any";
-
 function specimenOrder(query: ListingQuery, p: PlaceColumns) {
   const dir = query.dir === "desc" ? sql`DESC` : sql`ASC`;
   const nulls = sql`NULLS LAST`;
@@ -1399,10 +1496,186 @@ function qcPredicate(status: QcStatus) {
 }
 
 /**
+ * The joins of a sample selection: the sample, what the scope and the filters read, and the flag roll-up where a
+ * caller selects it. A function of its own so that the type of the builder can be named by the conditions below.
+ *
+ * `sample_location` is not joined here: no filter or sort reads it. The page's rows join it in listSamples, whole
+ * and blanked in the select (`located`): a condition in the ON that reads `own` cost a volunteer's listing 7.5 s
+ * against 0.1 s.
+ *
+ * THE JOINS BELOW ARE WRITTEN TWICE: here, for what a filter or the order reads, and in listSamples, for the page's
+ * rows. A change to a join's condition must be made in both.
+ */
+function sampleSelection(db: Kysely<Database>, reader: Reader, rollup: boolean) {
+  return (
+    db
+      .selectFrom("sample as s")
+      .leftJoin("host_name_taxon_cache as hnt", (join) =>
+        join.onRef("hnt.host_name", "=", "s.host_name_as_observed").on("s.host_inat_taxon_id", "is", null),
+      )
+      .leftJoin("sample_atlas as sa", "sa.sample_id", "s.entity_id")
+      .leftJoin("program as a", "a.entity_id", "sa.atlas_id")
+      .leftJoin("program_abbreviation as pab", "pab.program_id", "a.entity_id")
+      // Only `withheld` reads this, and for staff it reads nothing.
+      .$if(!reader.staff, (qb) => qb.leftJoin(ownSamples(db, reader), (join) => join.onRef("own.sample_id", "=", "s.entity_id")))
+      // The flag roll-up: the listing selects it, and a count needs it only for a status filter.
+      .$if(rollup, (qb) =>
+        qb.leftJoin(
+          (eb) =>
+            eb
+              .selectFrom("sample_qc_finding as f")
+              .innerJoin("qc_rule as r", "r.name", "f.rule_name")
+              .where("f.sample_id", "is not", null)
+              .groupBy("f.sample_id")
+              .select(["f.sample_id as sample_id", ...QC_COUNT_SELECTIONS, FLAG_LIST])
+              .as("qc"),
+          (join) => join.onRef("qc.sample_id", "=", "s.entity_id"),
+        ),
+      )
+  );
+}
+type SampleBase = ReturnType<typeof sampleSelection>;
+type SampleCond = Cond<SampleBase>;
+
+/** A sample is any of these: where the search box looks (an observation's address finds only by observation). */
+const sampleSearch = (q: string): SampleCond => {
+  const observation = observationFromSearch(q);
+  return ({ or, exists, selectFrom }) =>
+    or([
+      ...(observation === null ? [] : [citesObservation(observation.id)]),
+      // An observation's address is nothing else, so it skips the text matches.
+      ...(observation?.fromUrl
+        ? []
+        : [
+            likeContains(sql`lower(s.sample_number)`, q),
+            // The same match the collector filter makes, so one name behaves the
+            // same way in both boxes.
+            collectedBy(q),
+            exists(
+              selectFrom("specimen as sp")
+                .select("sp.entity_id")
+                .whereRef("sp.sample_id", "=", "s.entity_id")
+                .where(likeContains(sql`lower(sp.field_number)`, q)),
+            ),
+          ]),
+    ]);
+};
+
+/** What each filter means on /samples. The type names every filter, so one cannot be forgotten. */
+const SAMPLE_WHERE: WhereTable<SampleCond> = {
+  // Overlap, not containment: a trap sample that was out across the window's start belongs in a window that names its end.
+  from: (v) => [(eb) => eb("s.date_end", ">=", asDate(v as string))],
+  to: (v) => [(eb) => eb("s.date_start", "<=", asDate(v as string))],
+  place: (v, c) => [placeMatches(v, c.place)],
+  area: (v, c) => [insideArea(v, c.reader)],
+  collector: (v) => [collectedBy(v)],
+  member: (v) => [collectedByMember(v)],
+  q: (v) => [sampleSearch(v)],
+  taxon: (_v, c) => {
+    const animals = c.prepared.taxon as readonly number[];
+    return [
+      ({ exists, selectFrom }) =>
+        exists(
+          selectFrom("determination_of_record as d")
+            .innerJoin("specimen as sp", "sp.entity_id", "d.specimen_id")
+            .select("d.entity_id")
+            .whereRef("sp.sample_id", "=", "s.entity_id")
+            .where("d.animal_id", "in", animals.length === 0 ? [-1] : [...animals]),
+        ),
+    ];
+  },
+  // On a sample a naming band means at least one of its specimens is named that far, as the taxon filter finds a
+  // sample by any one specimen (the part "band"). "Undetermined" means at least one of its specimens is still
+  // waiting for a name; "determined" means none is, and there is something to determine; a sample with no
+  // specimens yet is neither (the part "state"). The two parts are applied at different places in the order.
+  det: (v, _c, part) => {
+    if (part === "band") {
+      const band = inRankBand(v, "an.rank");
+      if (band === null) return [];
+      return [
+        ({ exists, selectFrom }) =>
+          exists(
+            selectFrom("specimen as sp")
+              .innerJoin("determination_of_record as d", "d.specimen_id", "sp.entity_id")
+              .innerJoin("animal as an", "an.entity_id", "d.animal_id")
+              .select("sp.entity_id")
+              .whereRef("sp.sample_id", "=", "s.entity_id")
+              .where(band),
+          ),
+      ];
+    }
+    if (v === "undetermined") {
+      return [
+        ({ exists, selectFrom }) =>
+          exists(
+            selectFrom("specimen as sp")
+              .leftJoin("determination_of_record as d", "d.specimen_id", "sp.entity_id")
+              .select("sp.entity_id")
+              .whereRef("sp.sample_id", "=", "s.entity_id")
+              .where("d.specimen_id", "is", null),
+          ),
+      ];
+    }
+    if (v === "determined") {
+      return [
+        ({ not, exists, selectFrom }) =>
+          not(
+            exists(
+              selectFrom("specimen as sp")
+                .leftJoin("determination_of_record as d", "d.specimen_id", "sp.entity_id")
+                .select("sp.entity_id")
+                .whereRef("sp.sample_id", "=", "s.entity_id")
+                .where("d.specimen_id", "is", null),
+            ),
+          ),
+        // ...and something to have determined: an unprinted sample is neither.
+        ({ exists, selectFrom }) =>
+          exists(selectFrom("specimen as sp").select("sp.entity_id").whereRef("sp.sample_id", "=", "s.entity_id")),
+      ];
+    }
+    return [];
+  },
+  year: (v) => [(eb) => eb(sql<number>`extract(year from s.date_start)`, "=", v as number)],
+  host: (v) => [hostMatches(v)],
+  kind: (v) => [(eb) => eb("s.kind", "=", v as SampleKind)],
+  // "Printed" is every label on paper, counted against the specimen count in any season: a settled sample printed
+  // only in part is not waiting unless staff released it, since a settled sample staff have not released never
+  // prints, and is not all printed either (CodeRabbit). A settled sample that never printed and was not released is
+  // neither.
+  labels: (v) =>
+    v === "waiting"
+      ? [sql<boolean>`EXISTS (SELECT 1 FROM sample_labels_waiting w WHERE w.sample_id = s.entity_id)`]
+      : [
+          sql<boolean>`s.specimen_count > 0
+                   AND (SELECT count(*) FROM specimen_on_paper op
+                        WHERE op.sample_id = s.entity_id AND op.specimen_number <= s.specimen_count) >= s.specimen_count`,
+        ],
+  ecdysis: (v) => [
+    sql<boolean>`EXISTS (SELECT 1 FROM specimen xsp WHERE xsp.sample_id = s.entity_id AND ${ecdysisPredicate(v as Exclude<EcdysisFilter, "any">, "xsp", "s", "a.code")})`,
+  ],
+  qc: (v) => [qcPredicate(v)!],
+  flag: (v) => [flaggedWith(v as QcRuleName)],
+};
+
+/**
+ * The order /samples applies its filters in, which is not the order of the URL (the determination filter is split
+ * around the year, and the exact lookups of the API sit between the method and the labels). A change of order
+ * changes the statement, and the recorded statements (test/listing-sql-recorded.test.ts) say so.
+ */
+const SAMPLE_STEPS: readonly Step[] = [
+  "from", "to", "place", "area", "collector", "member", "q", "taxon",
+  ["det", "band"], "year", ["det", "state"], "host", "kind", "exact", "labels", "ecdysis", "qc", "flag",
+];
+checkSteps("samples", SAMPLE_STEPS);
+
+/**
  * The samples a query selects, as this reader may see them: every filter and
  * the scope applied, nothing selected yet. One definition for the page, the
  * download, and the API's counts and groupings, so a count cannot be made
  * from a second copy of the filters and disagree with the listing.
+ *
+ * `rollup` says whether the caller selects the flag roll-up; a filter that reads it adds it
+ * itself (`joinsNeeded`). `prepared` is what the filters looked up beforehand (`prepareFilters`).
  */
 async function filteredSamples(
   db: Kysely<Database>,
@@ -1412,42 +1685,11 @@ async function filteredSamples(
   exact: ExactLookup = {},
   rollup = true,
   ids?: readonly number[],
+  prepared?: Prepared,
 ) {
-  const animals = query.taxon === "" ? null : await taxonIds(db, query.taxon);
+  const ready = await prepareFilters(db, query, prepared ?? {});
   const place = placeColumns(reader);
-  let base = db
-    .selectFrom("sample as s")
-    .leftJoin("host_name_taxon_cache as hnt", (join) =>
-      join.onRef("hnt.host_name", "=", "s.host_name_as_observed").on("s.host_inat_taxon_id", "is", null),
-    )
-    .leftJoin("sample_atlas as sa", "sa.sample_id", "s.entity_id")
-    .leftJoin("program as a", "a.entity_id", "sa.atlas_id")
-    .leftJoin("program_abbreviation as pab", "pab.program_id", "a.entity_id")
-    // Only `withheld` reads this, and for staff it reads nothing.
-    .$if(!reader.staff, (qb) =>
-      qb
-        .leftJoin(ownSamples(db, reader), (join) => join.onRef("own.sample_id", "=", "s.entity_id")),
-    )
-    // `sample_location` is not joined here: no filter or sort reads it. The page's rows join it in listSamples,
-    // whole and blanked in the select (`located`): a condition in the ON that reads `own` cost a volunteer's
-    // listing 7.5 s against 0.1 s.
-    //
-    // THE JOINS BELOW ARE WRITTEN TWICE: here, for what a filter or the order reads, and in listSamples, for the
-    // page's rows. A change to a join's condition must be made in both.
-    // The flag roll-up: the listing selects it, and a count needs it only for a status filter.
-    .$if(rollup, (qb) =>
-      qb.leftJoin(
-        (eb) =>
-          eb
-            .selectFrom("sample_qc_finding as f")
-            .innerJoin("qc_rule as r", "r.name", "f.rule_name")
-            .where("f.sample_id", "is not", null)
-            .groupBy("f.sample_id")
-            .select(["f.sample_id as sample_id", ...QC_COUNT_SELECTIONS, FLAG_LIST])
-            .as("qc"),
-        (join) => join.onRef("qc.sample_id", "=", "s.entity_id"),
-      ),
-    );
+  let base = sampleSelection(db, reader, rollup || joinsNeeded(query, "sample").has("rollup"));
 
   if (ids !== undefined) base = base.where("s.entity_id", "in", ids.length === 0 ? [-1] : [...ids]);
   if (query.scope === MINE) {
@@ -1468,127 +1710,24 @@ async function filteredSamples(
   } else if (query.scope !== ALL) {
     base = base.where("a.code", "=", query.scope);
   }
-  // Overlap, not containment: a trap sample that was out across the window's
-  // start belongs in a window that names its end.
-  if (query.from !== null) base = base.where("s.date_end", ">=", asDate(query.from));
-  if (query.to !== null) base = base.where("s.date_start", "<=", asDate(query.to));
-  if (query.place !== "") base = base.where(placeMatches(query.place, place));
-  if (query.area !== "") base = base.where(insideArea(query.area, reader));
-  if (query.collector !== "") base = base.where(collectedBy(query.collector));
-  if (query.member !== MEMBER_ANY) base = base.where(collectedByMember(query.member));
-  if (query.q !== "") {
-    const observation = observationFromSearch(query.q);
-    base = base.where(({ or, exists, selectFrom }) =>
-      or([
-        ...(observation === null ? [] : [citesObservation(observation.id)]),
-        // An observation's address is nothing else, so it skips the text matches.
-        ...(observation?.fromUrl
-          ? []
-          : [
-              likeContains(sql`lower(s.sample_number)`, query.q),
-              // The same match the collector filter makes, so one name behaves the
-              // same way in both boxes.
-              collectedBy(query.q),
-              exists(
-                selectFrom("specimen as sp")
-                  .select("sp.entity_id")
-                  .whereRef("sp.sample_id", "=", "s.entity_id")
-                  .where(likeContains(sql`lower(sp.field_number)`, query.q)),
-              ),
-            ]),
-      ]),
-    );
-  }
-  if (animals !== null) {
-    base = base.where(({ exists, selectFrom }) =>
-      exists(
-        selectFrom("determination_of_record as d")
-          .innerJoin("specimen as sp", "sp.entity_id", "d.specimen_id")
-          .select("d.entity_id")
-          .whereRef("sp.sample_id", "=", "s.entity_id")
-          .where("d.animal_id", "in", animals.length === 0 ? [-1] : animals),
-      ),
-    );
-  }
-  // A naming band on a sample: at least one of its specimens is named that far,
-  // as the taxon filter finds a sample by any one specimen.
-  const band = inRankBand(query.det, "an.rank");
-  if (band !== null) {
-    base = base.where(({ exists, selectFrom }) =>
-      exists(
-        selectFrom("specimen as sp")
-          .innerJoin("determination_of_record as d", "d.specimen_id", "sp.entity_id")
-          .innerJoin("animal as an", "an.entity_id", "d.animal_id")
-          .select("sp.entity_id")
-          .whereRef("sp.sample_id", "=", "s.entity_id")
-          .where(band),
-      ),
-    );
-  }
-  if (query.year !== null) base = base.where(sql<number>`extract(year from s.date_start)`, "=", query.year);
-  // "Undetermined" on a sample means at least one of its specimens is still
-  // waiting for a name; "determined" means none is, and there is something to
-  // determine. A sample with no specimens yet is neither.
-  if (query.det === "undetermined") {
-    base = base.where(({ exists, selectFrom }) =>
-      exists(
-        selectFrom("specimen as sp")
-          .leftJoin("determination_of_record as d", "d.specimen_id", "sp.entity_id")
-          .select("sp.entity_id")
-          .whereRef("sp.sample_id", "=", "s.entity_id")
-          .where("d.specimen_id", "is", null),
-      ),
-    );
-  } else if (query.det === "determined") {
-    base = base
-      .where(({ not, exists, selectFrom }) =>
-        not(
-          exists(
-            selectFrom("specimen as sp")
-              .leftJoin("determination_of_record as d", "d.specimen_id", "sp.entity_id")
-              .select("sp.entity_id")
-              .whereRef("sp.sample_id", "=", "s.entity_id")
-              .where("d.specimen_id", "is", null),
-          ),
-        ),
-      )
-      // ...and something to have determined: an unprinted sample is neither.
-      .where(({ exists, selectFrom }) =>
-        exists(selectFrom("specimen as sp").select("sp.entity_id").whereRef("sp.sample_id", "=", "s.entity_id")),
-      );
-  }
-  if (query.host !== "") base = base.where(hostMatches(query.host));
-  if (query.kind !== "any") base = base.where("s.kind", "=", query.kind);
-  if (exact.sample_number !== undefined) base = base.where(sql<boolean>`lower(s.sample_number) = ${exact.sample_number.toLowerCase()}`);
-  if (exact.inat_observation_id !== undefined) base = base.where("s.inat_observation_id", "=", exact.inat_observation_id);
-  if (exact.field_number !== undefined) {
-    base = base.where(sql<boolean>`EXISTS (SELECT 1 FROM specimen xs WHERE xs.sample_id = s.entity_id AND lower(xs.field_number) = ${exact.field_number.toLowerCase()})`);
-  }
-  if (exact.catalog_number !== undefined) {
-    base = base.where(sql<boolean>`EXISTS (SELECT 1 FROM specimen xs JOIN specimen_catalog_number xc ON xc.specimen_id = xs.entity_id
+  const context: WhereContext = { reader, place, prepared: ready };
+  for (const step of SAMPLE_STEPS) {
+    if (step === "exact") {
+      if (exact.sample_number !== undefined) base = base.where(sql<boolean>`lower(s.sample_number) = ${exact.sample_number.toLowerCase()}`);
+      if (exact.inat_observation_id !== undefined) base = base.where("s.inat_observation_id", "=", exact.inat_observation_id);
+      if (exact.field_number !== undefined) {
+        base = base.where(sql<boolean>`EXISTS (SELECT 1 FROM specimen xs WHERE xs.sample_id = s.entity_id AND lower(xs.field_number) = ${exact.field_number.toLowerCase()})`);
+      }
+      if (exact.catalog_number !== undefined) {
+        base = base.where(sql<boolean>`EXISTS (SELECT 1 FROM specimen xs JOIN specimen_catalog_number xc ON xc.specimen_id = xs.entity_id
                                            WHERE xs.sample_id = s.entity_id AND lower(xc.catalog_number) = ${exact.catalog_number.toLowerCase()})`);
+      }
+      continue;
+    }
+    for (const cond of conditionsOf(step, SAMPLE_WHERE, query, context)) {
+      base = typeof cond === "function" ? base.where(cond) : base.where(cond);
+    }
   }
-  // "Printed" is every label on paper, counted against the specimen count in
-  // any season: a settled sample printed only in part is not waiting unless
-  // staff released it, since a settled sample staff have not released never
-  // prints, and is not all printed either (CodeRabbit). A settled sample that
-  // never printed and was not released is neither.
-  if (query.labels === "waiting") {
-    base = base.where(sql<boolean>`EXISTS (SELECT 1 FROM sample_labels_waiting w WHERE w.sample_id = s.entity_id)`);
-  } else if (query.labels === "printed") {
-    base = base.where(
-      sql<boolean>`s.specimen_count > 0
-                   AND (SELECT count(*) FROM specimen_on_paper op
-                        WHERE op.sample_id = s.entity_id AND op.specimen_number <= s.specimen_count) >= s.specimen_count`,
-    );
-  }
-  if (query.ecdysis !== "any") {
-    const asked = ecdysisPredicate(query.ecdysis, "xsp", "s", "a.code");
-    base = base.where(sql<boolean>`EXISTS (SELECT 1 FROM specimen xsp WHERE xsp.sample_id = s.entity_id AND ${asked})`);
-  }
-  const qc = qcPredicate(query.qc);
-  if (qc !== null) base = base.where(qc);
-  if (query.flag !== "") base = base.where(flaggedWith(query.flag));
 
   return base;
 }
@@ -1623,7 +1762,7 @@ export async function listSamples(
   const place = placeColumns(reader);
   // The flag roll-up is read to choose the page only by a status filter and by the Flags sort. When it was, the page
   // carries the three columns it gave and the rows take them from there, rather than computing it a second time.
-  const rolled = needsRollup(query) || query.sort === "flags";
+  const rolled = joinsNeeded(query, "sample").has("rollup") || query.sort === "flags";
   const base = await filteredSamples(db, query, personId, reader, opts.exact, rolled, opts.ids);
   const countQuery = opts.withTotal === false ? undefined : await samplesCountQuery(db, query, personId, reader, opts, base);
 
@@ -1766,7 +1905,7 @@ export async function listSamples(
 
 /**
  * The query for a samples page's total: the page's own filters ({@link filteredSamples}),
- * joined to the flag roll-up only when {@link needsRollup} says a filter reads it. The page's
+ * joined to the flag roll-up only when {@link joinsNeeded} says a filter reads it. The page's
  * rows select the roll-up for their Flags column, so they are given `rowsBase`, which has it;
  * when a status filter needs it the count reuses that base, and otherwise builds one without.
  */
@@ -1779,9 +1918,9 @@ export async function samplesCountQuery(
   rowsBase?: Awaited<ReturnType<typeof filteredSamples>>,
 ) {
   const base =
-    rowsBase !== undefined && needsRollup(query)
+    rowsBase !== undefined && joinsNeeded(query, "sample").has("rollup")
       ? rowsBase
-      : await filteredSamples(db, query, personId, reader, opts.exact, needsRollup(query), opts.ids);
+      : await filteredSamples(db, query, personId, reader, opts.exact, false, opts.ids);
   return base.select(({ fn }) => fn.countAll().as("n"));
 }
 
@@ -1818,22 +1957,17 @@ export interface SpecimenJoins {
 const ALL_SPECIMEN_JOINS: SpecimenJoins = { name: true, determiner: true, orcid: true };
 const NO_SPECIMEN_JOINS: SpecimenJoins = { name: false, determiner: false, orcid: false };
 
-/** The specimens a query selects, as this reader may see them; see {@link filteredSamples}. */
-export async function filteredSpecimens(
-  db: Kysely<Database>,
-  query: ListingQuery,
-  personId: number,
-  reader: Reader,
-  year?: number,
-  exact: ExactLookup = {},
-  rollup = true,
-  ids?: readonly number[],
-  joins: SpecimenJoins = ALL_SPECIMEN_JOINS,
-  /** The taxon filter's animals where the caller has already worked them out (listSpecimens calls this twice). */
-  taxa?: readonly number[] | null,
-) {
-  const animals = taxa !== undefined ? taxa : query.taxon === "" ? null : await taxonIds(db, query.taxon);
-  const place = placeColumns(reader);
+/**
+ * The joins of a specimen selection, from the plainest to the fullest: the specimen and its sample, then the name
+ * of record (`d`, `an`), who gave it (`det`) and their ORCID iD. A function of its own so that the type of the
+ * fullest builder can be named by the conditions below.
+ *
+ * `sample_location` is not joined here either: only the page's rows read it (listSpecimens).
+ *
+ * THE JOINS BELOW ARE WRITTEN TWICE: here, for what a filter or the order reads, and in listSpecimens, for the
+ * page's rows. A change to a join's condition must be made in both.
+ */
+function specimenSelection(db: Kysely<Database>, reader: Reader, rollup: boolean) {
   const core = db
     .selectFrom("specimen as sp")
     .innerJoin("sample as s", "s.entity_id", "sp.sample_id")
@@ -1844,14 +1978,7 @@ export async function filteredSpecimens(
     .leftJoin("program as a", "a.entity_id", "sa.atlas_id")
     .leftJoin("program_abbreviation as pab", "pab.program_id", "a.entity_id")
     // Only `withheld` reads this, and for staff it reads nothing.
-    .$if(!reader.staff, (qb) =>
-      qb
-        .leftJoin(ownSamples(db, reader), (join) => join.onRef("own.sample_id", "=", "s.entity_id")),
-    )
-    // `sample_location` is not joined here either: only the page's rows read it (listSpecimens).
-    //
-    // THE JOINS BELOW ARE WRITTEN TWICE: here, for what a filter or the order reads, and in listSpecimens, for the
-    // page's rows. A change to a join's condition must be made in both.
+    .$if(!reader.staff, (qb) => qb.leftJoin(ownSamples(db, reader), (join) => join.onRef("own.sample_id", "=", "s.entity_id")))
     // The flag roll-up: the listing selects it, and a count needs it only for a status filter.
     .$if(rollup, (qb) =>
       qb.leftJoin(
@@ -1871,18 +1998,101 @@ export async function filteredSpecimens(
     .leftJoin("animal as an", "an.entity_id", "d.animal_id");
   const withDeterminer = withName.leftJoin("person as det", "det.entity_id", "d.determiner_id");
   const withOrcid = withDeterminer.leftJoin("person_orcid_of_record as det_orcid", "det_orcid.person_id", "d.determiner_id");
+  return { core, withName, withDeterminer, withOrcid };
+}
+type SpecimenBase = ReturnType<typeof specimenSelection>["withOrcid"];
+type SpecimenCond = Cond<SpecimenBase>;
+
+/** What each filter means on /specimens. The type names every filter, so one cannot be forgotten. */
+const SPECIMEN_WHERE: WhereTable<SpecimenCond> = {
+  from: (v) => [(eb) => eb("s.date_end", ">=", asDate(v as string))],
+  to: (v) => [(eb) => eb("s.date_start", "<=", asDate(v as string))],
+  place: (v, c) => [placeMatches(v, c.place)],
+  area: (v, c) => [insideArea(v, c.reader)],
+  collector: (v) => [collectedBy(v)],
+  member: (v) => [collectedByMember(v)],
+  q: (v) => {
+    const observation = observationFromSearch(v);
+    return [
+      ({ or }) =>
+        or([
+          // Every specimen of the sample the observation belongs to.
+          ...(observation === null ? [] : [citesObservation(observation.id)]),
+          ...(observation?.fromUrl
+            ? []
+            : [
+                likeContains(sql`lower(sp.field_number)`, v),
+                likeContains(sql`lower(s.sample_number)`, v),
+                // The same match the collector filter makes, so one name behaves the
+                // same way in both boxes.
+                collectedBy(v),
+              ]),
+        ]),
+    ];
+  },
+  // On a specimen listing the taxon filter is about *this* specimen's determination, not its sample's: two
+  // specimens from one sample are routinely different bees.
+  taxon: (_v, c) => {
+    const animals = c.prepared.taxon as readonly number[];
+    return [(eb) => eb("d.animal_id", "in", animals.length === 0 ? [-1] : [...animals])];
+  },
+  det: (v) => {
+    const out: SpecimenCond[] = [];
+    if (v === "undetermined") out.push((eb) => eb("d.specimen_id", "is", null));
+    if (v === "determined") out.push((eb) => eb("d.specimen_id", "is not", null));
+    const band = inRankBand(v, "an.rank");
+    if (band !== null) out.push(band);
+    return out;
+  },
+  year: (v) => [(eb) => eb(sql<number>`extract(year from s.date_start)`, "=", v as number)],
+  host: (v) => [hostMatches(v)],
+  kind: (v) => [(eb) => eb("s.kind", "=", v as SampleKind)],
+  // A specimen's own label: in a run not yet printed, or numbered by a run since canceled, it is waiting;
+  // printed or imported, it is on paper.
+  labels: (v) => [
+    v === "waiting"
+      ? sql<boolean>`NOT EXISTS (SELECT 1 FROM specimen_on_paper op WHERE op.specimen_id = sp.entity_id)`
+      : sql<boolean>`EXISTS (SELECT 1 FROM specimen_on_paper op WHERE op.specimen_id = sp.entity_id)`,
+  ],
+  ecdysis: (v) => [ecdysisPredicate(v as Exclude<EcdysisFilter, "any">, "sp", "s", "a.code")],
+  qc: (v) => [qcPredicate(v)!],
+  // By the sample's flags, as the severity filter above narrows specimens: a link to /specimens?flag= must not
+  // name a filter it does not apply.
+  flag: (v) => [flaggedWith(v as QcRuleName)],
+};
+
+/** The order /specimens applies its filters in; see {@link SAMPLE_STEPS}. */
+const SPECIMEN_STEPS: readonly Step[] = [
+  "from", "to", "place", "area", "collector", "member", "q", "taxon", "det", "year", "host", "kind", "exact", "labels", "ecdysis", "qc", "flag",
+];
+checkSteps("specimens", SPECIMEN_STEPS);
+
+/**
+ * The specimens a query selects, as this reader may see them; see {@link filteredSamples}.
+ * `joins` says which of the name's joins the caller selects; a filter that reads the name of record adds it
+ * itself (`joinsNeeded`), so a caller cannot leave out one a filter needs.
+ */
+export async function filteredSpecimens(
+  db: Kysely<Database>,
+  query: ListingQuery,
+  personId: number,
+  reader: Reader,
+  year?: number,
+  exact: ExactLookup = {},
+  rollup = true,
+  ids?: readonly number[],
+  joins: SpecimenJoins = ALL_SPECIMEN_JOINS,
+  /** What the filters looked up beforehand, where the caller has done it already (listSpecimens calls this twice). */
+  prepared?: Prepared,
+) {
+  const ready = await prepareFilters(db, query, prepared ?? {});
+  const place = placeColumns(reader);
   // The name of record (`d`, `an`), who gave it (`det`) and their ORCID iD: the page's rows select them, and the
-  // choice of the page needs only what a filter or the order reads (`filtersOnDetermination`, `sortsOnDetermination`),
-  // so a caller says which it selects and does not pay for the window that finds each specimen's name of record
-  // when it selects none. A query whose filters read the name of record gets it whatever the caller says, so a
-  // caller cannot leave out one a filter needs.
-  const chosen = joins.orcid
-    ? withOrcid
-    : joins.determiner
-      ? withDeterminer
-      : joins.name || filtersOnDetermination(query)
-        ? withName
-        : core;
+  // choice of the page needs only what a filter or the order reads, so a caller says which it selects and does
+  // not pay for the window that finds each specimen's name of record when it selects none.
+  const needs = joinsNeeded(query, "specimen");
+  const { core, withName, withDeterminer, withOrcid } = specimenSelection(db, reader, rollup || needs.has("rollup"));
+  const chosen = joins.orcid ? withOrcid : joins.determiner ? withDeterminer : joins.name || needs.has("determination") ? withName : core;
   let base = chosen as unknown as typeof withOrcid;
 
   if (query.scope === MINE) {
@@ -1903,60 +2113,21 @@ export async function filteredSpecimens(
   } else if (query.scope !== ALL) {
     base = base.where("a.code", "=", query.scope);
   }
-  if (query.from !== null) base = base.where("s.date_end", ">=", asDate(query.from));
-  if (query.to !== null) base = base.where("s.date_start", "<=", asDate(query.to));
-  if (query.place !== "") base = base.where(placeMatches(query.place, place));
-  if (query.area !== "") base = base.where(insideArea(query.area, reader));
-  if (query.collector !== "") base = base.where(collectedBy(query.collector));
-  if (query.member !== MEMBER_ANY) base = base.where(collectedByMember(query.member));
-  if (query.q !== "") {
-    const observation = observationFromSearch(query.q);
-    base = base.where(({ or }) =>
-      or([
-        // Every specimen of the sample the observation belongs to.
-        ...(observation === null ? [] : [citesObservation(observation.id)]),
-        ...(observation?.fromUrl
-          ? []
-          : [
-              likeContains(sql`lower(sp.field_number)`, query.q),
-              likeContains(sql`lower(s.sample_number)`, query.q),
-              // The same match the collector filter makes, so one name behaves the
-              // same way in both boxes.
-              collectedBy(query.q),
-            ]),
-      ]),
-    );
+  const context: WhereContext = { reader, place, prepared: ready };
+  for (const step of SPECIMEN_STEPS) {
+    if (step === "exact") {
+      if (exact.sample_number !== undefined) base = base.where(sql<boolean>`lower(s.sample_number) = ${exact.sample_number.toLowerCase()}`);
+      if (exact.inat_observation_id !== undefined) base = base.where("s.inat_observation_id", "=", exact.inat_observation_id);
+      if (exact.field_number !== undefined) base = base.where(sql<boolean>`lower(sp.field_number) = ${exact.field_number.toLowerCase()}`);
+      if (exact.catalog_number !== undefined) {
+        base = base.where(sql<boolean>`EXISTS (SELECT 1 FROM specimen_catalog_number xc WHERE xc.specimen_id = sp.entity_id AND lower(xc.catalog_number) = ${exact.catalog_number.toLowerCase()})`);
+      }
+      continue;
+    }
+    for (const cond of conditionsOf(step, SPECIMEN_WHERE, query, context)) {
+      base = typeof cond === "function" ? base.where(cond) : base.where(cond);
+    }
   }
-  // On a specimen listing the taxon filter is about *this* specimen's
-  // determination, not its sample's — two specimens from one sample are
-  // routinely different bees.
-  if (animals !== null) base = base.where("d.animal_id", "in", animals.length === 0 ? [-1] : animals);
-  if (query.det === "undetermined") base = base.where("d.specimen_id", "is", null);
-  if (query.det === "determined") base = base.where("d.specimen_id", "is not", null);
-  const specimenBand = inRankBand(query.det, "an.rank");
-  if (specimenBand !== null) base = base.where(specimenBand);
-  if (query.year !== null) base = base.where(sql<number>`extract(year from s.date_start)`, "=", query.year);
-  if (query.host !== "") base = base.where(hostMatches(query.host));
-  if (query.kind !== "any") base = base.where("s.kind", "=", query.kind);
-  if (exact.sample_number !== undefined) base = base.where(sql<boolean>`lower(s.sample_number) = ${exact.sample_number.toLowerCase()}`);
-  if (exact.inat_observation_id !== undefined) base = base.where("s.inat_observation_id", "=", exact.inat_observation_id);
-  if (exact.field_number !== undefined) base = base.where(sql<boolean>`lower(sp.field_number) = ${exact.field_number.toLowerCase()}`);
-  if (exact.catalog_number !== undefined) {
-    base = base.where(sql<boolean>`EXISTS (SELECT 1 FROM specimen_catalog_number xc WHERE xc.specimen_id = sp.entity_id AND lower(xc.catalog_number) = ${exact.catalog_number.toLowerCase()})`);
-  }
-  // A specimen's own label: in a run not yet printed, or numbered by a run
-  // since canceled, it is waiting; printed or imported, it is on paper.
-  if (query.labels === "waiting") {
-    base = base.where(sql<boolean>`NOT EXISTS (SELECT 1 FROM specimen_on_paper op WHERE op.specimen_id = sp.entity_id)`);
-  } else if (query.labels === "printed") {
-    base = base.where(sql<boolean>`EXISTS (SELECT 1 FROM specimen_on_paper op WHERE op.specimen_id = sp.entity_id)`);
-  }
-  if (query.ecdysis !== "any") base = base.where(ecdysisPredicate(query.ecdysis, "sp", "s", "a.code"));
-  const qc = qcPredicate(query.qc);
-  if (qc !== null) base = base.where(qc);
-  // By the sample's flags, as the severity filter above narrows specimens: a
-  // link to /specimens?flag= must not name a filter it does not apply.
-  if (query.flag !== "") base = base.where(flaggedWith(query.flag));
   if (year !== undefined) base = base.where(sql<number>`extract(year from s.date_start)`, "=", year);
   if (ids !== undefined) base = base.where("sp.entity_id", "in", ids.length === 0 ? [-1] : [...ids]);
 
@@ -1965,7 +2136,7 @@ export async function filteredSpecimens(
 
 /**
  * The specimens a page and its total are both read from. The rows select nothing from the
- * flag roll-up, so it is joined only when a status filter reads it ({@link needsRollup}).
+ * flag roll-up, so it is joined only when a status filter reads it ({@link joinsNeeded}).
  */
 export async function specimenListingBase(
   db: Kysely<Database>,
@@ -1976,7 +2147,7 @@ export async function specimenListingBase(
   taxa?: readonly number[] | null,
 ) {
   // The total reads no column of the name of record, only the filters that do (which join it themselves).
-  return filteredSpecimens(db, query, personId, reader, opts.year, opts.exact, needsRollup(query), opts.ids, NO_SPECIMEN_JOINS, taxa);
+  return filteredSpecimens(db, query, personId, reader, opts.year, opts.exact, false, opts.ids, NO_SPECIMEN_JOINS, taxa == null ? undefined : { taxon: taxa });
 }
 
 export async function listSpecimens(
@@ -1988,8 +2159,8 @@ export async function listSpecimens(
 ): Promise<Page<SpecimenRow>> {
   const hidden = withheld(reader);
   const place = placeColumns(reader);
-  const taxa = query.taxon === "" ? null : await taxonIds(db, query.taxon);
-  const base = await specimenListingBase(db, query, personId, reader, opts, taxa);
+  const prepared = await prepareFilters(db, query);
+  const base = await specimenListingBase(db, query, personId, reader, opts, prepared.taxon as readonly number[] | null);
 
   const limit = opts.limit ?? PAGE_SIZE;
   const offset = opts.offset ?? (query.page - 1) * PAGE_SIZE;
@@ -2005,10 +2176,10 @@ export async function listSpecimens(
       reader,
       opts.year,
       opts.exact,
-      needsRollup(query),
+      false,
       opts.ids,
       { name: sortsOnDetermination(query), determiner: query.sort === "determiner", orcid: false },
-      taxa,
+      prepared,
     )
   )
     .select("sp.entity_id as specimen_id")
@@ -2140,13 +2311,109 @@ const groupExpression = (group: CountGroup): RawBuilder<string | number | null> 
       ? sql<string | null>`a.code`
       : sql<string>`s.kind`;
 
+/** A join the inner query of a listing must add because a filter reads it. */
+export type Join = "rollup" | "determination";
+
 /**
- * Whether a status filter reads the flag roll-up. A count joins the roll-up
- * only then: it was most of the 130 ms a count took on a 60,000-sample store
- * against 1 ms for a bare count, and the roll-up is one of two joins the page's
- * rows need and a count does not.
+ * The joins a filter needs, where it needs any. Each is paid for every sample or specimen in the store, so a
+ * filter asks for one only while it is in force. The status filter reads the flag roll-up: a count joins it only
+ * then, which was most of the 130 ms a count took on a 60,000-sample store against 1 ms for a bare count, and the
+ * roll-up is one of two joins the page's rows need and a count does not. On a specimen a taxon, and any state of
+ * being named, read the name of record, the window that finds each specimen's name of record being most of a
+ * Specimens page's cost; on a sample they read the sample's own specimens in a subquery and join nothing.
  */
-export const needsRollup = (query: ListingQuery) => query.qc !== "any" && query.qc !== "locality";
+const FILTER_NEEDS: { [K in FilterKey]?: (v: ListingQuery[K], grain: Grain) => readonly Join[] } = {
+  qc: (v) => (v !== "any" && v !== "locality" ? ["rollup"] : []),
+  taxon: (v, grain) => (grain === "specimen" && v !== "" ? ["determination"] : []),
+  det: (v, grain) => (grain === "specimen" && v !== "any" ? ["determination"] : []),
+};
+
+/** The joins the filters in force ask for, on one listing; a caller adds its own to these. */
+export function joinsNeeded(query: ListingQuery, grain: Grain): ReadonlySet<Join> {
+  const out = new Set<Join>();
+  for (const key of Object.keys(FILTER_FIELDS) as FilterKey[]) {
+    const needs = FILTER_NEEDS[key] as ((v: unknown, grain: Grain) => readonly Join[]) | undefined;
+    for (const join of needs?.(query[key], grain) ?? []) out.add(join);
+  }
+  return out;
+}
+
+/** What the filters looked up before the statement is built, by filter. */
+export type Prepared = { [K in FilterKey]?: unknown };
+
+/**
+ * The lookups a filter needs done first, since they are asynchronous and the conditions are not: a taxon's
+ * animals, found in one small query rather than a correlated recursive subquery in every row's condition.
+ */
+const FILTER_PREPARE: { [K in FilterKey]?: (v: ListingQuery[K], db: Kysely<Database>) => Promise<unknown> } = {
+  taxon: async (v, db) => (v === "" ? null : await taxonIds(db, v)),
+};
+
+/**
+ * Runs the lookups the filters in force need. `known` holds results the caller already has, which are not asked
+ * again; a key that is missing or null is looked up (the lookup of an empty filter is null too).
+ */
+export async function prepareFilters(db: Kysely<Database>, query: ListingQuery, known: Prepared = {}): Promise<Prepared> {
+  const out: Prepared = { ...known };
+  for (const key of Object.keys(FILTER_PREPARE) as FilterKey[]) {
+    if (out[key] != null) continue;
+    const prepare = FILTER_PREPARE[key] as (v: unknown, db: Kysely<Database>) => Promise<unknown>;
+    out[key] = await prepare(query[key], db);
+  }
+  return out;
+}
+
+/** What a filter's condition may read besides its own value. */
+interface WhereContext {
+  reader: Reader;
+  place: PlaceColumns;
+  prepared: Prepared;
+}
+
+/** A condition on one listing's builder: an expression, or a callback over the builder's own tables. */
+type Cond<B> =
+  B extends SelectQueryBuilder<infer DB, infer TB, infer _O>
+    ? Expression<SqlBool> | ((eb: ExpressionBuilder<DB, TB>) => Expression<SqlBool>)
+    : never;
+
+/**
+ * What each filter does to one listing's query: the conditions it adds, which are only asked for while the filter
+ * is in force. A listing's table has to name every filter. A filter may add more than one condition, each its own
+ * `where`, and `part` says which of a filter's two places in the order a call is for (see {@link Step}).
+ */
+type WhereTable<C> = {
+  [K in FilterKey]: (value: ListingQuery[K], context: WhereContext, part?: DetPart) => readonly C[];
+};
+
+/**
+ * One place in the order a listing applies its conditions: a filter, the API's exact lookups ("exact"), or one
+ * part of a filter that is applied in two places.
+ */
+type Step = FilterKey | "exact" | readonly ["det", DetPart];
+/** The two places the determination filter is applied on samples. */
+type DetPart = "band" | "state";
+
+/** A listing must apply every filter at least once, which a table cannot say. */
+function checkSteps(name: string, steps: readonly Step[]) {
+  const names = steps.map((step) => (typeof step === "string" ? step : `${step[0]}.${step[1]}`));
+  const twice = names.filter((n, i) => names.indexOf(n) !== i);
+  if (twice.length > 0) throw new Error(`The ${name} listing applies ${twice.join(", ")} twice.`);
+  // A filter is applied whole (its bare name) or in parts, never both.
+  const split = new Set(steps.filter((s) => typeof s !== "string").map((s) => (s as readonly [string, string])[0]));
+  const both = [...split].filter((k) => names.includes(k));
+  if (both.length > 0) throw new Error(`The ${name} listing applies ${both.join(", ")} whole and in parts.`);
+  const seen = new Set(steps.map((step) => (typeof step === "string" ? step : step[0])));
+  const missing = (Object.keys(FILTER_FIELDS) as FilterKey[]).filter((key) => !seen.has(key));
+  if (missing.length > 0) throw new Error(`The ${name} listing never applies ${missing.join(", ")}.`);
+}
+
+/** The conditions a filter adds at this step; none while it is off. */
+function conditionsOf<C>(step: Exclude<Step, "exact">, table: WhereTable<C>, query: ListingQuery, context: WhereContext): readonly C[] {
+  const [key, part] = typeof step === "string" ? [step, undefined] : step;
+  const value = query[key];
+  if (value === EMPTY_QUERY[key]) return [];
+  return (table[key] as (v: unknown, c: WhereContext, part?: DetPart) => readonly C[])(value, context, part);
+}
 
 // The two selections are different query builders over the same sample
 // columns, which the grouping reads as `s` and `a`; the builder's own type
@@ -2188,7 +2455,7 @@ export async function countSamples(
   group?: CountGroup,
   exact?: ExactLookup,
 ): Promise<Counted> {
-  return countSelection(db, await filteredSamples(db, query, personId, reader, exact, needsRollup(query)), group);
+  return countSelection(db, await filteredSamples(db, query, personId, reader, exact, false), group);
 }
 
 /** How many specimens a query selects, from the same filters as {@link listSpecimens}. */
@@ -2200,7 +2467,7 @@ export async function countSpecimens(
   group?: CountGroup,
   exact?: ExactLookup,
 ): Promise<Counted> {
-  return countSelection(db, await filteredSpecimens(db, query, personId, reader, undefined, exact, needsRollup(query)), group);
+  return countSelection(db, await filteredSpecimens(db, query, personId, reader, undefined, exact, false), group);
 }
 
 /**

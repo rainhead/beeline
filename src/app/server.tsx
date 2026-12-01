@@ -3377,9 +3377,21 @@ export function createApp({
       return refusing(c, gate.program.code)(400, c.get("m").programData.changedSince.badDay(CHANGES_FROM_DAY));
     }
     const path = legacyChangesPath(exportsDir(), gate.program.code);
-    const info = await fileInfo(path);
-    if (info === null) return errorResponse(c, "notFound", { message: c.get("m").programData.changedSince.notWritten });
-    const pieces = changedSince(path, pacificDayStart(day));
+    // One handle for the file's time and its rows, as the per-year route does: the nightly replaces the file by rename.
+    let handle;
+    try {
+      handle = await open(path, "r");
+    } catch {
+      return errorResponse(c, "notFound", { message: c.get("m").programData.changedSince.notWritten });
+    }
+    let info;
+    try {
+      info = await handle.stat();
+    } catch (err) {
+      await handle.close();
+      throw err;
+    }
+    const pieces = changedSince(handle.createReadStream({ encoding: "utf8", autoClose: true }), pacificDayStart(day));
     const body = new ReadableStream<Uint8Array>({
       async pull(controller) {
         try {
@@ -3396,7 +3408,7 @@ export function createApp({
     });
     return c.body(body, 200, {
       "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="occurrences_${gate.program.code}_changed-since-${day}_${info.writtenAt.toISOString().slice(0, 19).replaceAll(":", ".")}.csv"`,
+      "content-disposition": `attachment; filename="occurrences_${gate.program.code}_changed-since-${day}_${info.mtime.toISOString().slice(0, 19).replaceAll(":", ".")}.csv"`,
       "cache-control": "no-store",
     });
   });

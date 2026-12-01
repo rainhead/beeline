@@ -1,4 +1,3 @@
-import { createReadStream } from "node:fs";
 import { LEGACY_EXPORT_COLUMNS, EVENT_END, EVENT_PART } from "./legacy-export.js";
 
 /**
@@ -70,17 +69,18 @@ function bounds(raw: string): Array<[number, number]> {
 const BOM = "﻿";
 
 /**
- * The download's text, in pieces: the file's header with `beelineChanges` last, then each row changed on or after
+ * The download's text, in pieces, from the file's text as a stream (the caller opens the file once, so its time and its
+ * rows are of one file): the file's header with `beelineChanges` last, then each row changed on or after
  * `dayStart` (an instant, written as the file writes one, such as the result of `pacificDayStart`). A row that is
  * no longer the program's, because its sample's atlas moved, is kept only where an entry says it left, and then
  * lists those entries alone.
  */
-export async function* changedSince(path: string, dayStart: string): AsyncGenerator<string> {
+export async function* changedSince(source: AsyncIterable<string>, dayStart: string): AsyncGenerator<string> {
   let header = true;
-  for await (const raw of records(createReadStream(path, { encoding: "utf8" }))) {
+  for await (const raw of records(source)) {
     const text = header ? raw.replace(BOM, "") : raw;
     const at = bounds(text);
-    if (at.length !== EVENTS + 1) throw new Error(`a row of ${path} has ${at.length} fields, not ${EVENTS + 1}`);
+    if (at.length !== EVENTS + 1) throw new Error(`a row of the file has ${at.length} fields, not ${EVENTS + 1}`);
     // Everything the nightly file wrote up to the stored entries, as written.
     const shared = text.slice(0, at[HERE - 1]![1]);
     if (header) {

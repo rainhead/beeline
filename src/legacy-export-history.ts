@@ -1,6 +1,6 @@
 import type { DuckDBConnection } from "@duckdb/node-api";
 import { duckdbReader } from "./person-change.js";
-import { readSampleLog, sampleHistory, SAMPLE_STATE_SQL, STORE_IDENTITY_SQL, type SampleChange } from "./sample-change.js";
+import { sampleHistory, SAMPLE_STATE_SQL, STORE_IDENTITY_SQL, type SampleChange, type SampleLog } from "./sample-change.js";
 import { en } from "./app/messages/en.js";
 
 /**
@@ -139,16 +139,14 @@ export const SAMPLE_HISTORY_TABLE = "legacy_sample_history";
 
 /**
  * Put the sample history into a temporary table named {@link SAMPLE_HISTORY_TABLE}, empty where no log is given or
- * the log is not there. `arrival` marks an entry of the pass that first entered the sample: it counts as a time but
+ * the log is not there. The caller reads the log (`readSampleLog`) before it begins its transaction on the store. `arrival` marks an entry of the pass that first entered the sample: it counts as a time but
  * is not listed, since the sample's specimens say `new` for it.
  */
-export async function loadSampleHistory(conn: DuckDBConnection, sampleChangesPath: string | null): Promise<{ entries: number }> {
+export async function loadSampleHistory(conn: DuckDBConnection, log: SampleLog | null): Promise<{ entries: number }> {
   await conn.run(`DROP TABLE IF EXISTS temp.${SAMPLE_HISTORY_TABLE}`);
   await conn.run(`CREATE TEMP TABLE ${SAMPLE_HISTORY_TABLE} (
-    sample_id INTEGER, happened_at VARCHAR, field VARCHAR, text VARCHAR, arrival BOOLEAN, left_program VARCHAR, text_left VARCHAR)`);
-  if (sampleChangesPath === null) return { entries: 0 };
-  const log = await readSampleLog(sampleChangesPath);
-  if (log.changes.length === 0) return { entries: 0 };
+    sample_id INTEGER, happened_at VARCHAR, sort_at VARCHAR, field VARCHAR, text VARCHAR, arrival BOOLEAN, left_program VARCHAR, text_left VARCHAR)`);
+  if (log === null || log.changes.length === 0) return { entries: 0 };
   const read = duckdbReader(conn);
   const store = String((await read(STORE_IDENTITY_SQL))[0]?.identity ?? "");
   // Each sample as the History panel finds it: the reference it is known by, and whether another sample stands on it
@@ -174,6 +172,8 @@ export async function loadSampleHistory(conn: DuckDBConnection, sampleChangesPat
       const said = describeEntry(c, programs);
       appender.appendInteger(Number(sample.sample_id));
       appender.appendVarchar(isoSeconds(c.at));
+      // The time to the millisecond, which two entries within one second are ordered by.
+      appender.appendVarchar(new Date(c.at).toISOString());
       appender.appendVarchar(c.field);
       appender.appendVarchar(said.text);
       appender.appendBoolean(c.old_value === "" && arrivedAt.has(c.at));

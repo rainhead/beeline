@@ -2850,7 +2850,7 @@ export const en = {
     from: { ecdysis_import: "from Ecdysis", worksheet_import: "from a worksheet", in_app: "in Beeline", legacy_import: "from the old Beeline" } as Record<string, string>,
     /** `location: 49.1021, -123.4 → 49.1201, -123.4 (bzand: moved to the trailhead)` */
     change: (field: string, was: string, now: string, who: string | null) => `${field}: ${was} → ${now}${who === null ? "" : ` (${who})`}`,
-    nothing: "nothing",
+    nothing: "blank",
     noAtlas: "no atlas",
     inatUser: (id: string) => `iNaturalist user ${id}`,
     /** Added, in the file of the program a sample left, to the entry saying its atlas changed. */

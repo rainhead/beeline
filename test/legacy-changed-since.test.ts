@@ -1,3 +1,4 @@
+import { createReadStream } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -66,6 +67,14 @@ async function setup() {
     });
   /** Make a specimen's own times old, so only what a test adds counts. */
   const age = (specimen: number) => f.conn.run(`UPDATE specimen SET created_at = TIMESTAMPTZ '2026-01-05 00:00:00+00' WHERE entity_id = ${specimen}`);
+  // Every specimen is made on a fixed day, as docs/agents/testing.md asks of a dated fixture, so no test depends on the
+  // day it runs: a test that needs another day sets created_at itself after making the specimen.
+  const made = f.specimen;
+  f.specimen = async (spec) => {
+    const specimen = await made(spec);
+    await age(specimen.id);
+    return specimen;
+  };
   return { f, lead, writeLog, writeOlderLog, night, nightly, appFor, age, logPath };
 }
 
@@ -141,7 +150,7 @@ describe("beelineModified, the last column of the occurrences file", () => {
     const text = await (await (await appFor(lead)).request(`/programs/BC/data/occurrences/changed-since.csv?since=${CHANGES_FROM_DAY}`)).text();
     expect(text).toContain("locality: Umtanum Creek → Umtanum Ridge (the import from old Beeline)");
     // The sample's arrival is the specimen's making, not a list of every field that was filled.
-    expect(text).not.toContain("locality: nothing → Umtanum Creek");
+    expect(text).not.toContain("locality: blank → Umtanum Creek");
     expect(text).not.toContain("collector:");
   });
 
@@ -285,7 +294,7 @@ describe("the changed-since download of a program's occurrences", () => {
     await night();
     const text = await (await (await appFor(mm)).request("/programs/MM/data/occurrences/changed-since.csv?since=2026-12-04")).text();
     expect(text).toContain("BC000001");
-    expect(text).toContain(`atlas: nothing → BCBA (bzand); ${en.legacyExportChanges.movedTo("BCBA")}`);
+    expect(text).toContain(`atlas: blank → BCBA (bzand); ${en.legacyExportChanges.movedTo("BCBA")}`);
     expect(text).not.toContain("BC000002");
   });
 
@@ -312,9 +321,23 @@ describe("the changed-since download of a program's occurrences", () => {
     expect(text).toContain("identified: Bombus mixtus, by J. Smith, from Ecdysis");
   });
 
+  it("orders two entries within one second by their time, not their words", async () => {
+    const { f, lead, night, appFor, writeLog } = await setup();
+    const a = await f.specimen({ field: "BC000001" });
+    await writeLog([
+      // The locality entry is the earlier, and "host" sorts before "locality".
+      { sample: a.sample, at: "2026-12-04T12:00:00.100Z", field: "locality", from: "a", to: "b" },
+      { sample: a.sample, at: "2026-12-04T12:00:00.900Z", field: "host", from: "1 A", to: "2 B" },
+    ]);
+    await night();
+    const text = await (await (await appFor(lead)).request("/programs/BC/data/occurrences/changed-since.csv?since=2026-12-04")).text();
+    expect(text).toMatch(/locality: a → b[^\n]*; host: A → B/);
+  });
+
   it("lists a sample's new specimens as new, and a label printed", async () => {
     const { f, lead, night, appFor } = await setup();
-    await f.specimen({ field: "BC000001" });
+    const made = await f.specimen({ field: "BC000001" });
+    await f.conn.run(`UPDATE specimen SET created_at = TIMESTAMPTZ '2026-11-10 00:00:00+00' WHERE entity_id = ${made.id}`);
     await night();
     const text = await (await (await appFor(lead)).request(`/programs/BC/data/occurrences/changed-since.csv?since=${CHANGES_FROM_DAY}`)).text();
     expect(text.trimEnd().split("\n").at(-1)).toMatch(/,new$/);
@@ -384,7 +407,7 @@ describe("the day a download is cut at", () => {
     const path = join(f.dir, "empty.csv");
     await writeFile(path, `${[...LEGACY_EXPORT_COLUMNS, "beelineHere", "beelineEvents"].join(",")}\n`);
     const pieces: string[] = [];
-    for await (const piece of changedSince(path, "2026-12-01T00:00:00Z")) pieces.push(piece);
+    for await (const piece of changedSince(createReadStream(path, { encoding: "utf8" }), "2026-12-01T00:00:00Z")) pieces.push(piece);
     expect(pieces.join("")).toBe(`﻿${[...LEGACY_EXPORT_COLUMNS, "beelineChanges"].join(",")}\n`);
   });
 });

@@ -2859,3 +2859,64 @@ describe("searching by an iNaturalist observation (beeline-slkv)", () => {
     expect(body).not.toContain("Anacortes");
   });
 });
+
+describe("a taxon and 'not named' together on /samples (beeline-75b5)", () => {
+  // Three samples: S-BOTH has one specimen named Bombus and one still waiting for a name; S-NAMED has one specimen
+  // named Bombus and nothing waiting; S-WAITING has one specimen waiting and none named. The taxon filter finds a
+  // sample by any one specimen named under the taxon; "not named" finds a sample with any specimen waiting. Together
+  // they find the samples with both, so only S-BOTH.
+  async function fixture() {
+    const { instance, conn } = await createMemoryDb();
+    const who = await person(conn, "Alice Adams");
+    const db = createKysely(instance);
+    await conn.run(`INSERT INTO animal (rank, scientific_name) VALUES ('genus', 'Bombus')`);
+    await conn.run(`INSERT INTO animal (rank, scientific_name) VALUES ('genus', 'Osmia')`);
+    const specimen = async (sampleId: number, n: number, name: string | null) => {
+      const [[sp]] = (await (
+        await conn.run(`INSERT INTO specimen (sample_id, specimen_number, field_number) VALUES (${sampleId}, ${n}, 'F-${sampleId}-${n}') RETURNING entity_id`)
+      ).getRows()) as [[number]];
+      if (name !== null) {
+        await conn.run(
+          `INSERT INTO determination (specimen_id, animal_id, is_expert, channel, determiner_name)
+           SELECT ${sp}, entity_id, false, 'legacy_import', 'Volunteer' FROM animal WHERE scientific_name = '${name}'`,
+        );
+      }
+    };
+    const sample = (number: string) =>
+      insertCleanSample(conn, { collector_id: String(who), sample_number: `'${number}'`, specimen_count: "2", date_start: "DATE '2026-07-14'", date_end: "DATE '2026-07-14'" });
+    const both = await sample("S-BOTH");
+    await specimen(both, 1, "Bombus");
+    await specimen(both, 2, null);
+    const named = await sample("S-NAMED");
+    await specimen(named, 1, "Bombus");
+    await specimen(named, 2, "Bombus");
+    const waiting = await sample("S-WAITING");
+    await specimen(waiting, 1, null);
+    await specimen(waiting, 2, null);
+    const otherTaxon = await sample("S-OSMIA");
+    await specimen(otherTaxon, 1, "Osmia");
+    await specimen(otherTaxon, 2, null);
+    return { db, who, both, named };
+  }
+  const reader = (who: number) => ({ staff: true, personIds: [who] });
+
+  it("lists, counts and pages the samples that have both", async () => {
+    const { db, who, both } = await fixture();
+    const query: ListingQuery = { ...EMPTY_QUERY, scope: "all", taxon: "Bombus", det: "undetermined" };
+    const page = await listSamples(db, query, who, reader(who), { limit: 50, offset: 0 });
+    expect(page.rows.map((r) => r.sample_id)).toEqual([both]);
+    expect(page.total).toBe(1);
+    const count = await (await samplesCountQuery(db, query, who, reader(who), { limit: 50, offset: 0 })).executeTakeFirstOrThrow();
+    expect(Number(count.n)).toBe(1);
+  });
+
+  it("answers every naming state beside a taxon", async () => {
+    const { db, who, both, named } = await fixture();
+    const expected = { determined: [named], undetermined: [both], coarse: [], genus: [both, named], species: [], from_genus: [both, named] } as const;
+    for (const [det, ids] of Object.entries(expected)) {
+      const query: ListingQuery = { ...EMPTY_QUERY, scope: "all", taxon: "Bombus", det: det as ListingQuery["det"] };
+      const page = await listSamples(db, query, who, reader(who), { limit: 50, offset: 0 });
+      expect(page.rows.map((r) => r.sample_id).sort(), det).toEqual([...ids].sort());
+    }
+  });
+});

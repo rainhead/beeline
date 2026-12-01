@@ -1643,6 +1643,58 @@ samples / staff / combo qc=blocking+sort=flags desc / countSamples by atlas
 samples / staff / combo qc=blocking+sort=flags desc / countSamples by kind
   1. 8a38f922  []
 
+samples / staff / combo det=undetermined+taxon / listSamples
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 197f8a2d  ["bombus", "bombus%"]
+  3. 2b879c39  [13, 14]
+  4. a6769d71  [13, 14, 50, 0, 11, 11, 11]
+
+samples / staff / combo det=undetermined+taxon / samplesCountQuery
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 2b879c39  [13, 14]
+
+samples / staff / combo det=undetermined+taxon / countSamples
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 2b879c39  [13, 14]
+
+samples / staff / combo det=undetermined+taxon / countSamples by season
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. c20f8b53  [13, 14]
+
+samples / staff / combo det=undetermined+taxon / countSamples by atlas
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 745cf235  [13, 14]
+
+samples / staff / combo det=undetermined+taxon / countSamples by kind
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 80747fa7  [13, 14]
+
+samples / staff / combo det=genus+taxon / listSamples
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 197f8a2d  ["bombus", "bombus%"]
+  3. e74e4792  [13, 14]
+  4. efc5b292  [13, 14, 50, 0, 11, 11, 11]
+
+samples / staff / combo det=genus+taxon / samplesCountQuery
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. e74e4792  [13, 14]
+
+samples / staff / combo det=genus+taxon / countSamples
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. e74e4792  [13, 14]
+
+samples / staff / combo det=genus+taxon / countSamples by season
+  1. 08083997  [13, 14]
+  2. 197f8a2d  ["bombus", "bombus%"]
+
+samples / staff / combo det=genus+taxon / countSamples by atlas
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 247f6dcc  [13, 14]
+
+samples / staff / combo det=genus+taxon / countSamples by kind
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 54291773  [13, 14]
+
 samples / staff / combo member+det+sort=collector / listSamples
   1. 6c65225e  ["WaBA", 50, 0, 11, 11, 11]
   2. 753607f5  ["WaBA"]
@@ -3510,6 +3562,58 @@ samples / volunteer / combo qc=blocking+sort=flags desc / countSamples by atlas
 
 samples / volunteer / combo qc=blocking+sort=flags desc / countSamples by kind
   1. 90dba3f2  [9]
+
+samples / volunteer / combo det=undetermined+taxon / listSamples
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 197f8a2d  ["bombus", "bombus%"]
+  3. 72b4cf64  [9, 13, 14, 50, 0, 9, 9, 9, 9]
+  4. 8eaa7af7  [9, 13, 14]
+
+samples / volunteer / combo det=undetermined+taxon / samplesCountQuery
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 8eaa7af7  [9, 13, 14]
+
+samples / volunteer / combo det=undetermined+taxon / countSamples
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 8eaa7af7  [9, 13, 14]
+
+samples / volunteer / combo det=undetermined+taxon / countSamples by season
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 84955cce  [9, 13, 14]
+
+samples / volunteer / combo det=undetermined+taxon / countSamples by atlas
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 6d24cd65  [9, 13, 14]
+
+samples / volunteer / combo det=undetermined+taxon / countSamples by kind
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 566670f4  [9, 13, 14]
+
+samples / volunteer / combo det=genus+taxon / listSamples
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 197f8a2d  ["bombus", "bombus%"]
+  3. ad2a2402  [9, 13, 14, 50, 0, 9, 9, 9, 9]
+  4. c506b940  [9, 13, 14]
+
+samples / volunteer / combo det=genus+taxon / samplesCountQuery
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. c506b940  [9, 13, 14]
+
+samples / volunteer / combo det=genus+taxon / countSamples
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. c506b940  [9, 13, 14]
+
+samples / volunteer / combo det=genus+taxon / countSamples by season
+  1. 0922d7c9  [9, 13, 14]
+  2. 197f8a2d  ["bombus", "bombus%"]
+
+samples / volunteer / combo det=genus+taxon / countSamples by atlas
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. fc2562a5  [9, 13, 14]
+
+samples / volunteer / combo det=genus+taxon / countSamples by kind
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. d419c971  [9, 13, 14]
 
 samples / volunteer / combo member+det+sort=collector / listSamples
   1. 592f112e  [9, "WaBA", 50, 0, 9, 9, 9, 9]

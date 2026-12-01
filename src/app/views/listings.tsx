@@ -1,10 +1,7 @@
 import type { Child } from "hono/jsx";
 import { PROGRAM_MEMBERSHIP } from "../../model.js";
-import { areaDisplayName } from "../../area-name.js";
 import {
   ALL,
-  DEFAULT_SORT,
-  EMPTY_QUERY,
   MEMBER_ANY,
   MEMBER_UNRECORDED,
   MINE,
@@ -13,6 +10,7 @@ import {
   PAGE_SIZE,
   QC_RULE_NAMES,
   defaultDirection,
+  LISTING,
   isFiltered,
   listingHref,
   listingParams,
@@ -22,7 +20,6 @@ import {
   type ListingQuery,
   type Page,
   type SampleRow,
-  type SortDirection,
   type SortKey,
   type SpecimenRow,
 } from "../listings.js";
@@ -52,6 +49,7 @@ import {
   TaxonName,
   TextField,
   type FilterPill,
+  type ColumnFilter,
   type TableColumn,
   PlaceEdit,
   FlagChips,
@@ -173,34 +171,10 @@ function ScopeNote({ m, query, admin }: { m: Messages; query: ListingQuery; admi
 }
 
 /**
- * Every filter cleared, scope, sort and any bulk action left alone: clearing
- * is not signing out of an atlas, not un-sorting, and not abandoning the
- * specimens being ticked for an action.
- *
- * Typed as the whole query minus the parts Clear deliberately keeps, so a
- * filter added to ListingQuery and forgotten here fails to compile. It was
- * spread into a Partial before, which let `member` be missing silently — and
- * a Clear link that clears everything but one box is worse than none.
+ * The pills for what is in force: one for each filter in use, worded by the filter's own definition
+ * (`LISTING` in src/app/listings.ts), each linking to the listing without it. The scope comes first, as a pill
+ * only where the toggle has no position for it.
  */
-const emptyFilters: Omit<ListingQuery, "scope" | "page" | "sort" | "dir" | "act"> = {
-  q: "",
-  from: null,
-  to: null,
-  place: "",
-  area: "",
-  collector: "",
-  member: MEMBER_ANY,
-  taxon: "",
-  host: "",
-  det: "any",
-  year: null,
-  labels: "any",
-  ecdysis: "any",
-  kind: "any",
-  qc: "any",
-  flag: "",
-};
-
 function activeFilters(
   m: Messages,
   path: string,
@@ -209,94 +183,16 @@ function activeFilters(
   homeAtlas: AtlasOption | null,
   area: ListedArea | null | undefined,
 ): FilterPill[] {
-  const f = m.listings.filters;
-  const out: FilterPill[] = [];
-  const clear = (override: Partial<ListingQuery>) => listingHref(path, query, { ...override, page: 1 });
-  const atlasName = (code: string) => atlases.find((a) => a.code === code)?.name ?? code;
-  // A scope the toggle has no position for reads as a pill, and clearing it
-  // goes back to everything rather than to mine: it was reached from there.
-  const toggled = new Set([MINE, ALL, homeAtlas?.code]);
-  if (!toggled.has(query.scope)) {
-    out.push({
-      label: m.listings.scope.program,
-      value: query.scope === OUTSIDE || query.scope === CATCH_ALL ? m.listings.scope.outside : atlasName(query.scope),
-      clearHref: clear({ scope: ALL }),
-    });
-  }
-  if (query.q !== "") out.push({ label: f.search, value: query.q, clearHref: clear({ q: "" }) });
-  if (query.from !== null) out.push({ label: f.from, value: m.format.date(query.from), clearHref: clear({ from: null }) });
-  if (query.to !== null) out.push({ label: f.to, value: m.format.date(query.to), clearHref: clear({ to: null }) });
-  if (query.place !== "") out.push({ label: f.place, value: query.place, clearHref: clear({ place: "" }) });
-  // The one area the Areas page linked here by (beeline-9jd4), by its name;
-  // the filter has no box of its own.
-  if (query.area !== "") {
-    out.push({
-      label: m.areas.filter,
-      value: area == null ? m.areas.filterUnknown : areaDisplayName(area.name),
-      clearHref: clear({ area: "" }),
-    });
-  }
-  if (query.collector !== "") {
-    out.push({ label: f.collector, value: query.collector, clearHref: clear({ collector: "" }) });
-  }
-  if (query.member !== MEMBER_ANY) {
-    const value =
-      query.member === PROGRAM_MEMBERSHIP
-        ? f.memberProgram
-        : query.member === MEMBER_UNRECORDED
-          ? f.memberUnrecorded
-          : atlasName(query.member);
-    out.push({ label: f.member, value, clearHref: clear({ member: MEMBER_ANY }) });
-  }
-  if (query.taxon !== "") out.push({ label: f.taxon, value: query.taxon, clearHref: clear({ taxon: "" }) });
-  if (query.host !== "") out.push({ label: f.host, value: query.host, clearHref: clear({ host: "" }) });
-  if (query.det !== "any") {
-    out.push({
-      label: f.det,
-      value: detLabel(f, query.det),
-      clearHref: clear({ det: "any" }),
-    });
-  }
-  if (query.year !== null) out.push({ label: f.year, value: String(query.year), clearHref: clear({ year: null }) });
-  if (query.labels !== "any") {
-    // A sample's labels, or a specimen's own: the same filter in each
-    // listing's own words.
-    const specimens = path === "/specimens";
-    const value =
-      query.labels === "waiting"
-        ? specimens
-          ? f.labelWaiting
-          : f.labelsWaiting
-        : specimens
-          ? f.labelPrinted
-          : f.labelsPrinted;
-    out.push({ label: f.labels, value, clearHref: clear({ labels: "any" }) });
-  }
-  if (query.ecdysis !== "any") {
-    const value = { in: f.ecdysisIn, not: f.ecdysisNot, expected: f.ecdysisExpected }[query.ecdysis];
-    out.push({ label: f.ecdysis, value, clearHref: clear({ ecdysis: "any" }) });
-  }
-  if (query.kind !== "any") {
-    out.push({
-      label: f.method,
-      value: query.kind === "net" ? f.methodNet : f.methodTrap,
-      clearHref: clear({ kind: "any" }),
-    });
-  }
-  if (query.qc !== "any") {
-    const value = {
-      flagged: f.qcFlagged,
-      blocking: f.qcBlocking,
-      warning: f.qcWarning,
-      clean: f.qcClean,
-      locality: f.qcLocality,
-    }[query.qc];
-    out.push({ label: f.qc, value, clearHref: clear({ qc: "any" }) });
-  }
-  if (query.flag !== "") {
-    out.push({ label: f.flagKind, value: m.listings.status.flag[query.flag], clearHref: clear({ flag: "" }) });
-  }
-  return out;
+  return LISTING.pills(query, m, {
+    homeAtlasCode: homeAtlas?.code,
+    grain: path === "/specimens" ? "specimen" : "sample",
+    atlasName: (code) => atlases.find((a) => a.code === code)?.name ?? code,
+    area,
+  }).map((pill) => ({
+    label: pill.label,
+    value: pill.value,
+    clearHref: listingHref(path, query, { ...pill.clear, page: 1 }),
+  }));
 }
 
 /**
@@ -335,6 +231,50 @@ export function columnCopy(m: Messages, label: string, kind: SortKind, hasSort: 
   };
 }
 
+/**
+ * A column's heading with its menu: the one column builder the record
+ * listings and the People page share. A column with neither an order nor a
+ * filter is a plain heading. `filtered` marks a column whose filter is
+ * narrowing the list; a page that does not say so (People) draws no mark.
+ */
+export function menuColumn({
+  m,
+  label,
+  kind,
+  sort,
+  filter,
+  filtered,
+}: {
+  m: Messages;
+  label: string;
+  kind: SortKind;
+  /** The order this column sets: its direction now (null when the table is ordered by another column) and the link to each. */
+  sort: { current: "asc" | "desc" | null; href(dir: "asc" | "desc"): string } | null;
+  filter: ColumnFilter | null;
+  filtered?: boolean;
+}): TableColumn {
+  if (sort === null && filter === null) return { label };
+  const copy = columnCopy(m, label, kind, sort !== null, filter !== null);
+  return {
+    label,
+    menu: {
+      menuLabel: filtered ? m.listings.columnMenu.inUse(copy.menuLabel) : copy.menuLabel,
+      ...(filtered === undefined ? {} : { filtered }),
+      sort:
+        sort === null
+          ? undefined
+          : {
+              current: sort.current,
+              ascHref: sort.href("asc"),
+              descHref: sort.href("desc"),
+              ascLabel: copy.ascLabel,
+              descLabel: copy.descLabel,
+            },
+      filter: filter === null ? undefined : filter,
+    },
+  };
+}
+
 /** What a listing says about one of its columns; the table draws it. */
 interface ColumnOptions {
   m: Messages;
@@ -352,51 +292,28 @@ interface ColumnOptions {
   homeAtlasCode?: string;
 }
 
-/**
- * Whether one of a column's filter fields is narrowing the list: it differs
- * from what an unfiltered listing holds. The scope is the exception: "mine",
- * "all" and the reader's own atlas are positions of the toggle above the
- * table, so only a program chosen in the Atlas column's menu counts.
- */
-function filterInUse(query: ListingQuery, field: keyof ListingQuery, homeAtlasCode?: string): boolean {
-  if (field === "scope") return query.scope !== MINE && query.scope !== ALL && query.scope !== homeAtlasCode;
-  return query[field] !== EMPTY_QUERY[field];
-}
-
 function column({ m, path, query, label, sort, kind = "text", fields = [], controls, homeAtlasCode }: ColumnOptions): TableColumn {
-  if (sort === null && fields.length === 0) return { label };
-  const copy = columnCopy(m, label, kind, sort !== null, fields.length > 0);
-  const filtered = fields.some((field) => filterInUse(query, field, homeAtlasCode));
-  const sortHref = (dir: SortDirection) => listingHref(path, query, { sort: sort ?? DEFAULT_SORT, dir, page: 1 });
-  return {
+  // A column is filtered while any of its fields is narrowing the list, by that field's own rule (the scope's,
+  // for instance, counts only a program chosen in the Atlas column's menu).
+  const filtered = fields.some((field) => LISTING.inUse(query, field, { homeAtlasCode }));
+  return menuColumn({
+    m,
     label,
-    menu: {
-      menuLabel: filtered ? m.listings.columnMenu.inUse(copy.menuLabel) : copy.menuLabel,
-      filtered,
-      sort:
-        sort === null
-          ? undefined
-          : {
-              current: query.sort === sort ? query.dir : null,
-              ascHref: sortHref("asc"),
-              descHref: sortHref("desc"),
-              ascLabel: copy.ascLabel,
-              descLabel: copy.descLabel,
-            },
-      filter:
-        fields.length === 0
-          ? undefined
-          : {
-              action: path,
-              params: listingParams(query),
-              fields,
-              applyLabel: m.listings.filters.apply,
-              controls,
-            },
-    },
-  };
+    kind,
+    filtered,
+    sort:
+      sort === null
+        ? null
+        : {
+            current: query.sort === sort ? query.dir : null,
+            href: (dir) => listingHref(path, query, { sort, dir, page: 1 }),
+          },
+    filter:
+      fields.length === 0
+        ? null
+        : { action: path, params: listingParams(query), fields, applyLabel: m.listings.filters.apply, controls: controls ?? null },
+  });
 }
-
 
 /**
  * The Flags cell (beeline-ik0d, Peter 2026-11-04): the sample's flags as
@@ -637,7 +554,7 @@ function Toolbar<Row>({
       {quick && <QuickFilters m={m} path={path} query={query} currentYear={props.currentYear} />}
       <FilterPills
         filters={filters}
-        clearAllHref={isFiltered(query) ? listingHref(path, query, { ...emptyFilters, page: 1 }) : null}
+        clearAllHref={isFiltered(query) ? listingHref(path, query, { ...LISTING.clearFilters, page: 1 }) : null}
         clearAllLabel={m.listings.filters.clear}
         groupLabel={m.listings.filters.inForce}
         removeLabel={m.listings.filters.remove}
@@ -764,17 +681,6 @@ function atlasColumn({ m, path, query, label, programs, homeAtlasCode }: WithPro
     ),
   });
 }
-
-const detLabel = (f: Messages["listings"]["filters"], det: ListingQuery["det"]): string =>
-  ({
-    any: f.detAny,
-    determined: f.detDetermined,
-    undetermined: f.detUndetermined,
-    coarse: f.detCoarse,
-    genus: f.detGenus,
-    species: f.detSpecies,
-    from_genus: f.detFromGenus,
-  })[det];
 
 /** Whether Ecdysis holds the specimen (beeline-8dx9.11); on samples, a specimen of the sample. */
 function EcdysisSelect({ m, query }: { m: Messages; query: ListingQuery }) {

@@ -3,6 +3,8 @@ import { likeContains } from "./like-pattern.js";
 import { PROGRAM_MEMBERSHIP, type Database, type MembershipKind } from "../model.js";
 import type { PersonChange } from "../person-change.js";
 import { splitCodes } from "../person-overlay.js";
+import type { Messages } from "./messages/index.js";
+import { defineListing, fieldOf, type QueryOf } from "./listing-definition.js";
 import { ALL, countSpecimens, EMPTY_QUERY, listingHref, STAFF_READER, toCsv } from "./listings.js";
 
 /**
@@ -128,83 +130,159 @@ export const DEFAULT_ROSTER_SORT: RosterSort = "samples";
 export const defaultRosterDirection = (key: RosterSort): SortDirection =>
   key === "name" || key === "login" || key === "membership" ? "asc" : "desc";
 
-export interface RosterQuery {
-  search: string;
-  /** Only rows whose account does not match the records behind it. */
-  suspect: boolean;
-  active: ActivityFilter;
-  member: string;
-  /** Only the admins. */
-  admin: boolean;
-  /** Only the leads of one program, or of any (LEAD_SOME); LEAD_OFF for everyone. */
-  lead: string;
-  sort: RosterSort;
-  dir: SortDirection;
-  page: number;
+/** What reading a roster URL needs to know: which atlas and program codes exist. */
+export interface RosterParseOptions {
+  atlasCodes: readonly string[];
+  programCodes: readonly string[];
+}
+/** What a filter needs to know to say whether it is narrowing the roster; none does. */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export type RosterUseContext = {};
+/** What a pill needs to know to be worded: the names of the atlases and programs a code stands for. */
+export interface RosterViewContext {
+  atlases: ReadonlyArray<{ code: string; name: string }>;
+  programs: readonly ProgramOption[];
 }
 
-export const EMPTY_ROSTER_QUERY: RosterQuery = {
-  search: "",
-  suspect: false,
-  active: "any",
-  member: MEMBER_ANY,
-  admin: false,
-  lead: LEAD_OFF,
-  sort: DEFAULT_ROSTER_SORT,
-  dir: defaultRosterDirection(DEFAULT_ROSTER_SORT),
-  page: 1,
-};
+const field = fieldOf<RosterParseOptions, RosterUseContext, RosterViewContext>();
+
+const isChoice = <V extends string>(choices: readonly V[], raw: string): raw is V => (choices as readonly string[]).includes(raw);
+
+/**
+ * A flag that is on when the URL says 1. The roster has always written 1 and
+ * read nothing else as on; the pill's wording is the one the column's menu uses.
+ */
+const flagField = (param: string, pill: (m: Messages) => { label: string; value: string }) =>
+  field<boolean>({
+    param,
+    empty: false,
+    parse: (params) => params.get(param) === "1",
+    write: () => "1",
+    pill: (_v, m) => pill(m),
+  });
+
+/**
+ * The roster's fields, defined once (beeline-k407) with the machinery the
+ * Samples and Specimens listings use. The URL names the search "q" and the
+ * query calls it search; the search is trimmed and not cut, and the page number
+ * has no cap, as before. What a filter does to the statement is in
+ * {@link listRoster}, which is one statement whose conditions are always there.
+ */
+export const ROSTER = defineListing<RosterParseOptions, RosterUseContext, RosterViewContext>()({
+  lead: {},
+  filters: {
+    search: field<string>({
+      param: "q",
+      empty: "",
+      parse: (params) => (params.get("q") ?? "").trim(),
+      write: (v) => v,
+      pill: (v, m) => ({ label: m.people.search, value: v }),
+    }),
+    /** Only rows whose account does not match the records behind it. */
+    suspect: flagField("suspect", (m) => ({ label: m.people.colAccount, value: m.people.onlySuspect })),
+    active: field<ActivityFilter>({
+      param: "active",
+      empty: "any",
+      parse: (params) => {
+        const raw = params.get("active") ?? "";
+        return isChoice(ACTIVITY_FILTERS, raw) ? raw : "any";
+      },
+      write: (v) => v,
+      pill: (v, m) => ({ label: m.people.activity, value: v === "active" ? m.people.activityActive : m.people.activityInactive }),
+    }),
+    member: field<string>({
+      param: "member",
+      empty: MEMBER_ANY,
+      parse: (params, opts) => {
+        const member = params.get("member") ?? "";
+        return member === PROGRAM_MEMBERSHIP || member === MEMBER_UNRECORDED || opts.atlasCodes.includes(member) ? member : MEMBER_ANY;
+      },
+      write: (v) => v,
+      pill: (v, m, view) => ({
+        label: m.people.colMembership,
+        value:
+          v === PROGRAM_MEMBERSHIP
+            ? m.people.membershipProgram
+            : v === MEMBER_UNRECORDED
+              ? m.people.memberUnrecorded
+              : (view.atlases.find((a) => a.code === v)?.name ?? v),
+      }),
+    }),
+    /** Only the admins. */
+    admin: flagField("admin", (m) => ({ label: m.people.colAdmin, value: m.people.onlyAdmins })),
+    /** Only the leads of one program, or of any (LEAD_SOME); LEAD_OFF for everyone. */
+    lead: field<string>({
+      param: "lead",
+      empty: LEAD_OFF,
+      parse: (params, opts) => {
+        const lead = params.get("lead") ?? "";
+        return lead === LEAD_SOME || opts.programCodes.includes(lead) ? lead : LEAD_OFF;
+      },
+      write: (v) => v,
+      pill: (v, m, view) => ({
+        label: m.people.colLeads,
+        value: v === LEAD_SOME ? m.people.leadSome : (view.programs.find((x) => x.code === v)?.name ?? v),
+      }),
+    }),
+  },
+  tail: {
+    sort: field<RosterSort>({
+      param: "sort",
+      empty: DEFAULT_ROSTER_SORT,
+      parse: (params) => {
+        const raw = params.get("sort") ?? "";
+        return isChoice(ROSTER_SORTS, raw) ? raw : DEFAULT_ROSTER_SORT;
+      },
+      write: (v) => v,
+    }),
+    // In the URL only when it is not the sort's own default direction.
+    dir: field<SortDirection>({
+      param: "dir",
+      empty: defaultRosterDirection(DEFAULT_ROSTER_SORT),
+      parse: (params, _opts, soFar) => {
+        const dir = params.get("dir");
+        return dir === "asc" || dir === "desc" ? dir : defaultRosterDirection(soFar.sort as RosterSort);
+      },
+      write: (v) => v,
+      emit: (v, { merged }) => (v !== defaultRosterDirection(merged.sort as RosterSort) ? v : null),
+    }),
+    /** 1-based; any whole number from 1. */
+    page: field<number>({
+      param: "page",
+      empty: 1,
+      parse: (params) => {
+        const page = Number(params.get("page") ?? "1");
+        return Number.isInteger(page) && page >= 1 ? page : 1;
+      },
+      write: (v) => String(v),
+      emit: (v) => (v > 1 ? String(v) : null),
+    }),
+  },
+});
+
+export type RosterQuery = QueryOf<(typeof ROSTER)["fields"], Record<never, never>, Record<never, never>>;
+
+export const EMPTY_ROSTER_QUERY: RosterQuery = ROSTER.EMPTY;
 
 export function parseRosterQuery(
   params: URLSearchParams,
   atlasCodes: readonly string[] = [],
   programCodes: readonly string[] = [],
 ): RosterQuery {
-  const page = Number(params.get("page") ?? "1");
-  const active = params.get("active") ?? "";
-  const member = params.get("member") ?? "";
-  const lead = params.get("lead") ?? "";
-  const sortParam = params.get("sort") ?? "";
-  const sort = (ROSTER_SORTS as readonly string[]).includes(sortParam) ? (sortParam as RosterSort) : DEFAULT_ROSTER_SORT;
-  const dir = params.get("dir");
-  return {
-    search: (params.get("q") ?? "").trim(),
-    suspect: params.get("suspect") === "1",
-    active: (ACTIVITY_FILTERS as readonly string[]).includes(active) ? (active as ActivityFilter) : "any",
-    member:
-      member === PROGRAM_MEMBERSHIP || member === MEMBER_UNRECORDED || atlasCodes.includes(member) ? member : MEMBER_ANY,
-    admin: params.get("admin") === "1",
-    lead: lead === LEAD_SOME || programCodes.includes(lead) ? lead : LEAD_OFF,
-    sort,
-    dir: dir === "asc" || dir === "desc" ? dir : defaultRosterDirection(sort),
-    page: Number.isInteger(page) && page >= 1 ? page : 1,
-  };
+  return ROSTER.parse(params, { atlasCodes, programCodes });
 }
 
 /** The query as URL parameters: one place, so hidden inputs and hrefs agree about what a default looks like. */
 export function rosterParams(query: RosterQuery, overrides: Partial<RosterQuery> = {}): URLSearchParams {
-  const q = { ...query, ...overrides };
-  const params = new URLSearchParams();
-  if (q.search !== "") params.set("q", q.search);
-  if (q.suspect) params.set("suspect", "1");
-  if (q.active !== "any") params.set("active", q.active);
-  if (q.member !== MEMBER_ANY) params.set("member", q.member);
-  if (q.admin) params.set("admin", "1");
-  if (q.lead !== LEAD_OFF) params.set("lead", q.lead);
-  if (q.sort !== DEFAULT_ROSTER_SORT) params.set("sort", q.sort);
-  if (q.dir !== defaultRosterDirection(q.sort)) params.set("dir", q.dir);
-  if (q.page > 1) params.set("page", String(q.page));
-  return params;
+  return ROSTER.params(query, overrides);
 }
 
 export function rosterHref(query: RosterQuery, overrides: Partial<RosterQuery> = {}, path = "/people"): string {
-  const s = rosterParams(query, overrides).toString();
-  return s === "" ? path : `${path}?${s}`;
+  return ROSTER.href(path, query, overrides);
 }
 
 /** Whether anything but the sort is narrowing the roster. */
-export const isRosterFiltered = (q: RosterQuery) =>
-  q.search !== "" || q.suspect || q.active !== "any" || q.member !== MEMBER_ANY || q.admin || q.lead !== LEAD_OFF;
+export const isRosterFiltered = (q: RosterQuery) => ROSTER.isFiltered(q);
 
 /**
  * Whether legacy staging is still attached. Without it there is nothing to
@@ -436,7 +514,7 @@ export async function listRoster(
   // a column's own order is a reader's choice and ends in the roster's.
   const listed = await sql<Omit<RosterRow, "leads"> & { leads: string }>`
     ${base}
-    ORDER BY ${rosterOrder(query)}, samples DESC, display_name
+    ORDER BY ${rosterOrder(query)}, samples DESC, display_name, person_id
     LIMIT ${limit} OFFSET ${offset}`.execute(db);
 
   return {

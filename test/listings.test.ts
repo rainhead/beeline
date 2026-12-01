@@ -16,7 +16,7 @@ import {
   listSpecimens,
   QC_RULE_NAMES,
   QC_STATUSES,
-  needsRollup,
+  joinsNeeded,
   samplesCountQuery,
   specimenListingBase,
   specimenCsvRow,
@@ -2691,13 +2691,13 @@ describe("a listing's total (beeline-amdt.1)", () => {
       const query = { ...EMPTY_QUERY, scope: "all", ...patch };
       const sampleSql = (await samplesCountQuery(fx.db, query, fx.staffer, STAFF_READER, {})).compile().sql;
       const specimenSql = (await specimenListingBase(fx.db, query, fx.staffer, STAFF_READER, {})).select(({ fn }) => fn.countAll().as("n")).compile().sql;
-      const uses = needsRollup(query);
+      const uses = joinsNeeded(query, "sample").has("rollup");
       // A flag-by-name or locality filter asks sample_qc_finding itself, in a subquery of its own, so look for the roll-up's join.
       expect(sampleSql.includes("qc_rule"), `samples, ${name}`).toBe(uses);
       expect(specimenSql.includes("qc_rule"), `specimens, ${name}`).toBe(uses);
     }
-    expect(needsRollup({ ...EMPTY_QUERY, qc: "flagged" })).toBe(true);
-    expect(needsRollup(EMPTY_QUERY)).toBe(false);
+    expect(joinsNeeded({ ...EMPTY_QUERY, qc: "flagged" }, "sample").has("rollup")).toBe(true);
+    expect(joinsNeeded(EMPTY_QUERY, "specimen").has("rollup")).toBe(false);
   });
 });
 

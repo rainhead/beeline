@@ -283,12 +283,13 @@ function ChangedSince({ m, program, file }: { m: Messages; program: ProgramDataA
       <p>{d.intro}</p>
       <FilterBar
         action={`${programDataHref(program.code)}/occurrences/changed-since.csv`}
-        actions={<Button>{d.download}</Button>}
+        actions={<Button variant="outlined">{d.download}</Button>}
       >
-        <Field id="changed-since" label={d.label} hint={d.earliest(m.format.date(new Date(`${CHANGES_FROM_DAY}T12:00:00Z`)))}>
+        <Field id="changed-since" label={d.label}>
           <input id="changed-since" name="since" type="date" min={CHANGES_FROM_DAY} required />
         </Field>
       </FilterBar>
+      <Meta block>{d.earliest(m.format.date(new Date(`${CHANGES_FROM_DAY}T12:00:00Z`)))}</Meta>
       <Meta block>{d.written(m.format.dateTime(file.writtenAt))}</Meta>
       <p>{d.notReported}</p>
     </>

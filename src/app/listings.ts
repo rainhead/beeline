@@ -1676,7 +1676,12 @@ const SAMPLE_WHERE: WhereTable<SampleCond> = {
   // sample by any one specimen (the part "band"). "Undetermined" means at least one of its specimens is still
   // waiting for a name; "determined" means none is, and there is something to determine; a sample with no
   // specimens yet is neither (the part "state"). The two parts are applied at different places in the order.
-  det: (v, _c, part) => {
+  det: (v, c, part) => {
+    // DuckDB 2.0.1 stops with an internal error when a second subquery in the same statement reads
+    // determination_of_record and the statement joins host_name_taxon_cache (every sample selection does), so with
+    // a taxon, which reads it already, the determination join carries a condition that is always true. It keeps
+    // the two reads from being treated as one (the SQL is in test/listings.test.ts, beeline-75b5).
+    const apart = c.prepared.taxon != null;
     if (part === "band") {
       const band = inRankBand(v, "an.rank");
       if (band === null) return [];
@@ -1684,7 +1689,7 @@ const SAMPLE_WHERE: WhereTable<SampleCond> = {
         ({ exists, selectFrom }) =>
           exists(
             selectFrom("specimen as sp")
-              .innerJoin("determination_of_record as d", "d.specimen_id", "sp.entity_id")
+              .innerJoin("determination_of_record as d", (j) => (apart ? j.onRef("d.specimen_id", "=", "sp.entity_id").on("d.entity_id", "is not", null) : j.onRef("d.specimen_id", "=", "sp.entity_id")))
               .innerJoin("animal as an", "an.entity_id", "d.animal_id")
               .select("sp.entity_id")
               .whereRef("sp.sample_id", "=", "s.entity_id")
@@ -1697,7 +1702,7 @@ const SAMPLE_WHERE: WhereTable<SampleCond> = {
         ({ exists, selectFrom }) =>
           exists(
             selectFrom("specimen as sp")
-              .leftJoin("determination_of_record as d", "d.specimen_id", "sp.entity_id")
+              .leftJoin("determination_of_record as d", (j) => (apart ? j.onRef("d.specimen_id", "=", "sp.entity_id").on("d.entity_id", "is not", null) : j.onRef("d.specimen_id", "=", "sp.entity_id")))
               .select("sp.entity_id")
               .whereRef("sp.sample_id", "=", "s.entity_id")
               .where("d.specimen_id", "is", null),
@@ -1710,7 +1715,7 @@ const SAMPLE_WHERE: WhereTable<SampleCond> = {
           not(
             exists(
               selectFrom("specimen as sp")
-                .leftJoin("determination_of_record as d", "d.specimen_id", "sp.entity_id")
+                .leftJoin("determination_of_record as d", (j) => (apart ? j.onRef("d.specimen_id", "=", "sp.entity_id").on("d.entity_id", "is not", null) : j.onRef("d.specimen_id", "=", "sp.entity_id")))
                 .select("sp.entity_id")
                 .whereRef("sp.sample_id", "=", "s.entity_id")
                 .where("d.specimen_id", "is", null),

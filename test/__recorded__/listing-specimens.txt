@@ -1651,6 +1651,54 @@ specimens / staff / combo det=species+sort=determiner desc / countSpecimens by a
 specimens / staff / combo det=species+sort=determiner desc / countSpecimens by kind
   1. 72f297e1  []
 
+specimens / staff / combo det=undetermined+taxon / listSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 822cc3c9  [13, 14, 50, 0]
+  3. b377dc7b  [13, 14]
+
+specimens / staff / combo det=undetermined+taxon / specimenListingBase total
+  1. b377dc7b  [13, 14]
+
+specimens / staff / combo det=undetermined+taxon / countSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 232717dc  [13, 14]
+
+specimens / staff / combo det=undetermined+taxon / countSpecimens by season
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. acb31dca  [13, 14]
+
+specimens / staff / combo det=undetermined+taxon / countSpecimens by atlas
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 80d9c2c8  [13, 14]
+
+specimens / staff / combo det=undetermined+taxon / countSpecimens by kind
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 72d3fdf7  [13, 14]
+
+specimens / staff / combo det=genus+taxon / listSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 54a58c13  [13, 14, 50, 0]
+  3. 99746d89  [13, 14]
+
+specimens / staff / combo det=genus+taxon / specimenListingBase total
+  1. 99746d89  [13, 14]
+
+specimens / staff / combo det=genus+taxon / countSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. db60449f  [13, 14]
+
+specimens / staff / combo det=genus+taxon / countSpecimens by season
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 733cb854  [13, 14]
+
+specimens / staff / combo det=genus+taxon / countSpecimens by atlas
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 327f626e  [13, 14]
+
+specimens / staff / combo det=genus+taxon / countSpecimens by kind
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 4969a1c1  [13, 14]
+
 specimens / staff / combo det=undetermined+taxon+sort=determined / listSpecimens
   1. 197f8a2d  ["bombus", "bombus%"]
   2. b377dc7b  [13, 14]
@@ -3520,6 +3568,54 @@ specimens / volunteer / combo det=species+sort=determiner desc / countSpecimens 
 
 specimens / volunteer / combo det=species+sort=determiner desc / countSpecimens by kind
   1. 62aa0226  [9]
+
+specimens / volunteer / combo det=undetermined+taxon / listSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 6d4771e2  [9, 13, 14, 50, 0, 9]
+  3. 722ba64a  [9, 13, 14]
+
+specimens / volunteer / combo det=undetermined+taxon / specimenListingBase total
+  1. 722ba64a  [9, 13, 14]
+
+specimens / volunteer / combo det=undetermined+taxon / countSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 19a79152  [9, 13, 14]
+
+specimens / volunteer / combo det=undetermined+taxon / countSpecimens by season
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 4e038624  [9, 13, 14]
+
+specimens / volunteer / combo det=undetermined+taxon / countSpecimens by atlas
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 5a54d7ef  [9, 13, 14]
+
+specimens / volunteer / combo det=undetermined+taxon / countSpecimens by kind
+  1. 13f3347d  [9, 13, 14]
+  2. 197f8a2d  ["bombus", "bombus%"]
+
+specimens / volunteer / combo det=genus+taxon / listSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 2720f949  [9, 13, 14]
+  3. 46dfe4fb  [9, 13, 14, 50, 0, 9]
+
+specimens / volunteer / combo det=genus+taxon / specimenListingBase total
+  1. 2720f949  [9, 13, 14]
+
+specimens / volunteer / combo det=genus+taxon / countSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 3421dd40  [9, 13, 14]
+
+specimens / volunteer / combo det=genus+taxon / countSpecimens by season
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 5a400856  [9, 13, 14]
+
+specimens / volunteer / combo det=genus+taxon / countSpecimens by atlas
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 722b0a57  [9, 13, 14]
+
+specimens / volunteer / combo det=genus+taxon / countSpecimens by kind
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. b0aee41b  [9, 13, 14]
 
 specimens / volunteer / combo det=undetermined+taxon+sort=determined / listSpecimens
   1. 197f8a2d  ["bombus", "bombus%"]

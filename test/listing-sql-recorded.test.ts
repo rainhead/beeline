@@ -203,16 +203,16 @@ function listingCases(sorts: readonly ListingQuery["sort"][]): Case[] {
     q("combo qc=blocking+sort=flags desc", { qc: "blocking", sort: "flags", dir: "desc" }),
     q("combo taxon+sort=determination", { taxon: "Bombus", sort: "determination" }),
     q("combo det=species+sort=determiner desc", { det: "species", sort: "determiner", dir: "desc" }),
+    q("combo det=undetermined+taxon", { det: "undetermined", taxon: "Bombus" }),
+    q("combo det=genus+taxon", { det: "genus", taxon: "Bombus" }),
     q("combo det=undetermined+taxon+sort=determined", { det: "undetermined", taxon: "Bombus", sort: "determined" }),
     q("combo member+det+sort=collector", { member: "WaBA", det: "determined", sort: "collector" }),
     q("combo from+to+sort=place+kind", { from: "2024-06-01", to: "2024-09-30", sort: "place", kind: "net" }),
     q("combo qc=clean+taxon+sort=determiner", { qc: "clean", taxon: "Bombus", sort: "determiner" }),
     q("combo scope=mine+year+sort=atlas asc", { scope: "mine", year: 2024, sort: "atlas", dir: "asc" }),
   ];
-  // A sort the listing has no column for is not asked of it (the page falls back to the default order). The Samples
-  // listing is also not asked for det=undetermined together with a taxon: DuckDB 2.0.1 stops with an internal error
-  // ("Failed to bind column reference entity_id") on that pair, found while writing this test and filed apart from it.
-  cases.push(...combos.filter((c) => sorts.includes(c.query.sort) && !(sorts === SAMPLE_SORT_KEYS && c.query.det === "undetermined" && c.query.taxon !== "")));
+  // A sort the listing has no column for is not asked of it (the page falls back to the default order).
+  cases.push(...combos.filter((c) => sorts.includes(c.query.sort)));
   return cases;
 }
 

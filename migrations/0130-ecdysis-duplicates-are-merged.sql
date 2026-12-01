@@ -5,11 +5,11 @@
 -- Determinations Beeline deleted because they were the same Ecdysis
 -- identification recorded twice (beeline-f4qy). Before the loader linked an
 -- archive's history row to the occurrence's own copy of the same identification
--- (PR #476), a load between 2026-11-04 and 2026-11-20 could record both, as two
--- determinations on one specimen. The loader (src/load-ecdysis.ts) found 520 of
--- them in production, kept the occurrence's copy, moved the history row's
--- recordID onto it, and deleted the other determination after the load's
--- transaction committed, because DuckDB will not delete a row in the transaction
+-- (PR #476), a load could record both, as two determinations on one specimen.
+-- (Counted on the nightly copy of 2026-12-01, production held 520 such pairs.)
+-- The loader (src/load-ecdysis.ts) finds a pair by the bug's signature, keeps the
+-- occurrence's copy, moves the history row's recordID onto it, and deletes the
+-- other determination after the load's transaction committed, because DuckDB will not delete a row in the transaction
 -- that removed the rows referencing it. This table holds every column of the
 -- deleted row, so nothing it said is lost. It has no foreign keys: the row it
 -- describes is gone.
@@ -19,16 +19,16 @@ CREATE TABLE determination_merged (
   record_id               TEXT NOT NULL,
   specimen_id             INTEGER NOT NULL,
   animal_id               INTEGER NOT NULL,
-  qualifier               TEXT,
+  qualifier               TEXT CHECK (qualifier IN ('cf.', 'aff.', 'nr.')),
   verbatim_identification TEXT,
-  sex                     TEXT,
-  caste                   TEXT,
+  sex                     TEXT CHECK (sex IN ('female', 'male', 'gynandromorph')),
+  caste                   TEXT CHECK (caste IN ('gyne', 'worker', 'drone')),
   determiner_id           INTEGER,
   determiner_name         TEXT,
   is_expert               BOOLEAN NOT NULL,
-  channel                 TEXT NOT NULL,
+  channel                 TEXT NOT NULL CHECK (channel IN ('in_app', 'ecdysis_import', 'legacy_import', 'worksheet_import')),
   determined_on           DATE,
-  determined_on_precision TEXT,
+  determined_on_precision TEXT CHECK (determined_on_precision IN ('month', 'year')),
   recorded_at             TIMESTAMPTZ NOT NULL,
   notes                   TEXT,
   merged_at               TIMESTAMPTZ NOT NULL

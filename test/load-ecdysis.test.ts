@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, test } from "vitest";
-import type { DuckDBConnection } from "@duckdb/node-api";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
 import { createMemoryDb, insertCleanSample, rows } from "./helpers.js";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -20,13 +20,14 @@ const FIXTURES = new URL("./fixtures/ecdysis/", import.meta.url).pathname;
 const ALIASES = `${FIXTURES}determiner-aliases.csv`;
 
 let conn: DuckDBConnection;
+let instance: DuckDBInstance;
 let a: number;
 let b: number;
 let c: number;
 let d: number;
 
 beforeEach(async () => {
-  ({ conn } = await createMemoryDb());
+  ({ conn, instance } = await createMemoryDb());
   await conn.run(`INSERT INTO person (display_name) VALUES ('Ada Collector'), ('Sam Staff')`);
   await conn.run(`INSERT INTO animal (rank, scientific_name) VALUES ('genus', 'Bombus'), ('genus', 'Andrena'), ('genus', 'Lasioglossum'), ('genus', 'Ceratina')`);
   for (const [genus, species] of [["Bombus", "Bombus vosnesenskii"], ["Andrena", "Andrena sladeni"], ["Lasioglossum", "Lasioglossum cooleyi"], ["Ceratina", "Ceratina acantha"]]) {
@@ -996,6 +997,130 @@ describe("one Ecdysis identification recorded twice (beeline-f4qy)", () => {
     expect(await events()).toBe(1);
     expect(await count(`SELECT count(*) FROM determination WHERE entity_id = ${h}`)).toBe(0);
     expect(await pointsAt("id-2")).toBe(o);
+  });
+
+  test("a copy that states a sex the history row does not is still merged (the common shape in production)", async () => {
+    const { dir, o, h } = await doubled();
+    await conn.run(`UPDATE determination SET sex = 'female' WHERE entity_id = ${o}`);
+    expect(await load(dir)).toMatchObject({ merged: 1 });
+    expect(await events()).toBe(1);
+    expect(await pointsAt("id-2")).toBe(o);
+    expect(await count(`SELECT count(*) FROM determination WHERE entity_id = ${h}`)).toBe(0);
+  });
+
+  test("a later row by another determiner with the same name keeps the pair as it is, whether it is stored or only in the archive", async () => {
+    const later = "Sam A. Staff,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-3,2026-01-10 09:00:00\n";
+    const { dir } = await doubled(SAME + later);
+    expect(await load(dir)).toMatchObject({ merged: 0 });
+    // Stored only: this archive no longer holds the later row.
+    expect(await load(await archive(SAME))).toMatchObject({ merged: 0 });
+    expect(await pointsAt("id-2")).not.toBe(await pointsAt(await copyKey()));
+  });
+
+  test("a later archive row whose name the tree lacks, which is never stored, keeps the pair as it is", async () => {
+    const { dir } = await doubled(SAME + "Ellen Expert,2025,,Osmia nosuchbee,0,Osmia,,id-u,2026-01-10 09:00:00\n");
+    expect(await load(dir)).toMatchObject({ merged: 0 });
+    expect(await events()).toBe(3);
+  });
+
+  test("a pair whose occurrence is not in the archive, or in a flat export, is left alone", async () => {
+    const { dir } = await doubled();
+    const other = await mkdtemp(join(tmpdir(), "beeline-ecdysis-"));
+    await writeFile(
+      join(other, "occurrences.csv"),
+      "id,institutionCode,collectionCode,catalogNumber,recordID,scientificName,identifiedBy,dateIdentified,identificationQualifier,identificationRemarks,modified\n" +
+        "201,WSUC,WSDA,WSDA_2303967,occ-z,Bombus vosnesenskii,Sam A. Staff,2026,,,2026-05-29 18:09:59\n",
+    );
+    await writeFile(
+      join(other, "identifications.csv"),
+      "coreid,identifiedBy,dateIdentified,identificationQualifier,scientificName,identificationIsCurrent,genus,identificationRemarks,recordID,modified\n",
+    );
+    expect(await load(other)).toMatchObject({ merged: 0, mergeSkipped: 0 });
+    const flat = join(other, "export.csv");
+    await writeFile(
+      flat,
+      "id,catalogNumber,recordID,scientificName,identifiedBy,dateIdentified,identificationQualifier,identificationRemarks,modified\n" +
+        "200,WSDA_2303966,occ-n,Lasioglossum,Ellen Expert,2025,cf. cooleyi,,2026-05-29 18:09:00\n",
+    );
+    expect(await load(flat)).toMatchObject({ merged: 0 });
+    expect(await events()).toBe(2);
+    // Its own archive then repairs it.
+    expect(await load(dir)).toMatchObject({ merged: 1 });
+  });
+
+  test("a volunteer's determination of another name between the two leaves the pair, and is counted", async () => {
+    const { dir } = await doubled();
+    await conn.run(
+      `INSERT INTO determination (specimen_id, animal_id, is_expert, channel, verbatim_identification, determiner_name, recorded_at)
+       SELECT ${a}, entity_id, true, 'worksheet_import', 'Bombus vosnesenskii', 'Sam A. Staff', TIMESTAMPTZ '2026-02-01 00:00:00+00'
+       FROM animal WHERE scientific_name = 'Bombus vosnesenskii'`,
+    );
+    expect(await load(dir)).toMatchObject({ merged: 0, mergeSkipped: 1 });
+    expect(await events()).toBe(2);
+  });
+
+  test("a matching history row followed by a placeholder is still one determination", async () => {
+    const dir = await archive(
+      "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-1,2026-01-10 09:00:00\n" +
+        "unknown,s.d.,,undetermined,0,,,id-p,2026-02-01 09:00:00\n",
+    );
+    await load(dir);
+    expect(await events()).toBe(1);
+  });
+
+  test("another connection's read transaction, open across the commit, does not hold the delete back (DuckDB's answer)", async () => {
+    const { dir, h } = await doubled();
+    const other = await instance.connect();
+    await other.run("BEGIN TRANSACTION");
+    await other.run("SELECT count(*) FROM determination");
+    let result;
+    try {
+      result = await load(dir);
+    } finally {
+      await other.run("ROLLBACK");
+      other.closeSync();
+    }
+    expect(result).toMatchObject({ merged: 1, mergePending: 0 });
+    expect(await count(`SELECT count(*) FROM determination WHERE entity_id = ${h}`)).toBe(0);
+  });
+
+  test("a delete that fails is logged and left, and the load still succeeds; the next load finishes it", async () => {
+    // DuckDB did not refuse the delete with another connection's read transaction, uncommitted change to the row, or
+    // uncommitted row naming it open, so the failure is made by wrapping the connection.
+    const { dir, h } = await doubled();
+    const failing = new Proxy(conn, {
+      get(target, prop, receiver) {
+        if (prop !== "run") return Reflect.get(target, prop, receiver);
+        return (sql: string, ...rest: unknown[]) =>
+          /^\s*DELETE FROM determination\b/.test(sql) ? Promise.reject(new Error("conflict")) : (target.run as (...a: unknown[]) => unknown)(sql, ...rest);
+      },
+    });
+    const errors: string[] = [];
+    const spy = vi.spyOn(console, "error").mockImplementation((m: string) => void errors.push(String(m)));
+    let result;
+    try {
+      result = await loadEcdysis(failing, { path: dir, catalogPrefix: "WSDA_", determinerAliases: ALIASES });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(result).toMatchObject({ merged: 1, mergePending: 1 });
+    expect(errors.join("\n")).toContain(`could not delete merged determination ${h}`);
+    expect(await pointsAt("id-2")).toBe(await pointsAt(await copyKey()));
+    expect(await load(dir)).toMatchObject({ merged: 0, mergePending: 0 });
+    expect(await events()).toBe(1);
+  });
+
+  test("a sweep leaves a determination that is no longer the row that was saved, or whose kept one is gone", async () => {
+    const { dir, o, h } = await doubled();
+    await conn.run(
+      `INSERT INTO determination_merged SELECT ${h}, ${o}, 'id-2', specimen_id, animal_id, qualifier, verbatim_identification, sex, caste, determiner_id,
+              determiner_name, is_expert, channel, determined_on, determined_on_precision, recorded_at + INTERVAL 1 DAY, notes, now()
+       FROM determination WHERE entity_id = ${h}`,
+    );
+    await conn.run(`UPDATE ecdysis_identification SET determination_id = ${o} WHERE record_id = 'id-2'`);
+    const result = await load(dir);
+    expect(await count(`SELECT count(*) FROM determination WHERE entity_id = ${h}`)).toBe(1);
+    expect(result.mergePending).toBe(1);
   });
 
   test("DuckDB refuses to delete the determination in the transaction that moved its recordID, which is why the delete comes after", async () => {

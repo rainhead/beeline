@@ -1757,6 +1757,106 @@ specimens / staff / combo scope=mine+year+sort=atlas asc / countSpecimens by atl
 specimens / staff / combo scope=mine+year+sort=atlas asc / countSpecimens by kind
   1. df0237d0  [11, 2024]
 
+specimens / staff / extra: exact sample number + labels=printed / listSpecimens
+  1. 27005bc5  ["a-9"]
+  2. 5c05b397  ["a-9", 50, 0]
+
+specimens / staff / extra: exact sample number + labels=printed / specimenListingBase total
+  1. 27005bc5  ["a-9"]
+
+specimens / staff / extra: exact sample number + labels=printed / countSpecimens
+  1. 7bccabac  ["a-9"]
+
+specimens / staff / extra: exact sample number + kind=trap / listSpecimens
+  1. a776841f  ["trap", "a-9", 50, 0]
+  2. c6f1c4a6  ["trap", "a-9"]
+
+specimens / staff / extra: exact sample number + kind=trap / specimenListingBase total
+  1. c6f1c4a6  ["trap", "a-9"]
+
+specimens / staff / extra: exact sample number + kind=trap / countSpecimens
+  1. 35b76b7d  ["trap", "a-9"]
+
+specimens / staff / extra: exact field number + labels=printed / listSpecimens
+  1. 31f06142  ["f9-1"]
+  2. 8be9e93d  ["f9-1", 50, 0]
+
+specimens / staff / extra: exact field number + labels=printed / specimenListingBase total
+  1. 31f06142  ["f9-1"]
+
+specimens / staff / extra: exact field number + labels=printed / countSpecimens
+  1. 9678f936  ["f9-1"]
+
+specimens / staff / extra: exact field number + kind=trap / listSpecimens
+  1. d4c42921  ["trap", "f9-1"]
+  2. f47b932e  ["trap", "f9-1", 50, 0]
+
+specimens / staff / extra: exact field number + kind=trap / specimenListingBase total
+  1. d4c42921  ["trap", "f9-1"]
+
+specimens / staff / extra: exact field number + kind=trap / countSpecimens
+  1. 1e614d76  ["trap", "f9-1"]
+
+specimens / staff / extra: exact catalogue number + labels=printed / listSpecimens
+  1. 277f0c9e  ["wsda_1001"]
+  2. 515eb4a8  ["wsda_1001", 50, 0]
+
+specimens / staff / extra: exact catalogue number + labels=printed / specimenListingBase total
+  1. 277f0c9e  ["wsda_1001"]
+
+specimens / staff / extra: exact catalogue number + labels=printed / countSpecimens
+  1. 33b4d4e9  ["wsda_1001"]
+
+specimens / staff / extra: exact catalogue number + kind=trap / listSpecimens
+  1. 4826d7cd  ["trap", "wsda_1001"]
+  2. ed55d3bb  ["trap", "wsda_1001", 50, 0]
+
+specimens / staff / extra: exact catalogue number + kind=trap / specimenListingBase total
+  1. 4826d7cd  ["trap", "wsda_1001"]
+
+specimens / staff / extra: exact catalogue number + kind=trap / countSpecimens
+  1. 22b3c8e3  ["trap", "wsda_1001"]
+
+specimens / staff / extra: exact observation id + labels=printed / listSpecimens
+  1. 7626bec3  [9000003n]
+  2. a914741e  [9000003n, 50, 0]
+
+specimens / staff / extra: exact observation id + labels=printed / specimenListingBase total
+  1. 7626bec3  [9000003n]
+
+specimens / staff / extra: exact observation id + labels=printed / countSpecimens
+  1. c75a6f0f  [9000003n]
+
+specimens / staff / extra: exact observation id + kind=trap / listSpecimens
+  1. 7ab72c73  ["trap", 9000003n]
+  2. c0e81433  ["trap", 9000003n, 50, 0]
+
+specimens / staff / extra: exact observation id + kind=trap / specimenListingBase total
+  1. 7ab72c73  ["trap", 9000003n]
+
+specimens / staff / extra: exact observation id + kind=trap / countSpecimens
+  1. 7e478346  ["trap", 9000003n]
+
+specimens / staff / extra: page options ids + year / listSpecimens
+  1. bc59ea34  [2024, 1, 2, 3, 50, 0]
+  2. da0850c9  [2024, 1, 2, 3]
+
+specimens / staff / extra: page options ids + year / specimenListingBase total
+  1. da0850c9  [2024, 1, 2, 3]
+
+specimens / staff / extra: page options ids + year / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / extra: page options ids + year, with filters / listSpecimens
+  1. b0bca4a8  [2024, 1, 2, 3]
+  2. bf66ffed  [2024, 1, 2, 3, 50, 0]
+
+specimens / staff / extra: page options ids + year, with filters / specimenListingBase total
+  1. b0bca4a8  [2024, 1, 2, 3]
+
+specimens / staff / extra: page options ids + year, with filters / countSpecimens
+  1. 7b6e02f9  []
+
 specimens / volunteer / filter none (scope all) / listSpecimens
   1. 111a53e4  [9, 50, 0, 9]
   2. 4331456d  [9]
@@ -3515,3 +3615,103 @@ specimens / volunteer / combo scope=mine+year+sort=atlas asc / countSpecimens by
 
 specimens / volunteer / combo scope=mine+year+sort=atlas asc / countSpecimens by kind
   1. 08b38279  [9, 9, 2024]
+
+specimens / volunteer / extra: exact sample number + labels=printed / listSpecimens
+  1. 093c86a5  [9, "a-9"]
+  2. ba159238  [9, "a-9", 50, 0, 9]
+
+specimens / volunteer / extra: exact sample number + labels=printed / specimenListingBase total
+  1. 093c86a5  [9, "a-9"]
+
+specimens / volunteer / extra: exact sample number + labels=printed / countSpecimens
+  1. 8ddd8faa  [9, "a-9"]
+
+specimens / volunteer / extra: exact sample number + kind=trap / listSpecimens
+  1. 620c64fa  [9, "trap", "a-9"]
+  2. a90a8549  [9, "trap", "a-9", 50, 0, 9]
+
+specimens / volunteer / extra: exact sample number + kind=trap / specimenListingBase total
+  1. 620c64fa  [9, "trap", "a-9"]
+
+specimens / volunteer / extra: exact sample number + kind=trap / countSpecimens
+  1. a9fb7bac  [9, "trap", "a-9"]
+
+specimens / volunteer / extra: exact field number + labels=printed / listSpecimens
+  1. 4d9edc24  [9, "f9-1", 50, 0, 9]
+  2. 731dfeb6  [9, "f9-1"]
+
+specimens / volunteer / extra: exact field number + labels=printed / specimenListingBase total
+  1. 731dfeb6  [9, "f9-1"]
+
+specimens / volunteer / extra: exact field number + labels=printed / countSpecimens
+  1. cc26923a  [9, "f9-1"]
+
+specimens / volunteer / extra: exact field number + kind=trap / listSpecimens
+  1. 34ddd1ad  [9, "trap", "f9-1"]
+  2. d0d657c5  [9, "trap", "f9-1", 50, 0, 9]
+
+specimens / volunteer / extra: exact field number + kind=trap / specimenListingBase total
+  1. 34ddd1ad  [9, "trap", "f9-1"]
+
+specimens / volunteer / extra: exact field number + kind=trap / countSpecimens
+  1. ec45d52a  [9, "trap", "f9-1"]
+
+specimens / volunteer / extra: exact catalogue number + labels=printed / listSpecimens
+  1. 44640713  [9, "wsda_1001"]
+  2. d330c7fa  [9, "wsda_1001", 50, 0, 9]
+
+specimens / volunteer / extra: exact catalogue number + labels=printed / specimenListingBase total
+  1. 44640713  [9, "wsda_1001"]
+
+specimens / volunteer / extra: exact catalogue number + labels=printed / countSpecimens
+  1. 177084da  [9, "wsda_1001"]
+
+specimens / volunteer / extra: exact catalogue number + kind=trap / listSpecimens
+  1. 6b0c3a75  [9, "trap", "wsda_1001"]
+  2. 86a8ea30  [9, "trap", "wsda_1001", 50, 0, 9]
+
+specimens / volunteer / extra: exact catalogue number + kind=trap / specimenListingBase total
+  1. 6b0c3a75  [9, "trap", "wsda_1001"]
+
+specimens / volunteer / extra: exact catalogue number + kind=trap / countSpecimens
+  1. 4afb5951  [9, "trap", "wsda_1001"]
+
+specimens / volunteer / extra: exact observation id + labels=printed / listSpecimens
+  1. d0d98e7c  [9, 9000003n, 50, 0, 9]
+  2. ec366449  [9, 9000003n]
+
+specimens / volunteer / extra: exact observation id + labels=printed / specimenListingBase total
+  1. ec366449  [9, 9000003n]
+
+specimens / volunteer / extra: exact observation id + labels=printed / countSpecimens
+  1. 97b163d2  [9, 9000003n]
+
+specimens / volunteer / extra: exact observation id + kind=trap / listSpecimens
+  1. 753fb6a7  [9, "trap", 9000003n]
+  2. d050b122  [9, "trap", 9000003n, 50, 0, 9]
+
+specimens / volunteer / extra: exact observation id + kind=trap / specimenListingBase total
+  1. 753fb6a7  [9, "trap", 9000003n]
+
+specimens / volunteer / extra: exact observation id + kind=trap / countSpecimens
+  1. 61c2ac15  [9, "trap", 9000003n]
+
+specimens / volunteer / extra: page options ids + year / listSpecimens
+  1. 2c4b3a59  [9, 2024, 1, 2, 3, 50, 0, 9]
+  2. b490d10d  [9, 2024, 1, 2, 3]
+
+specimens / volunteer / extra: page options ids + year / specimenListingBase total
+  1. b490d10d  [9, 2024, 1, 2, 3]
+
+specimens / volunteer / extra: page options ids + year / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / extra: page options ids + year, with filters / listSpecimens
+  1. 6fa00750  [9, 2024, 1, 2, 3, 50, 0, 9]
+  2. aa4eeaac  [9, 2024, 1, 2, 3]
+
+specimens / volunteer / extra: page options ids + year, with filters / specimenListingBase total
+  1. aa4eeaac  [9, 2024, 1, 2, 3]
+
+specimens / volunteer / extra: page options ids + year, with filters / countSpecimens
+  1. fbbd8109  [9]

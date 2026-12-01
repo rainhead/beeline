@@ -1724,6 +1724,136 @@ samples / staff / scope lookup NWR / sampleIdsInScope
 samples / staff / scope lookup MM / sampleIdsInScope
   1. ee587f97  [1, 2, 3]
 
+samples / staff / extra: det=species + year / listSamples
+  1. 1294ce4f  [2024]
+  2. 778fb7d2  [2024, 50, 0, 11, 11, 11]
+
+samples / staff / extra: det=species + year / samplesCountQuery
+  1. 1294ce4f  [2024]
+
+samples / staff / extra: det=species + year / countSamples
+  1. 1294ce4f  [2024]
+
+samples / staff / extra: det=determined + year / listSamples
+  1. 07ee002e  [2024]
+  2. 4497c5a9  [2024, 50, 0, 11, 11, 11]
+
+samples / staff / extra: det=determined + year / samplesCountQuery
+  1. 07ee002e  [2024]
+
+samples / staff / extra: det=determined + year / countSamples
+  1. 07ee002e  [2024]
+
+samples / staff / extra: det=undetermined + year / listSamples
+  1. 3e7d8d7a  [2024, 50, 0, 11, 11, 11]
+  2. c9822681  [2024]
+
+samples / staff / extra: det=undetermined + year / samplesCountQuery
+  1. c9822681  [2024]
+
+samples / staff / extra: det=undetermined + year / countSamples
+  1. c9822681  [2024]
+
+samples / staff / extra: exact sample number + labels=printed / listSamples
+  1. 53f37f16  ["a-9", 50, 0, 11, 11, 11]
+  2. f2781da3  ["a-9"]
+
+samples / staff / extra: exact sample number + labels=printed / samplesCountQuery
+  1. f2781da3  ["a-9"]
+
+samples / staff / extra: exact sample number + labels=printed / countSamples
+  1. f2781da3  ["a-9"]
+
+samples / staff / extra: exact sample number + kind=trap / listSamples
+  1. 33753e9a  ["trap", "a-9", 50, 0, 11, 11, 11]
+  2. 3e897377  ["trap", "a-9"]
+
+samples / staff / extra: exact sample number + kind=trap / samplesCountQuery
+  1. 3e897377  ["trap", "a-9"]
+
+samples / staff / extra: exact sample number + kind=trap / countSamples
+  1. 3e897377  ["trap", "a-9"]
+
+samples / staff / extra: exact field number + labels=printed / listSamples
+  1. 1cfb85ff  ["f9-1"]
+  2. a16b6934  ["f9-1", 50, 0, 11, 11, 11]
+
+samples / staff / extra: exact field number + labels=printed / samplesCountQuery
+  1. 1cfb85ff  ["f9-1"]
+
+samples / staff / extra: exact field number + labels=printed / countSamples
+  1. 1cfb85ff  ["f9-1"]
+
+samples / staff / extra: exact field number + kind=trap / listSamples
+  1. 9d8a5abe  ["trap", "f9-1", 50, 0, 11, 11, 11]
+  2. f08856f8  ["trap", "f9-1"]
+
+samples / staff / extra: exact field number + kind=trap / samplesCountQuery
+  1. f08856f8  ["trap", "f9-1"]
+
+samples / staff / extra: exact field number + kind=trap / countSamples
+  1. f08856f8  ["trap", "f9-1"]
+
+samples / staff / extra: exact catalogue number + labels=printed / listSamples
+  1. 27541207  ["wsda_1001", 50, 0, 11, 11, 11]
+  2. d84f56f5  ["wsda_1001"]
+
+samples / staff / extra: exact catalogue number + labels=printed / samplesCountQuery
+  1. d84f56f5  ["wsda_1001"]
+
+samples / staff / extra: exact catalogue number + labels=printed / countSamples
+  1. d84f56f5  ["wsda_1001"]
+
+samples / staff / extra: exact catalogue number + kind=trap / listSamples
+  1. 3bc87455  ["trap", "wsda_1001", 50, 0, 11, 11, 11]
+  2. b899b5ea  ["trap", "wsda_1001"]
+
+samples / staff / extra: exact catalogue number + kind=trap / samplesCountQuery
+  1. b899b5ea  ["trap", "wsda_1001"]
+
+samples / staff / extra: exact catalogue number + kind=trap / countSamples
+  1. b899b5ea  ["trap", "wsda_1001"]
+
+samples / staff / extra: exact observation id + labels=printed / listSamples
+  1. 14502c86  [9000003n]
+  2. c94e36e4  [9000003n, 50, 0, 11, 11, 11]
+
+samples / staff / extra: exact observation id + labels=printed / samplesCountQuery
+  1. 14502c86  [9000003n]
+
+samples / staff / extra: exact observation id + labels=printed / countSamples
+  1. 14502c86  [9000003n]
+
+samples / staff / extra: exact observation id + kind=trap / listSamples
+  1. ac6a09dc  ["trap", 9000003n]
+  2. b11d2e39  ["trap", 9000003n, 50, 0, 11, 11, 11]
+
+samples / staff / extra: exact observation id + kind=trap / samplesCountQuery
+  1. ac6a09dc  ["trap", 9000003n]
+
+samples / staff / extra: exact observation id + kind=trap / countSamples
+  1. ac6a09dc  ["trap", 9000003n]
+
+samples / staff / extra: page options ids + year / listSamples
+  1. 09d396e6  [1, 2, 3, 50, 0, 11, 11, 11]
+  2. 81796fc7  [1, 2, 3]
+
+samples / staff / extra: page options ids + year / samplesCountQuery
+  1. 81796fc7  [1, 2, 3]
+
+samples / staff / extra: page options ids + year / countSamples
+  1. 3a6b1bcc  []
+
+samples / staff / extra: page options ids + year, with filters / listSamples
+  1. 8595773a  [1, 2, 3]
+  2. c2fba836  [1, 2, 3, 50, 0, 11, 11, 11]
+
+samples / staff / extra: page options ids + year, with filters / samplesCountQuery
+  1. 8595773a  [1, 2, 3]
+
+samples / staff / extra: page options ids + year, with filters / countSamples
+  1. 7c5adc27  []
+
 samples / volunteer / filter none (scope all) / listSamples
   1. 1207a63d  [9]
   2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
@@ -3449,3 +3579,133 @@ samples / volunteer / scope lookup NWR / sampleIdsInScope
 
 samples / volunteer / scope lookup MM / sampleIdsInScope
   1. 3d18d91c  [9, 1, 2, 3]
+
+samples / volunteer / extra: det=species + year / listSamples
+  1. 5519d853  [9, 2024, 50, 0, 9, 9, 9, 9]
+  2. 6fb0c3ac  [9, 2024]
+
+samples / volunteer / extra: det=species + year / samplesCountQuery
+  1. 6fb0c3ac  [9, 2024]
+
+samples / volunteer / extra: det=species + year / countSamples
+  1. 6fb0c3ac  [9, 2024]
+
+samples / volunteer / extra: det=determined + year / listSamples
+  1. 0ee360cb  [9, 2024, 50, 0, 9, 9, 9, 9]
+  2. 951cd44f  [9, 2024]
+
+samples / volunteer / extra: det=determined + year / samplesCountQuery
+  1. 951cd44f  [9, 2024]
+
+samples / volunteer / extra: det=determined + year / countSamples
+  1. 951cd44f  [9, 2024]
+
+samples / volunteer / extra: det=undetermined + year / listSamples
+  1. ac107f8d  [9, 2024, 50, 0, 9, 9, 9, 9]
+  2. b74de391  [9, 2024]
+
+samples / volunteer / extra: det=undetermined + year / samplesCountQuery
+  1. b74de391  [9, 2024]
+
+samples / volunteer / extra: det=undetermined + year / countSamples
+  1. b74de391  [9, 2024]
+
+samples / volunteer / extra: exact sample number + labels=printed / listSamples
+  1. 398ba985  [9, "a-9"]
+  2. b9fa7283  [9, "a-9", 50, 0, 9, 9, 9, 9]
+
+samples / volunteer / extra: exact sample number + labels=printed / samplesCountQuery
+  1. 398ba985  [9, "a-9"]
+
+samples / volunteer / extra: exact sample number + labels=printed / countSamples
+  1. 398ba985  [9, "a-9"]
+
+samples / volunteer / extra: exact sample number + kind=trap / listSamples
+  1. 233a5c82  [9, "trap", "a-9", 50, 0, 9, 9, 9, 9]
+  2. e081b091  [9, "trap", "a-9"]
+
+samples / volunteer / extra: exact sample number + kind=trap / samplesCountQuery
+  1. e081b091  [9, "trap", "a-9"]
+
+samples / volunteer / extra: exact sample number + kind=trap / countSamples
+  1. e081b091  [9, "trap", "a-9"]
+
+samples / volunteer / extra: exact field number + labels=printed / listSamples
+  1. 14250662  [9, "f9-1"]
+  2. e712c6f9  [9, "f9-1", 50, 0, 9, 9, 9, 9]
+
+samples / volunteer / extra: exact field number + labels=printed / samplesCountQuery
+  1. 14250662  [9, "f9-1"]
+
+samples / volunteer / extra: exact field number + labels=printed / countSamples
+  1. 14250662  [9, "f9-1"]
+
+samples / volunteer / extra: exact field number + kind=trap / listSamples
+  1. 9983bff9  [9, "trap", "f9-1", 50, 0, 9, 9, 9, 9]
+  2. af9f800c  [9, "trap", "f9-1"]
+
+samples / volunteer / extra: exact field number + kind=trap / samplesCountQuery
+  1. af9f800c  [9, "trap", "f9-1"]
+
+samples / volunteer / extra: exact field number + kind=trap / countSamples
+  1. af9f800c  [9, "trap", "f9-1"]
+
+samples / volunteer / extra: exact catalogue number + labels=printed / listSamples
+  1. 228ad211  [9, "wsda_1001"]
+  2. 8e5383a4  [9, "wsda_1001", 50, 0, 9, 9, 9, 9]
+
+samples / volunteer / extra: exact catalogue number + labels=printed / samplesCountQuery
+  1. 228ad211  [9, "wsda_1001"]
+
+samples / volunteer / extra: exact catalogue number + labels=printed / countSamples
+  1. 228ad211  [9, "wsda_1001"]
+
+samples / volunteer / extra: exact catalogue number + kind=trap / listSamples
+  1. 70e7ae84  [9, "trap", "wsda_1001", 50, 0, 9, 9, 9, 9]
+  2. 91438979  [9, "trap", "wsda_1001"]
+
+samples / volunteer / extra: exact catalogue number + kind=trap / samplesCountQuery
+  1. 91438979  [9, "trap", "wsda_1001"]
+
+samples / volunteer / extra: exact catalogue number + kind=trap / countSamples
+  1. 91438979  [9, "trap", "wsda_1001"]
+
+samples / volunteer / extra: exact observation id + labels=printed / listSamples
+  1. dcf92acd  [9, 9000003n]
+  2. fafc5b59  [9, 9000003n, 50, 0, 9, 9, 9, 9]
+
+samples / volunteer / extra: exact observation id + labels=printed / samplesCountQuery
+  1. dcf92acd  [9, 9000003n]
+
+samples / volunteer / extra: exact observation id + labels=printed / countSamples
+  1. dcf92acd  [9, 9000003n]
+
+samples / volunteer / extra: exact observation id + kind=trap / listSamples
+  1. 77f382c2  [9, "trap", 9000003n, 50, 0, 9, 9, 9, 9]
+  2. cca636e7  [9, "trap", 9000003n]
+
+samples / volunteer / extra: exact observation id + kind=trap / samplesCountQuery
+  1. cca636e7  [9, "trap", 9000003n]
+
+samples / volunteer / extra: exact observation id + kind=trap / countSamples
+  1. cca636e7  [9, "trap", 9000003n]
+
+samples / volunteer / extra: page options ids + year / listSamples
+  1. 3b16ffe5  [9, 1, 2, 3, 50, 0, 9, 9, 9, 9]
+  2. 510b2c59  [9, 1, 2, 3]
+
+samples / volunteer / extra: page options ids + year / samplesCountQuery
+  1. 510b2c59  [9, 1, 2, 3]
+
+samples / volunteer / extra: page options ids + year / countSamples
+  1. 1207a63d  [9]
+
+samples / volunteer / extra: page options ids + year, with filters / listSamples
+  1. a86482ff  [9, 1, 2, 3]
+  2. f4205b98  [9, 1, 2, 3, 50, 0, 9, 9, 9, 9]
+
+samples / volunteer / extra: page options ids + year, with filters / samplesCountQuery
+  1. a86482ff  [9, 1, 2, 3]
+
+samples / volunteer / extra: page options ids + year, with filters / countSamples
+  1. 43906995  [9]

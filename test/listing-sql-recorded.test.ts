@@ -28,6 +28,7 @@ import {
   specimenListingBase,
   taxonIds,
   type CountGroup,
+  type ListingPageOptions,
   type ListingQuery,
   type Reader,
 } from "../src/app/listings.js";
@@ -217,6 +218,32 @@ function listingCases(sorts: readonly ListingQuery["sort"][]): Case[] {
 
 const hostNames = new Map();
 
+/** Paths the plain cases do not reach: the exact lookups the API adds, and the page options `ids` and `year`. */
+interface Extra {
+  label: string;
+  query: ListingQuery;
+  opts: ListingPageOptions;
+}
+const EXACT_LOOKUPS: Array<[string, NonNullable<ListingPageOptions["exact"]>]> = [
+  ["sample number", { sample_number: "A-9" }],
+  ["field number", { field_number: "F9-1" }],
+  ["catalogue number", { catalog_number: "WSDA_1001" }],
+  ["observation id", { inat_observation_id: 9000003n }],
+];
+function extraCases(det: boolean): Extra[] {
+  const out: Extra[] = [];
+  if (det) {
+    for (const d of ["species", "determined", "undetermined"] as const) out.push({ label: `det=${d} + year`, query: { ...base, det: d, year: 2024 }, opts: {} });
+  }
+  for (const [name, exact] of EXACT_LOOKUPS) {
+    out.push({ label: `exact ${name} + labels=printed`, query: { ...base, labels: "printed" }, opts: { exact } });
+    out.push({ label: `exact ${name} + kind=trap`, query: { ...base, kind: "trap" }, opts: { exact } });
+  }
+  out.push({ label: "page options ids + year", query: base, opts: { ids: [1, 2, 3], year: 2024 } });
+  out.push({ label: "page options ids + year, with filters", query: { ...base, det: "species", labels: "printed" }, opts: { ids: [1, 2, 3], year: 2024 } });
+  return out;
+}
+
 describe("the compiled SQL of every caller of the filtered listing queries", () => {
   const recordSamples = async () => {
     const out: string[] = [];
@@ -230,6 +257,13 @@ describe("the compiled SQL of every caller of the filtered listing queries", () 
       }
       for (const scope of ["mine", ALL, "OBA", "WaBA", "BC", OUTSIDE, REFUGES, CATCH_ALL]) {
         out.push(await recorded(`samples / ${who.name} / scope lookup ${scope} / sampleIdsInScope`, () => sampleIdsInScope(log, scope, [1, 2, 3], who.reader)));
+      }
+      for (const x of extraCases(true)) {
+        const at = `samples / ${who.name} / extra: ${x.label}`;
+        const opts = { ...x.opts, hostNames };
+        out.push(await recorded(`${at} / listSamples`, () => listSamples(log, x.query, who.personId, who.reader, opts)));
+        out.push(await recorded(`${at} / samplesCountQuery`, async () => (await samplesCountQuery(log, x.query, who.personId, who.reader, x.opts)).execute()));
+        out.push(await recorded(`${at} / countSamples`, () => countSamples(log, x.query, who.personId, who.reader, undefined, x.opts.exact)));
       }
     }
     await expect(out.join("\n")).toMatchFileSnapshot(`${DIR}/listing-samples.txt`);
@@ -245,6 +279,13 @@ describe("the compiled SQL of every caller of the filtered listing queries", () 
         out.push(compiled(`${at} / specimenListingBase total`, (await specimenListingBase(log, c.query, who.personId, who.reader, {}, taxa)).select(({ fn }) => fn.countAll().as("n"))));
         out.push(await recorded(`${at} / countSpecimens`, () => countSpecimens(log, c.query, who.personId, who.reader)));
         for (const g of COUNT_GROUPS) out.push(await recorded(`${at} / countSpecimens by ${g}`, () => countSpecimens(log, c.query, who.personId, who.reader, g as CountGroup)));
+      }
+      for (const x of extraCases(false)) {
+        const at = `specimens / ${who.name} / extra: ${x.label}`;
+        const opts = { ...x.opts, hostNames };
+        out.push(await recorded(`${at} / listSpecimens`, () => listSpecimens(log, x.query, who.personId, who.reader, opts)));
+        out.push(compiled(`${at} / specimenListingBase total`, (await specimenListingBase(log, x.query, who.personId, who.reader, x.opts, null)).select(({ fn }) => fn.countAll().as("n"))));
+        out.push(await recorded(`${at} / countSpecimens`, () => countSpecimens(log, x.query, who.personId, who.reader, undefined, x.opts.exact)));
       }
     }
     await expect(out.join("\n")).toMatchFileSnapshot(`${DIR}/listing-specimens.txt`);

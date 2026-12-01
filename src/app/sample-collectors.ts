@@ -252,7 +252,7 @@ function warningsFor(before: readonly MatchedCollector[], after: readonly Matche
   }
   if (removed.length > 0) {
     out.push(
-      `${names(removed)} ${dryRun ? "would be" : removed.length === 1 ? "is" : "are"} no longer among its collectors, so that ${dryRun ? "would no longer let them" : "no longer lets them"} see where it was collected where iNaturalist hides that, or correct it (whoever entered a sample may still edit it on the trap form until it prints).`,
+      `${names(removed)} ${dryRun ? "would be" : removed.length === 1 ? "is" : "are"} no longer among its collectors, so that ${dryRun ? "this would no longer let them" : "that no longer lets them"} see where it was collected where iNaturalist hides that, or correct it (whoever entered a sample may still edit it on the trap form until it prints).`,
     );
   }
   if (reprints > 0) {

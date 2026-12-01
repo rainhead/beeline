@@ -218,7 +218,7 @@ function listingCases(sorts: readonly ListingQuery["sort"][]): Case[] {
 const hostNames = new Map();
 
 describe("the compiled SQL of every caller of the filtered listing queries", () => {
-  it("records the Samples listing and its callers", async () => {
+  const recordSamples = async () => {
     const out: string[] = [];
     for (const who of readers()) {
       for (const c of listingCases(SAMPLE_SORT_KEYS)) {
@@ -233,9 +233,9 @@ describe("the compiled SQL of every caller of the filtered listing queries", () 
       }
     }
     await expect(out.join("\n")).toMatchFileSnapshot(`${DIR}/listing-samples.txt`);
-  }, 600_000);
+  };
 
-  it("records the Specimens listing and its callers", async () => {
+  const recordSpecimens = async () => {
     const out: string[] = [];
     for (const who of readers()) {
       for (const c of listingCases(SPECIMEN_SORT_KEYS)) {
@@ -248,9 +248,9 @@ describe("the compiled SQL of every caller of the filtered listing queries", () 
       }
     }
     await expect(out.join("\n")).toMatchFileSnapshot(`${DIR}/listing-specimens.txt`);
-  }, 600_000);
+  };
 
-  it("records the Ecdysis upload's selection of specimens", async () => {
+  const recordEcdysisUpload = async () => {
     // The upload asks the filtered specimens its own fixed question, as staff, for each collection it reads.
     const out: string[] = [];
     for (const collection of ECDYSIS_COLLECTIONS) {
@@ -261,9 +261,9 @@ describe("the compiled SQL of every caller of the filtered listing queries", () 
       out.push(await recorded(`${at} / eligibleNow`, () => eligibleNow(log, collection, [1, 2, 3], rules)));
     }
     await expect(out.join("\n")).toMatchFileSnapshot(`${DIR}/ecdysis-upload.txt`);
-  });
+  };
 
-  it("records the People page", async () => {
+  const recordPeople = async () => {
     const out: string[] = [];
     const r = (label: string, over: Partial<RosterQuery>) => ({ label, query: { ...EMPTY_ROSTER_QUERY, ...over } });
     const cases = [
@@ -289,15 +289,19 @@ describe("the compiled SQL of every caller of the filtered listing queries", () 
     );
     for (const c of cases) out.push(await recorded(`people / ${c.label} / listRoster`, () => listRoster(log, c.query)));
     await expect(out.join("\n")).toMatchFileSnapshot(`${DIR}/listing-people.txt`);
-  }, 600_000);
+  };
 
-  // Last, so every statement the cases above sent has been collected.
-  it("stores each distinct statement's text once", async () => {
+  // One test owns the whole recording, so the statement texts are complete whichever way the file is run.
+  it("records every caller and stores each distinct statement's text once", async () => {
+    await recordSamples();
+    await recordSpecimens();
+    await recordEcdysisUpload();
+    await recordPeople();
     expect(statements.size).toBeGreaterThan(50);
     const text = [...statements.entries()]
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([h, s]) => `-- ${h}\n${s}\n`)
       .join("\n");
     await expect(text).toMatchFileSnapshot(`${DIR}/statements.sql`);
-  });
+  }, 900_000);
 });

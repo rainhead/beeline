@@ -2,7 +2,6 @@ import type { Child } from "hono/jsx";
 import { PROGRAM_MEMBERSHIP } from "../../model.js";
 import {
   ALL,
-  DEFAULT_SORT,
   MEMBER_ANY,
   MEMBER_UNRECORDED,
   MINE,
@@ -21,7 +20,6 @@ import {
   type ListingQuery,
   type Page,
   type SampleRow,
-  type SortDirection,
   type SortKey,
   type SpecimenRow,
 } from "../listings.js";
@@ -51,6 +49,7 @@ import {
   TaxonName,
   TextField,
   type FilterPill,
+  type ColumnFilter,
   type TableColumn,
   PlaceEdit,
   FlagChips,
@@ -232,6 +231,50 @@ export function columnCopy(m: Messages, label: string, kind: SortKind, hasSort: 
   };
 }
 
+/**
+ * A column's heading with its menu: the one column builder the record
+ * listings and the People page share. A column with neither an order nor a
+ * filter is a plain heading. `filtered` marks a column whose filter is
+ * narrowing the list; a page that does not say so (People) draws no mark.
+ */
+export function menuColumn({
+  m,
+  label,
+  kind,
+  sort,
+  filter,
+  filtered,
+}: {
+  m: Messages;
+  label: string;
+  kind: SortKind;
+  /** The order this column sets: its direction now (null when the table is ordered by another column) and the link to each. */
+  sort: { current: "asc" | "desc" | null; href(dir: "asc" | "desc"): string } | null;
+  filter: ColumnFilter | null;
+  filtered?: boolean;
+}): TableColumn {
+  if (sort === null && filter === null) return { label };
+  const copy = columnCopy(m, label, kind, sort !== null, filter !== null);
+  return {
+    label,
+    menu: {
+      menuLabel: filtered ? m.listings.columnMenu.inUse(copy.menuLabel) : copy.menuLabel,
+      ...(filtered === undefined ? {} : { filtered }),
+      sort:
+        sort === null
+          ? undefined
+          : {
+              current: sort.current,
+              ascHref: sort.href("asc"),
+              descHref: sort.href("desc"),
+              ascLabel: copy.ascLabel,
+              descLabel: copy.descLabel,
+            },
+      filter: filter === null ? undefined : filter,
+    },
+  };
+}
+
 /** What a listing says about one of its columns; the table draws it. */
 interface ColumnOptions {
   m: Messages;
@@ -250,41 +293,27 @@ interface ColumnOptions {
 }
 
 function column({ m, path, query, label, sort, kind = "text", fields = [], controls, homeAtlasCode }: ColumnOptions): TableColumn {
-  if (sort === null && fields.length === 0) return { label };
-  const copy = columnCopy(m, label, kind, sort !== null, fields.length > 0);
   // A column is filtered while any of its fields is narrowing the list, by that field's own rule (the scope's,
   // for instance, counts only a program chosen in the Atlas column's menu).
   const filtered = fields.some((field) => LISTING.inUse(query, field, { homeAtlasCode }));
-  const sortHref = (dir: SortDirection) => listingHref(path, query, { sort: sort ?? DEFAULT_SORT, dir, page: 1 });
-  return {
+  return menuColumn({
+    m,
     label,
-    menu: {
-      menuLabel: filtered ? m.listings.columnMenu.inUse(copy.menuLabel) : copy.menuLabel,
-      filtered,
-      sort:
-        sort === null
-          ? undefined
-          : {
-              current: query.sort === sort ? query.dir : null,
-              ascHref: sortHref("asc"),
-              descHref: sortHref("desc"),
-              ascLabel: copy.ascLabel,
-              descLabel: copy.descLabel,
-            },
-      filter:
-        fields.length === 0
-          ? undefined
-          : {
-              action: path,
-              params: listingParams(query),
-              fields,
-              applyLabel: m.listings.filters.apply,
-              controls,
-            },
-    },
-  };
+    kind,
+    filtered,
+    sort:
+      sort === null
+        ? null
+        : {
+            current: query.sort === sort ? query.dir : null,
+            href: (dir) => listingHref(path, query, { sort, dir, page: 1 }),
+          },
+    filter:
+      fields.length === 0
+        ? null
+        : { action: path, params: listingParams(query), fields, applyLabel: m.listings.filters.apply, controls: controls ?? null },
+  });
 }
-
 
 /**
  * The Flags cell (beeline-ik0d, Peter 2026-11-04): the sample's flags as

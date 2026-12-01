@@ -1,6 +1,6 @@
 import * as Sentry from "@sentry/node";
 import { DEFAULT_SORT, defaultDirection, LISTING, MEMBER_ANY, MINE, type FilterKey, type ListingQuery } from "./listings.js";
-import { DEFAULT_ROSTER_SORT, defaultRosterDirection, LEAD_OFF, type RosterQuery } from "./roster.js";
+import { DEFAULT_ROSTER_SORT, defaultRosterDirection, LEAD_OFF, ROSTER, type RosterQuery } from "./roster.js";
 
 /**
  * How people use the listings: which filters, sorts and scopes they reach
@@ -71,14 +71,8 @@ export function listingAttributes(
 
 /** The attributes of one /people request. Exported for its test. */
 export function rosterAttributes(format: "page" | "csv", q: RosterQuery, viewer: Viewer): Attributes {
-  const used = {
-    search: q.search !== "",
-    suspect: q.suspect,
-    active: q.active !== "any",
-    member: q.member !== MEMBER_ANY,
-    admin: q.admin,
-    lead: q.lead !== LEAD_OFF,
-  };
+  // Every filter the roster defines (src/app/roster.ts), under its own name.
+  const used = Object.fromEntries(Object.keys(ROSTER.filters).map((key) => [key, ROSTER.inUse(q, key as keyof RosterQuery & string, {})]));
   const filters = Object.entries(used)
     .filter(([, on]) => on)
     .map(([name]) => name);

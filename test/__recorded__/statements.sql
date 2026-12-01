@@ -139,82 +139,6 @@ with "g" as materialized (select s.kind as "group_key" from "specimen" as "sp" i
           AND (lf.rule_name = 'locality_format'
                OR (lf.rule_name = 'missing_required_field' AND lf.details LIKE '%locality%')))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
--- 06e97d60
-
-    
-    SELECT * FROM (
-    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
-                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
-    roster AS (
-      SELECT p.entity_id AS person_id,
-             p.display_name,
-             a.login,
-             a.inat_user_id,
-             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
-             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
-             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
-             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
-             (adm.person_id IS NOT NULL) AS is_admin,
-             coalesce((
-  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
-  FROM program_lead pl
-  JOIN program pr ON pr.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads,
-             coalesce((
-  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
-  FROM program_lead pl
-  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
-        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
-             NULL::BIGINT AS bound_records,
-             best.top_login,
-             best.top_uid,
-             best.top_records,
-             (SELECT h.display_name FROM inat_account ia
-              JOIN person h ON h.entity_id = ia.person_id
-              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
-             (
-  SELECT max(s.date_start) FROM sample s
-  JOIN sample_collector sc ON sc.sample_id = s.entity_id
-  WHERE sc.person_id = p.entity_id) AS last_sample,
-             greatest(
-  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
-  (SELECT max(sn.last_seen_at) FROM session sn
-     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
-    WHERE ia.person_id = p.entity_id)) AS last_visit,
-             (
-  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
-      FROM person p
-      LEFT JOIN inat_account a ON a.person_id = p.entity_id
-      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
-      LEFT JOIN program atl ON atl.entity_id = pm.program_id
-      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
-      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
-      LEFT JOIN best ON best.person_id = p.entity_id
-    ),
-    judged AS (
-      SELECT *,
-             CASE
-               WHEN login IS NULL THEN 'unbound'
-               WHEN top_login IS NULL THEN 'no-evidence'
-               WHEN bound_records IS NULL THEN 'unattested'
-               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
-               ELSE 'supported'
-             END AS verdict
-      FROM roster
-    )
-    SELECT * FROM judged)
-    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
-      AND (? OR verdict IN ('outweighed', 'unattested'))
-      AND (last_sample >= CAST(current_date - INTERVAL '12 months' AS DATE)
-                        OR CAST(last_visit AS DATE) >= CAST(current_date - INTERVAL '12 months' AS DATE)
-                        OR CAST(last_login AS DATE) >= CAST(current_date - INTERVAL '12 months' AS DATE))
-      AND TRUE
-      AND (? OR is_admin)
-      AND TRUE
-    ORDER BY samples DESC, samples DESC, display_name
-    LIMIT ? OFFSET ?
-
 -- 06f54e23
 with "g" as materialized (select a.code as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where "s"."kind" = ?) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
@@ -380,6 +304,80 @@ select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"
     OR coalesce(s.host_inat_taxon_id, hnt.inat_taxon_id) IN (SELECT h.inat_taxon_id FROM inat_taxon_current_named h
                                 WHERE lower(h.current_name) LIKE ? ESCAPE '\' OR lower(h.common_name) LIKE ? ESCAPE '\'))
 
+-- 0caffddd
+
+    
+    SELECT * FROM (
+    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
+                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
+    roster AS (
+      SELECT p.entity_id AS person_id,
+             p.display_name,
+             a.login,
+             a.inat_user_id,
+             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
+             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
+             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
+             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
+             (adm.person_id IS NOT NULL) AS is_admin,
+             coalesce((
+  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
+  FROM program_lead pl
+  JOIN program pr ON pr.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads,
+             coalesce((
+  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
+  FROM program_lead pl
+  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
+        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
+             NULL::BIGINT AS bound_records,
+             best.top_login,
+             best.top_uid,
+             best.top_records,
+             (SELECT h.display_name FROM inat_account ia
+              JOIN person h ON h.entity_id = ia.person_id
+              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
+             (
+  SELECT max(s.date_start) FROM sample s
+  JOIN sample_collector sc ON sc.sample_id = s.entity_id
+  WHERE sc.person_id = p.entity_id) AS last_sample,
+             greatest(
+  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
+  (SELECT max(sn.last_seen_at) FROM session sn
+     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
+    WHERE ia.person_id = p.entity_id)) AS last_visit,
+             (
+  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
+      FROM person p
+      LEFT JOIN inat_account a ON a.person_id = p.entity_id
+      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
+      LEFT JOIN program atl ON atl.entity_id = pm.program_id
+      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
+      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
+      LEFT JOIN best ON best.person_id = p.entity_id
+    ),
+    judged AS (
+      SELECT *,
+             CASE
+               WHEN login IS NULL THEN 'unbound'
+               WHEN top_login IS NULL THEN 'no-evidence'
+               WHEN bound_records IS NULL THEN 'unattested'
+               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
+               ELSE 'supported'
+             END AS verdict
+      FROM roster
+    )
+    SELECT * FROM judged)
+    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
+      AND (? OR verdict IN ('outweighed', 'unattested'))
+      AND TRUE
+      AND TRUE
+      AND (? OR is_admin)
+      AND leads <> ''
+    ORDER BY coalesce(atlas_code, membership) DESC NULLS LAST, samples DESC, display_name, person_id
+    LIMIT ? OFFSET ?
+
 -- 0ce5c001
 with "g" as materialized (select s.kind as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
@@ -480,80 +478,6 @@ with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "b
 
 -- 0f272fe2
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning", string_agg(DISTINCT concat(f.rule_name, ':', r.severity), ',') as "flag_list" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" where (coalesce(qc.blocking, 0) > 0 OR coalesce(qc.warning, 0) > 0) and EXISTS (SELECT 1 FROM sample_qc_finding kf WHERE kf.sample_id = s.entity_id AND kf.rule_name = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
-
--- 0f2c9995
-
-    
-    SELECT * FROM (
-    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
-                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
-    roster AS (
-      SELECT p.entity_id AS person_id,
-             p.display_name,
-             a.login,
-             a.inat_user_id,
-             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
-             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
-             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
-             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
-             (adm.person_id IS NOT NULL) AS is_admin,
-             coalesce((
-  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
-  FROM program_lead pl
-  JOIN program pr ON pr.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads,
-             coalesce((
-  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
-  FROM program_lead pl
-  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
-        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
-             NULL::BIGINT AS bound_records,
-             best.top_login,
-             best.top_uid,
-             best.top_records,
-             (SELECT h.display_name FROM inat_account ia
-              JOIN person h ON h.entity_id = ia.person_id
-              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
-             (
-  SELECT max(s.date_start) FROM sample s
-  JOIN sample_collector sc ON sc.sample_id = s.entity_id
-  WHERE sc.person_id = p.entity_id) AS last_sample,
-             greatest(
-  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
-  (SELECT max(sn.last_seen_at) FROM session sn
-     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
-    WHERE ia.person_id = p.entity_id)) AS last_visit,
-             (
-  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
-      FROM person p
-      LEFT JOIN inat_account a ON a.person_id = p.entity_id
-      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
-      LEFT JOIN program atl ON atl.entity_id = pm.program_id
-      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
-      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
-      LEFT JOIN best ON best.person_id = p.entity_id
-    ),
-    judged AS (
-      SELECT *,
-             CASE
-               WHEN login IS NULL THEN 'unbound'
-               WHEN top_login IS NULL THEN 'no-evidence'
-               WHEN bound_records IS NULL THEN 'unattested'
-               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
-               ELSE 'supported'
-             END AS verdict
-      FROM roster
-    )
-    SELECT * FROM judged)
-    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
-      AND (? OR verdict IN ('outweighed', 'unattested'))
-      AND TRUE
-      AND TRUE
-      AND (? OR is_admin)
-      AND TRUE
-    ORDER BY last_sample ASC NULLS LAST, samples DESC, display_name
-    LIMIT ? OFFSET ?
 
 -- 1051bc50
 select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where s.specimen_count > 0
@@ -875,6 +799,80 @@ with "g" as materialized (select s.kind as "group_key" from "sample" as "s" left
           AND (lf.rule_name = 'locality_format'
                OR (lf.rule_name = 'missing_required_field' AND lf.details LIKE '%locality%')))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
+-- 18d9dcc1
+
+    
+    SELECT * FROM (
+    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
+                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
+    roster AS (
+      SELECT p.entity_id AS person_id,
+             p.display_name,
+             a.login,
+             a.inat_user_id,
+             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
+             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
+             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
+             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
+             (adm.person_id IS NOT NULL) AS is_admin,
+             coalesce((
+  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
+  FROM program_lead pl
+  JOIN program pr ON pr.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads,
+             coalesce((
+  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
+  FROM program_lead pl
+  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
+        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
+             NULL::BIGINT AS bound_records,
+             best.top_login,
+             best.top_uid,
+             best.top_records,
+             (SELECT h.display_name FROM inat_account ia
+              JOIN person h ON h.entity_id = ia.person_id
+              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
+             (
+  SELECT max(s.date_start) FROM sample s
+  JOIN sample_collector sc ON sc.sample_id = s.entity_id
+  WHERE sc.person_id = p.entity_id) AS last_sample,
+             greatest(
+  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
+  (SELECT max(sn.last_seen_at) FROM session sn
+     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
+    WHERE ia.person_id = p.entity_id)) AS last_visit,
+             (
+  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
+      FROM person p
+      LEFT JOIN inat_account a ON a.person_id = p.entity_id
+      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
+      LEFT JOIN program atl ON atl.entity_id = pm.program_id
+      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
+      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
+      LEFT JOIN best ON best.person_id = p.entity_id
+    ),
+    judged AS (
+      SELECT *,
+             CASE
+               WHEN login IS NULL THEN 'unbound'
+               WHEN top_login IS NULL THEN 'no-evidence'
+               WHEN bound_records IS NULL THEN 'unattested'
+               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
+               ELSE 'supported'
+             END AS verdict
+      FROM roster
+    )
+    SELECT * FROM judged)
+    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
+      AND (? OR verdict IN ('outweighed', 'unattested'))
+      AND TRUE
+      AND TRUE
+      AND (? OR is_admin)
+      AND TRUE
+    ORDER BY samples ASC, samples DESC, display_name, person_id
+    LIMIT ? OFFSET ?
+
 -- 1908ba59
 with "g" as materialized (select s.kind as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where "s"."date_start" <= CAST(? AS DATE)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
@@ -1120,80 +1118,6 @@ select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"
 
 -- 1e659cb6
 with "g" as materialized (select a.code as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where "a"."code" = ?) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
-
--- 1e6ff493
-
-    
-    SELECT * FROM (
-    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
-                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
-    roster AS (
-      SELECT p.entity_id AS person_id,
-             p.display_name,
-             a.login,
-             a.inat_user_id,
-             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
-             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
-             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
-             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
-             (adm.person_id IS NOT NULL) AS is_admin,
-             coalesce((
-  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
-  FROM program_lead pl
-  JOIN program pr ON pr.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads,
-             coalesce((
-  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
-  FROM program_lead pl
-  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
-        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
-             NULL::BIGINT AS bound_records,
-             best.top_login,
-             best.top_uid,
-             best.top_records,
-             (SELECT h.display_name FROM inat_account ia
-              JOIN person h ON h.entity_id = ia.person_id
-              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
-             (
-  SELECT max(s.date_start) FROM sample s
-  JOIN sample_collector sc ON sc.sample_id = s.entity_id
-  WHERE sc.person_id = p.entity_id) AS last_sample,
-             greatest(
-  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
-  (SELECT max(sn.last_seen_at) FROM session sn
-     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
-    WHERE ia.person_id = p.entity_id)) AS last_visit,
-             (
-  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
-      FROM person p
-      LEFT JOIN inat_account a ON a.person_id = p.entity_id
-      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
-      LEFT JOIN program atl ON atl.entity_id = pm.program_id
-      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
-      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
-      LEFT JOIN best ON best.person_id = p.entity_id
-    ),
-    judged AS (
-      SELECT *,
-             CASE
-               WHEN login IS NULL THEN 'unbound'
-               WHEN top_login IS NULL THEN 'no-evidence'
-               WHEN bound_records IS NULL THEN 'unattested'
-               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
-               ELSE 'supported'
-             END AS verdict
-      FROM roster
-    )
-    SELECT * FROM judged)
-    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
-      AND (? OR verdict IN ('outweighed', 'unattested'))
-      AND TRUE
-      AND TRUE
-      AND (? OR is_admin)
-      AND TRUE
-    ORDER BY greatest(last_visit, last_login) ASC NULLS LAST, samples DESC, display_name
-    LIMIT ? OFFSET ?
 
 -- 1e8cfad4
 select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN FALSE THEN NULL ELSE s.locality END as "locality", CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
@@ -1526,80 +1450,6 @@ select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"
       JOIN program ep ON ep.entity_id = esa.atlas_id
       WHERE ep.code IN (?, ?))
 
--- 280b84f7
-
-    
-    SELECT * FROM (
-    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
-                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
-    roster AS (
-      SELECT p.entity_id AS person_id,
-             p.display_name,
-             a.login,
-             a.inat_user_id,
-             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
-             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
-             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
-             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
-             (adm.person_id IS NOT NULL) AS is_admin,
-             coalesce((
-  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
-  FROM program_lead pl
-  JOIN program pr ON pr.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads,
-             coalesce((
-  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
-  FROM program_lead pl
-  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
-        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
-             NULL::BIGINT AS bound_records,
-             best.top_login,
-             best.top_uid,
-             best.top_records,
-             (SELECT h.display_name FROM inat_account ia
-              JOIN person h ON h.entity_id = ia.person_id
-              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
-             (
-  SELECT max(s.date_start) FROM sample s
-  JOIN sample_collector sc ON sc.sample_id = s.entity_id
-  WHERE sc.person_id = p.entity_id) AS last_sample,
-             greatest(
-  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
-  (SELECT max(sn.last_seen_at) FROM session sn
-     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
-    WHERE ia.person_id = p.entity_id)) AS last_visit,
-             (
-  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
-      FROM person p
-      LEFT JOIN inat_account a ON a.person_id = p.entity_id
-      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
-      LEFT JOIN program atl ON atl.entity_id = pm.program_id
-      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
-      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
-      LEFT JOIN best ON best.person_id = p.entity_id
-    ),
-    judged AS (
-      SELECT *,
-             CASE
-               WHEN login IS NULL THEN 'unbound'
-               WHEN top_login IS NULL THEN 'no-evidence'
-               WHEN bound_records IS NULL THEN 'unattested'
-               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
-               ELSE 'supported'
-             END AS verdict
-      FROM roster
-    )
-    SELECT * FROM judged)
-    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
-      AND (? OR verdict IN ('outweighed', 'unattested'))
-      AND TRUE
-      AND TRUE
-      AND (? OR is_admin)
-      AND leads <> ''
-    ORDER BY coalesce(atlas_code, membership) DESC NULLS LAST, samples DESC, display_name
-    LIMIT ? OFFSET ?
-
 -- 28108066
 with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "blocking", CAST(NULL AS INTEGER) as "warning", CAST(NULL AS TEXT) as "flag_list" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" order by (SELECT concat_ws(' ', p.family_name, p.given_name, p.display_name)
   FROM sample_primary_collector pc JOIN person p ON p.entity_id = pc.person_id
@@ -1789,6 +1639,82 @@ with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where (lower(s.host_name_as_observed) LIKE ? ESCAPE '\'
     OR coalesce(s.host_inat_taxon_id, hnt.inat_taxon_id) IN (SELECT h.inat_taxon_id FROM inat_taxon_current_named h
                                 WHERE lower(h.current_name) LIKE ? ESCAPE '\' OR lower(h.common_name) LIKE ? ESCAPE '\'))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 2dfb6c2e
+
+    
+    SELECT * FROM (
+    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
+                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
+    roster AS (
+      SELECT p.entity_id AS person_id,
+             p.display_name,
+             a.login,
+             a.inat_user_id,
+             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
+             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
+             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
+             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
+             (adm.person_id IS NOT NULL) AS is_admin,
+             coalesce((
+  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
+  FROM program_lead pl
+  JOIN program pr ON pr.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads,
+             coalesce((
+  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
+  FROM program_lead pl
+  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
+        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
+             NULL::BIGINT AS bound_records,
+             best.top_login,
+             best.top_uid,
+             best.top_records,
+             (SELECT h.display_name FROM inat_account ia
+              JOIN person h ON h.entity_id = ia.person_id
+              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
+             (
+  SELECT max(s.date_start) FROM sample s
+  JOIN sample_collector sc ON sc.sample_id = s.entity_id
+  WHERE sc.person_id = p.entity_id) AS last_sample,
+             greatest(
+  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
+  (SELECT max(sn.last_seen_at) FROM session sn
+     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
+    WHERE ia.person_id = p.entity_id)) AS last_visit,
+             (
+  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
+      FROM person p
+      LEFT JOIN inat_account a ON a.person_id = p.entity_id
+      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
+      LEFT JOIN program atl ON atl.entity_id = pm.program_id
+      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
+      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
+      LEFT JOIN best ON best.person_id = p.entity_id
+    ),
+    judged AS (
+      SELECT *,
+             CASE
+               WHEN login IS NULL THEN 'unbound'
+               WHEN top_login IS NULL THEN 'no-evidence'
+               WHEN bound_records IS NULL THEN 'unattested'
+               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
+               ELSE 'supported'
+             END AS verdict
+      FROM roster
+    )
+    SELECT * FROM judged)
+    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
+      AND (? OR verdict IN ('outweighed', 'unattested'))
+      AND NOT coalesce((last_sample >= CAST(current_date - INTERVAL '12 months' AS DATE)
+                        OR CAST(last_visit AS DATE) >= CAST(current_date - INTERVAL '12 months' AS DATE)
+                        OR CAST(last_login AS DATE) >= CAST(current_date - INTERVAL '12 months' AS DATE)), FALSE)
+      AND TRUE
+      AND (? OR is_admin)
+      AND TRUE
+    ORDER BY samples DESC, samples DESC, display_name, person_id
+    LIMIT ? OFFSET ?
 
 -- 2e0c464c
 with "g" as materialized (select s.kind as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id") select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
@@ -2170,6 +2096,80 @@ select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"
 
 -- 38055b88
 with "g" as materialized (select s.kind as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where exists (select "mine"."sample_id" from "sample_collector" as "mine" where "mine"."sample_id" = "s"."entity_id" and "mine"."person_id" = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 3828c988
+
+    
+    SELECT * FROM (
+    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
+                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
+    roster AS (
+      SELECT p.entity_id AS person_id,
+             p.display_name,
+             a.login,
+             a.inat_user_id,
+             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
+             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
+             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
+             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
+             (adm.person_id IS NOT NULL) AS is_admin,
+             coalesce((
+  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
+  FROM program_lead pl
+  JOIN program pr ON pr.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads,
+             coalesce((
+  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
+  FROM program_lead pl
+  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
+        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
+             NULL::BIGINT AS bound_records,
+             best.top_login,
+             best.top_uid,
+             best.top_records,
+             (SELECT h.display_name FROM inat_account ia
+              JOIN person h ON h.entity_id = ia.person_id
+              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
+             (
+  SELECT max(s.date_start) FROM sample s
+  JOIN sample_collector sc ON sc.sample_id = s.entity_id
+  WHERE sc.person_id = p.entity_id) AS last_sample,
+             greatest(
+  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
+  (SELECT max(sn.last_seen_at) FROM session sn
+     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
+    WHERE ia.person_id = p.entity_id)) AS last_visit,
+             (
+  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
+      FROM person p
+      LEFT JOIN inat_account a ON a.person_id = p.entity_id
+      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
+      LEFT JOIN program atl ON atl.entity_id = pm.program_id
+      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
+      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
+      LEFT JOIN best ON best.person_id = p.entity_id
+    ),
+    judged AS (
+      SELECT *,
+             CASE
+               WHEN login IS NULL THEN 'unbound'
+               WHEN top_login IS NULL THEN 'no-evidence'
+               WHEN bound_records IS NULL THEN 'unattested'
+               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
+               ELSE 'supported'
+             END AS verdict
+      FROM roster
+    )
+    SELECT * FROM judged)
+    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
+      AND (? OR verdict IN ('outweighed', 'unattested'))
+      AND TRUE
+      AND TRUE
+      AND (? OR is_admin)
+      AND TRUE
+    ORDER BY lower(display_name) ASC, samples DESC, display_name, person_id
+    LIMIT ? OFFSET ?
 
 -- 3893a36b
 with "g" as materialized (select s.kind as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (SELECT 1 FROM specimen_on_paper op WHERE op.specimen_id = sp.entity_id)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
@@ -2896,7 +2896,18 @@ select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"
 -- 4e038624
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."animal_id" in (?, ?) and "d"."specimen_id" is null) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
--- 4e0ec9f8
+-- 4e9a8a72
+with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where (lower(concat_ws(' ', CASE WHEN FALSE THEN NULL ELSE s.locality END, CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
+                                    THEN NULL ELSE s.county END, s.state_province, s.country, CASE WHEN FALSE THEN NULL ELSE
+      (SELECT string_agg(sac.name, ' ') FROM sample_area_current sac WHERE sac.sample_id = s.entity_id) END)) LIKE ? ESCAPE '\')) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 4ea368fc
+with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."animal_id" in (?, ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 4ecaa9e6
+with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (SELECT 1 FROM specimen_catalog_number ec WHERE ec.specimen_id = sp.entity_id)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 4f3aa932
 
     
     SELECT * FROM (
@@ -2966,20 +2977,9 @@ with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER
       AND TRUE
       AND TRUE
       AND (? OR is_admin)
-      AND concat(';', leads, ';') LIKE ?
-    ORDER BY samples DESC, samples DESC, display_name
+      AND TRUE
+    ORDER BY coalesce(atlas_code, membership) ASC NULLS LAST, samples DESC, display_name, person_id
     LIMIT ? OFFSET ?
-
--- 4e9a8a72
-with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where (lower(concat_ws(' ', CASE WHEN FALSE THEN NULL ELSE s.locality END, CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
-                                    THEN NULL ELSE s.county END, s.state_province, s.country, CASE WHEN FALSE THEN NULL ELSE
-      (SELECT string_agg(sac.name, ' ') FROM sample_area_current sac WHERE sac.sample_id = s.entity_id) END)) LIKE ? ESCAPE '\')) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
-
--- 4ea368fc
-with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."animal_id" in (?, ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
-
--- 4ecaa9e6
-with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (SELECT 1 FROM specimen_catalog_number ec WHERE ec.specimen_id = sp.entity_id)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
 -- 4f5386c9
 with "g" as materialized (select a.code as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where s.specimen_count > 0
@@ -3060,8 +3060,156 @@ with "g" as materialized (select s.kind as "group_key" from "specimen" as "sp" i
     OR coalesce(s.host_inat_taxon_id, hnt.inat_taxon_id) IN (SELECT h.inat_taxon_id FROM inat_taxon_current_named h
                                 WHERE lower(h.current_name) LIKE ? ESCAPE '\' OR lower(h.common_name) LIKE ? ESCAPE '\')) and "s"."kind" = ? and EXISTS (SELECT 1 FROM specimen_on_paper op WHERE op.specimen_id = sp.entity_id)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
+-- 531db2a9
+
+    
+    SELECT * FROM (
+    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
+                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
+    roster AS (
+      SELECT p.entity_id AS person_id,
+             p.display_name,
+             a.login,
+             a.inat_user_id,
+             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
+             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
+             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
+             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
+             (adm.person_id IS NOT NULL) AS is_admin,
+             coalesce((
+  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
+  FROM program_lead pl
+  JOIN program pr ON pr.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads,
+             coalesce((
+  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
+  FROM program_lead pl
+  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
+        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
+             NULL::BIGINT AS bound_records,
+             best.top_login,
+             best.top_uid,
+             best.top_records,
+             (SELECT h.display_name FROM inat_account ia
+              JOIN person h ON h.entity_id = ia.person_id
+              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
+             (
+  SELECT max(s.date_start) FROM sample s
+  JOIN sample_collector sc ON sc.sample_id = s.entity_id
+  WHERE sc.person_id = p.entity_id) AS last_sample,
+             greatest(
+  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
+  (SELECT max(sn.last_seen_at) FROM session sn
+     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
+    WHERE ia.person_id = p.entity_id)) AS last_visit,
+             (
+  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
+      FROM person p
+      LEFT JOIN inat_account a ON a.person_id = p.entity_id
+      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
+      LEFT JOIN program atl ON atl.entity_id = pm.program_id
+      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
+      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
+      LEFT JOIN best ON best.person_id = p.entity_id
+    ),
+    judged AS (
+      SELECT *,
+             CASE
+               WHEN login IS NULL THEN 'unbound'
+               WHEN top_login IS NULL THEN 'no-evidence'
+               WHEN bound_records IS NULL THEN 'unattested'
+               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
+               ELSE 'supported'
+             END AS verdict
+      FROM roster
+    )
+    SELECT * FROM judged)
+    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
+      AND (? OR verdict IN ('outweighed', 'unattested'))
+      AND TRUE
+      AND TRUE
+      AND (? OR is_admin)
+      AND concat(';', leads, ';') LIKE ?
+    ORDER BY samples DESC, samples DESC, display_name, person_id
+    LIMIT ? OFFSET ?
+
 -- 536e7578
 select "s"."entity_id" as "sample_id" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where "s"."entity_id" in (?, ?, ?) and "a"."code" = ?
+
+-- 53e1d605
+
+    
+    SELECT * FROM (
+    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
+                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
+    roster AS (
+      SELECT p.entity_id AS person_id,
+             p.display_name,
+             a.login,
+             a.inat_user_id,
+             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
+             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
+             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
+             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
+             (adm.person_id IS NOT NULL) AS is_admin,
+             coalesce((
+  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
+  FROM program_lead pl
+  JOIN program pr ON pr.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads,
+             coalesce((
+  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
+  FROM program_lead pl
+  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
+        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
+             NULL::BIGINT AS bound_records,
+             best.top_login,
+             best.top_uid,
+             best.top_records,
+             (SELECT h.display_name FROM inat_account ia
+              JOIN person h ON h.entity_id = ia.person_id
+              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
+             (
+  SELECT max(s.date_start) FROM sample s
+  JOIN sample_collector sc ON sc.sample_id = s.entity_id
+  WHERE sc.person_id = p.entity_id) AS last_sample,
+             greatest(
+  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
+  (SELECT max(sn.last_seen_at) FROM session sn
+     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
+    WHERE ia.person_id = p.entity_id)) AS last_visit,
+             (
+  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
+      FROM person p
+      LEFT JOIN inat_account a ON a.person_id = p.entity_id
+      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
+      LEFT JOIN program atl ON atl.entity_id = pm.program_id
+      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
+      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
+      LEFT JOIN best ON best.person_id = p.entity_id
+    ),
+    judged AS (
+      SELECT *,
+             CASE
+               WHEN login IS NULL THEN 'unbound'
+               WHEN top_login IS NULL THEN 'no-evidence'
+               WHEN bound_records IS NULL THEN 'unattested'
+               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
+               ELSE 'supported'
+             END AS verdict
+      FROM roster
+    )
+    SELECT * FROM judged)
+    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
+      AND (? OR verdict IN ('outweighed', 'unattested'))
+      AND TRUE
+      AND TRUE
+      AND (? OR is_admin)
+      AND TRUE
+    ORDER BY samples DESC, samples DESC, display_name, person_id
+    LIMIT ? OFFSET ?
 
 -- 53e990ef
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where not exists (select "sp"."entity_id" from "specimen" as "sp" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" where "sp"."sample_id" = "s"."entity_id" and "d"."specimen_id" is null) and exists (select "sp"."entity_id" from "specimen" as "sp" where "sp"."sample_id" = "s"."entity_id")) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
@@ -3480,80 +3628,6 @@ with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER
 -- 5cad6f38
 with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."specimen_id" is not null) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
--- 5cdc9372
-
-    
-    SELECT * FROM (
-    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
-                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
-    roster AS (
-      SELECT p.entity_id AS person_id,
-             p.display_name,
-             a.login,
-             a.inat_user_id,
-             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
-             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
-             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
-             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
-             (adm.person_id IS NOT NULL) AS is_admin,
-             coalesce((
-  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
-  FROM program_lead pl
-  JOIN program pr ON pr.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads,
-             coalesce((
-  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
-  FROM program_lead pl
-  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
-        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
-             NULL::BIGINT AS bound_records,
-             best.top_login,
-             best.top_uid,
-             best.top_records,
-             (SELECT h.display_name FROM inat_account ia
-              JOIN person h ON h.entity_id = ia.person_id
-              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
-             (
-  SELECT max(s.date_start) FROM sample s
-  JOIN sample_collector sc ON sc.sample_id = s.entity_id
-  WHERE sc.person_id = p.entity_id) AS last_sample,
-             greatest(
-  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
-  (SELECT max(sn.last_seen_at) FROM session sn
-     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
-    WHERE ia.person_id = p.entity_id)) AS last_visit,
-             (
-  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
-      FROM person p
-      LEFT JOIN inat_account a ON a.person_id = p.entity_id
-      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
-      LEFT JOIN program atl ON atl.entity_id = pm.program_id
-      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
-      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
-      LEFT JOIN best ON best.person_id = p.entity_id
-    ),
-    judged AS (
-      SELECT *,
-             CASE
-               WHEN login IS NULL THEN 'unbound'
-               WHEN top_login IS NULL THEN 'no-evidence'
-               WHEN bound_records IS NULL THEN 'unattested'
-               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
-               ELSE 'supported'
-             END AS verdict
-      FROM roster
-    )
-    SELECT * FROM judged)
-    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
-      AND (? OR verdict IN ('outweighed', 'unattested'))
-      AND TRUE
-      AND TRUE
-      AND (? OR is_admin)
-      AND TRUE
-    ORDER BY samples ASC, samples DESC, display_name
-    LIMIT ? OFFSET ?
-
 -- 5cef5b1c
 with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
@@ -3644,80 +3718,6 @@ select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"
   WHERE c.sample_id = s.entity_id
     AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
 ))
-
--- 5f024767
-
-    
-    SELECT * FROM (
-    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
-                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
-    roster AS (
-      SELECT p.entity_id AS person_id,
-             p.display_name,
-             a.login,
-             a.inat_user_id,
-             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
-             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
-             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
-             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
-             (adm.person_id IS NOT NULL) AS is_admin,
-             coalesce((
-  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
-  FROM program_lead pl
-  JOIN program pr ON pr.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads,
-             coalesce((
-  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
-  FROM program_lead pl
-  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
-        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
-             NULL::BIGINT AS bound_records,
-             best.top_login,
-             best.top_uid,
-             best.top_records,
-             (SELECT h.display_name FROM inat_account ia
-              JOIN person h ON h.entity_id = ia.person_id
-              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
-             (
-  SELECT max(s.date_start) FROM sample s
-  JOIN sample_collector sc ON sc.sample_id = s.entity_id
-  WHERE sc.person_id = p.entity_id) AS last_sample,
-             greatest(
-  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
-  (SELECT max(sn.last_seen_at) FROM session sn
-     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
-    WHERE ia.person_id = p.entity_id)) AS last_visit,
-             (
-  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
-      FROM person p
-      LEFT JOIN inat_account a ON a.person_id = p.entity_id
-      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
-      LEFT JOIN program atl ON atl.entity_id = pm.program_id
-      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
-      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
-      LEFT JOIN best ON best.person_id = p.entity_id
-    ),
-    judged AS (
-      SELECT *,
-             CASE
-               WHEN login IS NULL THEN 'unbound'
-               WHEN top_login IS NULL THEN 'no-evidence'
-               WHEN bound_records IS NULL THEN 'unattested'
-               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
-               ELSE 'supported'
-             END AS verdict
-      FROM roster
-    )
-    SELECT * FROM judged)
-    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
-      AND (? OR verdict IN ('outweighed', 'unattested'))
-      AND TRUE
-      AND TRUE
-      AND (? OR is_admin)
-      AND TRUE
-    ORDER BY lower(login) ASC NULLS LAST, samples DESC, display_name
-    LIMIT ? OFFSET ?
 
 -- 5f0ff3c7
 with "g" as materialized (select s.kind as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning", string_agg(DISTINCT concat(f.rule_name, ':', r.severity), ',') as "flag_list" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" where (coalesce(qc.blocking, 0) > 0 OR coalesce(qc.warning, 0) > 0)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
@@ -3896,6 +3896,80 @@ select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"
 select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN FALSE THEN NULL ELSE s.locality END as "locality", CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
                                     THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "s"."kind" as "sample_kind", (SELECT c.catalog_number FROM specimen_catalog_number c WHERE c.specimen_id = sp.entity_id) as "catalog_number", (SELECT sd.disposition FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "disposition", (SELECT sd.remarks FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "occurrence_remarks", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", "an"."entity_id" as "animal_id", "an"."rank" as "taxon_rank", "an"."scientific_name", "an"."authorship", "d"."qualifier", "d"."verbatim_identification", "d"."sex", "d"."caste", "d"."entity_id" as "determination_id", "d"."is_expert", "d"."determined_on", "d"."determined_on_precision", CASE WHEN FALSE THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN FALSE THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN FALSE THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN FALSE THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN FALSE THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", FALSE as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where EXISTS (SELECT 1 FROM specimen_catalog_number ec WHERE ec.specimen_id = sp.entity_id) order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number"
 
+-- 65c2bdf9
+
+    
+    SELECT * FROM (
+    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
+                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
+    roster AS (
+      SELECT p.entity_id AS person_id,
+             p.display_name,
+             a.login,
+             a.inat_user_id,
+             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
+             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
+             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
+             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
+             (adm.person_id IS NOT NULL) AS is_admin,
+             coalesce((
+  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
+  FROM program_lead pl
+  JOIN program pr ON pr.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads,
+             coalesce((
+  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
+  FROM program_lead pl
+  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
+        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
+             NULL::BIGINT AS bound_records,
+             best.top_login,
+             best.top_uid,
+             best.top_records,
+             (SELECT h.display_name FROM inat_account ia
+              JOIN person h ON h.entity_id = ia.person_id
+              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
+             (
+  SELECT max(s.date_start) FROM sample s
+  JOIN sample_collector sc ON sc.sample_id = s.entity_id
+  WHERE sc.person_id = p.entity_id) AS last_sample,
+             greatest(
+  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
+  (SELECT max(sn.last_seen_at) FROM session sn
+     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
+    WHERE ia.person_id = p.entity_id)) AS last_visit,
+             (
+  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
+      FROM person p
+      LEFT JOIN inat_account a ON a.person_id = p.entity_id
+      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
+      LEFT JOIN program atl ON atl.entity_id = pm.program_id
+      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
+      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
+      LEFT JOIN best ON best.person_id = p.entity_id
+    ),
+    judged AS (
+      SELECT *,
+             CASE
+               WHEN login IS NULL THEN 'unbound'
+               WHEN top_login IS NULL THEN 'no-evidence'
+               WHEN bound_records IS NULL THEN 'unattested'
+               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
+               ELSE 'supported'
+             END AS verdict
+      FROM roster
+    )
+    SELECT * FROM judged)
+    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
+      AND (? OR verdict IN ('outweighed', 'unattested'))
+      AND TRUE
+      AND TRUE
+      AND (? OR is_admin)
+      AND TRUE
+    ORDER BY lower(display_name) DESC, samples DESC, display_name, person_id
+    LIMIT ? OFFSET ?
+
 -- 65e719b2
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where "s"."date_end" >= CAST(? AS DATE)
 
@@ -3972,80 +4046,6 @@ with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "b
                              WHERE mine.sample_id = s.entity_id AND mine.person_id = ?) as "mine", EXISTS (SELECT 1 FROM printed_sample ps WHERE ps.sample_id = s.entity_id) as "printed", coalesce((SELECT w.waiting FROM sample_labels_waiting w WHERE w.sample_id = s.entity_id), 0) as "labels_waiting", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
                     AND own.sample_id IS NULL) THEN NULL ELSE (SELECT ol.locality FROM observation_locality ol WHERE ol.inat_id = s.inat_observation_id) END as "observed_locality", EXISTS (SELECT 1 FROM sample_locality_override lo
                              WHERE lo.sample_id = s.entity_id AND lo.set_by IS DISTINCT FROM ?) as "locality_set_by_other", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id) as "entered", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id AND e.entered_by = ?) as "entered_by_me", EXISTS (SELECT 1 FROM sample_entry e JOIN settled_sample ss ON ss.sample_id = e.sample_id WHERE e.sample_id = s.entity_id) as "entered_settled" from "pg" inner join "sample" as "s" on "s"."entity_id" = "pg"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning", string_agg(DISTINCT concat(f.rule_name, ':', r.severity), ',') as "flag_list" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id"
-
--- 66ea6417
-
-    
-    SELECT * FROM (
-    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
-                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
-    roster AS (
-      SELECT p.entity_id AS person_id,
-             p.display_name,
-             a.login,
-             a.inat_user_id,
-             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
-             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
-             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
-             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
-             (adm.person_id IS NOT NULL) AS is_admin,
-             coalesce((
-  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
-  FROM program_lead pl
-  JOIN program pr ON pr.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads,
-             coalesce((
-  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
-  FROM program_lead pl
-  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
-        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
-             NULL::BIGINT AS bound_records,
-             best.top_login,
-             best.top_uid,
-             best.top_records,
-             (SELECT h.display_name FROM inat_account ia
-              JOIN person h ON h.entity_id = ia.person_id
-              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
-             (
-  SELECT max(s.date_start) FROM sample s
-  JOIN sample_collector sc ON sc.sample_id = s.entity_id
-  WHERE sc.person_id = p.entity_id) AS last_sample,
-             greatest(
-  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
-  (SELECT max(sn.last_seen_at) FROM session sn
-     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
-    WHERE ia.person_id = p.entity_id)) AS last_visit,
-             (
-  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
-      FROM person p
-      LEFT JOIN inat_account a ON a.person_id = p.entity_id
-      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
-      LEFT JOIN program atl ON atl.entity_id = pm.program_id
-      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
-      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
-      LEFT JOIN best ON best.person_id = p.entity_id
-    ),
-    judged AS (
-      SELECT *,
-             CASE
-               WHEN login IS NULL THEN 'unbound'
-               WHEN top_login IS NULL THEN 'no-evidence'
-               WHEN bound_records IS NULL THEN 'unattested'
-               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
-               ELSE 'supported'
-             END AS verdict
-      FROM roster
-    )
-    SELECT * FROM judged)
-    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
-      AND (? OR verdict IN ('outweighed', 'unattested'))
-      AND TRUE
-      AND TRUE
-      AND (? OR is_admin)
-      AND TRUE
-    ORDER BY coalesce(atlas_code, membership) DESC NULLS LAST, samples DESC, display_name
-    LIMIT ? OFFSET ?
 
 -- 673c35b3
 with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "blocking", CAST(NULL AS INTEGER) as "warning", CAST(NULL AS TEXT) as "flag_list" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where EXISTS (
@@ -4506,6 +4506,80 @@ with "g" as materialized (select a.code as "group_key" from "sample" as "s" left
 -- 753fb6a7
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where "s"."kind" = ? and "s"."inat_observation_id" = ?
 
+-- 75aaf726
+
+    
+    SELECT * FROM (
+    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
+                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
+    roster AS (
+      SELECT p.entity_id AS person_id,
+             p.display_name,
+             a.login,
+             a.inat_user_id,
+             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
+             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
+             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
+             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
+             (adm.person_id IS NOT NULL) AS is_admin,
+             coalesce((
+  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
+  FROM program_lead pl
+  JOIN program pr ON pr.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads,
+             coalesce((
+  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
+  FROM program_lead pl
+  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
+        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
+             NULL::BIGINT AS bound_records,
+             best.top_login,
+             best.top_uid,
+             best.top_records,
+             (SELECT h.display_name FROM inat_account ia
+              JOIN person h ON h.entity_id = ia.person_id
+              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
+             (
+  SELECT max(s.date_start) FROM sample s
+  JOIN sample_collector sc ON sc.sample_id = s.entity_id
+  WHERE sc.person_id = p.entity_id) AS last_sample,
+             greatest(
+  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
+  (SELECT max(sn.last_seen_at) FROM session sn
+     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
+    WHERE ia.person_id = p.entity_id)) AS last_visit,
+             (
+  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
+      FROM person p
+      LEFT JOIN inat_account a ON a.person_id = p.entity_id
+      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
+      LEFT JOIN program atl ON atl.entity_id = pm.program_id
+      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
+      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
+      LEFT JOIN best ON best.person_id = p.entity_id
+    ),
+    judged AS (
+      SELECT *,
+             CASE
+               WHEN login IS NULL THEN 'unbound'
+               WHEN top_login IS NULL THEN 'no-evidence'
+               WHEN bound_records IS NULL THEN 'unattested'
+               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
+               ELSE 'supported'
+             END AS verdict
+      FROM roster
+    )
+    SELECT * FROM judged)
+    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
+      AND (? OR verdict IN ('outweighed', 'unattested'))
+      AND TRUE
+      AND TRUE
+      AND (? OR is_admin)
+      AND TRUE
+    ORDER BY greatest(last_visit, last_login) ASC NULLS LAST, samples DESC, display_name, person_id
+    LIMIT ? OFFSET ?
+
 -- 75adfa82
 select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN FALSE THEN NULL ELSE s.locality END as "locality", CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
                                     THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "s"."kind" as "sample_kind", (SELECT c.catalog_number FROM specimen_catalog_number c WHERE c.specimen_id = sp.entity_id) as "catalog_number", (SELECT sd.disposition FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "disposition", (SELECT sd.remarks FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "occurrence_remarks", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", "an"."entity_id" as "animal_id", "an"."rank" as "taxon_rank", "an"."scientific_name", "an"."authorship", "d"."qualifier", "d"."verbatim_identification", "d"."sex", "d"."caste", "d"."entity_id" as "determination_id", "d"."is_expert", "d"."determined_on", "d"."determined_on_precision", CASE WHEN FALSE THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN FALSE THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN FALSE THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN FALSE THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN FALSE THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", FALSE as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" order by d.determined_on DESC NULLS LAST, s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by d.determined_on DESC NULLS LAST, s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number"
@@ -4781,80 +4855,6 @@ select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_nu
                     AND own.sample_id IS NULL) THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
                     AND own.sample_id IS NULL) as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where exists (select "mine"."sample_id" from "sample_collector" as "mine" where "mine"."sample_id" = "s"."entity_id" and "mine"."person_id" = ?) and extract(year from s.date_start) = ? order by coalesce(pab.abbreviation, a.code) ASC NULLS LAST, s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by coalesce(pab.abbreviation, a.code) ASC NULLS LAST, s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number"
 
--- 7e8ec6ce
-
-    
-    SELECT * FROM (
-    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
-                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
-    roster AS (
-      SELECT p.entity_id AS person_id,
-             p.display_name,
-             a.login,
-             a.inat_user_id,
-             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
-             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
-             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
-             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
-             (adm.person_id IS NOT NULL) AS is_admin,
-             coalesce((
-  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
-  FROM program_lead pl
-  JOIN program pr ON pr.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads,
-             coalesce((
-  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
-  FROM program_lead pl
-  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
-        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
-             NULL::BIGINT AS bound_records,
-             best.top_login,
-             best.top_uid,
-             best.top_records,
-             (SELECT h.display_name FROM inat_account ia
-              JOIN person h ON h.entity_id = ia.person_id
-              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
-             (
-  SELECT max(s.date_start) FROM sample s
-  JOIN sample_collector sc ON sc.sample_id = s.entity_id
-  WHERE sc.person_id = p.entity_id) AS last_sample,
-             greatest(
-  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
-  (SELECT max(sn.last_seen_at) FROM session sn
-     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
-    WHERE ia.person_id = p.entity_id)) AS last_visit,
-             (
-  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
-      FROM person p
-      LEFT JOIN inat_account a ON a.person_id = p.entity_id
-      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
-      LEFT JOIN program atl ON atl.entity_id = pm.program_id
-      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
-      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
-      LEFT JOIN best ON best.person_id = p.entity_id
-    ),
-    judged AS (
-      SELECT *,
-             CASE
-               WHEN login IS NULL THEN 'unbound'
-               WHEN top_login IS NULL THEN 'no-evidence'
-               WHEN bound_records IS NULL THEN 'unattested'
-               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
-               ELSE 'supported'
-             END AS verdict
-      FROM roster
-    )
-    SELECT * FROM judged)
-    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
-      AND (? OR verdict IN ('outweighed', 'unattested'))
-      AND TRUE
-      AND atlas_code = ?
-      AND (? OR is_admin)
-      AND TRUE
-    ORDER BY samples DESC, samples DESC, display_name
-    LIMIT ? OFFSET ?
-
 -- 7e9140a3
 with "g" as materialized (select s.kind as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where coalesce(qc.blocking, 0) > 0) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
@@ -4886,80 +4886,6 @@ with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" i
 
 -- 7ff8b5c6
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal < 180))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
-
--- 801b67a0
-
-    
-    SELECT * FROM (
-    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
-                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
-    roster AS (
-      SELECT p.entity_id AS person_id,
-             p.display_name,
-             a.login,
-             a.inat_user_id,
-             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
-             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
-             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
-             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
-             (adm.person_id IS NOT NULL) AS is_admin,
-             coalesce((
-  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
-  FROM program_lead pl
-  JOIN program pr ON pr.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads,
-             coalesce((
-  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
-  FROM program_lead pl
-  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
-        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
-             NULL::BIGINT AS bound_records,
-             best.top_login,
-             best.top_uid,
-             best.top_records,
-             (SELECT h.display_name FROM inat_account ia
-              JOIN person h ON h.entity_id = ia.person_id
-              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
-             (
-  SELECT max(s.date_start) FROM sample s
-  JOIN sample_collector sc ON sc.sample_id = s.entity_id
-  WHERE sc.person_id = p.entity_id) AS last_sample,
-             greatest(
-  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
-  (SELECT max(sn.last_seen_at) FROM session sn
-     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
-    WHERE ia.person_id = p.entity_id)) AS last_visit,
-             (
-  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
-      FROM person p
-      LEFT JOIN inat_account a ON a.person_id = p.entity_id
-      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
-      LEFT JOIN program atl ON atl.entity_id = pm.program_id
-      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
-      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
-      LEFT JOIN best ON best.person_id = p.entity_id
-    ),
-    judged AS (
-      SELECT *,
-             CASE
-               WHEN login IS NULL THEN 'unbound'
-               WHEN top_login IS NULL THEN 'no-evidence'
-               WHEN bound_records IS NULL THEN 'unattested'
-               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
-               ELSE 'supported'
-             END AS verdict
-      FROM roster
-    )
-    SELECT * FROM judged)
-    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
-      AND (? OR verdict IN ('outweighed', 'unattested'))
-      AND TRUE
-      AND TRUE
-      AND (? OR is_admin)
-      AND TRUE
-    ORDER BY lower(login) DESC NULLS LAST, samples DESC, display_name
-    LIMIT ? OFFSET ?
 
 -- 80594384
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where "s"."date_end" >= CAST(? AS DATE) and "s"."date_start" <= CAST(? AS DATE) and "s"."kind" = ?
@@ -5288,80 +5214,6 @@ with "g" as materialized (select a.code as "group_key" from "sample" as "s" left
 
 -- 8ac5ea62
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 180)
-
--- 8af286f4
-
-    
-    SELECT * FROM (
-    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
-                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
-    roster AS (
-      SELECT p.entity_id AS person_id,
-             p.display_name,
-             a.login,
-             a.inat_user_id,
-             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
-             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
-             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
-             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
-             (adm.person_id IS NOT NULL) AS is_admin,
-             coalesce((
-  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
-  FROM program_lead pl
-  JOIN program pr ON pr.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads,
-             coalesce((
-  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
-  FROM program_lead pl
-  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
-        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
-             NULL::BIGINT AS bound_records,
-             best.top_login,
-             best.top_uid,
-             best.top_records,
-             (SELECT h.display_name FROM inat_account ia
-              JOIN person h ON h.entity_id = ia.person_id
-              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
-             (
-  SELECT max(s.date_start) FROM sample s
-  JOIN sample_collector sc ON sc.sample_id = s.entity_id
-  WHERE sc.person_id = p.entity_id) AS last_sample,
-             greatest(
-  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
-  (SELECT max(sn.last_seen_at) FROM session sn
-     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
-    WHERE ia.person_id = p.entity_id)) AS last_visit,
-             (
-  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
-      FROM person p
-      LEFT JOIN inat_account a ON a.person_id = p.entity_id
-      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
-      LEFT JOIN program atl ON atl.entity_id = pm.program_id
-      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
-      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
-      LEFT JOIN best ON best.person_id = p.entity_id
-    ),
-    judged AS (
-      SELECT *,
-             CASE
-               WHEN login IS NULL THEN 'unbound'
-               WHEN top_login IS NULL THEN 'no-evidence'
-               WHEN bound_records IS NULL THEN 'unattested'
-               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
-               ELSE 'supported'
-             END AS verdict
-      FROM roster
-    )
-    SELECT * FROM judged)
-    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
-      AND (? OR verdict IN ('outweighed', 'unattested'))
-      AND TRUE
-      AND TRUE
-      AND (? OR is_admin)
-      AND TRUE
-    ORDER BY greatest(last_visit, last_login) DESC NULLS LAST, samples DESC, display_name
-    LIMIT ? OFFSET ?
 
 -- 8b02c035
 with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where (lower(concat_ws(' ', CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
@@ -5877,75 +5729,7 @@ with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "b
                     AND own.sample_id IS NULL) THEN NULL ELSE (SELECT ol.locality FROM observation_locality ol WHERE ol.inat_id = s.inat_observation_id) END as "observed_locality", EXISTS (SELECT 1 FROM sample_locality_override lo
                              WHERE lo.sample_id = s.entity_id AND lo.set_by IS DISTINCT FROM ?) as "locality_set_by_other", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id) as "entered", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id AND e.entered_by = ?) as "entered_by_me", EXISTS (SELECT 1 FROM sample_entry e JOIN settled_sample ss ON ss.sample_id = e.sample_id WHERE e.sample_id = s.entity_id) as "entered_settled" from "pg" inner join "sample" as "s" on "s"."entity_id" = "pg"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning", string_agg(DISTINCT concat(f.rule_name, ':', r.severity), ',') as "flag_list" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id"
 
--- 99cb3e2c
-with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where "sa"."atlas_id" is null) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
-
--- 99db4344
-select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
-                    AND own.sample_id IS NULL) THEN NULL ELSE s.locality END as "locality", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
-                    AND own.sample_id IS NULL) AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
-                                    THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "s"."kind" as "sample_kind", (SELECT c.catalog_number FROM specimen_catalog_number c WHERE c.specimen_id = sp.entity_id) as "catalog_number", (SELECT sd.disposition FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "disposition", (SELECT sd.remarks FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "occurrence_remarks", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", "an"."entity_id" as "animal_id", "an"."rank" as "taxon_rank", "an"."scientific_name", "an"."authorship", "d"."qualifier", "d"."verbatim_identification", "d"."sex", "d"."caste", "d"."entity_id" as "determination_id", "d"."is_expert", "d"."determined_on", "d"."determined_on_precision", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
-                    AND own.sample_id IS NULL) THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
-                    AND own.sample_id IS NULL) THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
-                    AND own.sample_id IS NULL) THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
-                    AND own.sample_id IS NULL) THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
-                    AND own.sample_id IS NULL) THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
-                    AND own.sample_id IS NULL) as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" order by lower(coalesce(det.display_name, d.determiner_name)) DESC NULLS LAST, s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by lower(coalesce(det.display_name, d.determiner_name)) DESC NULLS LAST, s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number"
-
--- 99e96fb1
-with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (SELECT 1 FROM specimen_on_paper op WHERE op.specimen_id = sp.entity_id)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
-
--- 99eb3018
-with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where (NOT FALSE AND EXISTS (
-    SELECT 1 FROM sample_area_current sac
-    WHERE sac.sample_id = s.entity_id AND sac.source = ? AND sac.source_id = ?))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
-
--- 9a28117f
-select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where exists (select "mine"."sample_id" from "sample_collector" as "mine" where "mine"."sample_id" = "s"."entity_id" and "mine"."person_id" = ?)
-
--- 9a5fe849
-with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where EXISTS (
-  SELECT 1 FROM sample_collector c
-  JOIN person p ON p.entity_id = c.person_id
-  LEFT JOIN inat_account a ON a.person_id = p.entity_id
-  WHERE c.sample_id = s.entity_id
-    AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
-)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
-
--- 9a9a7091
-with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where (lower(s.sample_number) LIKE ? ESCAPE '\' or EXISTS (
-  SELECT 1 FROM sample_collector c
-  JOIN person p ON p.entity_id = c.person_id
-  LEFT JOIN inat_account a ON a.person_id = p.entity_id
-  WHERE c.sample_id = s.entity_id
-    AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
-) or exists (select "sp"."entity_id" from "specimen" as "sp" where "sp"."sample_id" = "s"."entity_id" and lower(sp.field_number) LIKE ? ESCAPE '\'))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
-
--- 9aa07347
-with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "blocking", CAST(NULL AS INTEGER) as "warning", CAST(NULL AS TEXT) as "flag_list" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where exists (select "mine"."sample_id" from "sample_collector" as "mine" where "mine"."sample_id" = "s"."entity_id" and "mine"."person_id" = ?) order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id" limit ? offset ?) select "s"."entity_id" as "sample_id", "s"."sample_number", "s"."kind", "s"."date_start", "s"."date_end", CASE WHEN FALSE THEN NULL ELSE s.locality END as "locality", CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
-                                    THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "smt"."trap_count" as "trap_count", "s"."specimen_count", "s"."inat_observation_id", EXISTS (
-  SELECT 1 FROM observation_absent ab
-  WHERE ab.inat_id = s.inat_observation_id
-    AND NOT EXISTS (SELECT 1 FROM observation_field gf WHERE gf.inat_id = s.inat_observation_id)) as "observation_gone", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", CASE WHEN FALSE THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN FALSE THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN FALSE THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN FALSE THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN FALSE THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", FALSE as "location_withheld", coalesce(qc.blocking, 0) as "blocking", coalesce(qc.warning, 0) as "warning", qc.flag_list as "flag_list", EXISTS (SELECT 1 FROM sample_collector mine
-                             WHERE mine.sample_id = s.entity_id AND mine.person_id = ?) as "mine", EXISTS (SELECT 1 FROM printed_sample ps WHERE ps.sample_id = s.entity_id) as "printed", coalesce((SELECT w.waiting FROM sample_labels_waiting w WHERE w.sample_id = s.entity_id), 0) as "labels_waiting", CASE WHEN FALSE THEN NULL ELSE (SELECT ol.locality FROM observation_locality ol WHERE ol.inat_id = s.inat_observation_id) END as "observed_locality", EXISTS (SELECT 1 FROM sample_locality_override lo
-                             WHERE lo.sample_id = s.entity_id AND lo.set_by IS DISTINCT FROM ?) as "locality_set_by_other", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id) as "entered", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id AND e.entered_by = ?) as "entered_by_me", EXISTS (SELECT 1 FROM sample_entry e JOIN settled_sample ss ON ss.sample_id = e.sample_id WHERE e.sample_id = s.entity_id) as "entered_settled" from "pg" inner join "sample" as "s" on "s"."entity_id" = "pg"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning", string_agg(DISTINCT concat(f.rule_name, ':', r.severity), ',') as "flag_list" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id"
-
--- 9aa5306a
-select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where (lower(sp.field_number) LIKE ? ESCAPE '\' or lower(s.sample_number) LIKE ? ESCAPE '\' or EXISTS (
-  SELECT 1 FROM sample_collector c
-  JOIN person p ON p.entity_id = c.person_id
-  LEFT JOIN inat_account a ON a.person_id = p.entity_id
-  WHERE c.sample_id = s.entity_id
-    AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
-))
-
--- 9ab779b5
-with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."specimen_id" is null) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
-
--- 9b3ea713
-select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."animal_id" in (?, ?) and coalesce(qc.blocking, 0) = 0 AND coalesce(qc.warning, 0) = 0
-
--- 9b7007f2
+-- 998dce03
 
     
     SELECT * FROM (
@@ -6016,8 +5800,76 @@ select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"
       AND TRUE
       AND (? OR is_admin)
       AND TRUE
-    ORDER BY samples DESC, samples DESC, display_name
+    ORDER BY greatest(last_visit, last_login) DESC NULLS LAST, samples DESC, display_name, person_id
     LIMIT ? OFFSET ?
+
+-- 99cb3e2c
+with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where "sa"."atlas_id" is null) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 99db4344
+select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE s.locality END as "locality", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
+                                    THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "s"."kind" as "sample_kind", (SELECT c.catalog_number FROM specimen_catalog_number c WHERE c.specimen_id = sp.entity_id) as "catalog_number", (SELECT sd.disposition FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "disposition", (SELECT sd.remarks FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "occurrence_remarks", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", "an"."entity_id" as "animal_id", "an"."rank" as "taxon_rank", "an"."scientific_name", "an"."authorship", "d"."qualifier", "d"."verbatim_identification", "d"."sex", "d"."caste", "d"."entity_id" as "determination_id", "d"."is_expert", "d"."determined_on", "d"."determined_on_precision", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" order by lower(coalesce(det.display_name, d.determiner_name)) DESC NULLS LAST, s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by lower(coalesce(det.display_name, d.determiner_name)) DESC NULLS LAST, s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number"
+
+-- 99e96fb1
+with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (SELECT 1 FROM specimen_on_paper op WHERE op.specimen_id = sp.entity_id)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 99eb3018
+with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where (NOT FALSE AND EXISTS (
+    SELECT 1 FROM sample_area_current sac
+    WHERE sac.sample_id = s.entity_id AND sac.source = ? AND sac.source_id = ?))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 9a28117f
+select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where exists (select "mine"."sample_id" from "sample_collector" as "mine" where "mine"."sample_id" = "s"."entity_id" and "mine"."person_id" = ?)
+
+-- 9a5fe849
+with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where EXISTS (
+  SELECT 1 FROM sample_collector c
+  JOIN person p ON p.entity_id = c.person_id
+  LEFT JOIN inat_account a ON a.person_id = p.entity_id
+  WHERE c.sample_id = s.entity_id
+    AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
+)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 9a9a7091
+with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where (lower(s.sample_number) LIKE ? ESCAPE '\' or EXISTS (
+  SELECT 1 FROM sample_collector c
+  JOIN person p ON p.entity_id = c.person_id
+  LEFT JOIN inat_account a ON a.person_id = p.entity_id
+  WHERE c.sample_id = s.entity_id
+    AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
+) or exists (select "sp"."entity_id" from "specimen" as "sp" where "sp"."sample_id" = "s"."entity_id" and lower(sp.field_number) LIKE ? ESCAPE '\'))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 9aa07347
+with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "blocking", CAST(NULL AS INTEGER) as "warning", CAST(NULL AS TEXT) as "flag_list" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where exists (select "mine"."sample_id" from "sample_collector" as "mine" where "mine"."sample_id" = "s"."entity_id" and "mine"."person_id" = ?) order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id" limit ? offset ?) select "s"."entity_id" as "sample_id", "s"."sample_number", "s"."kind", "s"."date_start", "s"."date_end", CASE WHEN FALSE THEN NULL ELSE s.locality END as "locality", CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
+                                    THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "smt"."trap_count" as "trap_count", "s"."specimen_count", "s"."inat_observation_id", EXISTS (
+  SELECT 1 FROM observation_absent ab
+  WHERE ab.inat_id = s.inat_observation_id
+    AND NOT EXISTS (SELECT 1 FROM observation_field gf WHERE gf.inat_id = s.inat_observation_id)) as "observation_gone", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", CASE WHEN FALSE THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN FALSE THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN FALSE THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN FALSE THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN FALSE THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", FALSE as "location_withheld", coalesce(qc.blocking, 0) as "blocking", coalesce(qc.warning, 0) as "warning", qc.flag_list as "flag_list", EXISTS (SELECT 1 FROM sample_collector mine
+                             WHERE mine.sample_id = s.entity_id AND mine.person_id = ?) as "mine", EXISTS (SELECT 1 FROM printed_sample ps WHERE ps.sample_id = s.entity_id) as "printed", coalesce((SELECT w.waiting FROM sample_labels_waiting w WHERE w.sample_id = s.entity_id), 0) as "labels_waiting", CASE WHEN FALSE THEN NULL ELSE (SELECT ol.locality FROM observation_locality ol WHERE ol.inat_id = s.inat_observation_id) END as "observed_locality", EXISTS (SELECT 1 FROM sample_locality_override lo
+                             WHERE lo.sample_id = s.entity_id AND lo.set_by IS DISTINCT FROM ?) as "locality_set_by_other", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id) as "entered", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id AND e.entered_by = ?) as "entered_by_me", EXISTS (SELECT 1 FROM sample_entry e JOIN settled_sample ss ON ss.sample_id = e.sample_id WHERE e.sample_id = s.entity_id) as "entered_settled" from "pg" inner join "sample" as "s" on "s"."entity_id" = "pg"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning", string_agg(DISTINCT concat(f.rule_name, ':', r.severity), ',') as "flag_list" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id"
+
+-- 9aa5306a
+select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where (lower(sp.field_number) LIKE ? ESCAPE '\' or lower(s.sample_number) LIKE ? ESCAPE '\' or EXISTS (
+  SELECT 1 FROM sample_collector c
+  JOIN person p ON p.entity_id = c.person_id
+  LEFT JOIN inat_account a ON a.person_id = p.entity_id
+  WHERE c.sample_id = s.entity_id
+    AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
+))
+
+-- 9ab779b5
+with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."specimen_id" is null) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 9b3ea713
+select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."animal_id" in (?, ?) and coalesce(qc.blocking, 0) = 0 AND coalesce(qc.warning, 0) = 0
 
 -- 9be61056
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where (lower(concat_ws(' ', CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
@@ -6060,6 +5912,82 @@ with "g" as materialized (select a.code as "group_key" from "sample" as "s" left
       JOIN sample_atlas esa ON esa.sample_id = esp.sample_id
       JOIN program ep ON ep.entity_id = esa.atlas_id
       WHERE ep.code IN (?, ?)))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 9c839926
+
+    
+    SELECT * FROM (
+    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
+                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
+    roster AS (
+      SELECT p.entity_id AS person_id,
+             p.display_name,
+             a.login,
+             a.inat_user_id,
+             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
+             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
+             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
+             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
+             (adm.person_id IS NOT NULL) AS is_admin,
+             coalesce((
+  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
+  FROM program_lead pl
+  JOIN program pr ON pr.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads,
+             coalesce((
+  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
+  FROM program_lead pl
+  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
+        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
+             NULL::BIGINT AS bound_records,
+             best.top_login,
+             best.top_uid,
+             best.top_records,
+             (SELECT h.display_name FROM inat_account ia
+              JOIN person h ON h.entity_id = ia.person_id
+              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
+             (
+  SELECT max(s.date_start) FROM sample s
+  JOIN sample_collector sc ON sc.sample_id = s.entity_id
+  WHERE sc.person_id = p.entity_id) AS last_sample,
+             greatest(
+  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
+  (SELECT max(sn.last_seen_at) FROM session sn
+     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
+    WHERE ia.person_id = p.entity_id)) AS last_visit,
+             (
+  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
+      FROM person p
+      LEFT JOIN inat_account a ON a.person_id = p.entity_id
+      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
+      LEFT JOIN program atl ON atl.entity_id = pm.program_id
+      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
+      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
+      LEFT JOIN best ON best.person_id = p.entity_id
+    ),
+    judged AS (
+      SELECT *,
+             CASE
+               WHEN login IS NULL THEN 'unbound'
+               WHEN top_login IS NULL THEN 'no-evidence'
+               WHEN bound_records IS NULL THEN 'unattested'
+               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
+               ELSE 'supported'
+             END AS verdict
+      FROM roster
+    )
+    SELECT * FROM judged)
+    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
+      AND (? OR verdict IN ('outweighed', 'unattested'))
+      AND (last_sample >= CAST(current_date - INTERVAL '12 months' AS DATE)
+                        OR CAST(last_visit AS DATE) >= CAST(current_date - INTERVAL '12 months' AS DATE)
+                        OR CAST(last_login AS DATE) >= CAST(current_date - INTERVAL '12 months' AS DATE))
+      AND atlas_code = ?
+      AND (? OR is_admin)
+      AND TRUE
+    ORDER BY samples DESC, samples DESC, display_name, person_id
+    LIMIT ? OFFSET ?
 
 -- 9c98baae
 with "pg" as (select "s"."entity_id" as "sample_id", qc.blocking as "blocking", qc.warning as "warning", qc.flag_list as "flag_list" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning", string_agg(DISTINCT concat(f.rule_name, ':', r.severity), ',') as "flag_list" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" where coalesce(qc.blocking, 0) > 0 order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id" limit ? offset ?) select "s"."entity_id" as "sample_id", "s"."sample_number", "s"."kind", "s"."date_start", "s"."date_end", CASE WHEN FALSE THEN NULL ELSE s.locality END as "locality", CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
@@ -6318,6 +6246,80 @@ select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as
                                     THEN NULL ELSE s.county END, s.state_province, s.country, CASE WHEN FALSE THEN NULL ELSE
       (SELECT string_agg(sac.name, ' ') FROM sample_area_current sac WHERE sac.sample_id = s.entity_id) END)) LIKE ? ESCAPE '\')
 
+-- a45fbe03
+
+    
+    SELECT * FROM (
+    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
+                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
+    roster AS (
+      SELECT p.entity_id AS person_id,
+             p.display_name,
+             a.login,
+             a.inat_user_id,
+             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
+             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
+             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
+             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
+             (adm.person_id IS NOT NULL) AS is_admin,
+             coalesce((
+  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
+  FROM program_lead pl
+  JOIN program pr ON pr.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads,
+             coalesce((
+  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
+  FROM program_lead pl
+  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
+        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
+             NULL::BIGINT AS bound_records,
+             best.top_login,
+             best.top_uid,
+             best.top_records,
+             (SELECT h.display_name FROM inat_account ia
+              JOIN person h ON h.entity_id = ia.person_id
+              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
+             (
+  SELECT max(s.date_start) FROM sample s
+  JOIN sample_collector sc ON sc.sample_id = s.entity_id
+  WHERE sc.person_id = p.entity_id) AS last_sample,
+             greatest(
+  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
+  (SELECT max(sn.last_seen_at) FROM session sn
+     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
+    WHERE ia.person_id = p.entity_id)) AS last_visit,
+             (
+  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
+      FROM person p
+      LEFT JOIN inat_account a ON a.person_id = p.entity_id
+      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
+      LEFT JOIN program atl ON atl.entity_id = pm.program_id
+      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
+      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
+      LEFT JOIN best ON best.person_id = p.entity_id
+    ),
+    judged AS (
+      SELECT *,
+             CASE
+               WHEN login IS NULL THEN 'unbound'
+               WHEN top_login IS NULL THEN 'no-evidence'
+               WHEN bound_records IS NULL THEN 'unattested'
+               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
+               ELSE 'supported'
+             END AS verdict
+      FROM roster
+    )
+    SELECT * FROM judged)
+    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
+      AND (? OR verdict IN ('outweighed', 'unattested'))
+      AND TRUE
+      AND TRUE
+      AND (? OR is_admin)
+      AND TRUE
+    ORDER BY coalesce(atlas_code, membership) DESC NULLS LAST, samples DESC, display_name, person_id
+    LIMIT ? OFFSET ?
+
 -- a46a6675
 SELECT count(*) AS n FROM (
     SELECT * FROM (
@@ -6429,6 +6431,80 @@ select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as
                                     THEN NULL ELSE s.county END, s.state_province, s.country, CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
                     AND own.sample_id IS NULL) THEN NULL ELSE
       (SELECT string_agg(sac.name, ' ') FROM sample_area_current sac WHERE sac.sample_id = s.entity_id) END)) LIKE ? ESCAPE '\')
+
+-- a4f0b315
+
+    
+    SELECT * FROM (
+    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
+                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
+    roster AS (
+      SELECT p.entity_id AS person_id,
+             p.display_name,
+             a.login,
+             a.inat_user_id,
+             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
+             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
+             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
+             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
+             (adm.person_id IS NOT NULL) AS is_admin,
+             coalesce((
+  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
+  FROM program_lead pl
+  JOIN program pr ON pr.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads,
+             coalesce((
+  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
+  FROM program_lead pl
+  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
+        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
+             NULL::BIGINT AS bound_records,
+             best.top_login,
+             best.top_uid,
+             best.top_records,
+             (SELECT h.display_name FROM inat_account ia
+              JOIN person h ON h.entity_id = ia.person_id
+              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
+             (
+  SELECT max(s.date_start) FROM sample s
+  JOIN sample_collector sc ON sc.sample_id = s.entity_id
+  WHERE sc.person_id = p.entity_id) AS last_sample,
+             greatest(
+  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
+  (SELECT max(sn.last_seen_at) FROM session sn
+     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
+    WHERE ia.person_id = p.entity_id)) AS last_visit,
+             (
+  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
+      FROM person p
+      LEFT JOIN inat_account a ON a.person_id = p.entity_id
+      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
+      LEFT JOIN program atl ON atl.entity_id = pm.program_id
+      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
+      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
+      LEFT JOIN best ON best.person_id = p.entity_id
+    ),
+    judged AS (
+      SELECT *,
+             CASE
+               WHEN login IS NULL THEN 'unbound'
+               WHEN top_login IS NULL THEN 'no-evidence'
+               WHEN bound_records IS NULL THEN 'unattested'
+               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
+               ELSE 'supported'
+             END AS verdict
+      FROM roster
+    )
+    SELECT * FROM judged)
+    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
+      AND (? OR verdict IN ('outweighed', 'unattested'))
+      AND TRUE
+      AND membership IS NULL
+      AND (? OR is_admin)
+      AND TRUE
+    ORDER BY samples DESC, samples DESC, display_name, person_id
+    LIMIT ? OFFSET ?
 
 -- a529c651
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where exists (select "mine"."sample_id" from "sample_collector" as "mine" where "mine"."sample_id" = "s"."entity_id" and "mine"."person_id" = ?) and extract(year from s.date_start) = ?
@@ -6588,6 +6664,80 @@ with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER
 
 -- a9696d2e
 select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where "s"."kind" = ?
+
+-- a97acb6f
+
+    
+    SELECT * FROM (
+    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
+                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
+    roster AS (
+      SELECT p.entity_id AS person_id,
+             p.display_name,
+             a.login,
+             a.inat_user_id,
+             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
+             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
+             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
+             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
+             (adm.person_id IS NOT NULL) AS is_admin,
+             coalesce((
+  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
+  FROM program_lead pl
+  JOIN program pr ON pr.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads,
+             coalesce((
+  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
+  FROM program_lead pl
+  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
+        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
+             NULL::BIGINT AS bound_records,
+             best.top_login,
+             best.top_uid,
+             best.top_records,
+             (SELECT h.display_name FROM inat_account ia
+              JOIN person h ON h.entity_id = ia.person_id
+              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
+             (
+  SELECT max(s.date_start) FROM sample s
+  JOIN sample_collector sc ON sc.sample_id = s.entity_id
+  WHERE sc.person_id = p.entity_id) AS last_sample,
+             greatest(
+  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
+  (SELECT max(sn.last_seen_at) FROM session sn
+     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
+    WHERE ia.person_id = p.entity_id)) AS last_visit,
+             (
+  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
+      FROM person p
+      LEFT JOIN inat_account a ON a.person_id = p.entity_id
+      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
+      LEFT JOIN program atl ON atl.entity_id = pm.program_id
+      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
+      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
+      LEFT JOIN best ON best.person_id = p.entity_id
+    ),
+    judged AS (
+      SELECT *,
+             CASE
+               WHEN login IS NULL THEN 'unbound'
+               WHEN top_login IS NULL THEN 'no-evidence'
+               WHEN bound_records IS NULL THEN 'unattested'
+               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
+               ELSE 'supported'
+             END AS verdict
+      FROM roster
+    )
+    SELECT * FROM judged)
+    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
+      AND (? OR verdict IN ('outweighed', 'unattested'))
+      AND TRUE
+      AND atlas_code = ?
+      AND (? OR is_admin)
+      AND TRUE
+    ORDER BY samples DESC, samples DESC, display_name, person_id
+    LIMIT ? OFFSET ?
 
 -- a9c3281d
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where extract(year from s.date_start) = ?) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
@@ -6751,6 +6901,80 @@ with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER
 -- ad104d39
 with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "s"."kind" = ?) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
+-- ad3f0886
+
+    
+    SELECT * FROM (
+    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
+                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
+    roster AS (
+      SELECT p.entity_id AS person_id,
+             p.display_name,
+             a.login,
+             a.inat_user_id,
+             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
+             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
+             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
+             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
+             (adm.person_id IS NOT NULL) AS is_admin,
+             coalesce((
+  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
+  FROM program_lead pl
+  JOIN program pr ON pr.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads,
+             coalesce((
+  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
+  FROM program_lead pl
+  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
+        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
+             NULL::BIGINT AS bound_records,
+             best.top_login,
+             best.top_uid,
+             best.top_records,
+             (SELECT h.display_name FROM inat_account ia
+              JOIN person h ON h.entity_id = ia.person_id
+              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
+             (
+  SELECT max(s.date_start) FROM sample s
+  JOIN sample_collector sc ON sc.sample_id = s.entity_id
+  WHERE sc.person_id = p.entity_id) AS last_sample,
+             greatest(
+  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
+  (SELECT max(sn.last_seen_at) FROM session sn
+     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
+    WHERE ia.person_id = p.entity_id)) AS last_visit,
+             (
+  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
+      FROM person p
+      LEFT JOIN inat_account a ON a.person_id = p.entity_id
+      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
+      LEFT JOIN program atl ON atl.entity_id = pm.program_id
+      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
+      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
+      LEFT JOIN best ON best.person_id = p.entity_id
+    ),
+    judged AS (
+      SELECT *,
+             CASE
+               WHEN login IS NULL THEN 'unbound'
+               WHEN top_login IS NULL THEN 'no-evidence'
+               WHEN bound_records IS NULL THEN 'unattested'
+               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
+               ELSE 'supported'
+             END AS verdict
+      FROM roster
+    )
+    SELECT * FROM judged)
+    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
+      AND (? OR verdict IN ('outweighed', 'unattested'))
+      AND TRUE
+      AND TRUE
+      AND (? OR is_admin)
+      AND TRUE
+    ORDER BY last_sample DESC NULLS LAST, samples DESC, display_name, person_id
+    LIMIT ? OFFSET ?
+
 -- ad4316f2
 with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "blocking", CAST(NULL AS INTEGER) as "warning", CAST(NULL AS TEXT) as "flag_list" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where "a"."code" = ? order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id" limit ? offset ?) select "s"."entity_id" as "sample_id", "s"."sample_number", "s"."kind", "s"."date_start", "s"."date_end", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
                     AND own.sample_id IS NULL) THEN NULL ELSE s.locality END as "locality", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
@@ -6906,80 +7130,6 @@ with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER
   OR EXISTS (SELECT 1 FROM sample_legacy_observation lo WHERE lo.sample_id = s.entity_id AND lo.inat_observation_id = ?)
 )) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
--- aea1b655
-
-    
-    SELECT * FROM (
-    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
-                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
-    roster AS (
-      SELECT p.entity_id AS person_id,
-             p.display_name,
-             a.login,
-             a.inat_user_id,
-             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
-             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
-             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
-             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
-             (adm.person_id IS NOT NULL) AS is_admin,
-             coalesce((
-  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
-  FROM program_lead pl
-  JOIN program pr ON pr.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads,
-             coalesce((
-  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
-  FROM program_lead pl
-  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
-        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
-             NULL::BIGINT AS bound_records,
-             best.top_login,
-             best.top_uid,
-             best.top_records,
-             (SELECT h.display_name FROM inat_account ia
-              JOIN person h ON h.entity_id = ia.person_id
-              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
-             (
-  SELECT max(s.date_start) FROM sample s
-  JOIN sample_collector sc ON sc.sample_id = s.entity_id
-  WHERE sc.person_id = p.entity_id) AS last_sample,
-             greatest(
-  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
-  (SELECT max(sn.last_seen_at) FROM session sn
-     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
-    WHERE ia.person_id = p.entity_id)) AS last_visit,
-             (
-  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
-      FROM person p
-      LEFT JOIN inat_account a ON a.person_id = p.entity_id
-      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
-      LEFT JOIN program atl ON atl.entity_id = pm.program_id
-      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
-      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
-      LEFT JOIN best ON best.person_id = p.entity_id
-    ),
-    judged AS (
-      SELECT *,
-             CASE
-               WHEN login IS NULL THEN 'unbound'
-               WHEN top_login IS NULL THEN 'no-evidence'
-               WHEN bound_records IS NULL THEN 'unattested'
-               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
-               ELSE 'supported'
-             END AS verdict
-      FROM roster
-    )
-    SELECT * FROM judged)
-    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
-      AND (? OR verdict IN ('outweighed', 'unattested'))
-      AND TRUE
-      AND membership IS NULL
-      AND (? OR is_admin)
-      AND TRUE
-    ORDER BY samples DESC, samples DESC, display_name
-    LIMIT ? OFFSET ?
-
 -- aea6df12
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 180 AND ordinal < 220)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
@@ -7111,6 +7261,80 @@ with "g" as materialized (select a.code as "group_key" from "sample" as "s" left
                     AND own.sample_id IS NULL) AND EXISTS (
     SELECT 1 FROM sample_area_current sac
     WHERE sac.sample_id = s.entity_id AND sac.source = ? AND sac.source_id = ?))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- b2c5dab5
+
+    
+    SELECT * FROM (
+    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
+                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
+    roster AS (
+      SELECT p.entity_id AS person_id,
+             p.display_name,
+             a.login,
+             a.inat_user_id,
+             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
+             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
+             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
+             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
+             (adm.person_id IS NOT NULL) AS is_admin,
+             coalesce((
+  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
+  FROM program_lead pl
+  JOIN program pr ON pr.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads,
+             coalesce((
+  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
+  FROM program_lead pl
+  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
+        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
+             NULL::BIGINT AS bound_records,
+             best.top_login,
+             best.top_uid,
+             best.top_records,
+             (SELECT h.display_name FROM inat_account ia
+              JOIN person h ON h.entity_id = ia.person_id
+              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
+             (
+  SELECT max(s.date_start) FROM sample s
+  JOIN sample_collector sc ON sc.sample_id = s.entity_id
+  WHERE sc.person_id = p.entity_id) AS last_sample,
+             greatest(
+  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
+  (SELECT max(sn.last_seen_at) FROM session sn
+     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
+    WHERE ia.person_id = p.entity_id)) AS last_visit,
+             (
+  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
+      FROM person p
+      LEFT JOIN inat_account a ON a.person_id = p.entity_id
+      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
+      LEFT JOIN program atl ON atl.entity_id = pm.program_id
+      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
+      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
+      LEFT JOIN best ON best.person_id = p.entity_id
+    ),
+    judged AS (
+      SELECT *,
+             CASE
+               WHEN login IS NULL THEN 'unbound'
+               WHEN top_login IS NULL THEN 'no-evidence'
+               WHEN bound_records IS NULL THEN 'unattested'
+               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
+               ELSE 'supported'
+             END AS verdict
+      FROM roster
+    )
+    SELECT * FROM judged)
+    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
+      AND (? OR verdict IN ('outweighed', 'unattested'))
+      AND TRUE
+      AND TRUE
+      AND (? OR is_admin)
+      AND TRUE
+    ORDER BY lower(login) DESC NULLS LAST, samples DESC, display_name, person_id
+    LIMIT ? OFFSET ?
 
 -- b2fe48fd
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where EXISTS (SELECT 1 FROM specimen xsp WHERE xsp.sample_id = s.entity_id AND NOT EXISTS (SELECT 1 FROM specimen_catalog_number ec WHERE ec.specimen_id = xsp.entity_id))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
@@ -7412,11 +7636,159 @@ with "g" as materialized (select s.kind as "group_key" from "sample" as "s" left
 select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where "s"."kind" = ? and EXISTS (SELECT 1 FROM specimen xs JOIN specimen_catalog_number xc ON xc.specimen_id = xs.entity_id
                                            WHERE xs.sample_id = s.entity_id AND lower(xc.catalog_number) = ?)
 
+-- b8f648e1
+
+    
+    SELECT * FROM (
+    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
+                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
+    roster AS (
+      SELECT p.entity_id AS person_id,
+             p.display_name,
+             a.login,
+             a.inat_user_id,
+             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
+             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
+             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
+             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
+             (adm.person_id IS NOT NULL) AS is_admin,
+             coalesce((
+  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
+  FROM program_lead pl
+  JOIN program pr ON pr.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads,
+             coalesce((
+  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
+  FROM program_lead pl
+  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
+        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
+             NULL::BIGINT AS bound_records,
+             best.top_login,
+             best.top_uid,
+             best.top_records,
+             (SELECT h.display_name FROM inat_account ia
+              JOIN person h ON h.entity_id = ia.person_id
+              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
+             (
+  SELECT max(s.date_start) FROM sample s
+  JOIN sample_collector sc ON sc.sample_id = s.entity_id
+  WHERE sc.person_id = p.entity_id) AS last_sample,
+             greatest(
+  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
+  (SELECT max(sn.last_seen_at) FROM session sn
+     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
+    WHERE ia.person_id = p.entity_id)) AS last_visit,
+             (
+  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
+      FROM person p
+      LEFT JOIN inat_account a ON a.person_id = p.entity_id
+      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
+      LEFT JOIN program atl ON atl.entity_id = pm.program_id
+      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
+      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
+      LEFT JOIN best ON best.person_id = p.entity_id
+    ),
+    judged AS (
+      SELECT *,
+             CASE
+               WHEN login IS NULL THEN 'unbound'
+               WHEN top_login IS NULL THEN 'no-evidence'
+               WHEN bound_records IS NULL THEN 'unattested'
+               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
+               ELSE 'supported'
+             END AS verdict
+      FROM roster
+    )
+    SELECT * FROM judged)
+    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
+      AND (? OR verdict IN ('outweighed', 'unattested'))
+      AND TRUE
+      AND membership = 'program'
+      AND (? OR is_admin)
+      AND TRUE
+    ORDER BY samples DESC, samples DESC, display_name, person_id
+    LIMIT ? OFFSET ?
+
 -- b912e169
 with "g" as materialized (select a.code as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where "sa"."atlas_id" is null) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
 -- b921390f
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 180))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- b96bd078
+
+    
+    SELECT * FROM (
+    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
+                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
+    roster AS (
+      SELECT p.entity_id AS person_id,
+             p.display_name,
+             a.login,
+             a.inat_user_id,
+             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
+             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
+             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
+             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
+             (adm.person_id IS NOT NULL) AS is_admin,
+             coalesce((
+  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
+  FROM program_lead pl
+  JOIN program pr ON pr.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads,
+             coalesce((
+  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
+  FROM program_lead pl
+  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
+        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
+             NULL::BIGINT AS bound_records,
+             best.top_login,
+             best.top_uid,
+             best.top_records,
+             (SELECT h.display_name FROM inat_account ia
+              JOIN person h ON h.entity_id = ia.person_id
+              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
+             (
+  SELECT max(s.date_start) FROM sample s
+  JOIN sample_collector sc ON sc.sample_id = s.entity_id
+  WHERE sc.person_id = p.entity_id) AS last_sample,
+             greatest(
+  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
+  (SELECT max(sn.last_seen_at) FROM session sn
+     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
+    WHERE ia.person_id = p.entity_id)) AS last_visit,
+             (
+  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
+      FROM person p
+      LEFT JOIN inat_account a ON a.person_id = p.entity_id
+      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
+      LEFT JOIN program atl ON atl.entity_id = pm.program_id
+      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
+      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
+      LEFT JOIN best ON best.person_id = p.entity_id
+    ),
+    judged AS (
+      SELECT *,
+             CASE
+               WHEN login IS NULL THEN 'unbound'
+               WHEN top_login IS NULL THEN 'no-evidence'
+               WHEN bound_records IS NULL THEN 'unattested'
+               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
+               ELSE 'supported'
+             END AS verdict
+      FROM roster
+    )
+    SELECT * FROM judged)
+    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
+      AND (? OR verdict IN ('outweighed', 'unattested'))
+      AND TRUE
+      AND TRUE
+      AND (? OR is_admin)
+      AND TRUE
+    ORDER BY lower(login) ASC NULLS LAST, samples DESC, display_name, person_id
+    LIMIT ? OFFSET ?
 
 -- b96e4e1f
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where EXISTS (SELECT 1 FROM sample_qc_finding kf WHERE kf.sample_id = s.entity_id AND kf.rule_name = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
@@ -7577,6 +7949,156 @@ select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as
 
 -- bda2b40c
 select "c"."sample_id", "p"."display_name", "p"."given_name", "p"."family_name", "p"."label_name", "c"."position", "o"."orcid" from "sample_collector" as "c" inner join "person" as "p" on "p"."entity_id" = "c"."person_id" left join "person_orcid_of_record" as "o" on "o"."person_id" = "c"."person_id" where "c"."sample_id" in (?, ?) order by "c"."position"
+
+-- bdc49c51
+
+    
+    SELECT * FROM (
+    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
+                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
+    roster AS (
+      SELECT p.entity_id AS person_id,
+             p.display_name,
+             a.login,
+             a.inat_user_id,
+             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
+             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
+             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
+             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
+             (adm.person_id IS NOT NULL) AS is_admin,
+             coalesce((
+  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
+  FROM program_lead pl
+  JOIN program pr ON pr.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads,
+             coalesce((
+  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
+  FROM program_lead pl
+  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
+        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
+             NULL::BIGINT AS bound_records,
+             best.top_login,
+             best.top_uid,
+             best.top_records,
+             (SELECT h.display_name FROM inat_account ia
+              JOIN person h ON h.entity_id = ia.person_id
+              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
+             (
+  SELECT max(s.date_start) FROM sample s
+  JOIN sample_collector sc ON sc.sample_id = s.entity_id
+  WHERE sc.person_id = p.entity_id) AS last_sample,
+             greatest(
+  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
+  (SELECT max(sn.last_seen_at) FROM session sn
+     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
+    WHERE ia.person_id = p.entity_id)) AS last_visit,
+             (
+  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
+      FROM person p
+      LEFT JOIN inat_account a ON a.person_id = p.entity_id
+      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
+      LEFT JOIN program atl ON atl.entity_id = pm.program_id
+      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
+      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
+      LEFT JOIN best ON best.person_id = p.entity_id
+    ),
+    judged AS (
+      SELECT *,
+             CASE
+               WHEN login IS NULL THEN 'unbound'
+               WHEN top_login IS NULL THEN 'no-evidence'
+               WHEN bound_records IS NULL THEN 'unattested'
+               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
+               ELSE 'supported'
+             END AS verdict
+      FROM roster
+    )
+    SELECT * FROM judged)
+    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
+      AND (? OR verdict IN ('outweighed', 'unattested'))
+      AND (last_sample >= CAST(current_date - INTERVAL '12 months' AS DATE)
+                        OR CAST(last_visit AS DATE) >= CAST(current_date - INTERVAL '12 months' AS DATE)
+                        OR CAST(last_login AS DATE) >= CAST(current_date - INTERVAL '12 months' AS DATE))
+      AND TRUE
+      AND (? OR is_admin)
+      AND TRUE
+    ORDER BY samples DESC, samples DESC, display_name, person_id
+    LIMIT ? OFFSET ?
+
+-- bdd02228
+
+    
+    SELECT * FROM (
+    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
+                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
+    roster AS (
+      SELECT p.entity_id AS person_id,
+             p.display_name,
+             a.login,
+             a.inat_user_id,
+             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
+             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
+             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
+             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
+             (adm.person_id IS NOT NULL) AS is_admin,
+             coalesce((
+  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
+  FROM program_lead pl
+  JOIN program pr ON pr.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads,
+             coalesce((
+  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
+  FROM program_lead pl
+  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
+        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
+             NULL::BIGINT AS bound_records,
+             best.top_login,
+             best.top_uid,
+             best.top_records,
+             (SELECT h.display_name FROM inat_account ia
+              JOIN person h ON h.entity_id = ia.person_id
+              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
+             (
+  SELECT max(s.date_start) FROM sample s
+  JOIN sample_collector sc ON sc.sample_id = s.entity_id
+  WHERE sc.person_id = p.entity_id) AS last_sample,
+             greatest(
+  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
+  (SELECT max(sn.last_seen_at) FROM session sn
+     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
+    WHERE ia.person_id = p.entity_id)) AS last_visit,
+             (
+  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
+      FROM person p
+      LEFT JOIN inat_account a ON a.person_id = p.entity_id
+      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
+      LEFT JOIN program atl ON atl.entity_id = pm.program_id
+      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
+      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
+      LEFT JOIN best ON best.person_id = p.entity_id
+    ),
+    judged AS (
+      SELECT *,
+             CASE
+               WHEN login IS NULL THEN 'unbound'
+               WHEN top_login IS NULL THEN 'no-evidence'
+               WHEN bound_records IS NULL THEN 'unattested'
+               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
+               ELSE 'supported'
+             END AS verdict
+      FROM roster
+    )
+    SELECT * FROM judged)
+    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
+      AND (? OR verdict IN ('outweighed', 'unattested'))
+      AND TRUE
+      AND TRUE
+      AND (? OR is_admin)
+      AND TRUE
+    ORDER BY last_sample ASC NULLS LAST, samples DESC, display_name, person_id
+    LIMIT ? OFFSET ?
 
 -- bdf07fba
 select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
@@ -8088,82 +8610,6 @@ with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER
 -- c9e6b70b
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "s"."kind" = ?) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
--- ca3a2815
-
-    
-    SELECT * FROM (
-    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
-                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
-    roster AS (
-      SELECT p.entity_id AS person_id,
-             p.display_name,
-             a.login,
-             a.inat_user_id,
-             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
-             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
-             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
-             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
-             (adm.person_id IS NOT NULL) AS is_admin,
-             coalesce((
-  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
-  FROM program_lead pl
-  JOIN program pr ON pr.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads,
-             coalesce((
-  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
-  FROM program_lead pl
-  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
-        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
-             NULL::BIGINT AS bound_records,
-             best.top_login,
-             best.top_uid,
-             best.top_records,
-             (SELECT h.display_name FROM inat_account ia
-              JOIN person h ON h.entity_id = ia.person_id
-              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
-             (
-  SELECT max(s.date_start) FROM sample s
-  JOIN sample_collector sc ON sc.sample_id = s.entity_id
-  WHERE sc.person_id = p.entity_id) AS last_sample,
-             greatest(
-  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
-  (SELECT max(sn.last_seen_at) FROM session sn
-     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
-    WHERE ia.person_id = p.entity_id)) AS last_visit,
-             (
-  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
-      FROM person p
-      LEFT JOIN inat_account a ON a.person_id = p.entity_id
-      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
-      LEFT JOIN program atl ON atl.entity_id = pm.program_id
-      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
-      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
-      LEFT JOIN best ON best.person_id = p.entity_id
-    ),
-    judged AS (
-      SELECT *,
-             CASE
-               WHEN login IS NULL THEN 'unbound'
-               WHEN top_login IS NULL THEN 'no-evidence'
-               WHEN bound_records IS NULL THEN 'unattested'
-               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
-               ELSE 'supported'
-             END AS verdict
-      FROM roster
-    )
-    SELECT * FROM judged)
-    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
-      AND (? OR verdict IN ('outweighed', 'unattested'))
-      AND NOT coalesce((last_sample >= CAST(current_date - INTERVAL '12 months' AS DATE)
-                        OR CAST(last_visit AS DATE) >= CAST(current_date - INTERVAL '12 months' AS DATE)
-                        OR CAST(last_login AS DATE) >= CAST(current_date - INTERVAL '12 months' AS DATE)), FALSE)
-      AND TRUE
-      AND (? OR is_admin)
-      AND TRUE
-    ORDER BY samples DESC, samples DESC, display_name
-    LIMIT ? OFFSET ?
-
 -- ca69a06c
 with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where NOT EXISTS (
         SELECT 1 FROM sample_collector mc
@@ -8254,80 +8700,6 @@ select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as
 -- cb953644
 with "g" as materialized (select s.kind as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where (NOT FALSE AND EXISTS (
     SELECT 1 FROM sample_area_current sac WHERE sac.sample_id = s.entity_id AND sac.kind = 'refuge'))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
-
--- cbd0cfa1
-
-    
-    SELECT * FROM (
-    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
-                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
-    roster AS (
-      SELECT p.entity_id AS person_id,
-             p.display_name,
-             a.login,
-             a.inat_user_id,
-             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
-             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
-             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
-             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
-             (adm.person_id IS NOT NULL) AS is_admin,
-             coalesce((
-  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
-  FROM program_lead pl
-  JOIN program pr ON pr.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads,
-             coalesce((
-  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
-  FROM program_lead pl
-  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
-        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
-             NULL::BIGINT AS bound_records,
-             best.top_login,
-             best.top_uid,
-             best.top_records,
-             (SELECT h.display_name FROM inat_account ia
-              JOIN person h ON h.entity_id = ia.person_id
-              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
-             (
-  SELECT max(s.date_start) FROM sample s
-  JOIN sample_collector sc ON sc.sample_id = s.entity_id
-  WHERE sc.person_id = p.entity_id) AS last_sample,
-             greatest(
-  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
-  (SELECT max(sn.last_seen_at) FROM session sn
-     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
-    WHERE ia.person_id = p.entity_id)) AS last_visit,
-             (
-  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
-      FROM person p
-      LEFT JOIN inat_account a ON a.person_id = p.entity_id
-      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
-      LEFT JOIN program atl ON atl.entity_id = pm.program_id
-      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
-      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
-      LEFT JOIN best ON best.person_id = p.entity_id
-    ),
-    judged AS (
-      SELECT *,
-             CASE
-               WHEN login IS NULL THEN 'unbound'
-               WHEN top_login IS NULL THEN 'no-evidence'
-               WHEN bound_records IS NULL THEN 'unattested'
-               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
-               ELSE 'supported'
-             END AS verdict
-      FROM roster
-    )
-    SELECT * FROM judged)
-    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
-      AND (? OR verdict IN ('outweighed', 'unattested'))
-      AND TRUE
-      AND membership = 'program'
-      AND (? OR is_admin)
-      AND TRUE
-    ORDER BY samples DESC, samples DESC, display_name
-    LIMIT ? OFFSET ?
 
 -- cbf2c8bc
 with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "blocking", CAST(NULL AS INTEGER) as "warning", CAST(NULL AS TEXT) as "flag_list" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where (NOT ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
@@ -8607,154 +8979,6 @@ with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER
   WHERE c.sample_id = s.entity_id
     AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
 )) and extract(year from s.date_start) = ?) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
-
--- d1856008
-
-    
-    SELECT * FROM (
-    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
-                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
-    roster AS (
-      SELECT p.entity_id AS person_id,
-             p.display_name,
-             a.login,
-             a.inat_user_id,
-             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
-             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
-             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
-             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
-             (adm.person_id IS NOT NULL) AS is_admin,
-             coalesce((
-  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
-  FROM program_lead pl
-  JOIN program pr ON pr.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads,
-             coalesce((
-  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
-  FROM program_lead pl
-  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
-        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
-             NULL::BIGINT AS bound_records,
-             best.top_login,
-             best.top_uid,
-             best.top_records,
-             (SELECT h.display_name FROM inat_account ia
-              JOIN person h ON h.entity_id = ia.person_id
-              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
-             (
-  SELECT max(s.date_start) FROM sample s
-  JOIN sample_collector sc ON sc.sample_id = s.entity_id
-  WHERE sc.person_id = p.entity_id) AS last_sample,
-             greatest(
-  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
-  (SELECT max(sn.last_seen_at) FROM session sn
-     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
-    WHERE ia.person_id = p.entity_id)) AS last_visit,
-             (
-  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
-      FROM person p
-      LEFT JOIN inat_account a ON a.person_id = p.entity_id
-      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
-      LEFT JOIN program atl ON atl.entity_id = pm.program_id
-      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
-      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
-      LEFT JOIN best ON best.person_id = p.entity_id
-    ),
-    judged AS (
-      SELECT *,
-             CASE
-               WHEN login IS NULL THEN 'unbound'
-               WHEN top_login IS NULL THEN 'no-evidence'
-               WHEN bound_records IS NULL THEN 'unattested'
-               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
-               ELSE 'supported'
-             END AS verdict
-      FROM roster
-    )
-    SELECT * FROM judged)
-    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
-      AND (? OR verdict IN ('outweighed', 'unattested'))
-      AND TRUE
-      AND TRUE
-      AND (? OR is_admin)
-      AND TRUE
-    ORDER BY last_sample DESC NULLS LAST, samples DESC, display_name
-    LIMIT ? OFFSET ?
-
--- d18e1bc9
-
-    
-    SELECT * FROM (
-    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
-                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
-    roster AS (
-      SELECT p.entity_id AS person_id,
-             p.display_name,
-             a.login,
-             a.inat_user_id,
-             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
-             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
-             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
-             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
-             (adm.person_id IS NOT NULL) AS is_admin,
-             coalesce((
-  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
-  FROM program_lead pl
-  JOIN program pr ON pr.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads,
-             coalesce((
-  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
-  FROM program_lead pl
-  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
-        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
-             NULL::BIGINT AS bound_records,
-             best.top_login,
-             best.top_uid,
-             best.top_records,
-             (SELECT h.display_name FROM inat_account ia
-              JOIN person h ON h.entity_id = ia.person_id
-              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
-             (
-  SELECT max(s.date_start) FROM sample s
-  JOIN sample_collector sc ON sc.sample_id = s.entity_id
-  WHERE sc.person_id = p.entity_id) AS last_sample,
-             greatest(
-  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
-  (SELECT max(sn.last_seen_at) FROM session sn
-     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
-    WHERE ia.person_id = p.entity_id)) AS last_visit,
-             (
-  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
-      FROM person p
-      LEFT JOIN inat_account a ON a.person_id = p.entity_id
-      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
-      LEFT JOIN program atl ON atl.entity_id = pm.program_id
-      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
-      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
-      LEFT JOIN best ON best.person_id = p.entity_id
-    ),
-    judged AS (
-      SELECT *,
-             CASE
-               WHEN login IS NULL THEN 'unbound'
-               WHEN top_login IS NULL THEN 'no-evidence'
-               WHEN bound_records IS NULL THEN 'unattested'
-               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
-               ELSE 'supported'
-             END AS verdict
-      FROM roster
-    )
-    SELECT * FROM judged)
-    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
-      AND (? OR verdict IN ('outweighed', 'unattested'))
-      AND TRUE
-      AND TRUE
-      AND (? OR is_admin)
-      AND leads <> ''
-    ORDER BY samples DESC, samples DESC, display_name
-    LIMIT ? OFFSET ?
 
 -- d1bed60e
 select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN FALSE THEN NULL ELSE s.locality END as "locality", CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
@@ -9509,80 +9733,6 @@ select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_nu
 -- e82be954
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (SELECT 1 FROM specimen_catalog_number ec WHERE ec.specimen_id = sp.entity_id)
 
--- e89ab566
-
-    
-    SELECT * FROM (
-    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
-                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
-    roster AS (
-      SELECT p.entity_id AS person_id,
-             p.display_name,
-             a.login,
-             a.inat_user_id,
-             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
-             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
-             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
-             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
-             (adm.person_id IS NOT NULL) AS is_admin,
-             coalesce((
-  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
-  FROM program_lead pl
-  JOIN program pr ON pr.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads,
-             coalesce((
-  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
-  FROM program_lead pl
-  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
-        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
-             NULL::BIGINT AS bound_records,
-             best.top_login,
-             best.top_uid,
-             best.top_records,
-             (SELECT h.display_name FROM inat_account ia
-              JOIN person h ON h.entity_id = ia.person_id
-              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
-             (
-  SELECT max(s.date_start) FROM sample s
-  JOIN sample_collector sc ON sc.sample_id = s.entity_id
-  WHERE sc.person_id = p.entity_id) AS last_sample,
-             greatest(
-  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
-  (SELECT max(sn.last_seen_at) FROM session sn
-     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
-    WHERE ia.person_id = p.entity_id)) AS last_visit,
-             (
-  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
-      FROM person p
-      LEFT JOIN inat_account a ON a.person_id = p.entity_id
-      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
-      LEFT JOIN program atl ON atl.entity_id = pm.program_id
-      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
-      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
-      LEFT JOIN best ON best.person_id = p.entity_id
-    ),
-    judged AS (
-      SELECT *,
-             CASE
-               WHEN login IS NULL THEN 'unbound'
-               WHEN top_login IS NULL THEN 'no-evidence'
-               WHEN bound_records IS NULL THEN 'unattested'
-               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
-               ELSE 'supported'
-             END AS verdict
-      FROM roster
-    )
-    SELECT * FROM judged)
-    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
-      AND (? OR verdict IN ('outweighed', 'unattested'))
-      AND TRUE
-      AND TRUE
-      AND (? OR is_admin)
-      AND TRUE
-    ORDER BY coalesce(atlas_code, membership) ASC NULLS LAST, samples DESC, display_name
-    LIMIT ? OFFSET ?
-
 -- e8e58f2f
 select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN FALSE THEN NULL ELSE s.locality END as "locality", CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
                                     THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "s"."kind" as "sample_kind", (SELECT c.catalog_number FROM specimen_catalog_number c WHERE c.specimen_id = sp.entity_id) as "catalog_number", (SELECT sd.disposition FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "disposition", (SELECT sd.remarks FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "occurrence_remarks", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", "an"."entity_id" as "animal_id", "an"."rank" as "taxon_rank", "an"."scientific_name", "an"."authorship", "d"."qualifier", "d"."verbatim_identification", "d"."sex", "d"."caste", "d"."entity_id" as "determination_id", "d"."is_expert", "d"."determined_on", "d"."determined_on_precision", CASE WHEN FALSE THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN FALSE THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN FALSE THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN FALSE THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN FALSE THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", FALSE as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" order by length(s.sample_number) ASC, s.sample_number ASC, s.date_start DESC, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by length(s.sample_number) ASC, s.sample_number ASC, s.date_start DESC, "sp"."sample_id", "sp"."specimen_number"
@@ -9667,6 +9817,80 @@ select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"
 
 -- ebdef8a1
 select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where not exists (select "sp"."entity_id" from "specimen" as "sp" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" where "sp"."sample_id" = "s"."entity_id" and "d"."specimen_id" is null) and exists (select "sp"."entity_id" from "specimen" as "sp" where "sp"."sample_id" = "s"."entity_id")
+
+-- ebf807fa
+
+    
+    SELECT * FROM (
+    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
+                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
+    roster AS (
+      SELECT p.entity_id AS person_id,
+             p.display_name,
+             a.login,
+             a.inat_user_id,
+             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
+             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
+             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
+             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
+             (adm.person_id IS NOT NULL) AS is_admin,
+             coalesce((
+  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
+  FROM program_lead pl
+  JOIN program pr ON pr.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads,
+             coalesce((
+  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
+  FROM program_lead pl
+  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
+        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
+  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
+             NULL::BIGINT AS bound_records,
+             best.top_login,
+             best.top_uid,
+             best.top_records,
+             (SELECT h.display_name FROM inat_account ia
+              JOIN person h ON h.entity_id = ia.person_id
+              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
+             (
+  SELECT max(s.date_start) FROM sample s
+  JOIN sample_collector sc ON sc.sample_id = s.entity_id
+  WHERE sc.person_id = p.entity_id) AS last_sample,
+             greatest(
+  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
+  (SELECT max(sn.last_seen_at) FROM session sn
+     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
+    WHERE ia.person_id = p.entity_id)) AS last_visit,
+             (
+  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
+      FROM person p
+      LEFT JOIN inat_account a ON a.person_id = p.entity_id
+      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
+      LEFT JOIN program atl ON atl.entity_id = pm.program_id
+      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
+      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
+      LEFT JOIN best ON best.person_id = p.entity_id
+    ),
+    judged AS (
+      SELECT *,
+             CASE
+               WHEN login IS NULL THEN 'unbound'
+               WHEN top_login IS NULL THEN 'no-evidence'
+               WHEN bound_records IS NULL THEN 'unattested'
+               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
+               ELSE 'supported'
+             END AS verdict
+      FROM roster
+    )
+    SELECT * FROM judged)
+    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
+      AND (? OR verdict IN ('outweighed', 'unattested'))
+      AND TRUE
+      AND TRUE
+      AND (? OR is_admin)
+      AND leads <> ''
+    ORDER BY samples DESC, samples DESC, display_name, person_id
+    LIMIT ? OFFSET ?
 
 -- ec366449
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where "s"."inat_observation_id" = ? and EXISTS (SELECT 1 FROM specimen_on_paper op WHERE op.specimen_id = sp.entity_id)
@@ -9920,80 +10144,6 @@ select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_nu
       JOIN program ep ON ep.entity_id = esa.atlas_id
       WHERE ep.code IN (?, ?)) order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number"
 
--- f37aff49
-
-    
-    SELECT * FROM (
-    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
-                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
-    roster AS (
-      SELECT p.entity_id AS person_id,
-             p.display_name,
-             a.login,
-             a.inat_user_id,
-             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
-             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
-             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
-             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
-             (adm.person_id IS NOT NULL) AS is_admin,
-             coalesce((
-  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
-  FROM program_lead pl
-  JOIN program pr ON pr.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads,
-             coalesce((
-  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
-  FROM program_lead pl
-  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
-        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
-             NULL::BIGINT AS bound_records,
-             best.top_login,
-             best.top_uid,
-             best.top_records,
-             (SELECT h.display_name FROM inat_account ia
-              JOIN person h ON h.entity_id = ia.person_id
-              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
-             (
-  SELECT max(s.date_start) FROM sample s
-  JOIN sample_collector sc ON sc.sample_id = s.entity_id
-  WHERE sc.person_id = p.entity_id) AS last_sample,
-             greatest(
-  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
-  (SELECT max(sn.last_seen_at) FROM session sn
-     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
-    WHERE ia.person_id = p.entity_id)) AS last_visit,
-             (
-  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
-      FROM person p
-      LEFT JOIN inat_account a ON a.person_id = p.entity_id
-      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
-      LEFT JOIN program atl ON atl.entity_id = pm.program_id
-      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
-      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
-      LEFT JOIN best ON best.person_id = p.entity_id
-    ),
-    judged AS (
-      SELECT *,
-             CASE
-               WHEN login IS NULL THEN 'unbound'
-               WHEN top_login IS NULL THEN 'no-evidence'
-               WHEN bound_records IS NULL THEN 'unattested'
-               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
-               ELSE 'supported'
-             END AS verdict
-      FROM roster
-    )
-    SELECT * FROM judged)
-    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
-      AND (? OR verdict IN ('outweighed', 'unattested'))
-      AND TRUE
-      AND TRUE
-      AND (? OR is_admin)
-      AND TRUE
-    ORDER BY lower(display_name) ASC, samples DESC, display_name
-    LIMIT ? OFFSET ?
-
 -- f4205b98
 with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "blocking", CAST(NULL AS INTEGER) as "warning", CAST(NULL AS TEXT) as "flag_list" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where "s"."entity_id" in (?, ?, ?) and exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220)) and s.specimen_count > 0
                    AND (SELECT count(*) FROM specimen_on_paper op
@@ -10045,82 +10195,6 @@ with "pg" as (select "s"."entity_id" as "sample_id", qc.blocking as "blocking", 
 -- f47b932e
 select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN FALSE THEN NULL ELSE s.locality END as "locality", CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
                                     THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "s"."kind" as "sample_kind", (SELECT c.catalog_number FROM specimen_catalog_number c WHERE c.specimen_id = sp.entity_id) as "catalog_number", (SELECT sd.disposition FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "disposition", (SELECT sd.remarks FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "occurrence_remarks", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", "an"."entity_id" as "animal_id", "an"."rank" as "taxon_rank", "an"."scientific_name", "an"."authorship", "d"."qualifier", "d"."verbatim_identification", "d"."sex", "d"."caste", "d"."entity_id" as "determination_id", "d"."is_expert", "d"."determined_on", "d"."determined_on_precision", CASE WHEN FALSE THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN FALSE THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN FALSE THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN FALSE THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN FALSE THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", FALSE as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where "s"."kind" = ? and lower(sp.field_number) = ? order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number"
-
--- f4b5cc17
-
-    
-    SELECT * FROM (
-    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
-                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
-    roster AS (
-      SELECT p.entity_id AS person_id,
-             p.display_name,
-             a.login,
-             a.inat_user_id,
-             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
-             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
-             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
-             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
-             (adm.person_id IS NOT NULL) AS is_admin,
-             coalesce((
-  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
-  FROM program_lead pl
-  JOIN program pr ON pr.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads,
-             coalesce((
-  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
-  FROM program_lead pl
-  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
-        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
-             NULL::BIGINT AS bound_records,
-             best.top_login,
-             best.top_uid,
-             best.top_records,
-             (SELECT h.display_name FROM inat_account ia
-              JOIN person h ON h.entity_id = ia.person_id
-              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
-             (
-  SELECT max(s.date_start) FROM sample s
-  JOIN sample_collector sc ON sc.sample_id = s.entity_id
-  WHERE sc.person_id = p.entity_id) AS last_sample,
-             greatest(
-  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
-  (SELECT max(sn.last_seen_at) FROM session sn
-     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
-    WHERE ia.person_id = p.entity_id)) AS last_visit,
-             (
-  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
-      FROM person p
-      LEFT JOIN inat_account a ON a.person_id = p.entity_id
-      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
-      LEFT JOIN program atl ON atl.entity_id = pm.program_id
-      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
-      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
-      LEFT JOIN best ON best.person_id = p.entity_id
-    ),
-    judged AS (
-      SELECT *,
-             CASE
-               WHEN login IS NULL THEN 'unbound'
-               WHEN top_login IS NULL THEN 'no-evidence'
-               WHEN bound_records IS NULL THEN 'unattested'
-               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
-               ELSE 'supported'
-             END AS verdict
-      FROM roster
-    )
-    SELECT * FROM judged)
-    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
-      AND (? OR verdict IN ('outweighed', 'unattested'))
-      AND (last_sample >= CAST(current_date - INTERVAL '12 months' AS DATE)
-                        OR CAST(last_visit AS DATE) >= CAST(current_date - INTERVAL '12 months' AS DATE)
-                        OR CAST(last_login AS DATE) >= CAST(current_date - INTERVAL '12 months' AS DATE))
-      AND atlas_code = ?
-      AND (? OR is_admin)
-      AND TRUE
-    ORDER BY samples DESC, samples DESC, display_name
-    LIMIT ? OFFSET ?
 
 -- f4c54b9c
 with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (SELECT 1 FROM specimen_on_paper op WHERE op.specimen_id = sp.entity_id)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
@@ -10440,80 +10514,6 @@ with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "b
 
 -- fbbd8109
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220) and EXISTS (SELECT 1 FROM specimen_on_paper op WHERE op.specimen_id = sp.entity_id)
-
--- fc0eb429
-
-    
-    SELECT * FROM (
-    WITH best AS (SELECT NULL::INTEGER AS person_id, NULL::TEXT AS top_login,
-                          NULL::BIGINT AS top_uid, NULL::BIGINT AS top_records),
-    roster AS (
-      SELECT p.entity_id AS person_id,
-             p.display_name,
-             a.login,
-             a.inat_user_id,
-             (SELECT count(*) FROM sample_collector sc WHERE sc.person_id = p.entity_id) AS samples,
-             CASE WHEN pm.person_id IS NULL THEN NULL WHEN atl.code = 'MM' THEN 'program' ELSE 'atlas' END AS membership,
-             CASE WHEN atl.code <> 'MM' THEN atl.code END AS atlas_code,
-             CASE WHEN atl.code <> 'MM' THEN coalesce(atlab.abbreviation, atl.code) END AS atlas_abbreviation,
-             (adm.person_id IS NOT NULL) AS is_admin,
-             coalesce((
-  SELECT array_to_string(list(pr.code ORDER BY pr.code), ';')
-  FROM program_lead pl
-  JOIN program pr ON pr.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads,
-             coalesce((
-  SELECT array_to_string(list(pw.shown ORDER BY pw.code), ', ')
-  FROM program_lead pl
-  JOIN (SELECT pr.entity_id, pr.code, coalesce(ab.abbreviation, pr.code) AS shown
-        FROM program pr LEFT JOIN program_abbreviation ab ON ab.program_id = pr.entity_id) pw ON pw.entity_id = pl.program_id
-  WHERE pl.person_id = p.entity_id), '') AS leads_shown,
-             NULL::BIGINT AS bound_records,
-             best.top_login,
-             best.top_uid,
-             best.top_records,
-             (SELECT h.display_name FROM inat_account ia
-              JOIN person h ON h.entity_id = ia.person_id
-              WHERE ia.inat_user_id = best.top_uid AND ia.person_id <> p.entity_id) AS top_holder,
-             (
-  SELECT max(s.date_start) FROM sample s
-  JOIN sample_collector sc ON sc.sample_id = s.entity_id
-  WHERE sc.person_id = p.entity_id) AS last_sample,
-             greatest(
-  (SELECT act.last_seen_at FROM person_activity act WHERE act.inat_user_id = a.inat_user_id),
-  (SELECT max(sn.last_seen_at) FROM session sn
-     JOIN inat_account ia ON ia.inat_user_id = sn.inat_user_id
-    WHERE ia.person_id = p.entity_id)) AS last_visit,
-             (
-  SELECT t.last_login_at FROM inat_sign_in t WHERE t.inat_user_id = a.inat_user_id) AS last_login
-      FROM person p
-      LEFT JOIN inat_account a ON a.person_id = p.entity_id
-      LEFT JOIN person_membership pm ON pm.person_id = p.entity_id
-      LEFT JOIN program atl ON atl.entity_id = pm.program_id
-      LEFT JOIN program_abbreviation atlab ON atlab.program_id = atl.entity_id
-      LEFT JOIN person_admin adm ON adm.person_id = p.entity_id
-      LEFT JOIN best ON best.person_id = p.entity_id
-    ),
-    judged AS (
-      SELECT *,
-             CASE
-               WHEN login IS NULL THEN 'unbound'
-               WHEN top_login IS NULL THEN 'no-evidence'
-               WHEN bound_records IS NULL THEN 'unattested'
-               WHEN top_uid IS DISTINCT FROM inat_user_id AND top_records > bound_records THEN 'outweighed'
-               ELSE 'supported'
-             END AS verdict
-      FROM roster
-    )
-    SELECT * FROM judged)
-    WHERE (? OR lower(display_name) LIKE ? ESCAPE '\' OR lower(coalesce(login, '')) LIKE ? ESCAPE '\')
-      AND (? OR verdict IN ('outweighed', 'unattested'))
-      AND TRUE
-      AND TRUE
-      AND (? OR is_admin)
-      AND TRUE
-    ORDER BY lower(display_name) DESC, samples DESC, display_name
-    LIMIT ? OFFSET ?
 
 -- fc31fbbb
 select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)

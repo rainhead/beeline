@@ -1,0 +1,167 @@
+people / filter none / listRoster
+  1. 23cde3f5  []
+  2. 9b7007f2  [true, "%%", "%%", true, true, 50, 0]
+  3. cace527b  []
+  4. fa748c87  [true, "%%", "%%", true, true]
+
+people / filter search=text / listRoster
+  1. 23cde3f5  []
+  2. 9b7007f2  [false, "%alice%", "%alice%", true, true, 50, 0]
+  3. cace527b  []
+  4. fa748c87  [false, "%alice%", "%alice%", true, true]
+
+people / filter search=percent sign / listRoster
+  1. 23cde3f5  []
+  2. 9b7007f2  [false, "%50\\%%", "%50\\%%", true, true, 50, 0]
+  3. cace527b  []
+  4. fa748c87  [false, "%50\\%%", "%50\\%%", true, true]
+
+people / filter suspect / listRoster
+  1. 23cde3f5  []
+  2. 9b7007f2  [true, "%%", "%%", false, true, 50, 0]
+  3. cace527b  []
+  4. fa748c87  [true, "%%", "%%", false, true]
+
+people / filter active=active / listRoster
+  1. 06e97d60  [true, "%%", "%%", true, true, 50, 0]
+  2. 23cde3f5  []
+  3. a46a6675  [true, "%%", "%%", true, true]
+  4. cace527b  []
+
+people / filter active=inactive / listRoster
+  1. 23cde3f5  []
+  2. ca3a2815  [true, "%%", "%%", true, true, 50, 0]
+  3. cace527b  []
+  4. f119b0aa  [true, "%%", "%%", true, true]
+
+people / filter member=WaBA / listRoster
+  1. 23cde3f5  []
+  2. 7e8ec6ce  [true, "%%", "%%", true, "WaBA", true, 50, 0]
+  3. b67e4154  [true, "%%", "%%", true, "WaBA", true]
+  4. cace527b  []
+
+people / filter member=program / listRoster
+  1. 23cde3f5  []
+  2. 4bbfcd0a  [true, "%%", "%%", true, true]
+  3. cace527b  []
+  4. cbd0cfa1  [true, "%%", "%%", true, true, 50, 0]
+
+people / filter member=unrecorded / listRoster
+  1. 23cde3f5  []
+  2. 739923d1  [true, "%%", "%%", true, true]
+  3. aea1b655  [true, "%%", "%%", true, true, 50, 0]
+  4. cace527b  []
+
+people / filter admin / listRoster
+  1. 23cde3f5  []
+  2. 9b7007f2  [true, "%%", "%%", true, false, 50, 0]
+  3. cace527b  []
+  4. fa748c87  [true, "%%", "%%", true, false]
+
+people / filter lead=any / listRoster
+  1. 23cde3f5  []
+  2. c4ebb8fb  [true, "%%", "%%", true, true]
+  3. cace527b  []
+  4. d18e1bc9  [true, "%%", "%%", true, true, 50, 0]
+
+people / filter lead=WaBA / listRoster
+  1. 23cde3f5  []
+  2. 32aa56de  [true, "%%", "%%", true, true, "%;WaBA;%"]
+  3. 4e0ec9f8  [true, "%%", "%%", true, true, "%;WaBA;%", 50, 0]
+  4. cace527b  []
+
+people / filter page=2 / listRoster
+  1. 23cde3f5  []
+  2. 9b7007f2  [true, "%%", "%%", true, true, 50, 50]
+  3. cace527b  []
+  4. fa748c87  [true, "%%", "%%", true, true]
+
+people / sort name asc / listRoster
+  1. 23cde3f5  []
+  2. cace527b  []
+  3. f37aff49  [true, "%%", "%%", true, true, 50, 0]
+  4. fa748c87  [true, "%%", "%%", true, true]
+
+people / sort name desc / listRoster
+  1. 23cde3f5  []
+  2. cace527b  []
+  3. fa748c87  [true, "%%", "%%", true, true]
+  4. fc0eb429  [true, "%%", "%%", true, true, 50, 0]
+
+people / sort login asc / listRoster
+  1. 23cde3f5  []
+  2. 5f024767  [true, "%%", "%%", true, true, 50, 0]
+  3. cace527b  []
+  4. fa748c87  [true, "%%", "%%", true, true]
+
+people / sort login desc / listRoster
+  1. 23cde3f5  []
+  2. 801b67a0  [true, "%%", "%%", true, true, 50, 0]
+  3. cace527b  []
+  4. fa748c87  [true, "%%", "%%", true, true]
+
+people / sort samples asc / listRoster
+  1. 23cde3f5  []
+  2. 5cdc9372  [true, "%%", "%%", true, true, 50, 0]
+  3. cace527b  []
+  4. fa748c87  [true, "%%", "%%", true, true]
+
+people / sort samples desc / listRoster
+  1. 23cde3f5  []
+  2. 9b7007f2  [true, "%%", "%%", true, true, 50, 0]
+  3. cace527b  []
+  4. fa748c87  [true, "%%", "%%", true, true]
+
+people / sort lastSample asc / listRoster
+  1. 0f2c9995  [true, "%%", "%%", true, true, 50, 0]
+  2. 23cde3f5  []
+  3. cace527b  []
+  4. fa748c87  [true, "%%", "%%", true, true]
+
+people / sort lastSample desc / listRoster
+  1. 23cde3f5  []
+  2. cace527b  []
+  3. d1856008  [true, "%%", "%%", true, true, 50, 0]
+  4. fa748c87  [true, "%%", "%%", true, true]
+
+people / sort lastSeen asc / listRoster
+  1. 1e6ff493  [true, "%%", "%%", true, true, 50, 0]
+  2. 23cde3f5  []
+  3. cace527b  []
+  4. fa748c87  [true, "%%", "%%", true, true]
+
+people / sort lastSeen desc / listRoster
+  1. 23cde3f5  []
+  2. 8af286f4  [true, "%%", "%%", true, true, 50, 0]
+  3. cace527b  []
+  4. fa748c87  [true, "%%", "%%", true, true]
+
+people / sort membership asc / listRoster
+  1. 23cde3f5  []
+  2. cace527b  []
+  3. e89ab566  [true, "%%", "%%", true, true, 50, 0]
+  4. fa748c87  [true, "%%", "%%", true, true]
+
+people / sort membership desc / listRoster
+  1. 23cde3f5  []
+  2. 66ea6417  [true, "%%", "%%", true, true, 50, 0]
+  3. cace527b  []
+  4. fa748c87  [true, "%%", "%%", true, true]
+
+people / combo search+active+member / listRoster
+  1. 23cde3f5  []
+  2. 46ae36cd  [false, "%a%", "%a%", true, "WaBA", true]
+  3. cace527b  []
+  4. f4b5cc17  [false, "%a%", "%a%", true, "WaBA", true, 50, 0]
+
+people / combo suspect+admin+sort=lastSeen / listRoster
+  1. 23cde3f5  []
+  2. 8af286f4  [true, "%%", "%%", false, false, 50, 0]
+  3. cace527b  []
+  4. fa748c87  [true, "%%", "%%", false, false]
+
+people / combo lead+sort=membership desc / listRoster
+  1. 23cde3f5  []
+  2. 280b84f7  [true, "%%", "%%", true, true, 50, 0]
+  3. c4ebb8fb  [true, "%%", "%%", true, true]
+  4. cace527b  []

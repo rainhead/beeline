@@ -1,0 +1,3517 @@
+specimens / staff / filter none (scope all) / listSpecimens
+  1. 9296489d  []
+  2. ce06cf8d  [50, 0]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / staff / filter none (scope all) / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / filter none (scope all) / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / filter none (scope all) / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / filter none (scope all) / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / filter none (scope all) / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / filter scope=mine / listSpecimens
+  1. 55e337d5  [11, 50, 0]
+  2. d228f541  [11]
+
+specimens / staff / filter scope=mine / specimenListingBase total
+  1. d228f541  [11]
+
+specimens / staff / filter scope=mine / countSpecimens
+  1. 9a28117f  [11]
+
+specimens / staff / filter scope=mine / countSpecimens by season
+  1. 11b843b4  [11]
+
+specimens / staff / filter scope=mine / countSpecimens by atlas
+  1. 14dc680d  [11]
+
+specimens / staff / filter scope=mine / countSpecimens by kind
+  1. 17976a8a  [11]
+
+specimens / staff / filter scope=OBA / listSpecimens
+  1. 19c6fc82  ["OBA"]
+  2. a4d0ee65  ["OBA", 50, 0]
+  3. bda2b40c  [15, 29]
+
+specimens / staff / filter scope=OBA / specimenListingBase total
+  1. 19c6fc82  ["OBA"]
+
+specimens / staff / filter scope=OBA / countSpecimens
+  1. 226aa197  ["OBA"]
+
+specimens / staff / filter scope=OBA / countSpecimens by season
+  1. 5db0f07e  ["OBA"]
+
+specimens / staff / filter scope=OBA / countSpecimens by atlas
+  1. a8dc6859  ["OBA"]
+
+specimens / staff / filter scope=OBA / countSpecimens by kind
+  1. 04e1f28e  ["OBA"]
+
+specimens / staff / filter scope=WaBA / listSpecimens
+  1. 19c6fc82  ["WaBA"]
+  2. a4d0ee65  ["WaBA", 50, 0]
+  3. bda2b40c  [19, 33]
+
+specimens / staff / filter scope=WaBA / specimenListingBase total
+  1. 19c6fc82  ["WaBA"]
+
+specimens / staff / filter scope=WaBA / countSpecimens
+  1. 226aa197  ["WaBA"]
+
+specimens / staff / filter scope=WaBA / countSpecimens by season
+  1. 5db0f07e  ["WaBA"]
+
+specimens / staff / filter scope=WaBA / countSpecimens by atlas
+  1. a8dc6859  ["WaBA"]
+
+specimens / staff / filter scope=WaBA / countSpecimens by kind
+  1. 04e1f28e  ["WaBA"]
+
+specimens / staff / filter scope=BC / listSpecimens
+  1. 19c6fc82  ["BC"]
+  2. a4d0ee65  ["BC", 50, 0]
+  3. bda2b40c  [22, 36]
+
+specimens / staff / filter scope=BC / specimenListingBase total
+  1. 19c6fc82  ["BC"]
+
+specimens / staff / filter scope=BC / countSpecimens
+  1. 226aa197  ["BC"]
+
+specimens / staff / filter scope=BC / countSpecimens by season
+  1. 5db0f07e  ["BC"]
+
+specimens / staff / filter scope=BC / countSpecimens by atlas
+  1. a8dc6859  ["BC"]
+
+specimens / staff / filter scope=BC / countSpecimens by kind
+  1. 04e1f28e  ["BC"]
+
+specimens / staff / filter scope=outside / listSpecimens
+  1. bda2b40c  [26, 40]
+  2. d1bed60e  [50, 0]
+  3. e3aa5555  []
+
+specimens / staff / filter scope=outside / specimenListingBase total
+  1. e3aa5555  []
+
+specimens / staff / filter scope=outside / countSpecimens
+  1. 6e15e44c  []
+
+specimens / staff / filter scope=outside / countSpecimens by season
+  1. e6ce0339  []
+
+specimens / staff / filter scope=outside / countSpecimens by atlas
+  1. 80a44ba1  []
+
+specimens / staff / filter scope=outside / countSpecimens by kind
+  1. 5a3dc065  []
+
+specimens / staff / filter scope=NWR / listSpecimens
+  1. 2be2e7e9  []
+  2. 82c94645  [50, 0]
+
+specimens / staff / filter scope=NWR / specimenListingBase total
+  1. 2be2e7e9  []
+
+specimens / staff / filter scope=NWR / countSpecimens
+  1. 0d755550  []
+
+specimens / staff / filter scope=NWR / countSpecimens by season
+  1. a9300848  []
+
+specimens / staff / filter scope=NWR / countSpecimens by atlas
+  1. 4b23bd71  []
+
+specimens / staff / filter scope=NWR / countSpecimens by kind
+  1. cb953644  []
+
+specimens / staff / filter scope=MM / listSpecimens
+  1. bda2b40c  [26, 40]
+  2. d1bed60e  [50, 0]
+  3. e3aa5555  []
+
+specimens / staff / filter scope=MM / specimenListingBase total
+  1. e3aa5555  []
+
+specimens / staff / filter scope=MM / countSpecimens
+  1. 6e15e44c  []
+
+specimens / staff / filter scope=MM / countSpecimens by season
+  1. e6ce0339  []
+
+specimens / staff / filter scope=MM / countSpecimens by atlas
+  1. 80a44ba1  []
+
+specimens / staff / filter scope=MM / countSpecimens by kind
+  1. 5a3dc065  []
+
+specimens / staff / filter q=text (corvallis) / listSpecimens
+  1. 5a97626a  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%"]
+  2. a492bf85  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 50, 0]
+
+specimens / staff / filter q=text (corvallis) / specimenListingBase total
+  1. 5a97626a  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%"]
+
+specimens / staff / filter q=text (corvallis) / countSpecimens
+  1. 9aa5306a  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%"]
+
+specimens / staff / filter q=text (corvallis) / countSpecimens by season
+  1. 2972d2e0  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%"]
+
+specimens / staff / filter q=text (corvallis) / countSpecimens by atlas
+  1. 7f73b9c5  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%"]
+
+specimens / staff / filter q=text (corvallis) / countSpecimens by kind
+  1. 1a9aef04  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%"]
+
+specimens / staff / filter q=field-style text (100) / listSpecimens
+  1. 1a616db9  [100, 100, "%100%", "%100%", "%100%", "%100%"]
+  2. 76b53940  [100, 100, "%100%", "%100%", "%100%", "%100%", 50, 0]
+  3. f255ab57  [15]
+
+specimens / staff / filter q=field-style text (100) / specimenListingBase total
+  1. 1a616db9  [100, 100, "%100%", "%100%", "%100%", "%100%"]
+
+specimens / staff / filter q=field-style text (100) / countSpecimens
+  1. ae3b9777  [100, 100, "%100%", "%100%", "%100%", "%100%"]
+
+specimens / staff / filter q=field-style text (100) / countSpecimens by season
+  1. 2648e822  [100, 100, "%100%", "%100%", "%100%", "%100%"]
+
+specimens / staff / filter q=field-style text (100) / countSpecimens by atlas
+  1. 64c36cda  [100, 100, "%100%", "%100%", "%100%", "%100%"]
+
+specimens / staff / filter q=field-style text (100) / countSpecimens by kind
+  1. 15ccc794  [100, 100, "%100%", "%100%", "%100%", "%100%"]
+
+specimens / staff / filter q=observation number / listSpecimens
+  1. 1a616db9  [9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%"]
+  2. 76b53940  [9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%", 50, 0]
+
+specimens / staff / filter q=observation number / specimenListingBase total
+  1. 1a616db9  [9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%"]
+
+specimens / staff / filter q=observation number / countSpecimens
+  1. ae3b9777  [9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%"]
+
+specimens / staff / filter q=observation number / countSpecimens by season
+  1. 2648e822  [9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%"]
+
+specimens / staff / filter q=observation number / countSpecimens by atlas
+  1. 64c36cda  [9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%"]
+
+specimens / staff / filter q=observation number / countSpecimens by kind
+  1. 15ccc794  [9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%"]
+
+specimens / staff / filter q=observation URL / listSpecimens
+  1. 027ac06d  [9000003, 9000003]
+  2. 1e8cfad4  [9000003, 9000003, 50, 0]
+
+specimens / staff / filter q=observation URL / specimenListingBase total
+  1. 027ac06d  [9000003, 9000003]
+
+specimens / staff / filter q=observation URL / countSpecimens
+  1. 2ed08c45  [9000003, 9000003]
+
+specimens / staff / filter q=observation URL / countSpecimens by season
+  1. 1a648893  [9000003, 9000003]
+
+specimens / staff / filter q=observation URL / countSpecimens by atlas
+  1. d52b9864  [9000003, 9000003]
+
+specimens / staff / filter q=observation URL / countSpecimens by kind
+  1. f9385ead  [9000003, 9000003]
+
+specimens / staff / filter from / listSpecimens
+  1. 54c6dafb  ["2024-06-01", 50, 0]
+  2. 65e719b2  ["2024-06-01"]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / staff / filter from / specimenListingBase total
+  1. 65e719b2  ["2024-06-01"]
+
+specimens / staff / filter from / countSpecimens
+  1. d28b2f85  ["2024-06-01"]
+
+specimens / staff / filter from / countSpecimens by season
+  1. aaab889a  ["2024-06-01"]
+
+specimens / staff / filter from / countSpecimens by atlas
+  1. 9f066f26  ["2024-06-01"]
+
+specimens / staff / filter from / countSpecimens by kind
+  1. f22a671d  ["2024-06-01"]
+
+specimens / staff / filter to / listSpecimens
+  1. 65a1b9e9  ["2024-09-30"]
+  2. 92dc0094  ["2024-09-30", 50, 0]
+
+specimens / staff / filter to / specimenListingBase total
+  1. 65a1b9e9  ["2024-09-30"]
+
+specimens / staff / filter to / countSpecimens
+  1. e6129227  ["2024-09-30"]
+
+specimens / staff / filter to / countSpecimens by season
+  1. cdbbdc5c  ["2024-09-30"]
+
+specimens / staff / filter to / countSpecimens by atlas
+  1. fa977f28  ["2024-09-30"]
+
+specimens / staff / filter to / countSpecimens by kind
+  1. 4122778b  ["2024-09-30"]
+
+specimens / staff / filter from+to / listSpecimens
+  1. 88ec9acc  ["2024-06-01", "2024-09-30"]
+  2. c9103bbb  ["2024-06-01", "2024-09-30", 50, 0]
+
+specimens / staff / filter from+to / specimenListingBase total
+  1. 88ec9acc  ["2024-06-01", "2024-09-30"]
+
+specimens / staff / filter from+to / countSpecimens
+  1. 6346d610  ["2024-06-01", "2024-09-30"]
+
+specimens / staff / filter from+to / countSpecimens by season
+  1. fd980132  ["2024-06-01", "2024-09-30"]
+
+specimens / staff / filter from+to / countSpecimens by atlas
+  1. 3582c8c9  ["2024-06-01", "2024-09-30"]
+
+specimens / staff / filter from+to / countSpecimens by kind
+  1. f001ef0b  ["2024-06-01", "2024-09-30"]
+
+specimens / staff / filter place / listSpecimens
+  1. 0ac931a6  ["%corvallis%", 50, 0]
+  2. 0bf89e51  ["%corvallis%"]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / staff / filter place / specimenListingBase total
+  1. 0bf89e51  ["%corvallis%"]
+
+specimens / staff / filter place / countSpecimens
+  1. 5d9940e7  ["%corvallis%"]
+
+specimens / staff / filter place / countSpecimens by season
+  1. 4e9a8a72  ["%corvallis%"]
+
+specimens / staff / filter place / countSpecimens by atlas
+  1. ed38e658  ["%corvallis%"]
+
+specimens / staff / filter place / countSpecimens by kind
+  1. 57265c01  ["%corvallis%"]
+
+specimens / staff / filter area / listSpecimens
+  1. 2bd9097b  ["usfws", "13588"]
+  2. 790e2ff9  ["usfws", "13588", 50, 0]
+  3. fa581a43  ["usfws", "13588"]
+
+specimens / staff / filter area / specimenListingBase total
+  1. fa581a43  ["usfws", "13588"]
+
+specimens / staff / filter area / countSpecimens
+  1. dde7958b  ["usfws", "13588"]
+
+specimens / staff / filter area / countSpecimens by season
+  1. f437257b  ["usfws", "13588"]
+
+specimens / staff / filter area / countSpecimens by atlas
+  1. 99eb3018  ["usfws", "13588"]
+
+specimens / staff / filter area / countSpecimens by kind
+  1. cdad642b  ["usfws", "13588"]
+
+specimens / staff / filter collector / listSpecimens
+  1. 41d68521  ["%alice%", "%alice%"]
+  2. 99099fe2  [15, 22, 29, 36]
+  3. c0dd6c2f  ["%alice%", "%alice%", 50, 0]
+
+specimens / staff / filter collector / specimenListingBase total
+  1. 41d68521  ["%alice%", "%alice%"]
+
+specimens / staff / filter collector / countSpecimens
+  1. 927d58cb  ["%alice%", "%alice%"]
+
+specimens / staff / filter collector / countSpecimens by season
+  1. 3202a1a8  ["%alice%", "%alice%"]
+
+specimens / staff / filter collector / countSpecimens by atlas
+  1. c30388ad  ["%alice%", "%alice%"]
+
+specimens / staff / filter collector / countSpecimens by kind
+  1. 275d6925  ["%alice%", "%alice%"]
+
+specimens / staff / filter member=WaBA / listSpecimens
+  1. 99099fe2  [19, 26, 33, 40]
+  2. dcb2ef07  ["WaBA", 50, 0]
+  3. e001adb1  ["WaBA"]
+
+specimens / staff / filter member=WaBA / specimenListingBase total
+  1. e001adb1  ["WaBA"]
+
+specimens / staff / filter member=WaBA / countSpecimens
+  1. 8101652f  ["WaBA"]
+
+specimens / staff / filter member=WaBA / countSpecimens by season
+  1. aaf139ee  ["WaBA"]
+
+specimens / staff / filter member=WaBA / countSpecimens by atlas
+  1. 81cf55a9  ["WaBA"]
+
+specimens / staff / filter member=WaBA / countSpecimens by kind
+  1. bb1e0083  ["WaBA"]
+
+specimens / staff / filter member=program / listSpecimens
+  1. 3c092858  []
+  2. 503a00d2  [50, 0]
+
+specimens / staff / filter member=program / specimenListingBase total
+  1. 3c092858  []
+
+specimens / staff / filter member=program / countSpecimens
+  1. 56d12bfe  []
+
+specimens / staff / filter member=program / countSpecimens by season
+  1. abd17ff3  []
+
+specimens / staff / filter member=program / countSpecimens by atlas
+  1. 0513eb91  []
+
+specimens / staff / filter member=program / countSpecimens by kind
+  1. dc9d0796  []
+
+specimens / staff / filter member=unrecorded / listSpecimens
+  1. 99099fe2  [15, 22, 29, 36]
+  2. b5d67d34  []
+  3. d8710c0f  [50, 0]
+
+specimens / staff / filter member=unrecorded / specimenListingBase total
+  1. b5d67d34  []
+
+specimens / staff / filter member=unrecorded / countSpecimens
+  1. 5e479865  []
+
+specimens / staff / filter member=unrecorded / countSpecimens by season
+  1. a58354da  []
+
+specimens / staff / filter member=unrecorded / countSpecimens by atlas
+  1. ca69a06c  []
+
+specimens / staff / filter member=unrecorded / countSpecimens by kind
+  1. e4b83fab  []
+
+specimens / staff / filter taxon / listSpecimens
+  1. 0625a116  [13, 14, 50, 0]
+  2. 197f8a2d  ["bombus", "bombus%"]
+  3. 8bf775e3  [13, 14]
+  4. 99099fe2  [15, 22, 29, 36]
+
+specimens / staff / filter taxon / specimenListingBase total
+  1. 8bf775e3  [13, 14]
+
+specimens / staff / filter taxon / countSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. b63b9a0a  [13, 14]
+
+specimens / staff / filter taxon / countSpecimens by season
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 8dc6e510  [13, 14]
+
+specimens / staff / filter taxon / countSpecimens by atlas
+  1. 02b6e20c  [13, 14]
+  2. 197f8a2d  ["bombus", "bombus%"]
+
+specimens / staff / filter taxon / countSpecimens by kind
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. ea6f5cd8  [13, 14]
+
+specimens / staff / filter host / listSpecimens
+  1. 24f01bca  ["%salvia%", "%salvia%", "%salvia%"]
+  2. cfbc2f75  ["%salvia%", "%salvia%", "%salvia%", 50, 0]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / staff / filter host / specimenListingBase total
+  1. 24f01bca  ["%salvia%", "%salvia%", "%salvia%"]
+
+specimens / staff / filter host / countSpecimens
+  1. 0ca5f2af  ["%salvia%", "%salvia%", "%salvia%"]
+
+specimens / staff / filter host / countSpecimens by season
+  1. 23f1fca4  ["%salvia%", "%salvia%", "%salvia%"]
+
+specimens / staff / filter host / countSpecimens by atlas
+  1. a8a1ceb3  ["%salvia%", "%salvia%", "%salvia%"]
+
+specimens / staff / filter host / countSpecimens by kind
+  1. 0d07ad26  ["%salvia%", "%salvia%", "%salvia%"]
+
+specimens / staff / filter year / listSpecimens
+  1. 4db2ef15  [2024]
+  2. e7b755ab  [2024, 50, 0]
+
+specimens / staff / filter year / specimenListingBase total
+  1. 4db2ef15  [2024]
+
+specimens / staff / filter year / countSpecimens
+  1. 3dfcad83  [2024]
+
+specimens / staff / filter year / countSpecimens by season
+  1. a9c3281d  [2024]
+
+specimens / staff / filter year / countSpecimens by atlas
+  1. 21ac49ef  [2024]
+
+specimens / staff / filter year / countSpecimens by kind
+  1. 312f324c  [2024]
+
+specimens / staff / filter kind=net / listSpecimens
+  1. 5ba0beb1  ["net"]
+  2. 7878422c  ["net", 50, 0]
+  3. e8e6b623  [22, 29, 19, 33, 40]
+
+specimens / staff / filter kind=net / specimenListingBase total
+  1. 5ba0beb1  ["net"]
+
+specimens / staff / filter kind=net / countSpecimens
+  1. 990b342e  ["net"]
+
+specimens / staff / filter kind=net / countSpecimens by season
+  1. e36a59ba  ["net"]
+
+specimens / staff / filter kind=net / countSpecimens by atlas
+  1. a5ff3682  ["net"]
+
+specimens / staff / filter kind=net / countSpecimens by kind
+  1. ae6875dd  ["net"]
+
+specimens / staff / filter kind=trap / listSpecimens
+  1. 5ba0beb1  ["trap"]
+  2. 7878422c  ["trap", 50, 0]
+  3. ded8fdfc  [15, 36, 26]
+
+specimens / staff / filter kind=trap / specimenListingBase total
+  1. 5ba0beb1  ["trap"]
+
+specimens / staff / filter kind=trap / countSpecimens
+  1. 990b342e  ["trap"]
+
+specimens / staff / filter kind=trap / countSpecimens by season
+  1. e36a59ba  ["trap"]
+
+specimens / staff / filter kind=trap / countSpecimens by atlas
+  1. a5ff3682  ["trap"]
+
+specimens / staff / filter kind=trap / countSpecimens by kind
+  1. ae6875dd  ["trap"]
+
+specimens / staff / filter det=determined / listSpecimens
+  1. 8de7e2f5  [50, 0]
+  2. 99099fe2  [15, 22, 29, 36]
+  3. d1e000e3  []
+
+specimens / staff / filter det=determined / specimenListingBase total
+  1. d1e000e3  []
+
+specimens / staff / filter det=determined / countSpecimens
+  1. 27c0f6bc  []
+
+specimens / staff / filter det=determined / countSpecimens by season
+  1. 41b595c8  []
+
+specimens / staff / filter det=determined / countSpecimens by atlas
+  1. 5cad6f38  []
+
+specimens / staff / filter det=determined / countSpecimens by kind
+  1. 9947dc27  []
+
+specimens / staff / filter det=undetermined / listSpecimens
+  1. 6610c459  []
+  2. 962d267e  [50, 0]
+  3. 99099fe2  [19, 26, 33, 40]
+
+specimens / staff / filter det=undetermined / specimenListingBase total
+  1. 6610c459  []
+
+specimens / staff / filter det=undetermined / countSpecimens
+  1. 77823afe  []
+
+specimens / staff / filter det=undetermined / countSpecimens by season
+  1. 9ab779b5  []
+
+specimens / staff / filter det=undetermined / countSpecimens by atlas
+  1. 4595dc59  []
+
+specimens / staff / filter det=undetermined / countSpecimens by kind
+  1. 9e504339  []
+
+specimens / staff / filter det=coarse / listSpecimens
+  1. e59fe917  []
+  2. f7c0bc4c  [50, 0]
+
+specimens / staff / filter det=coarse / specimenListingBase total
+  1. e59fe917  []
+
+specimens / staff / filter det=coarse / countSpecimens
+  1. f620fec9  []
+
+specimens / staff / filter det=coarse / countSpecimens by season
+  1. 5440f4f9  []
+
+specimens / staff / filter det=coarse / countSpecimens by atlas
+  1. fcf39abd  []
+
+specimens / staff / filter det=coarse / countSpecimens by kind
+  1. 8ef41c0b  []
+
+specimens / staff / filter det=genus / listSpecimens
+  1. 23af377c  []
+  2. 55a30c02  [50, 0]
+
+specimens / staff / filter det=genus / specimenListingBase total
+  1. 23af377c  []
+
+specimens / staff / filter det=genus / countSpecimens
+  1. 80fac282  []
+
+specimens / staff / filter det=genus / countSpecimens by season
+  1. a6e584b1  []
+
+specimens / staff / filter det=genus / countSpecimens by atlas
+  1. 4c49a45a  []
+
+specimens / staff / filter det=genus / countSpecimens by kind
+  1. 877c18b0  []
+
+specimens / staff / filter det=species / listSpecimens
+  1. 0d31e0ce  [50, 0]
+  2. 330e8815  []
+  3. 99099fe2  [15, 22, 29, 36]
+
+specimens / staff / filter det=species / specimenListingBase total
+  1. 330e8815  []
+
+specimens / staff / filter det=species / countSpecimens
+  1. 9c380e9f  []
+
+specimens / staff / filter det=species / countSpecimens by season
+  1. 37528429  []
+
+specimens / staff / filter det=species / countSpecimens by atlas
+  1. 5cef5b1c  []
+
+specimens / staff / filter det=species / countSpecimens by kind
+  1. 72f297e1  []
+
+specimens / staff / filter det=from_genus / listSpecimens
+  1. 95906b81  []
+  2. 99099fe2  [15, 22, 29, 36]
+  3. f55c571f  [50, 0]
+
+specimens / staff / filter det=from_genus / specimenListingBase total
+  1. 95906b81  []
+
+specimens / staff / filter det=from_genus / countSpecimens
+  1. d84febea  []
+
+specimens / staff / filter det=from_genus / countSpecimens by season
+  1. 2c371e2b  []
+
+specimens / staff / filter det=from_genus / countSpecimens by atlas
+  1. 76b5ac62  []
+
+specimens / staff / filter det=from_genus / countSpecimens by kind
+  1. 04eff29d  []
+
+specimens / staff / filter labels=waiting / listSpecimens
+  1. 3c3498e3  []
+  2. 88502553  [50, 0]
+
+specimens / staff / filter labels=waiting / specimenListingBase total
+  1. 3c3498e3  []
+
+specimens / staff / filter labels=waiting / countSpecimens
+  1. cdec9d23  []
+
+specimens / staff / filter labels=waiting / countSpecimens by season
+  1. beb532d7  []
+
+specimens / staff / filter labels=waiting / countSpecimens by atlas
+  1. 1de0a6fb  []
+
+specimens / staff / filter labels=waiting / countSpecimens by kind
+  1. 344467d8  []
+
+specimens / staff / filter labels=printed / listSpecimens
+  1. 10dd145f  [50, 0]
+  2. 1bea6bfe  []
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / staff / filter labels=printed / specimenListingBase total
+  1. 1bea6bfe  []
+
+specimens / staff / filter labels=printed / countSpecimens
+  1. 63765303  []
+
+specimens / staff / filter labels=printed / countSpecimens by season
+  1. c1a4a2cc  []
+
+specimens / staff / filter labels=printed / countSpecimens by atlas
+  1. f4c54b9c  []
+
+specimens / staff / filter labels=printed / countSpecimens by kind
+  1. 3893a36b  []
+
+specimens / staff / filter ecdysis=in / listSpecimens
+  1. 4b30ba88  []
+  2. 65a8315f  [50, 0]
+
+specimens / staff / filter ecdysis=in / specimenListingBase total
+  1. 4b30ba88  []
+
+specimens / staff / filter ecdysis=in / countSpecimens
+  1. 0aad2ec0  []
+
+specimens / staff / filter ecdysis=in / countSpecimens by season
+  1. 8d9010f6  []
+
+specimens / staff / filter ecdysis=in / countSpecimens by atlas
+  1. 6018e423  []
+
+specimens / staff / filter ecdysis=in / countSpecimens by kind
+  1. 26a20874  []
+
+specimens / staff / filter ecdysis=not / listSpecimens
+  1. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  2. e0887c82  []
+  3. fe611cec  [50, 0]
+
+specimens / staff / filter ecdysis=not / specimenListingBase total
+  1. e0887c82  []
+
+specimens / staff / filter ecdysis=not / countSpecimens
+  1. 09e0e036  []
+
+specimens / staff / filter ecdysis=not / countSpecimens by season
+  1. a2f58ae8  []
+
+specimens / staff / filter ecdysis=not / countSpecimens by atlas
+  1. 50f9d6a0  []
+
+specimens / staff / filter ecdysis=not / countSpecimens by kind
+  1. 640e67c7  []
+
+specimens / staff / filter ecdysis=expected / listSpecimens
+  1. 0d3efacd  ["WaBA", "BC", "WaBA", "BC", 50, 0]
+  2. 69637785  ["WaBA", "BC", "WaBA", "BC"]
+
+specimens / staff / filter ecdysis=expected / specimenListingBase total
+  1. 69637785  ["WaBA", "BC", "WaBA", "BC"]
+
+specimens / staff / filter ecdysis=expected / countSpecimens
+  1. f5a9c6a2  ["WaBA", "BC", "WaBA", "BC"]
+
+specimens / staff / filter ecdysis=expected / countSpecimens by season
+  1. 28a5608b  ["WaBA", "BC", "WaBA", "BC"]
+
+specimens / staff / filter ecdysis=expected / countSpecimens by atlas
+  1. b743aaba  ["WaBA", "BC", "WaBA", "BC"]
+
+specimens / staff / filter ecdysis=expected / countSpecimens by kind
+  1. e503a030  ["WaBA", "BC", "WaBA", "BC"]
+
+specimens / staff / filter qc=flagged / listSpecimens
+  1. 77bed939  [50, 0]
+  2. e3b9178e  []
+
+specimens / staff / filter qc=flagged / specimenListingBase total
+  1. e3b9178e  []
+
+specimens / staff / filter qc=flagged / countSpecimens
+  1. e1ee4d5e  []
+
+specimens / staff / filter qc=flagged / countSpecimens by season
+  1. 44ae3b16  []
+
+specimens / staff / filter qc=flagged / countSpecimens by atlas
+  1. 615d9093  []
+
+specimens / staff / filter qc=flagged / countSpecimens by kind
+  1. 434e4361  []
+
+specimens / staff / filter qc=blocking / listSpecimens
+  1. 1233c31a  [50, 0]
+  2. 4dce582f  []
+
+specimens / staff / filter qc=blocking / specimenListingBase total
+  1. 4dce582f  []
+
+specimens / staff / filter qc=blocking / countSpecimens
+  1. 71bbbdba  []
+
+specimens / staff / filter qc=blocking / countSpecimens by season
+  1. 906d0f71  []
+
+specimens / staff / filter qc=blocking / countSpecimens by atlas
+  1. 3927c5e8  []
+
+specimens / staff / filter qc=blocking / countSpecimens by kind
+  1. 7e9140a3  []
+
+specimens / staff / filter qc=warning / listSpecimens
+  1. 39db48a6  [50, 0]
+  2. bc361566  []
+
+specimens / staff / filter qc=warning / specimenListingBase total
+  1. bc361566  []
+
+specimens / staff / filter qc=warning / countSpecimens
+  1. f2ebc494  []
+
+specimens / staff / filter qc=warning / countSpecimens by season
+  1. 7e508d63  []
+
+specimens / staff / filter qc=warning / countSpecimens by atlas
+  1. f1126917  []
+
+specimens / staff / filter qc=warning / countSpecimens by kind
+  1. 5e5e11a6  []
+
+specimens / staff / filter qc=clean / listSpecimens
+  1. 4760727c  [50, 0]
+  2. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  3. ddbb1fff  []
+
+specimens / staff / filter qc=clean / specimenListingBase total
+  1. ddbb1fff  []
+
+specimens / staff / filter qc=clean / countSpecimens
+  1. 625f33a0  []
+
+specimens / staff / filter qc=clean / countSpecimens by season
+  1. d27b1dac  []
+
+specimens / staff / filter qc=clean / countSpecimens by atlas
+  1. 8579081a  []
+
+specimens / staff / filter qc=clean / countSpecimens by kind
+  1. ebbac55b  []
+
+specimens / staff / filter qc=locality / listSpecimens
+  1. 4db3f48b  []
+  2. 9f6c7a78  [50, 0]
+
+specimens / staff / filter qc=locality / specimenListingBase total
+  1. 4db3f48b  []
+
+specimens / staff / filter qc=locality / countSpecimens
+  1. 419f36e0  []
+
+specimens / staff / filter qc=locality / countSpecimens by season
+  1. 150e8956  []
+
+specimens / staff / filter qc=locality / countSpecimens by atlas
+  1. fa21c2d2  []
+
+specimens / staff / filter qc=locality / countSpecimens by kind
+  1. 0673ce7f  []
+
+specimens / staff / filter flag=missing_required_field / listSpecimens
+  1. c0f3ccd8  ["missing_required_field"]
+  2. f3053cf3  ["missing_required_field", 50, 0]
+
+specimens / staff / filter flag=missing_required_field / specimenListingBase total
+  1. c0f3ccd8  ["missing_required_field"]
+
+specimens / staff / filter flag=missing_required_field / countSpecimens
+  1. e619c62a  ["missing_required_field"]
+
+specimens / staff / filter flag=missing_required_field / countSpecimens by season
+  1. 51bc645a  ["missing_required_field"]
+
+specimens / staff / filter flag=missing_required_field / countSpecimens by atlas
+  1. 9839492f  ["missing_required_field"]
+
+specimens / staff / filter flag=missing_required_field / countSpecimens by kind
+  1. 2187dfcf  ["missing_required_field"]
+
+specimens / staff / filter flag=missing_recommended_field / listSpecimens
+  1. c0f3ccd8  ["missing_recommended_field"]
+  2. f3053cf3  ["missing_recommended_field", 50, 0]
+
+specimens / staff / filter flag=missing_recommended_field / specimenListingBase total
+  1. c0f3ccd8  ["missing_recommended_field"]
+
+specimens / staff / filter flag=missing_recommended_field / countSpecimens
+  1. e619c62a  ["missing_recommended_field"]
+
+specimens / staff / filter flag=missing_recommended_field / countSpecimens by season
+  1. 51bc645a  ["missing_recommended_field"]
+
+specimens / staff / filter flag=missing_recommended_field / countSpecimens by atlas
+  1. 9839492f  ["missing_recommended_field"]
+
+specimens / staff / filter flag=missing_recommended_field / countSpecimens by kind
+  1. 2187dfcf  ["missing_recommended_field"]
+
+specimens / staff / filter flag=obscured_no_true_coordinates / listSpecimens
+  1. c0f3ccd8  ["obscured_no_true_coordinates"]
+  2. f3053cf3  ["obscured_no_true_coordinates", 50, 0]
+
+specimens / staff / filter flag=obscured_no_true_coordinates / specimenListingBase total
+  1. c0f3ccd8  ["obscured_no_true_coordinates"]
+
+specimens / staff / filter flag=obscured_no_true_coordinates / countSpecimens
+  1. e619c62a  ["obscured_no_true_coordinates"]
+
+specimens / staff / filter flag=obscured_no_true_coordinates / countSpecimens by season
+  1. 51bc645a  ["obscured_no_true_coordinates"]
+
+specimens / staff / filter flag=obscured_no_true_coordinates / countSpecimens by atlas
+  1. 9839492f  ["obscured_no_true_coordinates"]
+
+specimens / staff / filter flag=obscured_no_true_coordinates / countSpecimens by kind
+  1. 2187dfcf  ["obscured_no_true_coordinates"]
+
+specimens / staff / filter flag=locality_format / listSpecimens
+  1. c0f3ccd8  ["locality_format"]
+  2. f3053cf3  ["locality_format", 50, 0]
+
+specimens / staff / filter flag=locality_format / specimenListingBase total
+  1. c0f3ccd8  ["locality_format"]
+
+specimens / staff / filter flag=locality_format / countSpecimens
+  1. e619c62a  ["locality_format"]
+
+specimens / staff / filter flag=locality_format / countSpecimens by season
+  1. 51bc645a  ["locality_format"]
+
+specimens / staff / filter flag=locality_format / countSpecimens by atlas
+  1. 9839492f  ["locality_format"]
+
+specimens / staff / filter flag=locality_format / countSpecimens by kind
+  1. 2187dfcf  ["locality_format"]
+
+specimens / staff / filter flag=place_unabbreviated / listSpecimens
+  1. c0f3ccd8  ["place_unabbreviated"]
+  2. f3053cf3  ["place_unabbreviated", 50, 0]
+
+specimens / staff / filter flag=place_unabbreviated / specimenListingBase total
+  1. c0f3ccd8  ["place_unabbreviated"]
+
+specimens / staff / filter flag=place_unabbreviated / countSpecimens
+  1. e619c62a  ["place_unabbreviated"]
+
+specimens / staff / filter flag=place_unabbreviated / countSpecimens by season
+  1. 51bc645a  ["place_unabbreviated"]
+
+specimens / staff / filter flag=place_unabbreviated / countSpecimens by atlas
+  1. 9839492f  ["place_unabbreviated"]
+
+specimens / staff / filter flag=place_unabbreviated / countSpecimens by kind
+  1. 2187dfcf  ["place_unabbreviated"]
+
+specimens / staff / filter flag=place_unrecognised / listSpecimens
+  1. c0f3ccd8  ["place_unrecognised"]
+  2. f3053cf3  ["place_unrecognised", 50, 0]
+
+specimens / staff / filter flag=place_unrecognised / specimenListingBase total
+  1. c0f3ccd8  ["place_unrecognised"]
+
+specimens / staff / filter flag=place_unrecognised / countSpecimens
+  1. e619c62a  ["place_unrecognised"]
+
+specimens / staff / filter flag=place_unrecognised / countSpecimens by season
+  1. 51bc645a  ["place_unrecognised"]
+
+specimens / staff / filter flag=place_unrecognised / countSpecimens by atlas
+  1. 9839492f  ["place_unrecognised"]
+
+specimens / staff / filter flag=place_unrecognised / countSpecimens by kind
+  1. 2187dfcf  ["place_unrecognised"]
+
+specimens / staff / filter flag=coordinate_uncertainty / listSpecimens
+  1. c0f3ccd8  ["coordinate_uncertainty"]
+  2. f3053cf3  ["coordinate_uncertainty", 50, 0]
+
+specimens / staff / filter flag=coordinate_uncertainty / specimenListingBase total
+  1. c0f3ccd8  ["coordinate_uncertainty"]
+
+specimens / staff / filter flag=coordinate_uncertainty / countSpecimens
+  1. e619c62a  ["coordinate_uncertainty"]
+
+specimens / staff / filter flag=coordinate_uncertainty / countSpecimens by season
+  1. 51bc645a  ["coordinate_uncertainty"]
+
+specimens / staff / filter flag=coordinate_uncertainty / countSpecimens by atlas
+  1. 9839492f  ["coordinate_uncertainty"]
+
+specimens / staff / filter flag=coordinate_uncertainty / countSpecimens by kind
+  1. 2187dfcf  ["coordinate_uncertainty"]
+
+specimens / staff / filter flag=coordinate_out_of_region / listSpecimens
+  1. c0f3ccd8  ["coordinate_out_of_region"]
+  2. f3053cf3  ["coordinate_out_of_region", 50, 0]
+
+specimens / staff / filter flag=coordinate_out_of_region / specimenListingBase total
+  1. c0f3ccd8  ["coordinate_out_of_region"]
+
+specimens / staff / filter flag=coordinate_out_of_region / countSpecimens
+  1. e619c62a  ["coordinate_out_of_region"]
+
+specimens / staff / filter flag=coordinate_out_of_region / countSpecimens by season
+  1. 51bc645a  ["coordinate_out_of_region"]
+
+specimens / staff / filter flag=coordinate_out_of_region / countSpecimens by atlas
+  1. 9839492f  ["coordinate_out_of_region"]
+
+specimens / staff / filter flag=coordinate_out_of_region / countSpecimens by kind
+  1. 2187dfcf  ["coordinate_out_of_region"]
+
+specimens / staff / filter flag=non_tracheophyte_host / listSpecimens
+  1. c0f3ccd8  ["non_tracheophyte_host"]
+  2. f3053cf3  ["non_tracheophyte_host", 50, 0]
+
+specimens / staff / filter flag=non_tracheophyte_host / specimenListingBase total
+  1. c0f3ccd8  ["non_tracheophyte_host"]
+
+specimens / staff / filter flag=non_tracheophyte_host / countSpecimens
+  1. e619c62a  ["non_tracheophyte_host"]
+
+specimens / staff / filter flag=non_tracheophyte_host / countSpecimens by season
+  1. 51bc645a  ["non_tracheophyte_host"]
+
+specimens / staff / filter flag=non_tracheophyte_host / countSpecimens by atlas
+  1. 9839492f  ["non_tracheophyte_host"]
+
+specimens / staff / filter flag=non_tracheophyte_host / countSpecimens by kind
+  1. 2187dfcf  ["non_tracheophyte_host"]
+
+specimens / staff / filter flag=duplicate_sample_number / listSpecimens
+  1. c0f3ccd8  ["duplicate_sample_number"]
+  2. f3053cf3  ["duplicate_sample_number", 50, 0]
+
+specimens / staff / filter flag=duplicate_sample_number / specimenListingBase total
+  1. c0f3ccd8  ["duplicate_sample_number"]
+
+specimens / staff / filter flag=duplicate_sample_number / countSpecimens
+  1. e619c62a  ["duplicate_sample_number"]
+
+specimens / staff / filter flag=duplicate_sample_number / countSpecimens by season
+  1. 51bc645a  ["duplicate_sample_number"]
+
+specimens / staff / filter flag=duplicate_sample_number / countSpecimens by atlas
+  1. 9839492f  ["duplicate_sample_number"]
+
+specimens / staff / filter flag=duplicate_sample_number / countSpecimens by kind
+  1. 2187dfcf  ["duplicate_sample_number"]
+
+specimens / staff / filter flag=count_mismatch / listSpecimens
+  1. c0f3ccd8  ["count_mismatch"]
+  2. f3053cf3  ["count_mismatch", 50, 0]
+
+specimens / staff / filter flag=count_mismatch / specimenListingBase total
+  1. c0f3ccd8  ["count_mismatch"]
+
+specimens / staff / filter flag=count_mismatch / countSpecimens
+  1. e619c62a  ["count_mismatch"]
+
+specimens / staff / filter flag=count_mismatch / countSpecimens by season
+  1. 51bc645a  ["count_mismatch"]
+
+specimens / staff / filter flag=count_mismatch / countSpecimens by atlas
+  1. 9839492f  ["count_mismatch"]
+
+specimens / staff / filter flag=count_mismatch / countSpecimens by kind
+  1. 2187dfcf  ["count_mismatch"]
+
+specimens / staff / filter flag=count_below_printed / listSpecimens
+  1. c0f3ccd8  ["count_below_printed"]
+  2. f3053cf3  ["count_below_printed", 50, 0]
+
+specimens / staff / filter flag=count_below_printed / specimenListingBase total
+  1. c0f3ccd8  ["count_below_printed"]
+
+specimens / staff / filter flag=count_below_printed / countSpecimens
+  1. e619c62a  ["count_below_printed"]
+
+specimens / staff / filter flag=count_below_printed / countSpecimens by season
+  1. 51bc645a  ["count_below_printed"]
+
+specimens / staff / filter flag=count_below_printed / countSpecimens by atlas
+  1. 9839492f  ["count_below_printed"]
+
+specimens / staff / filter flag=count_below_printed / countSpecimens by kind
+  1. 2187dfcf  ["count_below_printed"]
+
+specimens / staff / filter flag=within_sample_disagreement / listSpecimens
+  1. c0f3ccd8  ["within_sample_disagreement"]
+  2. f3053cf3  ["within_sample_disagreement", 50, 0]
+
+specimens / staff / filter flag=within_sample_disagreement / specimenListingBase total
+  1. c0f3ccd8  ["within_sample_disagreement"]
+
+specimens / staff / filter flag=within_sample_disagreement / countSpecimens
+  1. e619c62a  ["within_sample_disagreement"]
+
+specimens / staff / filter flag=within_sample_disagreement / countSpecimens by season
+  1. 51bc645a  ["within_sample_disagreement"]
+
+specimens / staff / filter flag=within_sample_disagreement / countSpecimens by atlas
+  1. 9839492f  ["within_sample_disagreement"]
+
+specimens / staff / filter flag=within_sample_disagreement / countSpecimens by kind
+  1. 2187dfcf  ["within_sample_disagreement"]
+
+specimens / staff / filter flag=observation_missing_upstream / listSpecimens
+  1. c0f3ccd8  ["observation_missing_upstream"]
+  2. f3053cf3  ["observation_missing_upstream", 50, 0]
+
+specimens / staff / filter flag=observation_missing_upstream / specimenListingBase total
+  1. c0f3ccd8  ["observation_missing_upstream"]
+
+specimens / staff / filter flag=observation_missing_upstream / countSpecimens
+  1. e619c62a  ["observation_missing_upstream"]
+
+specimens / staff / filter flag=observation_missing_upstream / countSpecimens by season
+  1. 51bc645a  ["observation_missing_upstream"]
+
+specimens / staff / filter flag=observation_missing_upstream / countSpecimens by atlas
+  1. 9839492f  ["observation_missing_upstream"]
+
+specimens / staff / filter flag=observation_missing_upstream / countSpecimens by kind
+  1. 2187dfcf  ["observation_missing_upstream"]
+
+specimens / staff / filter flag=observation_date_differs / listSpecimens
+  1. c0f3ccd8  ["observation_date_differs"]
+  2. f3053cf3  ["observation_date_differs", 50, 0]
+
+specimens / staff / filter flag=observation_date_differs / specimenListingBase total
+  1. c0f3ccd8  ["observation_date_differs"]
+
+specimens / staff / filter flag=observation_date_differs / countSpecimens
+  1. e619c62a  ["observation_date_differs"]
+
+specimens / staff / filter flag=observation_date_differs / countSpecimens by season
+  1. 51bc645a  ["observation_date_differs"]
+
+specimens / staff / filter flag=observation_date_differs / countSpecimens by atlas
+  1. 9839492f  ["observation_date_differs"]
+
+specimens / staff / filter flag=observation_date_differs / countSpecimens by kind
+  1. 2187dfcf  ["observation_date_differs"]
+
+specimens / staff / filter flag=staff_hold / listSpecimens
+  1. c0f3ccd8  ["staff_hold"]
+  2. f3053cf3  ["staff_hold", 50, 0]
+
+specimens / staff / filter flag=staff_hold / specimenListingBase total
+  1. c0f3ccd8  ["staff_hold"]
+
+specimens / staff / filter flag=staff_hold / countSpecimens
+  1. e619c62a  ["staff_hold"]
+
+specimens / staff / filter flag=staff_hold / countSpecimens by season
+  1. 51bc645a  ["staff_hold"]
+
+specimens / staff / filter flag=staff_hold / countSpecimens by atlas
+  1. 9839492f  ["staff_hold"]
+
+specimens / staff / filter flag=staff_hold / countSpecimens by kind
+  1. 2187dfcf  ["staff_hold"]
+
+specimens / staff / filter page=2 / listSpecimens
+  1. 9296489d  []
+  2. ce06cf8d  [50, 50]
+
+specimens / staff / filter page=2 / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / filter page=2 / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / filter page=2 / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / filter page=2 / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / filter page=2 / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / sort date asc / listSpecimens
+  1. 9296489d  []
+  2. c150627e  [50, 0]
+  3. d220cd35  [19, 26, 33, 40, 15, 22, 29, 36]
+
+specimens / staff / sort date asc / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / sort date asc / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / sort date asc / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / sort date asc / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / sort date asc / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / sort date desc / listSpecimens
+  1. 9296489d  []
+  2. ce06cf8d  [50, 0]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / staff / sort date desc / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / sort date desc / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / sort date desc / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / sort date desc / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / sort date desc / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / sort field asc / listSpecimens
+  1. 9296489d  []
+  2. b0d95649  [50, 0]
+  3. d220cd35  [15, 19, 22, 26, 29, 33, 36, 40]
+
+specimens / staff / sort field asc / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / sort field asc / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / sort field asc / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / sort field asc / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / sort field asc / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / sort field desc / listSpecimens
+  1. 254edb88  [50, 0]
+  2. 9296489d  []
+  3. d220cd35  [40, 36, 33, 29, 26, 22, 19, 15]
+
+specimens / staff / sort field desc / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / sort field desc / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / sort field desc / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / sort field desc / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / sort field desc / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / sort number asc / listSpecimens
+  1. 9296489d  []
+  2. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  3. e8e58f2f  [50, 0]
+
+specimens / staff / sort number asc / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / sort number asc / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / sort number asc / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / sort number asc / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / sort number asc / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / sort number desc / listSpecimens
+  1. 6192768b  [50, 0]
+  2. 9296489d  []
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / staff / sort number desc / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / sort number desc / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / sort number desc / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / sort number desc / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / sort number desc / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / sort collector asc / listSpecimens
+  1. 10e04a9b  [50, 0]
+  2. 9296489d  []
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / staff / sort collector asc / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / sort collector asc / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / sort collector asc / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / sort collector asc / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / sort collector asc / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / sort collector desc / listSpecimens
+  1. 7f10626c  [50, 0]
+  2. 9296489d  []
+  3. d220cd35  [19, 26, 33, 40, 15, 22, 29, 36]
+
+specimens / staff / sort collector desc / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / sort collector desc / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / sort collector desc / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / sort collector desc / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / sort collector desc / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / sort place asc / listSpecimens
+  1. 1de52703  [50, 0]
+  2. 9296489d  []
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / staff / sort place asc / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / sort place asc / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / sort place asc / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / sort place asc / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / sort place asc / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / sort place desc / listSpecimens
+  1. 9296489d  []
+  2. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  3. e3e54acf  [50, 0]
+
+specimens / staff / sort place desc / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / sort place desc / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / sort place desc / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / sort place desc / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / sort place desc / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / sort host asc / listSpecimens
+  1. 27453a9f  [50, 0]
+  2. 9296489d  []
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / staff / sort host asc / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / sort host asc / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / sort host asc / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / sort host asc / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / sort host asc / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / sort host desc / listSpecimens
+  1. 043e95ff  [50, 0]
+  2. 9296489d  []
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / staff / sort host desc / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / sort host desc / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / sort host desc / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / sort host desc / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / sort host desc / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / sort determination asc / listSpecimens
+  1. 62122e7a  [50, 0]
+  2. 9296489d  []
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / staff / sort determination asc / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / sort determination asc / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / sort determination asc / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / sort determination asc / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / sort determination asc / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / sort determination desc / listSpecimens
+  1. 9296489d  []
+  2. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  3. f4d03d09  [50, 0]
+
+specimens / staff / sort determination desc / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / sort determination desc / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / sort determination desc / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / sort determination desc / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / sort determination desc / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / sort determiner asc / listSpecimens
+  1. 60de1c43  [50, 0]
+  2. 9296489d  []
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / staff / sort determiner asc / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / sort determiner asc / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / sort determiner asc / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / sort determiner asc / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / sort determiner asc / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / sort determiner desc / listSpecimens
+  1. 045605a2  [50, 0]
+  2. 9296489d  []
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / staff / sort determiner desc / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / sort determiner desc / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / sort determiner desc / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / sort determiner desc / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / sort determiner desc / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / sort determined asc / listSpecimens
+  1. 6ca7218f  [50, 0]
+  2. 9296489d  []
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / staff / sort determined asc / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / sort determined asc / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / sort determined asc / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / sort determined asc / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / sort determined asc / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / sort determined desc / listSpecimens
+  1. 75adfa82  [50, 0]
+  2. 9296489d  []
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / staff / sort determined desc / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / sort determined desc / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / sort determined desc / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / sort determined desc / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / sort determined desc / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / sort atlas asc / listSpecimens
+  1. 9296489d  []
+  2. bee46f09  [50, 0]
+  3. d220cd35  [22, 36, 15, 29, 19, 33, 26, 40]
+
+specimens / staff / sort atlas asc / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / sort atlas asc / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / sort atlas asc / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / sort atlas asc / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / sort atlas asc / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / sort atlas desc / listSpecimens
+  1. 397f5517  [50, 0]
+  2. 9296489d  []
+  3. d220cd35  [19, 33, 15, 29, 22, 36, 26, 40]
+
+specimens / staff / sort atlas desc / specimenListingBase total
+  1. 9296489d  []
+
+specimens / staff / sort atlas desc / countSpecimens
+  1. 2390fc40  []
+
+specimens / staff / sort atlas desc / countSpecimens by season
+  1. 318a8a24  []
+
+specimens / staff / sort atlas desc / countSpecimens by atlas
+  1. dde4120e  []
+
+specimens / staff / sort atlas desc / countSpecimens by kind
+  1. 2e0c464c  []
+
+specimens / staff / combo q+place+year / listSpecimens
+  1. 0a2b1547  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024, 50, 0]
+  2. c2b04952  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024]
+
+specimens / staff / combo q+place+year / specimenListingBase total
+  1. c2b04952  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024]
+
+specimens / staff / combo q+place+year / countSpecimens
+  1. 7244e2b2  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024]
+
+specimens / staff / combo q+place+year / countSpecimens by season
+  1. 472e6489  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024]
+
+specimens / staff / combo q+place+year / countSpecimens by atlas
+  1. a214d4d9  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024]
+
+specimens / staff / combo q+place+year / countSpecimens by kind
+  1. ad862652  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024]
+
+specimens / staff / combo collector+host+kind+labels / listSpecimens
+  1. 21dbed07  ["%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap"]
+  2. bda2b40c  [15, 36]
+  3. f0158f3a  ["%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap", 50, 0]
+
+specimens / staff / combo collector+host+kind+labels / specimenListingBase total
+  1. 21dbed07  ["%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap"]
+
+specimens / staff / combo collector+host+kind+labels / countSpecimens
+  1. 6d303df5  ["%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap"]
+
+specimens / staff / combo collector+host+kind+labels / countSpecimens by season
+  1. 9329a0ec  ["%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap"]
+
+specimens / staff / combo collector+host+kind+labels / countSpecimens by atlas
+  1. b3664fc9  ["%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap"]
+
+specimens / staff / combo collector+host+kind+labels / countSpecimens by kind
+  1. 529167af  ["%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap"]
+
+specimens / staff / combo scope=WaBA+ecdysis=expected+labels=printed / listSpecimens
+  1. 13f1d738  ["WaBA", "WaBA", "BC", "WaBA", "BC"]
+  2. f30a5a26  ["WaBA", "WaBA", "BC", "WaBA", "BC", 50, 0]
+
+specimens / staff / combo scope=WaBA+ecdysis=expected+labels=printed / specimenListingBase total
+  1. 13f1d738  ["WaBA", "WaBA", "BC", "WaBA", "BC"]
+
+specimens / staff / combo scope=WaBA+ecdysis=expected+labels=printed / countSpecimens
+  1. a0108798  ["WaBA", "WaBA", "BC", "WaBA", "BC"]
+
+specimens / staff / combo scope=WaBA+ecdysis=expected+labels=printed / countSpecimens by season
+  1. b1c13f50  ["WaBA", "WaBA", "BC", "WaBA", "BC"]
+
+specimens / staff / combo scope=WaBA+ecdysis=expected+labels=printed / countSpecimens by atlas
+  1. 56a6d737  ["WaBA", "WaBA", "BC", "WaBA", "BC"]
+
+specimens / staff / combo scope=WaBA+ecdysis=expected+labels=printed / countSpecimens by kind
+  1. c1b43e02  ["WaBA", "WaBA", "BC", "WaBA", "BC"]
+
+specimens / staff / combo taxon+sort=determination / listSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 725378de  [13, 14, 50, 0]
+  3. 8bf775e3  [13, 14]
+  4. 99099fe2  [15, 22, 29, 36]
+
+specimens / staff / combo taxon+sort=determination / specimenListingBase total
+  1. 8bf775e3  [13, 14]
+
+specimens / staff / combo taxon+sort=determination / countSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. b63b9a0a  [13, 14]
+
+specimens / staff / combo taxon+sort=determination / countSpecimens by season
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 8dc6e510  [13, 14]
+
+specimens / staff / combo taxon+sort=determination / countSpecimens by atlas
+  1. 02b6e20c  [13, 14]
+  2. 197f8a2d  ["bombus", "bombus%"]
+
+specimens / staff / combo taxon+sort=determination / countSpecimens by kind
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. ea6f5cd8  [13, 14]
+
+specimens / staff / combo det=species+sort=determiner desc / listSpecimens
+  1. 330e8815  []
+  2. 3aa4b659  [50, 0]
+  3. 99099fe2  [15, 22, 29, 36]
+
+specimens / staff / combo det=species+sort=determiner desc / specimenListingBase total
+  1. 330e8815  []
+
+specimens / staff / combo det=species+sort=determiner desc / countSpecimens
+  1. 9c380e9f  []
+
+specimens / staff / combo det=species+sort=determiner desc / countSpecimens by season
+  1. 37528429  []
+
+specimens / staff / combo det=species+sort=determiner desc / countSpecimens by atlas
+  1. 5cef5b1c  []
+
+specimens / staff / combo det=species+sort=determiner desc / countSpecimens by kind
+  1. 72f297e1  []
+
+specimens / staff / combo det=undetermined+taxon+sort=determined / listSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. b377dc7b  [13, 14]
+  3. b71fcc96  [13, 14, 50, 0]
+
+specimens / staff / combo det=undetermined+taxon+sort=determined / specimenListingBase total
+  1. b377dc7b  [13, 14]
+
+specimens / staff / combo det=undetermined+taxon+sort=determined / countSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 232717dc  [13, 14]
+
+specimens / staff / combo det=undetermined+taxon+sort=determined / countSpecimens by season
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. acb31dca  [13, 14]
+
+specimens / staff / combo det=undetermined+taxon+sort=determined / countSpecimens by atlas
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 80d9c2c8  [13, 14]
+
+specimens / staff / combo det=undetermined+taxon+sort=determined / countSpecimens by kind
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 72d3fdf7  [13, 14]
+
+specimens / staff / combo member+det+sort=collector / listSpecimens
+  1. 505e7d85  ["WaBA", 50, 0]
+  2. f74e41ec  ["WaBA"]
+
+specimens / staff / combo member+det+sort=collector / specimenListingBase total
+  1. f74e41ec  ["WaBA"]
+
+specimens / staff / combo member+det+sort=collector / countSpecimens
+  1. eba8edcc  ["WaBA"]
+
+specimens / staff / combo member+det+sort=collector / countSpecimens by season
+  1. c990d17f  ["WaBA"]
+
+specimens / staff / combo member+det+sort=collector / countSpecimens by atlas
+  1. 0ed97caf  ["WaBA"]
+
+specimens / staff / combo member+det+sort=collector / countSpecimens by kind
+  1. 29a640da  ["WaBA"]
+
+specimens / staff / combo from+to+sort=place+kind / listSpecimens
+  1. 8250b0a5  ["2024-06-01", "2024-09-30", "net", 50, 0]
+  2. 9641ef33  ["2024-06-01", "2024-09-30", "net"]
+
+specimens / staff / combo from+to+sort=place+kind / specimenListingBase total
+  1. 9641ef33  ["2024-06-01", "2024-09-30", "net"]
+
+specimens / staff / combo from+to+sort=place+kind / countSpecimens
+  1. 59b9b336  ["2024-06-01", "2024-09-30", "net"]
+
+specimens / staff / combo from+to+sort=place+kind / countSpecimens by season
+  1. c90c460f  ["2024-06-01", "2024-09-30", "net"]
+
+specimens / staff / combo from+to+sort=place+kind / countSpecimens by atlas
+  1. c61e6b24  ["2024-06-01", "2024-09-30", "net"]
+
+specimens / staff / combo from+to+sort=place+kind / countSpecimens by kind
+  1. 82ab03c9  ["2024-06-01", "2024-09-30", "net"]
+
+specimens / staff / combo qc=clean+taxon+sort=determiner / listSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 612b5abf  [13, 14, 50, 0]
+  3. 99099fe2  [15, 22, 29, 36]
+  4. f6eeba62  [13, 14]
+
+specimens / staff / combo qc=clean+taxon+sort=determiner / specimenListingBase total
+  1. f6eeba62  [13, 14]
+
+specimens / staff / combo qc=clean+taxon+sort=determiner / countSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 9b3ea713  [13, 14]
+
+specimens / staff / combo qc=clean+taxon+sort=determiner / countSpecimens by season
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 76d7a1f1  [13, 14]
+
+specimens / staff / combo qc=clean+taxon+sort=determiner / countSpecimens by atlas
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 8618db35  [13, 14]
+
+specimens / staff / combo qc=clean+taxon+sort=determiner / countSpecimens by kind
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 5b046974  [13, 14]
+
+specimens / staff / combo scope=mine+year+sort=atlas asc / listSpecimens
+  1. bc06d705  [11, 2024, 50, 0]
+  2. f8638639  [11, 2024]
+
+specimens / staff / combo scope=mine+year+sort=atlas asc / specimenListingBase total
+  1. f8638639  [11, 2024]
+
+specimens / staff / combo scope=mine+year+sort=atlas asc / countSpecimens
+  1. b3408f37  [11, 2024]
+
+specimens / staff / combo scope=mine+year+sort=atlas asc / countSpecimens by season
+  1. 22364252  [11, 2024]
+
+specimens / staff / combo scope=mine+year+sort=atlas asc / countSpecimens by atlas
+  1. ed6d97f3  [11, 2024]
+
+specimens / staff / combo scope=mine+year+sort=atlas asc / countSpecimens by kind
+  1. df0237d0  [11, 2024]
+
+specimens / volunteer / filter none (scope all) / listSpecimens
+  1. 111a53e4  [9, 50, 0, 9]
+  2. 4331456d  [9]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / volunteer / filter none (scope all) / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / filter none (scope all) / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / filter none (scope all) / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / filter none (scope all) / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / filter none (scope all) / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / filter scope=mine / listSpecimens
+  1. 24916a6a  [9, 9]
+  2. 99099fe2  [15, 22, 29, 36]
+  3. c94bbe11  [9, 9, 50, 0, 9]
+
+specimens / volunteer / filter scope=mine / specimenListingBase total
+  1. 24916a6a  [9, 9]
+
+specimens / volunteer / filter scope=mine / countSpecimens
+  1. d2ffa2d0  [9, 9]
+
+specimens / volunteer / filter scope=mine / countSpecimens by season
+  1. da5962a8  [9, 9]
+
+specimens / volunteer / filter scope=mine / countSpecimens by atlas
+  1. e4752592  [9, 9]
+
+specimens / volunteer / filter scope=mine / countSpecimens by kind
+  1. 204c824e  [9, 9]
+
+specimens / volunteer / filter scope=OBA / listSpecimens
+  1. 556ed945  [9, "OBA"]
+  2. 70581971  [9, "OBA", 50, 0, 9]
+  3. bda2b40c  [15, 29]
+
+specimens / volunteer / filter scope=OBA / specimenListingBase total
+  1. 556ed945  [9, "OBA"]
+
+specimens / volunteer / filter scope=OBA / countSpecimens
+  1. 477922a1  [9, "OBA"]
+
+specimens / volunteer / filter scope=OBA / countSpecimens by season
+  1. 82e4e637  [9, "OBA"]
+
+specimens / volunteer / filter scope=OBA / countSpecimens by atlas
+  1. e427d33c  [9, "OBA"]
+
+specimens / volunteer / filter scope=OBA / countSpecimens by kind
+  1. f201db0f  [9, "OBA"]
+
+specimens / volunteer / filter scope=WaBA / listSpecimens
+  1. 556ed945  [9, "WaBA"]
+  2. 70581971  [9, "WaBA", 50, 0, 9]
+  3. bda2b40c  [19, 33]
+
+specimens / volunteer / filter scope=WaBA / specimenListingBase total
+  1. 556ed945  [9, "WaBA"]
+
+specimens / volunteer / filter scope=WaBA / countSpecimens
+  1. 477922a1  [9, "WaBA"]
+
+specimens / volunteer / filter scope=WaBA / countSpecimens by season
+  1. 82e4e637  [9, "WaBA"]
+
+specimens / volunteer / filter scope=WaBA / countSpecimens by atlas
+  1. e427d33c  [9, "WaBA"]
+
+specimens / volunteer / filter scope=WaBA / countSpecimens by kind
+  1. f201db0f  [9, "WaBA"]
+
+specimens / volunteer / filter scope=BC / listSpecimens
+  1. 556ed945  [9, "BC"]
+  2. 70581971  [9, "BC", 50, 0, 9]
+  3. bda2b40c  [22, 36]
+
+specimens / volunteer / filter scope=BC / specimenListingBase total
+  1. 556ed945  [9, "BC"]
+
+specimens / volunteer / filter scope=BC / countSpecimens
+  1. 477922a1  [9, "BC"]
+
+specimens / volunteer / filter scope=BC / countSpecimens by season
+  1. 82e4e637  [9, "BC"]
+
+specimens / volunteer / filter scope=BC / countSpecimens by atlas
+  1. e427d33c  [9, "BC"]
+
+specimens / volunteer / filter scope=BC / countSpecimens by kind
+  1. f201db0f  [9, "BC"]
+
+specimens / volunteer / filter scope=outside / listSpecimens
+  1. 1c4c6e39  [9]
+  2. bda2b40c  [26, 40]
+  3. f53ecafc  [9, 50, 0, 9]
+
+specimens / volunteer / filter scope=outside / specimenListingBase total
+  1. 1c4c6e39  [9]
+
+specimens / volunteer / filter scope=outside / countSpecimens
+  1. 52698655  [9]
+
+specimens / volunteer / filter scope=outside / countSpecimens by season
+  1. 8e0eb1fd  [9]
+
+specimens / volunteer / filter scope=outside / countSpecimens by atlas
+  1. 3dcb1066  [9]
+
+specimens / volunteer / filter scope=outside / countSpecimens by kind
+  1. 7c4c2bd8  [9]
+
+specimens / volunteer / filter scope=NWR / listSpecimens
+  1. 2fa3019a  [9]
+  2. 89b819c1  [9, 50, 0, 9]
+
+specimens / volunteer / filter scope=NWR / specimenListingBase total
+  1. 2fa3019a  [9]
+
+specimens / volunteer / filter scope=NWR / countSpecimens
+  1. 3a941658  [9]
+
+specimens / volunteer / filter scope=NWR / countSpecimens by season
+  1. 0af012a0  [9]
+
+specimens / volunteer / filter scope=NWR / countSpecimens by atlas
+  1. 072056e4  [9]
+
+specimens / volunteer / filter scope=NWR / countSpecimens by kind
+  1. 5bf86800  [9]
+
+specimens / volunteer / filter scope=MM / listSpecimens
+  1. 1c4c6e39  [9]
+  2. bda2b40c  [26, 40]
+  3. f53ecafc  [9, 50, 0, 9]
+
+specimens / volunteer / filter scope=MM / specimenListingBase total
+  1. 1c4c6e39  [9]
+
+specimens / volunteer / filter scope=MM / countSpecimens
+  1. 52698655  [9]
+
+specimens / volunteer / filter scope=MM / countSpecimens by season
+  1. 8e0eb1fd  [9]
+
+specimens / volunteer / filter scope=MM / countSpecimens by atlas
+  1. 3dcb1066  [9]
+
+specimens / volunteer / filter scope=MM / countSpecimens by kind
+  1. 7c4c2bd8  [9]
+
+specimens / volunteer / filter q=text (corvallis) / listSpecimens
+  1. 8b7773ae  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%"]
+  2. adb836c0  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 50, 0, 9]
+
+specimens / volunteer / filter q=text (corvallis) / specimenListingBase total
+  1. 8b7773ae  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%"]
+
+specimens / volunteer / filter q=text (corvallis) / countSpecimens
+  1. b4207315  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%"]
+
+specimens / volunteer / filter q=text (corvallis) / countSpecimens by season
+  1. 6e4ff0f5  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%"]
+
+specimens / volunteer / filter q=text (corvallis) / countSpecimens by atlas
+  1. 84ebad16  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%"]
+
+specimens / volunteer / filter q=text (corvallis) / countSpecimens by kind
+  1. 9f214f61  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%"]
+
+specimens / volunteer / filter q=field-style text (100) / listSpecimens
+  1. b3de3d26  [9, 100, 100, "%100%", "%100%", "%100%", "%100%"]
+  2. e0916bef  [9, 100, 100, "%100%", "%100%", "%100%", "%100%", 50, 0, 9]
+  3. f255ab57  [15]
+
+specimens / volunteer / filter q=field-style text (100) / specimenListingBase total
+  1. b3de3d26  [9, 100, 100, "%100%", "%100%", "%100%", "%100%"]
+
+specimens / volunteer / filter q=field-style text (100) / countSpecimens
+  1. 5ebc7e09  [9, 100, 100, "%100%", "%100%", "%100%", "%100%"]
+
+specimens / volunteer / filter q=field-style text (100) / countSpecimens by season
+  1. 56809996  [9, 100, 100, "%100%", "%100%", "%100%", "%100%"]
+
+specimens / volunteer / filter q=field-style text (100) / countSpecimens by atlas
+  1. 1b630d3e  [9, 100, 100, "%100%", "%100%", "%100%", "%100%"]
+
+specimens / volunteer / filter q=field-style text (100) / countSpecimens by kind
+  1. 0bf026fb  [9, 100, 100, "%100%", "%100%", "%100%", "%100%"]
+
+specimens / volunteer / filter q=observation number / listSpecimens
+  1. b3de3d26  [9, 9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%"]
+  2. e0916bef  [9, 9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%", 50, 0, 9]
+
+specimens / volunteer / filter q=observation number / specimenListingBase total
+  1. b3de3d26  [9, 9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%"]
+
+specimens / volunteer / filter q=observation number / countSpecimens
+  1. 5ebc7e09  [9, 9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%"]
+
+specimens / volunteer / filter q=observation number / countSpecimens by season
+  1. 56809996  [9, 9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%"]
+
+specimens / volunteer / filter q=observation number / countSpecimens by atlas
+  1. 1b630d3e  [9, 9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%"]
+
+specimens / volunteer / filter q=observation number / countSpecimens by kind
+  1. 0bf026fb  [9, 9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%"]
+
+specimens / volunteer / filter q=observation URL / listSpecimens
+  1. 25e2b759  [9, 9000003, 9000003]
+  2. dcf23b50  [9, 9000003, 9000003, 50, 0, 9]
+
+specimens / volunteer / filter q=observation URL / specimenListingBase total
+  1. 25e2b759  [9, 9000003, 9000003]
+
+specimens / volunteer / filter q=observation URL / countSpecimens
+  1. 2728c8af  [9, 9000003, 9000003]
+
+specimens / volunteer / filter q=observation URL / countSpecimens by season
+  1. ae868f8c  [9, 9000003, 9000003]
+
+specimens / volunteer / filter q=observation URL / countSpecimens by atlas
+  1. 9efb4f28  [9, 9000003, 9000003]
+
+specimens / volunteer / filter q=observation URL / countSpecimens by kind
+  1. ef4b4ec4  [9, 9000003, 9000003]
+
+specimens / volunteer / filter from / listSpecimens
+  1. 6e8962ab  [9, "2024-06-01", 50, 0, 9]
+  2. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  3. d8bc282e  [9, "2024-06-01"]
+
+specimens / volunteer / filter from / specimenListingBase total
+  1. d8bc282e  [9, "2024-06-01"]
+
+specimens / volunteer / filter from / countSpecimens
+  1. 6e064589  [9, "2024-06-01"]
+
+specimens / volunteer / filter from / countSpecimens by season
+  1. a3133097  [9, "2024-06-01"]
+
+specimens / volunteer / filter from / countSpecimens by atlas
+  1. ed15159b  [9, "2024-06-01"]
+
+specimens / volunteer / filter from / countSpecimens by kind
+  1. 73a39a9f  [9, "2024-06-01"]
+
+specimens / volunteer / filter to / listSpecimens
+  1. 865b8d1e  [9, "2024-09-30", 50, 0, 9]
+  2. f0b9a10b  [9, "2024-09-30"]
+
+specimens / volunteer / filter to / specimenListingBase total
+  1. f0b9a10b  [9, "2024-09-30"]
+
+specimens / volunteer / filter to / countSpecimens
+  1. e5483912  [9, "2024-09-30"]
+
+specimens / volunteer / filter to / countSpecimens by season
+  1. ee20b611  [9, "2024-09-30"]
+
+specimens / volunteer / filter to / countSpecimens by atlas
+  1. 91b02a31  [9, "2024-09-30"]
+
+specimens / volunteer / filter to / countSpecimens by kind
+  1. fc4afc4d  [9, "2024-09-30"]
+
+specimens / volunteer / filter from+to / listSpecimens
+  1. 5695b453  [9, "2024-06-01", "2024-09-30"]
+  2. f92e3e1a  [9, "2024-06-01", "2024-09-30", 50, 0, 9]
+
+specimens / volunteer / filter from+to / specimenListingBase total
+  1. 5695b453  [9, "2024-06-01", "2024-09-30"]
+
+specimens / volunteer / filter from+to / countSpecimens
+  1. 57fa3bb1  [9, "2024-06-01", "2024-09-30"]
+
+specimens / volunteer / filter from+to / countSpecimens by season
+  1. dad02bc8  [9, "2024-06-01", "2024-09-30"]
+
+specimens / volunteer / filter from+to / countSpecimens by atlas
+  1. 5c76f75c  [9, "2024-06-01", "2024-09-30"]
+
+specimens / volunteer / filter from+to / countSpecimens by kind
+  1. 54cac10c  [9, "2024-06-01", "2024-09-30"]
+
+specimens / volunteer / filter place / listSpecimens
+  1. 2af9c6a7  [9, "%corvallis%"]
+  2. adaad6d4  [9, "%corvallis%", 50, 0, 9]
+  3. c54e48cd  [15, 22, 29, 36, 26, 40]
+
+specimens / volunteer / filter place / specimenListingBase total
+  1. 2af9c6a7  [9, "%corvallis%"]
+
+specimens / volunteer / filter place / countSpecimens
+  1. 1b79f5de  [9, "%corvallis%"]
+
+specimens / volunteer / filter place / countSpecimens by season
+  1. 8d9400af  [9, "%corvallis%"]
+
+specimens / volunteer / filter place / countSpecimens by atlas
+  1. 34b4252a  [9, "%corvallis%"]
+
+specimens / volunteer / filter place / countSpecimens by kind
+  1. d1e8ad37  [9, "%corvallis%"]
+
+specimens / volunteer / filter area / listSpecimens
+  1. a1953cf1  [9, "usfws", "13588"]
+  2. d8663cb9  [9, "usfws", "13588", 50, 0, 9]
+
+specimens / volunteer / filter area / specimenListingBase total
+  1. a1953cf1  [9, "usfws", "13588"]
+
+specimens / volunteer / filter area / countSpecimens
+  1. 339bcfbb  [9, "usfws", "13588"]
+
+specimens / volunteer / filter area / countSpecimens by season
+  1. 1aff50ac  [9, "usfws", "13588"]
+
+specimens / volunteer / filter area / countSpecimens by atlas
+  1. c6d5e101  [9, "usfws", "13588"]
+
+specimens / volunteer / filter area / countSpecimens by kind
+  1. 68ae3824  [9, "usfws", "13588"]
+
+specimens / volunteer / filter collector / listSpecimens
+  1. 05ae83ad  [9, "%alice%", "%alice%", 50, 0, 9]
+  2. 99099fe2  [15, 22, 29, 36]
+  3. de2dcb05  [9, "%alice%", "%alice%"]
+
+specimens / volunteer / filter collector / specimenListingBase total
+  1. de2dcb05  [9, "%alice%", "%alice%"]
+
+specimens / volunteer / filter collector / countSpecimens
+  1. b4b5741a  [9, "%alice%", "%alice%"]
+
+specimens / volunteer / filter collector / countSpecimens by season
+  1. 771fc828  [9, "%alice%", "%alice%"]
+
+specimens / volunteer / filter collector / countSpecimens by atlas
+  1. 0b02f56d  [9, "%alice%", "%alice%"]
+
+specimens / volunteer / filter collector / countSpecimens by kind
+  1. 8f2dfdb3  [9, "%alice%", "%alice%"]
+
+specimens / volunteer / filter member=WaBA / listSpecimens
+  1. 197c7470  [9, "WaBA", 50, 0, 9]
+  2. 94e15950  [9, "WaBA"]
+  3. 99099fe2  [19, 26, 33, 40]
+
+specimens / volunteer / filter member=WaBA / specimenListingBase total
+  1. 94e15950  [9, "WaBA"]
+
+specimens / volunteer / filter member=WaBA / countSpecimens
+  1. 0bd0f4f2  [9, "WaBA"]
+
+specimens / volunteer / filter member=WaBA / countSpecimens by season
+  1. 3de214ff  [9, "WaBA"]
+
+specimens / volunteer / filter member=WaBA / countSpecimens by atlas
+  1. 1a39d328  [9, "WaBA"]
+
+specimens / volunteer / filter member=WaBA / countSpecimens by kind
+  1. 1206f224  [9, "WaBA"]
+
+specimens / volunteer / filter member=program / listSpecimens
+  1. 5593ed99  [9]
+  2. 5663efa5  [9, 50, 0, 9]
+
+specimens / volunteer / filter member=program / specimenListingBase total
+  1. 5593ed99  [9]
+
+specimens / volunteer / filter member=program / countSpecimens
+  1. 14842c4d  [9]
+
+specimens / volunteer / filter member=program / countSpecimens by season
+  1. d77f247f  [9]
+
+specimens / volunteer / filter member=program / countSpecimens by atlas
+  1. 16922967  [9]
+
+specimens / volunteer / filter member=program / countSpecimens by kind
+  1. ef5c9f4a  [9]
+
+specimens / volunteer / filter member=unrecorded / listSpecimens
+  1. 0498acc2  [9]
+  2. 176a1790  [9, 50, 0, 9]
+  3. 99099fe2  [15, 22, 29, 36]
+
+specimens / volunteer / filter member=unrecorded / specimenListingBase total
+  1. 0498acc2  [9]
+
+specimens / volunteer / filter member=unrecorded / countSpecimens
+  1. 29398c4f  [9]
+
+specimens / volunteer / filter member=unrecorded / countSpecimens by season
+  1. b2160d5c  [9]
+
+specimens / volunteer / filter member=unrecorded / countSpecimens by atlas
+  1. 1ddb5088  [9]
+
+specimens / volunteer / filter member=unrecorded / countSpecimens by kind
+  1. 160bdf2f  [9]
+
+specimens / volunteer / filter taxon / listSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 1d80e43a  [9, 13, 14]
+  3. 99099fe2  [15, 22, 29, 36]
+  4. dd7b85d2  [9, 13, 14, 50, 0, 9]
+
+specimens / volunteer / filter taxon / specimenListingBase total
+  1. 1d80e43a  [9, 13, 14]
+
+specimens / volunteer / filter taxon / countSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 60ceaa90  [9, 13, 14]
+
+specimens / volunteer / filter taxon / countSpecimens by season
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 23d5d4ca  [9, 13, 14]
+
+specimens / volunteer / filter taxon / countSpecimens by atlas
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 4ea368fc  [9, 13, 14]
+
+specimens / volunteer / filter taxon / countSpecimens by kind
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 5a954498  [9, 13, 14]
+
+specimens / volunteer / filter host / listSpecimens
+  1. 3a78db53  [9, "%salvia%", "%salvia%", "%salvia%", 50, 0, 9]
+  2. a22b02a6  [9, "%salvia%", "%salvia%", "%salvia%"]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / volunteer / filter host / specimenListingBase total
+  1. a22b02a6  [9, "%salvia%", "%salvia%", "%salvia%"]
+
+specimens / volunteer / filter host / countSpecimens
+  1. d05b4a18  [9, "%salvia%", "%salvia%", "%salvia%"]
+
+specimens / volunteer / filter host / countSpecimens by season
+  1. 2d71316a  [9, "%salvia%", "%salvia%", "%salvia%"]
+
+specimens / volunteer / filter host / countSpecimens by atlas
+  1. da70e246  [9, "%salvia%", "%salvia%", "%salvia%"]
+
+specimens / volunteer / filter host / countSpecimens by kind
+  1. d10f9526  [9, "%salvia%", "%salvia%", "%salvia%"]
+
+specimens / volunteer / filter year / listSpecimens
+  1. 002e33e2  [9, 2024, 50, 0, 9]
+  2. 5c6b8286  [9, 2024]
+
+specimens / volunteer / filter year / specimenListingBase total
+  1. 5c6b8286  [9, 2024]
+
+specimens / volunteer / filter year / countSpecimens
+  1. f61c316c  [9, 2024]
+
+specimens / volunteer / filter year / countSpecimens by season
+  1. 82b25762  [9, 2024]
+
+specimens / volunteer / filter year / countSpecimens by atlas
+  1. ff3c7b8c  [9, 2024]
+
+specimens / volunteer / filter year / countSpecimens by kind
+  1. 284b45ec  [9, 2024]
+
+specimens / volunteer / filter kind=net / listSpecimens
+  1. 86671b3e  [9, "net", 50, 0, 9]
+  2. 9f9b9fa6  [9, "net"]
+  3. e8e6b623  [22, 29, 19, 33, 40]
+
+specimens / volunteer / filter kind=net / specimenListingBase total
+  1. 9f9b9fa6  [9, "net"]
+
+specimens / volunteer / filter kind=net / countSpecimens
+  1. 6cf81f89  [9, "net"]
+
+specimens / volunteer / filter kind=net / countSpecimens by season
+  1. c9e6b70b  [9, "net"]
+
+specimens / volunteer / filter kind=net / countSpecimens by atlas
+  1. ad104d39  [9, "net"]
+
+specimens / volunteer / filter kind=net / countSpecimens by kind
+  1. abd604aa  [9, "net"]
+
+specimens / volunteer / filter kind=trap / listSpecimens
+  1. 86671b3e  [9, "trap", 50, 0, 9]
+  2. 9f9b9fa6  [9, "trap"]
+  3. ded8fdfc  [15, 36, 26]
+
+specimens / volunteer / filter kind=trap / specimenListingBase total
+  1. 9f9b9fa6  [9, "trap"]
+
+specimens / volunteer / filter kind=trap / countSpecimens
+  1. 6cf81f89  [9, "trap"]
+
+specimens / volunteer / filter kind=trap / countSpecimens by season
+  1. c9e6b70b  [9, "trap"]
+
+specimens / volunteer / filter kind=trap / countSpecimens by atlas
+  1. ad104d39  [9, "trap"]
+
+specimens / volunteer / filter kind=trap / countSpecimens by kind
+  1. abd604aa  [9, "trap"]
+
+specimens / volunteer / filter det=determined / listSpecimens
+  1. 99099fe2  [15, 22, 29, 36]
+  2. aa53e832  [9]
+  3. cab2558a  [9, 50, 0, 9]
+
+specimens / volunteer / filter det=determined / specimenListingBase total
+  1. aa53e832  [9]
+
+specimens / volunteer / filter det=determined / countSpecimens
+  1. ad6edaa2  [9]
+
+specimens / volunteer / filter det=determined / countSpecimens by season
+  1. fee1ee0a  [9]
+
+specimens / volunteer / filter det=determined / countSpecimens by atlas
+  1. c41b5807  [9]
+
+specimens / volunteer / filter det=determined / countSpecimens by kind
+  1. 48da2135  [9]
+
+specimens / volunteer / filter det=undetermined / listSpecimens
+  1. 603a10f5  [9, 50, 0, 9]
+  2. 6c5e89ce  [9]
+  3. 99099fe2  [19, 26, 33, 40]
+
+specimens / volunteer / filter det=undetermined / specimenListingBase total
+  1. 6c5e89ce  [9]
+
+specimens / volunteer / filter det=undetermined / countSpecimens
+  1. 57254ebc  [9]
+
+specimens / volunteer / filter det=undetermined / countSpecimens by season
+  1. da8f9e5b  [9]
+
+specimens / volunteer / filter det=undetermined / countSpecimens by atlas
+  1. 7ec39e8e  [9]
+
+specimens / volunteer / filter det=undetermined / countSpecimens by kind
+  1. fa786703  [9]
+
+specimens / volunteer / filter det=coarse / listSpecimens
+  1. 14c8ac41  [9]
+  2. 9e1b9a96  [9, 50, 0, 9]
+
+specimens / volunteer / filter det=coarse / specimenListingBase total
+  1. 14c8ac41  [9]
+
+specimens / volunteer / filter det=coarse / countSpecimens
+  1. 4d4fd533  [9]
+
+specimens / volunteer / filter det=coarse / countSpecimens by season
+  1. e364007c  [9]
+
+specimens / volunteer / filter det=coarse / countSpecimens by atlas
+  1. 3b834154  [9]
+
+specimens / volunteer / filter det=coarse / countSpecimens by kind
+  1. 5934725c  [9]
+
+specimens / volunteer / filter det=genus / listSpecimens
+  1. 0d629b78  [9, 50, 0, 9]
+  2. 1dff7556  [9]
+
+specimens / volunteer / filter det=genus / specimenListingBase total
+  1. 1dff7556  [9]
+
+specimens / volunteer / filter det=genus / countSpecimens
+  1. 3fc705be  [9]
+
+specimens / volunteer / filter det=genus / countSpecimens by season
+  1. aea6df12  [9]
+
+specimens / volunteer / filter det=genus / countSpecimens by atlas
+  1. 6c19424e  [9]
+
+specimens / volunteer / filter det=genus / countSpecimens by kind
+  1. c04e206d  [9]
+
+specimens / volunteer / filter det=species / listSpecimens
+  1. 4d2e39f4  [9]
+  2. 99099fe2  [15, 22, 29, 36]
+  3. bdf07fba  [9, 50, 0, 9]
+
+specimens / volunteer / filter det=species / specimenListingBase total
+  1. 4d2e39f4  [9]
+
+specimens / volunteer / filter det=species / countSpecimens
+  1. c56d8a1e  [9]
+
+specimens / volunteer / filter det=species / countSpecimens by season
+  1. 3ac66364  [9]
+
+specimens / volunteer / filter det=species / countSpecimens by atlas
+  1. 8d056506  [9]
+
+specimens / volunteer / filter det=species / countSpecimens by kind
+  1. 62aa0226  [9]
+
+specimens / volunteer / filter det=from_genus / listSpecimens
+  1. 350397ca  [9, 50, 0, 9]
+  2. 8ac5ea62  [9]
+  3. 99099fe2  [15, 22, 29, 36]
+
+specimens / volunteer / filter det=from_genus / specimenListingBase total
+  1. 8ac5ea62  [9]
+
+specimens / volunteer / filter det=from_genus / countSpecimens
+  1. 2265a991  [9]
+
+specimens / volunteer / filter det=from_genus / countSpecimens by season
+  1. c46c6710  [9]
+
+specimens / volunteer / filter det=from_genus / countSpecimens by atlas
+  1. f30011fb  [9]
+
+specimens / volunteer / filter det=from_genus / countSpecimens by kind
+  1. 96934376  [9]
+
+specimens / volunteer / filter labels=waiting / listSpecimens
+  1. 250e151b  [9, 50, 0, 9]
+  2. 61ac876d  [9]
+
+specimens / volunteer / filter labels=waiting / specimenListingBase total
+  1. 61ac876d  [9]
+
+specimens / volunteer / filter labels=waiting / countSpecimens
+  1. ae544fe5  [9]
+
+specimens / volunteer / filter labels=waiting / countSpecimens by season
+  1. 0153f5f9  [9]
+
+specimens / volunteer / filter labels=waiting / countSpecimens by atlas
+  1. 03833b70  [9]
+
+specimens / volunteer / filter labels=waiting / countSpecimens by kind
+  1. 2f233db6  [9]
+
+specimens / volunteer / filter labels=printed / listSpecimens
+  1. 3dc8f323  [9]
+  2. 641250ea  [9, 50, 0, 9]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / volunteer / filter labels=printed / specimenListingBase total
+  1. 3dc8f323  [9]
+
+specimens / volunteer / filter labels=printed / countSpecimens
+  1. 37573597  [9]
+
+specimens / volunteer / filter labels=printed / countSpecimens by season
+  1. 99e96fb1  [9]
+
+specimens / volunteer / filter labels=printed / countSpecimens by atlas
+  1. 7f91152f  [9]
+
+specimens / volunteer / filter labels=printed / countSpecimens by kind
+  1. 48cad3c4  [9]
+
+specimens / volunteer / filter ecdysis=in / listSpecimens
+  1. 01685fde  [9]
+  2. 2947e30e  [9, 50, 0, 9]
+
+specimens / volunteer / filter ecdysis=in / specimenListingBase total
+  1. 01685fde  [9]
+
+specimens / volunteer / filter ecdysis=in / countSpecimens
+  1. e82be954  [9]
+
+specimens / volunteer / filter ecdysis=in / countSpecimens by season
+  1. 4cc54b2b  [9]
+
+specimens / volunteer / filter ecdysis=in / countSpecimens by atlas
+  1. 4ecaa9e6  [9]
+
+specimens / volunteer / filter ecdysis=in / countSpecimens by kind
+  1. 7f1cac3c  [9]
+
+specimens / volunteer / filter ecdysis=not / listSpecimens
+  1. 11b7bede  [9]
+  2. 834d201f  [9, 50, 0, 9]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / volunteer / filter ecdysis=not / specimenListingBase total
+  1. 11b7bede  [9]
+
+specimens / volunteer / filter ecdysis=not / countSpecimens
+  1. 936f61d3  [9]
+
+specimens / volunteer / filter ecdysis=not / countSpecimens by season
+  1. d91617fd  [9]
+
+specimens / volunteer / filter ecdysis=not / countSpecimens by atlas
+  1. ab796bce  [9]
+
+specimens / volunteer / filter ecdysis=not / countSpecimens by kind
+  1. 25f07059  [9]
+
+specimens / volunteer / filter ecdysis=expected / listSpecimens
+  1. 59131bb7  [9, "WaBA", "BC", "WaBA", "BC", 50, 0, 9]
+  2. de080358  [9, "WaBA", "BC", "WaBA", "BC"]
+
+specimens / volunteer / filter ecdysis=expected / specimenListingBase total
+  1. de080358  [9, "WaBA", "BC", "WaBA", "BC"]
+
+specimens / volunteer / filter ecdysis=expected / countSpecimens
+  1. 021e2284  [9, "WaBA", "BC", "WaBA", "BC"]
+
+specimens / volunteer / filter ecdysis=expected / countSpecimens by season
+  1. a7711ab4  [9, "WaBA", "BC", "WaBA", "BC"]
+
+specimens / volunteer / filter ecdysis=expected / countSpecimens by atlas
+  1. c368a11e  [9, "WaBA", "BC", "WaBA", "BC"]
+
+specimens / volunteer / filter ecdysis=expected / countSpecimens by kind
+  1. fca7b22c  [9, "WaBA", "BC", "WaBA", "BC"]
+
+specimens / volunteer / filter qc=flagged / listSpecimens
+  1. 1878d0b4  [9, 50, 0, 9]
+  2. 849e4797  [9]
+
+specimens / volunteer / filter qc=flagged / specimenListingBase total
+  1. 849e4797  [9]
+
+specimens / volunteer / filter qc=flagged / countSpecimens
+  1. e1c9338a  [9]
+
+specimens / volunteer / filter qc=flagged / countSpecimens by season
+  1. 776b5046  [9]
+
+specimens / volunteer / filter qc=flagged / countSpecimens by atlas
+  1. 8ef5991b  [9]
+
+specimens / volunteer / filter qc=flagged / countSpecimens by kind
+  1. 53f6d104  [9]
+
+specimens / volunteer / filter qc=blocking / listSpecimens
+  1. 8fe57844  [9]
+  2. aeba4399  [9, 50, 0, 9]
+
+specimens / volunteer / filter qc=blocking / specimenListingBase total
+  1. 8fe57844  [9]
+
+specimens / volunteer / filter qc=blocking / countSpecimens
+  1. 105e4767  [9]
+
+specimens / volunteer / filter qc=blocking / countSpecimens by season
+  1. 88bae71c  [9]
+
+specimens / volunteer / filter qc=blocking / countSpecimens by atlas
+  1. 342fc171  [9]
+
+specimens / volunteer / filter qc=blocking / countSpecimens by kind
+  1. c616aad6  [9]
+
+specimens / volunteer / filter qc=warning / listSpecimens
+  1. 3e8707b4  [9, 50, 0, 9]
+  2. e78f348c  [9]
+
+specimens / volunteer / filter qc=warning / specimenListingBase total
+  1. e78f348c  [9]
+
+specimens / volunteer / filter qc=warning / countSpecimens
+  1. 945fe962  [9]
+
+specimens / volunteer / filter qc=warning / countSpecimens by season
+  1. c952d8db  [9]
+
+specimens / volunteer / filter qc=warning / countSpecimens by atlas
+  1. df5f582b  [9]
+
+specimens / volunteer / filter qc=warning / countSpecimens by kind
+  1. 6cf4e2fb  [9]
+
+specimens / volunteer / filter qc=clean / listSpecimens
+  1. 33a2439c  [9, 50, 0, 9]
+  2. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  3. ebcd17c7  [9]
+
+specimens / volunteer / filter qc=clean / specimenListingBase total
+  1. ebcd17c7  [9]
+
+specimens / volunteer / filter qc=clean / countSpecimens
+  1. b07ce39a  [9]
+
+specimens / volunteer / filter qc=clean / countSpecimens by season
+  1. d8b937d2  [9]
+
+specimens / volunteer / filter qc=clean / countSpecimens by atlas
+  1. 1d44c358  [9]
+
+specimens / volunteer / filter qc=clean / countSpecimens by kind
+  1. 1e18fcba  [9]
+
+specimens / volunteer / filter qc=locality / listSpecimens
+  1. 1428f447  [9, 50, 0, 9]
+  2. 79edce8b  [9]
+
+specimens / volunteer / filter qc=locality / specimenListingBase total
+  1. 79edce8b  [9]
+
+specimens / volunteer / filter qc=locality / countSpecimens
+  1. 15070ea5  [9]
+
+specimens / volunteer / filter qc=locality / countSpecimens by season
+  1. 1c59211e  [9]
+
+specimens / volunteer / filter qc=locality / countSpecimens by atlas
+  1. 80970e2e  [9]
+
+specimens / volunteer / filter qc=locality / countSpecimens by kind
+  1. b0a86998  [9]
+
+specimens / volunteer / filter flag=missing_required_field / listSpecimens
+  1. 584a453d  [9, "missing_required_field"]
+  2. b6fe96a4  [9, "missing_required_field", 50, 0, 9]
+
+specimens / volunteer / filter flag=missing_required_field / specimenListingBase total
+  1. 584a453d  [9, "missing_required_field"]
+
+specimens / volunteer / filter flag=missing_required_field / countSpecimens
+  1. 69c63196  [9, "missing_required_field"]
+
+specimens / volunteer / filter flag=missing_required_field / countSpecimens by season
+  1. 1aa1371a  [9, "missing_required_field"]
+
+specimens / volunteer / filter flag=missing_required_field / countSpecimens by atlas
+  1. a6567110  [9, "missing_required_field"]
+
+specimens / volunteer / filter flag=missing_required_field / countSpecimens by kind
+  1. 500ed93b  [9, "missing_required_field"]
+
+specimens / volunteer / filter flag=missing_recommended_field / listSpecimens
+  1. 584a453d  [9, "missing_recommended_field"]
+  2. b6fe96a4  [9, "missing_recommended_field", 50, 0, 9]
+
+specimens / volunteer / filter flag=missing_recommended_field / specimenListingBase total
+  1. 584a453d  [9, "missing_recommended_field"]
+
+specimens / volunteer / filter flag=missing_recommended_field / countSpecimens
+  1. 69c63196  [9, "missing_recommended_field"]
+
+specimens / volunteer / filter flag=missing_recommended_field / countSpecimens by season
+  1. 1aa1371a  [9, "missing_recommended_field"]
+
+specimens / volunteer / filter flag=missing_recommended_field / countSpecimens by atlas
+  1. a6567110  [9, "missing_recommended_field"]
+
+specimens / volunteer / filter flag=missing_recommended_field / countSpecimens by kind
+  1. 500ed93b  [9, "missing_recommended_field"]
+
+specimens / volunteer / filter flag=obscured_no_true_coordinates / listSpecimens
+  1. 584a453d  [9, "obscured_no_true_coordinates"]
+  2. b6fe96a4  [9, "obscured_no_true_coordinates", 50, 0, 9]
+
+specimens / volunteer / filter flag=obscured_no_true_coordinates / specimenListingBase total
+  1. 584a453d  [9, "obscured_no_true_coordinates"]
+
+specimens / volunteer / filter flag=obscured_no_true_coordinates / countSpecimens
+  1. 69c63196  [9, "obscured_no_true_coordinates"]
+
+specimens / volunteer / filter flag=obscured_no_true_coordinates / countSpecimens by season
+  1. 1aa1371a  [9, "obscured_no_true_coordinates"]
+
+specimens / volunteer / filter flag=obscured_no_true_coordinates / countSpecimens by atlas
+  1. a6567110  [9, "obscured_no_true_coordinates"]
+
+specimens / volunteer / filter flag=obscured_no_true_coordinates / countSpecimens by kind
+  1. 500ed93b  [9, "obscured_no_true_coordinates"]
+
+specimens / volunteer / filter flag=locality_format / listSpecimens
+  1. 584a453d  [9, "locality_format"]
+  2. b6fe96a4  [9, "locality_format", 50, 0, 9]
+
+specimens / volunteer / filter flag=locality_format / specimenListingBase total
+  1. 584a453d  [9, "locality_format"]
+
+specimens / volunteer / filter flag=locality_format / countSpecimens
+  1. 69c63196  [9, "locality_format"]
+
+specimens / volunteer / filter flag=locality_format / countSpecimens by season
+  1. 1aa1371a  [9, "locality_format"]
+
+specimens / volunteer / filter flag=locality_format / countSpecimens by atlas
+  1. a6567110  [9, "locality_format"]
+
+specimens / volunteer / filter flag=locality_format / countSpecimens by kind
+  1. 500ed93b  [9, "locality_format"]
+
+specimens / volunteer / filter flag=place_unabbreviated / listSpecimens
+  1. 584a453d  [9, "place_unabbreviated"]
+  2. b6fe96a4  [9, "place_unabbreviated", 50, 0, 9]
+
+specimens / volunteer / filter flag=place_unabbreviated / specimenListingBase total
+  1. 584a453d  [9, "place_unabbreviated"]
+
+specimens / volunteer / filter flag=place_unabbreviated / countSpecimens
+  1. 69c63196  [9, "place_unabbreviated"]
+
+specimens / volunteer / filter flag=place_unabbreviated / countSpecimens by season
+  1. 1aa1371a  [9, "place_unabbreviated"]
+
+specimens / volunteer / filter flag=place_unabbreviated / countSpecimens by atlas
+  1. a6567110  [9, "place_unabbreviated"]
+
+specimens / volunteer / filter flag=place_unabbreviated / countSpecimens by kind
+  1. 500ed93b  [9, "place_unabbreviated"]
+
+specimens / volunteer / filter flag=place_unrecognised / listSpecimens
+  1. 584a453d  [9, "place_unrecognised"]
+  2. b6fe96a4  [9, "place_unrecognised", 50, 0, 9]
+
+specimens / volunteer / filter flag=place_unrecognised / specimenListingBase total
+  1. 584a453d  [9, "place_unrecognised"]
+
+specimens / volunteer / filter flag=place_unrecognised / countSpecimens
+  1. 69c63196  [9, "place_unrecognised"]
+
+specimens / volunteer / filter flag=place_unrecognised / countSpecimens by season
+  1. 1aa1371a  [9, "place_unrecognised"]
+
+specimens / volunteer / filter flag=place_unrecognised / countSpecimens by atlas
+  1. a6567110  [9, "place_unrecognised"]
+
+specimens / volunteer / filter flag=place_unrecognised / countSpecimens by kind
+  1. 500ed93b  [9, "place_unrecognised"]
+
+specimens / volunteer / filter flag=coordinate_uncertainty / listSpecimens
+  1. 584a453d  [9, "coordinate_uncertainty"]
+  2. b6fe96a4  [9, "coordinate_uncertainty", 50, 0, 9]
+
+specimens / volunteer / filter flag=coordinate_uncertainty / specimenListingBase total
+  1. 584a453d  [9, "coordinate_uncertainty"]
+
+specimens / volunteer / filter flag=coordinate_uncertainty / countSpecimens
+  1. 69c63196  [9, "coordinate_uncertainty"]
+
+specimens / volunteer / filter flag=coordinate_uncertainty / countSpecimens by season
+  1. 1aa1371a  [9, "coordinate_uncertainty"]
+
+specimens / volunteer / filter flag=coordinate_uncertainty / countSpecimens by atlas
+  1. a6567110  [9, "coordinate_uncertainty"]
+
+specimens / volunteer / filter flag=coordinate_uncertainty / countSpecimens by kind
+  1. 500ed93b  [9, "coordinate_uncertainty"]
+
+specimens / volunteer / filter flag=coordinate_out_of_region / listSpecimens
+  1. 584a453d  [9, "coordinate_out_of_region"]
+  2. b6fe96a4  [9, "coordinate_out_of_region", 50, 0, 9]
+
+specimens / volunteer / filter flag=coordinate_out_of_region / specimenListingBase total
+  1. 584a453d  [9, "coordinate_out_of_region"]
+
+specimens / volunteer / filter flag=coordinate_out_of_region / countSpecimens
+  1. 69c63196  [9, "coordinate_out_of_region"]
+
+specimens / volunteer / filter flag=coordinate_out_of_region / countSpecimens by season
+  1. 1aa1371a  [9, "coordinate_out_of_region"]
+
+specimens / volunteer / filter flag=coordinate_out_of_region / countSpecimens by atlas
+  1. a6567110  [9, "coordinate_out_of_region"]
+
+specimens / volunteer / filter flag=coordinate_out_of_region / countSpecimens by kind
+  1. 500ed93b  [9, "coordinate_out_of_region"]
+
+specimens / volunteer / filter flag=non_tracheophyte_host / listSpecimens
+  1. 584a453d  [9, "non_tracheophyte_host"]
+  2. b6fe96a4  [9, "non_tracheophyte_host", 50, 0, 9]
+
+specimens / volunteer / filter flag=non_tracheophyte_host / specimenListingBase total
+  1. 584a453d  [9, "non_tracheophyte_host"]
+
+specimens / volunteer / filter flag=non_tracheophyte_host / countSpecimens
+  1. 69c63196  [9, "non_tracheophyte_host"]
+
+specimens / volunteer / filter flag=non_tracheophyte_host / countSpecimens by season
+  1. 1aa1371a  [9, "non_tracheophyte_host"]
+
+specimens / volunteer / filter flag=non_tracheophyte_host / countSpecimens by atlas
+  1. a6567110  [9, "non_tracheophyte_host"]
+
+specimens / volunteer / filter flag=non_tracheophyte_host / countSpecimens by kind
+  1. 500ed93b  [9, "non_tracheophyte_host"]
+
+specimens / volunteer / filter flag=duplicate_sample_number / listSpecimens
+  1. 584a453d  [9, "duplicate_sample_number"]
+  2. b6fe96a4  [9, "duplicate_sample_number", 50, 0, 9]
+
+specimens / volunteer / filter flag=duplicate_sample_number / specimenListingBase total
+  1. 584a453d  [9, "duplicate_sample_number"]
+
+specimens / volunteer / filter flag=duplicate_sample_number / countSpecimens
+  1. 69c63196  [9, "duplicate_sample_number"]
+
+specimens / volunteer / filter flag=duplicate_sample_number / countSpecimens by season
+  1. 1aa1371a  [9, "duplicate_sample_number"]
+
+specimens / volunteer / filter flag=duplicate_sample_number / countSpecimens by atlas
+  1. a6567110  [9, "duplicate_sample_number"]
+
+specimens / volunteer / filter flag=duplicate_sample_number / countSpecimens by kind
+  1. 500ed93b  [9, "duplicate_sample_number"]
+
+specimens / volunteer / filter flag=count_mismatch / listSpecimens
+  1. 584a453d  [9, "count_mismatch"]
+  2. b6fe96a4  [9, "count_mismatch", 50, 0, 9]
+
+specimens / volunteer / filter flag=count_mismatch / specimenListingBase total
+  1. 584a453d  [9, "count_mismatch"]
+
+specimens / volunteer / filter flag=count_mismatch / countSpecimens
+  1. 69c63196  [9, "count_mismatch"]
+
+specimens / volunteer / filter flag=count_mismatch / countSpecimens by season
+  1. 1aa1371a  [9, "count_mismatch"]
+
+specimens / volunteer / filter flag=count_mismatch / countSpecimens by atlas
+  1. a6567110  [9, "count_mismatch"]
+
+specimens / volunteer / filter flag=count_mismatch / countSpecimens by kind
+  1. 500ed93b  [9, "count_mismatch"]
+
+specimens / volunteer / filter flag=count_below_printed / listSpecimens
+  1. 584a453d  [9, "count_below_printed"]
+  2. b6fe96a4  [9, "count_below_printed", 50, 0, 9]
+
+specimens / volunteer / filter flag=count_below_printed / specimenListingBase total
+  1. 584a453d  [9, "count_below_printed"]
+
+specimens / volunteer / filter flag=count_below_printed / countSpecimens
+  1. 69c63196  [9, "count_below_printed"]
+
+specimens / volunteer / filter flag=count_below_printed / countSpecimens by season
+  1. 1aa1371a  [9, "count_below_printed"]
+
+specimens / volunteer / filter flag=count_below_printed / countSpecimens by atlas
+  1. a6567110  [9, "count_below_printed"]
+
+specimens / volunteer / filter flag=count_below_printed / countSpecimens by kind
+  1. 500ed93b  [9, "count_below_printed"]
+
+specimens / volunteer / filter flag=within_sample_disagreement / listSpecimens
+  1. 584a453d  [9, "within_sample_disagreement"]
+  2. b6fe96a4  [9, "within_sample_disagreement", 50, 0, 9]
+
+specimens / volunteer / filter flag=within_sample_disagreement / specimenListingBase total
+  1. 584a453d  [9, "within_sample_disagreement"]
+
+specimens / volunteer / filter flag=within_sample_disagreement / countSpecimens
+  1. 69c63196  [9, "within_sample_disagreement"]
+
+specimens / volunteer / filter flag=within_sample_disagreement / countSpecimens by season
+  1. 1aa1371a  [9, "within_sample_disagreement"]
+
+specimens / volunteer / filter flag=within_sample_disagreement / countSpecimens by atlas
+  1. a6567110  [9, "within_sample_disagreement"]
+
+specimens / volunteer / filter flag=within_sample_disagreement / countSpecimens by kind
+  1. 500ed93b  [9, "within_sample_disagreement"]
+
+specimens / volunteer / filter flag=observation_missing_upstream / listSpecimens
+  1. 584a453d  [9, "observation_missing_upstream"]
+  2. b6fe96a4  [9, "observation_missing_upstream", 50, 0, 9]
+
+specimens / volunteer / filter flag=observation_missing_upstream / specimenListingBase total
+  1. 584a453d  [9, "observation_missing_upstream"]
+
+specimens / volunteer / filter flag=observation_missing_upstream / countSpecimens
+  1. 69c63196  [9, "observation_missing_upstream"]
+
+specimens / volunteer / filter flag=observation_missing_upstream / countSpecimens by season
+  1. 1aa1371a  [9, "observation_missing_upstream"]
+
+specimens / volunteer / filter flag=observation_missing_upstream / countSpecimens by atlas
+  1. a6567110  [9, "observation_missing_upstream"]
+
+specimens / volunteer / filter flag=observation_missing_upstream / countSpecimens by kind
+  1. 500ed93b  [9, "observation_missing_upstream"]
+
+specimens / volunteer / filter flag=observation_date_differs / listSpecimens
+  1. 584a453d  [9, "observation_date_differs"]
+  2. b6fe96a4  [9, "observation_date_differs", 50, 0, 9]
+
+specimens / volunteer / filter flag=observation_date_differs / specimenListingBase total
+  1. 584a453d  [9, "observation_date_differs"]
+
+specimens / volunteer / filter flag=observation_date_differs / countSpecimens
+  1. 69c63196  [9, "observation_date_differs"]
+
+specimens / volunteer / filter flag=observation_date_differs / countSpecimens by season
+  1. 1aa1371a  [9, "observation_date_differs"]
+
+specimens / volunteer / filter flag=observation_date_differs / countSpecimens by atlas
+  1. a6567110  [9, "observation_date_differs"]
+
+specimens / volunteer / filter flag=observation_date_differs / countSpecimens by kind
+  1. 500ed93b  [9, "observation_date_differs"]
+
+specimens / volunteer / filter flag=staff_hold / listSpecimens
+  1. 584a453d  [9, "staff_hold"]
+  2. b6fe96a4  [9, "staff_hold", 50, 0, 9]
+
+specimens / volunteer / filter flag=staff_hold / specimenListingBase total
+  1. 584a453d  [9, "staff_hold"]
+
+specimens / volunteer / filter flag=staff_hold / countSpecimens
+  1. 69c63196  [9, "staff_hold"]
+
+specimens / volunteer / filter flag=staff_hold / countSpecimens by season
+  1. 1aa1371a  [9, "staff_hold"]
+
+specimens / volunteer / filter flag=staff_hold / countSpecimens by atlas
+  1. a6567110  [9, "staff_hold"]
+
+specimens / volunteer / filter flag=staff_hold / countSpecimens by kind
+  1. 500ed93b  [9, "staff_hold"]
+
+specimens / volunteer / filter page=2 / listSpecimens
+  1. 111a53e4  [9, 50, 50, 9]
+  2. 4331456d  [9]
+
+specimens / volunteer / filter page=2 / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / filter page=2 / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / filter page=2 / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / filter page=2 / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / filter page=2 / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / sort date asc / listSpecimens
+  1. 4331456d  [9]
+  2. acb19dc1  [9, 50, 0, 9]
+  3. d220cd35  [19, 26, 33, 40, 15, 22, 29, 36]
+
+specimens / volunteer / sort date asc / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / sort date asc / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / sort date asc / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / sort date asc / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / sort date asc / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / sort date desc / listSpecimens
+  1. 111a53e4  [9, 50, 0, 9]
+  2. 4331456d  [9]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / volunteer / sort date desc / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / sort date desc / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / sort date desc / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / sort date desc / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / sort date desc / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / sort field asc / listSpecimens
+  1. 4331456d  [9]
+  2. 5074cc03  [9, 50, 0, 9]
+  3. d220cd35  [15, 19, 22, 26, 29, 33, 36, 40]
+
+specimens / volunteer / sort field asc / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / sort field asc / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / sort field asc / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / sort field asc / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / sort field asc / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / sort field desc / listSpecimens
+  1. 4331456d  [9]
+  2. d220cd35  [40, 36, 33, 29, 26, 22, 19, 15]
+  3. e8ed9be0  [9, 50, 0, 9]
+
+specimens / volunteer / sort field desc / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / sort field desc / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / sort field desc / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / sort field desc / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / sort field desc / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / sort number asc / listSpecimens
+  1. 301db7f4  [9, 50, 0, 9]
+  2. 4331456d  [9]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / volunteer / sort number asc / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / sort number asc / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / sort number asc / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / sort number asc / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / sort number asc / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / sort number desc / listSpecimens
+  1. 4331456d  [9]
+  2. ab875736  [9, 50, 0, 9]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / volunteer / sort number desc / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / sort number desc / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / sort number desc / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / sort number desc / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / sort number desc / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / sort collector asc / listSpecimens
+  1. 4331456d  [9]
+  2. c2cfcfd6  [9, 50, 0, 9]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / volunteer / sort collector asc / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / sort collector asc / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / sort collector asc / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / sort collector asc / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / sort collector asc / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / sort collector desc / listSpecimens
+  1. 35a1e2fb  [9, 50, 0, 9]
+  2. 4331456d  [9]
+  3. d220cd35  [19, 26, 33, 40, 15, 22, 29, 36]
+
+specimens / volunteer / sort collector desc / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / sort collector desc / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / sort collector desc / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / sort collector desc / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / sort collector desc / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / sort place asc / listSpecimens
+  1. 38e63eea  [9, 50, 0, 9]
+  2. 4331456d  [9]
+  3. d220cd35  [15, 22, 29, 36, 26, 40, 19, 33]
+
+specimens / volunteer / sort place asc / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / sort place asc / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / sort place asc / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / sort place asc / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / sort place asc / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / sort place desc / listSpecimens
+  1. 4331456d  [9]
+  2. 779e8787  [9, 50, 0, 9]
+  3. d220cd35  [15, 22, 29, 36, 26, 40, 19, 33]
+
+specimens / volunteer / sort place desc / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / sort place desc / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / sort place desc / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / sort place desc / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / sort place desc / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / sort host asc / listSpecimens
+  1. 4331456d  [9]
+  2. 724d453e  [9, 50, 0, 9]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / volunteer / sort host asc / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / sort host asc / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / sort host asc / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / sort host asc / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / sort host asc / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / sort host desc / listSpecimens
+  1. 4331456d  [9]
+  2. bf4b02a6  [9, 50, 0, 9]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / volunteer / sort host desc / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / sort host desc / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / sort host desc / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / sort host desc / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / sort host desc / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / sort determination asc / listSpecimens
+  1. 4331456d  [9]
+  2. 85ceafcb  [9, 50, 0, 9]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / volunteer / sort determination asc / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / sort determination asc / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / sort determination asc / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / sort determination asc / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / sort determination asc / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / sort determination desc / listSpecimens
+  1. 4331456d  [9]
+  2. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  3. ef121981  [9, 50, 0, 9]
+
+specimens / volunteer / sort determination desc / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / sort determination desc / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / sort determination desc / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / sort determination desc / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / sort determination desc / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / sort determiner asc / listSpecimens
+  1. 4331456d  [9]
+  2. d0ec147b  [9, 50, 0, 9]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / volunteer / sort determiner asc / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / sort determiner asc / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / sort determiner asc / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / sort determiner asc / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / sort determiner asc / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / sort determiner desc / listSpecimens
+  1. 4331456d  [9]
+  2. 99db4344  [9, 50, 0, 9]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / volunteer / sort determiner desc / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / sort determiner desc / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / sort determiner desc / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / sort determiner desc / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / sort determiner desc / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / sort determined asc / listSpecimens
+  1. 4331456d  [9]
+  2. 5bb8cdf9  [9, 50, 0, 9]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / volunteer / sort determined asc / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / sort determined asc / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / sort determined asc / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / sort determined asc / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / sort determined asc / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / sort determined desc / listSpecimens
+  1. 4331456d  [9]
+  2. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  3. f8fa81cc  [9, 50, 0, 9]
+
+specimens / volunteer / sort determined desc / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / sort determined desc / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / sort determined desc / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / sort determined desc / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / sort determined desc / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / sort atlas asc / listSpecimens
+  1. 4331456d  [9]
+  2. d220cd35  [22, 36, 15, 29, 19, 33, 26, 40]
+  3. dd08ebd1  [9, 50, 0, 9]
+
+specimens / volunteer / sort atlas asc / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / sort atlas asc / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / sort atlas asc / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / sort atlas asc / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / sort atlas asc / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / sort atlas desc / listSpecimens
+  1. 23ce53ff  [9, 50, 0, 9]
+  2. 4331456d  [9]
+  3. d220cd35  [19, 33, 15, 29, 22, 36, 26, 40]
+
+specimens / volunteer / sort atlas desc / specimenListingBase total
+  1. 4331456d  [9]
+
+specimens / volunteer / sort atlas desc / countSpecimens
+  1. ba8640dc  [9]
+
+specimens / volunteer / sort atlas desc / countSpecimens by season
+  1. 945e703d  [9]
+
+specimens / volunteer / sort atlas desc / countSpecimens by atlas
+  1. 8769357e  [9]
+
+specimens / volunteer / sort atlas desc / countSpecimens by kind
+  1. 337fa800  [9]
+
+specimens / volunteer / combo q+place+year / listSpecimens
+  1. 88962cdf  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024]
+  2. c4c18ba3  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024, 50, 0, 9]
+
+specimens / volunteer / combo q+place+year / specimenListingBase total
+  1. 88962cdf  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024]
+
+specimens / volunteer / combo q+place+year / countSpecimens
+  1. 675c7e46  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024]
+
+specimens / volunteer / combo q+place+year / countSpecimens by season
+  1. d1746e11  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024]
+
+specimens / volunteer / combo q+place+year / countSpecimens by atlas
+  1. 8b02c035  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024]
+
+specimens / volunteer / combo q+place+year / countSpecimens by kind
+  1. a49586c7  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024]
+
+specimens / volunteer / combo collector+host+kind+labels / listSpecimens
+  1. 94710f4b  [9, "%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap"]
+  2. bda2b40c  [15, 36]
+  3. cf032f67  [9, "%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap", 50, 0, 9]
+
+specimens / volunteer / combo collector+host+kind+labels / specimenListingBase total
+  1. 94710f4b  [9, "%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap"]
+
+specimens / volunteer / combo collector+host+kind+labels / countSpecimens
+  1. 921b9404  [9, "%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap"]
+
+specimens / volunteer / combo collector+host+kind+labels / countSpecimens by season
+  1. 62d93044  [9, "%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap"]
+
+specimens / volunteer / combo collector+host+kind+labels / countSpecimens by atlas
+  1. 6f80ef4b  [9, "%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap"]
+
+specimens / volunteer / combo collector+host+kind+labels / countSpecimens by kind
+  1. 807a29c4  [9, "%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap"]
+
+specimens / volunteer / combo scope=WaBA+ecdysis=expected+labels=printed / listSpecimens
+  1. 40f215d4  [9, "WaBA", "WaBA", "BC", "WaBA", "BC"]
+  2. fc31fbbb  [9, "WaBA", "WaBA", "BC", "WaBA", "BC", 50, 0, 9]
+
+specimens / volunteer / combo scope=WaBA+ecdysis=expected+labels=printed / specimenListingBase total
+  1. 40f215d4  [9, "WaBA", "WaBA", "BC", "WaBA", "BC"]
+
+specimens / volunteer / combo scope=WaBA+ecdysis=expected+labels=printed / countSpecimens
+  1. 27ff7014  [9, "WaBA", "WaBA", "BC", "WaBA", "BC"]
+
+specimens / volunteer / combo scope=WaBA+ecdysis=expected+labels=printed / countSpecimens by season
+  1. 349edca2  [9, "WaBA", "WaBA", "BC", "WaBA", "BC"]
+
+specimens / volunteer / combo scope=WaBA+ecdysis=expected+labels=printed / countSpecimens by atlas
+  1. 9c9ed112  [9, "WaBA", "WaBA", "BC", "WaBA", "BC"]
+
+specimens / volunteer / combo scope=WaBA+ecdysis=expected+labels=printed / countSpecimens by kind
+  1. da563f12  [9, "WaBA", "WaBA", "BC", "WaBA", "BC"]
+
+specimens / volunteer / combo taxon+sort=determination / listSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 1d548672  [9, 13, 14, 50, 0, 9]
+  3. 1d80e43a  [9, 13, 14]
+  4. 99099fe2  [15, 22, 29, 36]
+
+specimens / volunteer / combo taxon+sort=determination / specimenListingBase total
+  1. 1d80e43a  [9, 13, 14]
+
+specimens / volunteer / combo taxon+sort=determination / countSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 60ceaa90  [9, 13, 14]
+
+specimens / volunteer / combo taxon+sort=determination / countSpecimens by season
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 23d5d4ca  [9, 13, 14]
+
+specimens / volunteer / combo taxon+sort=determination / countSpecimens by atlas
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 4ea368fc  [9, 13, 14]
+
+specimens / volunteer / combo taxon+sort=determination / countSpecimens by kind
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 5a954498  [9, 13, 14]
+
+specimens / volunteer / combo det=species+sort=determiner desc / listSpecimens
+  1. 1b7c4575  [9, 50, 0, 9]
+  2. 4d2e39f4  [9]
+  3. 99099fe2  [15, 22, 29, 36]
+
+specimens / volunteer / combo det=species+sort=determiner desc / specimenListingBase total
+  1. 4d2e39f4  [9]
+
+specimens / volunteer / combo det=species+sort=determiner desc / countSpecimens
+  1. c56d8a1e  [9]
+
+specimens / volunteer / combo det=species+sort=determiner desc / countSpecimens by season
+  1. 3ac66364  [9]
+
+specimens / volunteer / combo det=species+sort=determiner desc / countSpecimens by atlas
+  1. 8d056506  [9]
+
+specimens / volunteer / combo det=species+sort=determiner desc / countSpecimens by kind
+  1. 62aa0226  [9]
+
+specimens / volunteer / combo det=undetermined+taxon+sort=determined / listSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 6318e976  [9, 13, 14, 50, 0, 9]
+  3. 722ba64a  [9, 13, 14]
+
+specimens / volunteer / combo det=undetermined+taxon+sort=determined / specimenListingBase total
+  1. 722ba64a  [9, 13, 14]
+
+specimens / volunteer / combo det=undetermined+taxon+sort=determined / countSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 19a79152  [9, 13, 14]
+
+specimens / volunteer / combo det=undetermined+taxon+sort=determined / countSpecimens by season
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 4e038624  [9, 13, 14]
+
+specimens / volunteer / combo det=undetermined+taxon+sort=determined / countSpecimens by atlas
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 5a54d7ef  [9, 13, 14]
+
+specimens / volunteer / combo det=undetermined+taxon+sort=determined / countSpecimens by kind
+  1. 13f3347d  [9, 13, 14]
+  2. 197f8a2d  ["bombus", "bombus%"]
+
+specimens / volunteer / combo member+det+sort=collector / listSpecimens
+  1. 9ddf0988  [9, "WaBA", 50, 0, 9]
+  2. ccdb3ac6  [9, "WaBA"]
+
+specimens / volunteer / combo member+det+sort=collector / specimenListingBase total
+  1. ccdb3ac6  [9, "WaBA"]
+
+specimens / volunteer / combo member+det+sort=collector / countSpecimens
+  1. 1bfd6564  [9, "WaBA"]
+
+specimens / volunteer / combo member+det+sort=collector / countSpecimens by season
+  1. d6c2d4d1  [9, "WaBA"]
+
+specimens / volunteer / combo member+det+sort=collector / countSpecimens by atlas
+  1. 79353330  [9, "WaBA"]
+
+specimens / volunteer / combo member+det+sort=collector / countSpecimens by kind
+  1. 09864499  [9, "WaBA"]
+
+specimens / volunteer / combo from+to+sort=place+kind / listSpecimens
+  1. 80594384  [9, "2024-06-01", "2024-09-30", "net"]
+  2. cd6f9b36  [9, "2024-06-01", "2024-09-30", "net", 50, 0, 9]
+
+specimens / volunteer / combo from+to+sort=place+kind / specimenListingBase total
+  1. 80594384  [9, "2024-06-01", "2024-09-30", "net"]
+
+specimens / volunteer / combo from+to+sort=place+kind / countSpecimens
+  1. aa10a27a  [9, "2024-06-01", "2024-09-30", "net"]
+
+specimens / volunteer / combo from+to+sort=place+kind / countSpecimens by season
+  1. ced78a50  [9, "2024-06-01", "2024-09-30", "net"]
+
+specimens / volunteer / combo from+to+sort=place+kind / countSpecimens by atlas
+  1. aa30c528  [9, "2024-06-01", "2024-09-30", "net"]
+
+specimens / volunteer / combo from+to+sort=place+kind / countSpecimens by kind
+  1. 877d7ec1  [9, "2024-06-01", "2024-09-30", "net"]
+
+specimens / volunteer / combo qc=clean+taxon+sort=determiner / listSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 2e694cf8  [9, 13, 14]
+  3. 99099fe2  [15, 22, 29, 36]
+  4. ab52aa05  [9, 13, 14, 50, 0, 9]
+
+specimens / volunteer / combo qc=clean+taxon+sort=determiner / specimenListingBase total
+  1. 2e694cf8  [9, 13, 14]
+
+specimens / volunteer / combo qc=clean+taxon+sort=determiner / countSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 54e68a05  [9, 13, 14]
+
+specimens / volunteer / combo qc=clean+taxon+sort=determiner / countSpecimens by season
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. b4adbe9c  [9, 13, 14]
+
+specimens / volunteer / combo qc=clean+taxon+sort=determiner / countSpecimens by atlas
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 264caaa7  [9, 13, 14]
+
+specimens / volunteer / combo qc=clean+taxon+sort=determiner / countSpecimens by kind
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 81839e4f  [9, 13, 14]
+
+specimens / volunteer / combo scope=mine+year+sort=atlas asc / listSpecimens
+  1. 4b6549ea  [9, 9, 2024]
+  2. 7e8983d3  [9, 9, 2024, 50, 0, 9]
+
+specimens / volunteer / combo scope=mine+year+sort=atlas asc / specimenListingBase total
+  1. 4b6549ea  [9, 9, 2024]
+
+specimens / volunteer / combo scope=mine+year+sort=atlas asc / countSpecimens
+  1. a529c651  [9, 9, 2024]
+
+specimens / volunteer / combo scope=mine+year+sort=atlas asc / countSpecimens by season
+  1. 3eaa17a2  [9, 9, 2024]
+
+specimens / volunteer / combo scope=mine+year+sort=atlas asc / countSpecimens by atlas
+  1. 4d94c00d  [9, 9, 2024]
+
+specimens / volunteer / combo scope=mine+year+sort=atlas asc / countSpecimens by kind
+  1. 08b38279  [9, 9, 2024]

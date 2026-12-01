@@ -21,7 +21,7 @@ CREATE TABLE determination (
   -- source may state one and not the other.
   CHECK (caste IS NULL OR (caste = 'drone') = (sex = 'male'))
 );
-COMMENT ON TABLE determination IS 'A person asserting a taxon (and sex/caste) for a specimen. Append-only events: a correction is a newer event, never an edit. The volunteer draft/commit boundary lives in the app — only deliberate assertions become rows.';
+COMMENT ON TABLE determination IS 'A person asserting a taxon (and sex/caste) for a specimen. Append-only events: a correction is a newer event, never an edit. The one exception is a determination the Ecdysis loader deleted because it was the same Ecdysis identification recorded twice; determination_merged keeps the row it deleted (beeline-f4qy). The volunteer draft/commit boundary lives in the app — only deliberate assertions become rows.';
 COMMENT ON COLUMN determination.sex IS 'female or male (Darwin Core sex), or gynandromorph for the specimen that is both, which three expert determinations in the old system record (Peter, 2026-10-31); lower case, or NULL where the source said none. One vocabulary for every channel since 2026-10-31 (beeline-ni5m.5): the loaders map what a source wrote onto it and drop what does not fit, and legacy promotion''s survey (legacy_sex_caste_survey, ingest/) says what was dropped.';
 COMMENT ON COLUMN determination.caste IS 'gyne, worker or drone, or NULL: the caste of a social bee, in the vocabulary the museum databases use — Ecdysis holds it in dwc:reproductiveCondition, which Caleb Lankford calls reproductive condition, with these words (beeline-ni5m.5, Peter 2026-10-31: screens say Caste and gyne). Darwin Core has had dwc:caste since 2023. A gyne or worker is female and a drone male (CHECK). Only taxa animal_castes says have castes carry one from in-app entry; an import keeps what the source said.';
 COMMENT ON COLUMN determination.qualifier IS 'Open nomenclature: how sure the determiner was. cf. — resembles this species, needs confirming; aff. — close to it but probably something else; nr. — near it. All three modify a species-rank assertion and none of them is expressible as a coarser one: dropping to genus throws away the resemblance the determiner actually observed. sp./spp. are deliberately absent, being what a genus-rank determination already means (beeline-tgu).';
@@ -47,9 +47,46 @@ CREATE TABLE ecdysis_identification (
   entered_at       TIMESTAMP,
   loaded_at        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE ecdysis_identification IS 'Provenance and idempotence for determinations imported from Ecdysis: the Symbiota identification recordID each one came from. A row here means that identification is already recorded, whatever export it next arrives in.';
+COMMENT ON TABLE ecdysis_identification IS 'Provenance and idempotence for determinations imported from Ecdysis: the Symbiota identification recordID each one came from. A row here means that identification is already recorded, whatever export it next arrives in. A determination may have several rows: an identification from the archive''s history that says what the occurrence''s own copy says is linked to the copy''s determination, and so is the second determination of a pair that determination_merged records (beeline-f4qy).';
 COMMENT ON COLUMN ecdysis_identification.occurrence_id IS 'The Symbiota occurrence recordID the identification hangs off — dwc:occurrenceID as Ecdysis publishes it.';
 COMMENT ON COLUMN ecdysis_identification.entered_at IS 'When the identification was entered in Ecdysis (its initialTimeStamp, exported as modified). What orders the history within one load; recorded_at on the determination stays the moment it crossed into Beeline.';
+
+-- Determinations Beeline deleted because they were the same Ecdysis
+-- identification recorded twice (beeline-f4qy). Before the loader linked an
+-- archive's history row to the occurrence's own copy of the same identification
+-- (PR #476), a load between 2026-11-04 and 2026-11-20 could record both, as two
+-- determinations on one specimen. The loader (src/load-ecdysis.ts) found 520 of
+-- them in production, kept the occurrence's copy, moved the history row's
+-- recordID onto it, and deleted the other determination after the load's
+-- transaction committed, because DuckDB will not delete a row in the transaction
+-- that removed the rows referencing it. This table holds every column of the
+-- deleted row, so nothing it said is lost. It has no foreign keys: the row it
+-- describes is gone.
+CREATE TABLE determination_merged (
+  removed_id              INTEGER PRIMARY KEY,
+  kept_id                 INTEGER NOT NULL,
+  record_id               TEXT NOT NULL,
+  specimen_id             INTEGER NOT NULL,
+  animal_id               INTEGER NOT NULL,
+  qualifier               TEXT,
+  verbatim_identification TEXT,
+  sex                     TEXT,
+  caste                   TEXT,
+  determiner_id           INTEGER,
+  determiner_name         TEXT,
+  is_expert               BOOLEAN NOT NULL,
+  channel                 TEXT NOT NULL,
+  determined_on           DATE,
+  determined_on_precision TEXT,
+  recorded_at             TIMESTAMPTZ NOT NULL,
+  notes                   TEXT,
+  merged_at               TIMESTAMPTZ NOT NULL
+);
+COMMENT ON TABLE determination_merged IS 'A determination Beeline deleted because it was the same Ecdysis identification as another determination on the specimen, recorded twice (beeline-f4qy). The row of the deleted determination is kept here in full, beside the determination that stays and the Ecdysis recordID that moved onto it. While a row here names a determination that still exists, the loader has not finished: it deletes the determination once nothing references it, and never adopts it in the meantime. The columns from specimen_id to notes are the deleted row''s, with the meaning they have in determination.';
+COMMENT ON COLUMN determination_merged.removed_id IS 'The entity id the deleted determination had. Not a foreign key, since the row is gone or about to be.';
+COMMENT ON COLUMN determination_merged.kept_id IS 'The determination that stays, which the removed one''s Ecdysis recordID now points at.';
+COMMENT ON COLUMN determination_merged.record_id IS 'The Ecdysis identification recordID (ecdysis_identification.record_id) that pointed at the removed determination and now points at the kept one.';
+COMMENT ON COLUMN determination_merged.merged_at IS 'When the loader found the pair and moved the recordID.';
 
 -- The museum's catalog number for a specimen, as the museum's own system
 -- reports it. A catalog number is the collection's, never Beeline's: Lincoln

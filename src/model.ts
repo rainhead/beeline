@@ -1323,6 +1323,28 @@ export interface EcdysisIdentificationTable {
   loaded_at: Timestamped;
 }
 
+/** A determination deleted as the same Ecdysis identification recorded twice, kept in full (schema/040, beeline-f4qy). */
+export interface DeterminationMergedTable {
+  removed_id: number;
+  kept_id: number;
+  record_id: string;
+  specimen_id: number;
+  animal_id: number;
+  qualifier: DeterminationQualifier | null;
+  verbatim_identification: string | null;
+  sex: string | null;
+  caste: string | null;
+  determiner_id: number | null;
+  determiner_name: string | null;
+  is_expert: boolean;
+  channel: DeterminationChannel;
+  determined_on: ColumnType<Date | null, Date | string | null, Date | string | null>;
+  determined_on_precision: DeterminedOnPrecision | null;
+  recorded_at: Timestamped;
+  notes: string | null;
+  merged_at: Timestamped;
+}
+
 /** The museum's catalog number for a specimen, as Ecdysis reports it (gh-98). */
 export interface SpecimenCatalogNumberTable {
   specimen_id: number;
@@ -2229,6 +2251,7 @@ export interface Database {
   specimen: SpecimenTable;
   determination: DeterminationTable;
   ecdysis_identification: EcdysisIdentificationTable;
+  determination_merged: DeterminationMergedTable;
   specimen_catalog_number: SpecimenCatalogNumberTable;
   specimen_disposition: SpecimenDispositionTable;
   worksheet_determination: WorksheetDeterminationTable;

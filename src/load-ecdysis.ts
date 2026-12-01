@@ -113,6 +113,10 @@ export interface LoadEcdysisResult {
    * own node and its recordID moved to the new event (beeline-stoi). Not in `loaded`.
    */
   refiled: number;
+  /** Pairs of determinations that were one Ecdysis identification recorded twice, merged into one by this load (beeline-f4qy). */
+  merged: number;
+  /** Such pairs left alone because a determination appears in more than one of them. */
+  mergeSkipped: number;
   loaded: number;
   /** The determiners seen, and whether each reached a person. */
   determiners: Array<{ name: string; rows: number; resolved: boolean }>;
@@ -159,13 +163,102 @@ function locate(path: string): { input: "archive"; occurrences: string; identifi
   return { input: "flat", occurrences: path };
 }
 
+/**
+ * The repair of beeline-f4qy only looks at pairs whose copy from the occurrence was loaded before this moment: the
+ * deploy of PR #476, which stopped the loader recording one identification twice. Nothing loaded after it can match,
+ * so the repair cannot merge two determinations that really are two. Once a nightly reports `merged = 0` the repair
+ * (`findDuplicatePairs`, `finishMerges`, `determination_merged`'s use in `adopt_id`) can be removed, though the table
+ * stays as the record of what was deleted.
+ */
+export const DUPLICATE_REPAIR_BEFORE = "2026-12-01 05:00:00+00";
+
+/**
+ * Delete each determination `determination_merged` lists that still exists and that nothing references. Runs in a
+ * transaction of its own, after the one that moved the references: DuckDB refuses to delete a row in the transaction
+ * that removed the rows referencing it (the limit src/trap-sample.ts and docs/architecture/printing.md describe). Run
+ * at the start of every load too, so a load that was cut short between the two is finished by the next one.
+ */
+async function finishMerges(conn: DuckDBConnection): Promise<void> {
+  await conn.run("BEGIN TRANSACTION");
+  try {
+    await conn.run(
+      `DELETE FROM determination
+       WHERE entity_id IN (SELECT removed_id FROM determination_merged)
+         AND NOT EXISTS (SELECT 1 FROM ecdysis_identification e WHERE e.determination_id = determination.entity_id)
+         AND NOT EXISTS (SELECT 1 FROM worksheet_determination w WHERE w.determination_id = determination.entity_id)`,
+    );
+    await conn.run("COMMIT");
+  } catch (err) {
+    await conn.run("ROLLBACK");
+    throw err;
+  }
+}
+
+/**
+ * Pairs of determinations on one specimen that are one Ecdysis identification recorded twice (beeline-f4qy): O, the
+ * occurrence's own copy under a derived key, and H, the same identification from the archive's history under
+ * Symbiota's recordID, stored as superseded history. Leaves them in `ecd_pair` (those to merge) and returns how many
+ * were left alone as ambiguous. The test is the bug's own signature, so that no later data can match it: one load
+ * made both, H sits at the moment Ecdysis entered it, the copy was loaded before the fix, and H is neither the
+ * determination of record nor a worksheet's.
+ */
+async function findDuplicatePairs(conn: DuckDBConnection): Promise<number> {
+  await conn.run(
+    `CREATE OR REPLACE TEMP TABLE ecd_pair_candidate AS
+     SELECT DISTINCT o.entity_id AS kept_id, h.entity_id AS removed_id, eh.record_id,
+            eh.occurrence_id, eh.entered_at AS h_entered_at, eo.loaded_at AS load_at, o.animal_id, o.verbatim_identification
+     FROM ecdysis_identification eo
+     JOIN determination o ON o.entity_id = eo.determination_id
+     JOIN ecdysis_identification eh
+       ON eh.occurrence_id IS NOT DISTINCT FROM eo.occurrence_id AND eh.loaded_at = eo.loaded_at
+     JOIN determination h ON h.entity_id = eh.determination_id AND h.specimen_id = o.specimen_id AND h.entity_id <> o.entity_id
+     WHERE eo.record_id LIKE 'occ:%' AND eh.record_id NOT LIKE 'occ:%'
+       AND eo.loaded_at < TIMESTAMPTZ '${DUPLICATE_REPAIR_BEFORE}'
+       AND o.channel = 'ecdysis_import' AND h.channel = 'ecdysis_import' AND o.is_expert AND h.is_expert
+       AND h.animal_id IS NOT DISTINCT FROM o.animal_id
+       AND h.qualifier IS NOT DISTINCT FROM o.qualifier
+       AND h.verbatim_identification IS NOT DISTINCT FROM o.verbatim_identification
+       AND h.determiner_name IS NOT DISTINCT FROM o.determiner_name
+       AND h.determiner_id IS NOT DISTINCT FROM o.determiner_id
+       AND h.notes IS NOT DISTINCT FROM o.notes
+       AND h.determined_on IS NOT DISTINCT FROM o.determined_on
+       AND h.determined_on_precision IS NOT DISTINCT FROM o.determined_on_precision
+       AND (h.sex IS NULL OR h.sex = o.sex) AND (h.caste IS NULL OR h.caste = o.caste)
+       AND eh.entered_at IS NOT NULL
+       AND h.recorded_at BETWEEN eh.entered_at::TIMESTAMPTZ - INTERVAL 1 SECOND AND eh.entered_at::TIMESTAMPTZ + INTERVAL 1 SECOND
+       AND NOT EXISTS (SELECT 1 FROM determination_of_record r WHERE r.entity_id = h.entity_id)
+       AND NOT EXISTS (SELECT 1 FROM worksheet_determination w WHERE w.determination_id = h.entity_id)
+       AND (SELECT count(*) FROM ecdysis_identification x WHERE x.determination_id = h.entity_id) = 1`,
+  );
+  // An X, Y, X history: a row of the occurrence entered after H, naming something else, and loaded no later than the
+  // copy, is a statement between two that agree, and H is the earlier one, which stays its own event.
+  await conn.run(
+    `CREATE OR REPLACE TEMP TABLE ecd_pair_clear AS
+     SELECT * FROM ecd_pair_candidate c
+     WHERE NOT EXISTS (
+       SELECT 1 FROM ecdysis_identification ex JOIN determination dx ON dx.entity_id = ex.determination_id
+       WHERE ex.occurrence_id IS NOT DISTINCT FROM c.occurrence_id
+         AND ex.entered_at > c.h_entered_at AND ex.loaded_at <= c.load_at
+         AND (dx.animal_id <> c.animal_id OR dx.verbatim_identification IS DISTINCT FROM c.verbatim_identification))`,
+  );
+  await conn.run(
+    `CREATE OR REPLACE TEMP TABLE ecd_pair AS
+     SELECT * FROM ecd_pair_clear
+     QUALIFY count(*) OVER (PARTITION BY kept_id) = 1 AND count(*) OVER (PARTITION BY removed_id) = 1`,
+  );
+  return (await scalar(conn, `SELECT count(*) FROM ecd_pair_clear`)) - (await scalar(conn, `SELECT count(*) FROM ecd_pair`));
+}
+
 export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptions): Promise<LoadEcdysisResult> {
   const files = locate(opts.path);
   const aliases = opts.determinerAliases ?? DEFAULT_DETERMINER_ALIASES;
   const now = opts.now ?? new Date();
   const prefix = opts.catalogPrefix;
 
+  // A merge an earlier load left half done, finished before this load looks at the store (beeline-f4qy).
+  await finishMerges(conn);
   await conn.run("BEGIN TRANSACTION");
+  let result: LoadEcdysisResult;
   try {
     // Everything as text: Symbiota's exports mix formats within a column
     // (a year, "s.d." and "female" in dateIdentified), and type sniffing
@@ -528,6 +621,8 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
               (SELECT min(d.entity_id) FROM determination d
                 WHERE d.specimen_id = resolved.specimen_id AND d.channel = 'ecdysis_import'
                   AND d.animal_id = resolved.animal_id
+                  -- Not one a merge is deleting (beeline-f4qy): its recordID has moved to the copy.
+                  AND NOT EXISTS (SELECT 1 FROM determination_merged mg WHERE mg.removed_id = d.entity_id)
                   AND d.qualifier IS NOT DISTINCT FROM resolved.qualifier
                   AND d.verbatim_identification IS NOT DISTINCT FROM resolved.scientific_name
                   AND (resolved.nodes = 1 OR d.notes IS NOT DISTINCT FROM resolved.notes)
@@ -616,6 +711,17 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
         AND coalesce(o.qualifier_text, '') = coalesce(h.qualifier_text, '')
         AND coalesce(o.remarks, '') = coalesce(h.remarks, '')
        WHERE NOT coalesce(h.is_current, false) AND NOT h.placeholder AND h.animal_id IS NOT NULL AND NOT h.already AND h.adopt_id IS NULL AND h.record_id NOT LIKE 'occ:%'
+         -- Not where the archive holds a later history row that says something else: this one is then an
+         -- earlier statement in a history that goes X, Y, X, and stays its own event (beeline-f4qy).
+         AND NOT EXISTS (
+           SELECT 1 FROM ecd_candidate l
+           WHERE l.occ_id = h.occ_id AND l.record_id <> h.record_id AND l.record_id NOT LIKE 'occ:%'
+             AND l.entered_at > h.entered_at
+             AND (coalesce(l.scientific_name, '') <> coalesce(o.scientific_name, '')
+                  OR coalesce(l.identified_by, '') <> coalesce(o.identified_by, '')
+                  OR coalesce(l.date_identified, '') <> coalesce(o.date_identified, '')
+                  OR coalesce(l.qualifier_text, '') <> coalesce(o.qualifier_text, '')
+                  OR coalesce(l.remarks, '') <> coalesce(o.remarks, '')))
        QUALIFY row_number() OVER (PARTITION BY h.occ_id ORDER BY h.entered_at DESC NULLS LAST, h.record_id) = 1`,
     );
     // The current identification is recorded now; a superseded one at the
@@ -723,8 +829,26 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     );
     const refiled = await scalar(conn, `SELECT count(*) FROM ecd_insert WHERE refile_from IS NOT NULL`);
     const loaded = await scalar(conn, `SELECT count(*) FROM ecd_insert WHERE refile_from IS NULL`);
+    // The repair of beeline-f4qy, last so it sees everything this load recorded. Pairs found go into
+    // determination_merged and the history row's recordID moves to the copy's determination; the deleting waits for
+    // the commit (finishMerges). It can be removed once a nightly reports merged = 0.
+    const mergeSkipped = await findDuplicatePairs(conn);
+    const merged = await scalar(conn, `SELECT count(*) FROM ecd_pair`);
+    await conn.run(
+      `INSERT INTO determination_merged (removed_id, kept_id, record_id, specimen_id, animal_id, qualifier, verbatim_identification,
+                                         sex, caste, determiner_id, determiner_name, is_expert, channel, determined_on,
+                                         determined_on_precision, recorded_at, notes, merged_at)
+       SELECT h.entity_id, p.kept_id, p.record_id, h.specimen_id, h.animal_id, h.qualifier, h.verbatim_identification,
+              h.sex, h.caste, h.determiner_id, h.determiner_name, h.is_expert, h.channel, h.determined_on,
+              h.determined_on_precision, h.recorded_at, h.notes, $1::TIMESTAMPTZ
+       FROM ecd_pair p JOIN determination h ON h.entity_id = p.removed_id`,
+      [now.toISOString()],
+    );
+    await conn.run(
+      `UPDATE ecdysis_identification SET determination_id = p.kept_id FROM ecd_pair p WHERE ecdysis_identification.record_id = p.record_id`,
+    );
     await conn.run("COMMIT");
-    return {
+    result = {
       input: files.input,
       occurrences,
       matched,
@@ -740,6 +864,8 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
       unresolvedNames,
       filedUnder,
       refiled,
+      merged,
+      mergeSkipped,
       loaded,
       determiners,
     };
@@ -747,6 +873,8 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     await conn.run("ROLLBACK");
     throw err;
   }
+  await finishMerges(conn);
+  return result;
 }
 
 /** The CLI's arguments: path, db, --prefix and --force in any order. */

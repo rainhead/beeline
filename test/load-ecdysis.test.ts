@@ -847,3 +847,174 @@ describe("two collections", () => {
     await expect(loadEcdysis(conn, { path: older, catalogPrefix: "BCBA_", determinerAliases: ALIASES })).rejects.toThrow(/before the newest already loaded/);
   });
 });
+
+describe("one Ecdysis identification recorded twice (beeline-f4qy)", () => {
+  // The occurrence names Lasioglossum cf. cooleyi by Ellen Expert, 2025; its history holds the same
+  // identification, unflagged, entered on 27 October 2025.
+  const ENTERED = "2025-10-27 12:24:55";
+  const SAME = `Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-2,${ENTERED}\n`;
+  const archive = async (history: string, occurrence = "Lasioglossum,Ellen Expert,2025,cf. cooleyi") => {
+    const dir = await mkdtemp(join(tmpdir(), "beeline-ecdysis-"));
+    await writeFile(
+      join(dir, "occurrences.csv"),
+      "id,institutionCode,collectionCode,catalogNumber,recordID,scientificName,identifiedBy,dateIdentified,identificationQualifier,identificationRemarks,modified\n" +
+        `200,WSUC,WSDA,WSDA_2303966,occ-n,${occurrence},,2026-05-29 18:09:59\n`,
+    );
+    await writeFile(
+      join(dir, "identifications.csv"),
+      "coreid,identifiedBy,dateIdentified,identificationQualifier,scientificName,identificationIsCurrent,genus,identificationRemarks,recordID,modified\n" +
+        history.replace(/^(?=.)/gm, "200,"),
+    );
+    return dir;
+  };
+  const load = (path: string) => loadEcdysis(conn, { path, catalogPrefix: "WSDA_", determinerAliases: ALIASES });
+  const count = async (sql: string) => Number((await one(sql))![0]);
+  const events = () => count(`SELECT count(*) FROM determination WHERE specimen_id = ${a} AND channel = 'ecdysis_import'`);
+  const pointsAt = (recordId: string) => count(`SELECT determination_id FROM ecdysis_identification WHERE record_id = '${recordId}'`);
+  const copyKey = async () => String((await one(`SELECT record_id FROM ecdysis_identification WHERE record_id LIKE 'occ:%'`))![0]);
+  const BEFORE_FIX = "2026-11-10 12:00:00+00";
+
+  /** The state production holds: id-2 on a determination of its own (H) beside the occurrence's copy (O), both loaded by one load. */
+  const doubled = async (history = SAME) => {
+    const dir = await archive(history);
+    await load(dir);
+    const o = await pointsAt(await copyKey());
+    const [[h]] = (await rows(
+      conn,
+      `INSERT INTO determination (specimen_id, animal_id, qualifier, verbatim_identification, determiner_id, determiner_name, is_expert, channel,
+                                  determined_on, determined_on_precision, recorded_at, notes)
+       SELECT specimen_id, animal_id, qualifier, verbatim_identification, determiner_id, determiner_name, is_expert, channel,
+              determined_on, determined_on_precision, TIMESTAMPTZ '${ENTERED}+00' + INTERVAL 3 MICROSECOND, notes
+       FROM determination WHERE entity_id = ${o} RETURNING entity_id`,
+    )) as [[number]];
+    await conn.run(`UPDATE ecdysis_identification SET determination_id = ${h} WHERE record_id = 'id-2'`);
+    await conn.run(`UPDATE ecdysis_identification SET loaded_at = TIMESTAMPTZ '${BEFORE_FIX}'`);
+    return { dir, o, h: Number(h) };
+  };
+
+  test("a pair with the bug's signature becomes one determination, its recordIDs on the one that stays", async () => {
+    const { dir, o, h } = await doubled();
+    const before = await record(a);
+    const stored = (await rows(conn, `SELECT * EXCLUDE (entity_id) FROM determination WHERE entity_id = ${h}`))[0]!;
+    expect(await events()).toBe(2);
+    expect(await load(dir)).toMatchObject({ merged: 1, mergeSkipped: 0, loaded: 0 });
+    expect(await events()).toBe(1);
+    expect(await pointsAt("id-2")).toBe(o);
+    expect(await pointsAt(await copyKey())).toBe(o);
+    expect(await record(a)).toEqual(before);
+    expect(await count(`SELECT count(*) FROM determination WHERE entity_id = ${h}`)).toBe(0);
+    // Every column of the deleted row is kept.
+    const kept = await rows(
+      conn,
+      `SELECT specimen_id, animal_id, qualifier, verbatim_identification, sex, caste, determiner_id, determiner_name, is_expert, channel,
+              determined_on, determined_on_precision, recorded_at, notes FROM determination_merged WHERE removed_id = ${h} AND kept_id = ${o} AND record_id = 'id-2'`,
+    );
+    expect(kept).toEqual([stored]);
+    expect(await count(`SELECT count(*) FROM determination_merged`)).toBe(1);
+    // A second load has nothing to merge.
+    expect(await load(dir)).toMatchObject({ merged: 0, mergeSkipped: 0 });
+    expect(await events()).toBe(1);
+  });
+
+  const left = (title: string, change: (o: number, h: number) => Promise<void>) =>
+    test(`is left alone where ${title}`, async () => {
+      const { dir, o, h } = await doubled();
+      await change(o, h);
+      expect(await load(dir)).toMatchObject({ merged: 0 });
+      expect(await events()).toBe(2);
+      expect(await pointsAt("id-2")).toBe(h);
+      expect(await count(`SELECT count(*) FROM determination_merged`)).toBe(0);
+    });
+  left("the history row states a sex the copy does not", async (_o, h) => {
+    await conn.run(`UPDATE determination SET sex = 'female' WHERE entity_id = ${h}`);
+  });
+  left("the notes differ", async (_o, h) => {
+    await conn.run(`UPDATE determination SET notes = 'af. cooleyi' WHERE entity_id = ${h}`);
+  });
+  left("the dates differ", async (_o, h) => {
+    await conn.run(`UPDATE determination SET determined_on = DATE '2024-01-01' WHERE entity_id = ${h}`);
+  });
+  left("the history row is the determination of record", async (o) => {
+    await conn.run(`UPDATE determination SET recorded_at = TIMESTAMPTZ '2020-01-01 00:00:00+00' WHERE entity_id = ${o}`);
+  });
+  left("an earlier load made the history row, which then stated a sex (five production cases)", async () => {
+    await conn.run(`UPDATE ecdysis_identification SET loaded_at = TIMESTAMPTZ '2026-11-05 12:00:00+00' WHERE record_id = 'id-2'`);
+  });
+  left("the copy was loaded after the fix was deployed", async () => {
+    await conn.run(`UPDATE ecdysis_identification SET loaded_at = TIMESTAMPTZ '2026-12-02 12:00:00+00'`);
+  });
+  left("a worksheet's determination is the history row", async (_o, h) => {
+    await conn.run(`INSERT INTO worksheet_determination (determination_id, file_id, file_name, file_modified_at, sheet, row_number)
+                    VALUES (${h}, 'f', 'f.xlsx', now(), 'Sheet1', 2)`);
+  });
+
+  test("an occurrence whose history goes X, Y, X keeps its first X as an event of its own", async () => {
+    // The history says X in January and Y in February; the occurrence says X again. Before, X in January was linked to
+    // the occurrence's copy, which hid that Ecdysis had said Y between the two.
+    const history =
+      "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-1,2026-01-10 09:00:00\n" +
+      "Sam A. Staff,2026,,Bombus vosnesenskii,0,Bombus,,id-y,2026-02-01 09:00:00\n";
+    const dir = await archive(history);
+    expect(await load(dir)).toMatchObject({ loaded: 3, merged: 0 });
+    expect(await events()).toBe(3);
+    expect(await pointsAt("id-1")).not.toBe(await pointsAt(await copyKey()));
+    // And the repair leaves the same shape alone where an earlier load made it.
+    await conn.run(`UPDATE ecdysis_identification SET loaded_at = TIMESTAMPTZ '${BEFORE_FIX}'`);
+    expect(await load(dir)).toMatchObject({ merged: 0 });
+    expect(await events()).toBe(3);
+  });
+
+  test("a determination that is in several pairs is left alone, and counted", async () => {
+    const { dir, h } = await doubled();
+    const [[h2]] = (await rows(
+      conn,
+      `INSERT INTO determination (specimen_id, animal_id, qualifier, verbatim_identification, determiner_id, determiner_name, is_expert, channel,
+                                  determined_on, determined_on_precision, recorded_at, notes)
+       SELECT specimen_id, animal_id, qualifier, verbatim_identification, determiner_id, determiner_name, is_expert, channel,
+              determined_on, determined_on_precision, recorded_at + INTERVAL 1 MICROSECOND, notes
+       FROM determination WHERE entity_id = ${h} RETURNING entity_id`,
+    )) as [[number]];
+    await conn.run(
+      `INSERT INTO ecdysis_identification (record_id, determination_id, occurrence_id, entered_at, loaded_at)
+       SELECT 'id-3', ${h2}, occurrence_id, entered_at, loaded_at FROM ecdysis_identification WHERE record_id = 'id-2'`,
+    );
+    expect(await load(dir)).toMatchObject({ merged: 0, mergeSkipped: 2 });
+    expect(await events()).toBe(3);
+  });
+
+  test("a merge cut short after the first transaction is finished by the next load, which never adopts the leftover", async () => {
+    const { dir, o, h } = await doubled();
+    // What the first transaction leaves: the record of the merge, and the recordID moved; the determination still there.
+    await conn.run(
+      `INSERT INTO determination_merged SELECT ${h}, ${o}, 'id-2', specimen_id, animal_id, qualifier, verbatim_identification, sex, caste, determiner_id,
+              determiner_name, is_expert, channel, determined_on, determined_on_precision, recorded_at, notes, now()
+       FROM determination WHERE entity_id = ${h}`,
+    );
+    await conn.run(`UPDATE ecdysis_identification SET determination_id = ${o} WHERE record_id = 'id-2'`);
+    expect(await events()).toBe(2);
+    expect(await load(dir)).toMatchObject({ merged: 0, loaded: 0 });
+    expect(await events()).toBe(1);
+    expect(await count(`SELECT count(*) FROM determination WHERE entity_id = ${h}`)).toBe(0);
+    expect(await pointsAt("id-2")).toBe(o);
+  });
+
+  test("DuckDB refuses to delete the determination in the transaction that moved its recordID, which is why the delete comes after", async () => {
+    const { o, h } = await doubled();
+    await conn.run("BEGIN TRANSACTION");
+    try {
+      await conn.run(`UPDATE ecdysis_identification SET determination_id = ${o} WHERE record_id = 'id-2'`);
+      await expect(conn.run(`DELETE FROM determination WHERE entity_id = ${h}`)).rejects.toThrow();
+    } finally {
+      await conn.run("ROLLBACK");
+    }
+  });
+
+  test("the only foreign keys to determination are ecdysis_identification's and worksheet_determination's", async () => {
+    // The repair deletes a determination once these two no longer name it. A table that gains a foreign key to
+    // determination has to be added to finishMerges and to findDuplicatePairs (src/load-ecdysis.ts) first.
+    const tables = (
+      await rows(conn, `SELECT DISTINCT table_name FROM duckdb_constraints() WHERE constraint_type = 'FOREIGN KEY' AND referenced_table = 'determination' ORDER BY 1`)
+    ).map((r) => String(r[0]));
+    expect(tables).toEqual(["ecdysis_identification", "worksheet_determination"]);
+  });
+});

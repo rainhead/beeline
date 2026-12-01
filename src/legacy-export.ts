@@ -416,15 +416,15 @@ stated AS (
   GROUP BY specimen_id
 ),
 volunteer AS (SELECT * FROM latest WHERE NOT is_expert AND rn = 1),
-${history === null ? "" : `-- When each specimen's determinations last crossed into Beeline: the time Beeline
--- loaded an identification from Ecdysis, since recorded_at on one is back-dated
--- to when Ecdysis entered it (schema/040).
+${history === null ? "" : `-- When each specimen's determinations last crossed into Beeline. An identification that came from Ecdysis
+-- (channel ecdysis_import) is left out, as a sample's observation entry is (Peter, 2026-12-01): Ecdysis's own
+-- identifications are loaded every night and are not a change to what Beeline holds of the record. It is still
+-- listed in the changed-since download beside another change (loadExportEvents, at the time Beeline loaded it).
+-- This is the one place the rule lives.
 determination_times AS (
-  SELECT d.specimen_id,
-         max(CASE WHEN d.channel = 'ecdysis_import' THEN coalesce(${iso("ei.loaded_at")}, ${iso("d.recorded_at")}) ELSE ${iso("d.recorded_at")} END) AS happened_at
+  SELECT d.specimen_id, max(${iso("d.recorded_at")}) AS happened_at
   FROM determination d
-  LEFT JOIN (SELECT determination_id, min(loaded_at) AS loaded_at FROM ecdysis_identification GROUP BY determination_id) ei
-         ON ei.determination_id = d.entity_id
+  WHERE d.channel <> 'ecdysis_import'
   GROUP BY d.specimen_id
 ),`}
 printed AS (
@@ -678,7 +678,7 @@ const quoted = (text: string) => `'${text.replaceAll("'", "''")}'`;
 /**
  * What the store and the sample history record for each specimen since the first day the history can answer for, as
  * a temporary table `legacy_export_events (specimen_id, happened_at, text, left_program, text_left)`: the specimen's making,
- * its determinations (an identification from Ecdysis at the time Beeline loaded it), its disposition, its labels'
+ * its determinations (an identification from Ecdysis at the time Beeline loaded it, though that never moves a row's `beelineModified`), its disposition, its labels'
  * printing, and the sample's history entries that are not the sample's arrival. `text_left` is set only for
  * an entry that took the sample out of a program (`left_program`), and says where it went.
  */

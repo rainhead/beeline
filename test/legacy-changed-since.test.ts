@@ -70,7 +70,7 @@ async function setup() {
 }
 
 describe("beelineModified, the last column of the occurrences file", () => {
-  it("is the latest of the specimen's making, determinations, disposition, label printing and sample history", async () => {
+  it("is the latest of the specimen's making, determinations (not Ecdysis's), disposition, label printing and sample history", async () => {
     const { f, night, nightly, age, writeLog } = await setup();
     const a = await f.specimen({ field: "BC000001" });
     const b = await f.specimen({ field: "BC000002" });
@@ -78,7 +78,7 @@ describe("beelineModified, the last column of the occurrences file", () => {
     const d = await f.specimen({ field: "BC000004" });
     for (const x of [a, b, c, d]) await age(x.id);
     // a: nothing since its making.
-    // b: an Ecdysis identification Ecdysis entered in March and Beeline loaded in December: the load counts.
+    // b: an Ecdysis identification, which never counts toward the time, however late Beeline loaded it.
     await f.conn.run(
       `INSERT INTO determination (specimen_id, animal_id, is_expert, channel, verbatim_identification, recorded_at)
        VALUES (${b.id}, (SELECT entity_id FROM animal WHERE scientific_name = 'Bombus mixtus'), true, 'ecdysis_import', 'Bombus mixtus', TIMESTAMPTZ '2026-03-01 00:00:00+00')`,
@@ -101,7 +101,7 @@ describe("beelineModified, the last column of the occurrences file", () => {
     await night();
     const rowsOf = await nightly();
     expect(rowsOf.get("BC000001")!.beelineModified).toBe("2026-01-05T00:00:00Z");
-    expect(rowsOf.get("BC000002")!.beelineModified).toBe("2026-12-01T09:30:00Z");
+    expect(rowsOf.get("BC000002")!.beelineModified).toBe("2026-01-05T00:00:00Z");
     expect(rowsOf.get("BC000003")!.beelineModified).toBe("2026-11-20T10:00:00Z");
     expect(rowsOf.get("BC000004")!.beelineModified).toBe("2026-01-05T00:00:00Z");
   });
@@ -222,7 +222,8 @@ describe("the changed-since download of a program's occurrences", () => {
     // The sample that left lists the program it went to, and the row is the sample's as it stands.
     expect(at(byField.get("BC000002")!, "beelineChanges")).toBe(`atlas: BCBA → OBA (bzand); ${en.legacyExportChanges.movedTo("OBA")}`);
     const all = await (await app.request(`/programs/BC/data/occurrences/changed-since.csv?since=${CHANGES_FROM_DAY}`)).text();
-    expect(all).toContain("identified: Bombus vosnesenskii, by J. Smith, from Ecdysis");
+    // The Ecdysis identification alone does not put its specimen in the file.
+    expect(all).not.toContain("BC000004");
     expect(all).toMatch(/BC000001[^\n]*locality: x → y/);
   });
 
@@ -286,6 +287,29 @@ describe("the changed-since download of a program's occurrences", () => {
     expect(text).toContain("BC000001");
     expect(text).toContain(`atlas: nothing → BCBA (bzand); ${en.legacyExportChanges.movedTo("BCBA")}`);
     expect(text).not.toContain("BC000002");
+  });
+
+  it("leaves a specimen out whose only change since the day is an Ecdysis identification, and lists one beside another change", async () => {
+    const { f, lead, night, nightly, appFor, age, writeLog } = await setup();
+    const only = await f.specimen({ field: "BC000001" });
+    const beside = await f.specimen({ field: "BC000002" });
+    for (const x of [only, beside]) {
+      await age(x.id);
+      await f.conn.run(
+        `INSERT INTO determination (specimen_id, animal_id, is_expert, channel, verbatim_identification, determiner_name, recorded_at)
+         VALUES (${x.id}, (SELECT entity_id FROM animal WHERE scientific_name = 'Bombus mixtus'), true, 'ecdysis_import', 'Bombus mixtus', 'J. Smith', TIMESTAMPTZ '2026-02-01 00:00:00+00')`,
+      );
+      await f.conn.run(`INSERT INTO ecdysis_identification (record_id, determination_id, loaded_at) SELECT 'r${x.id}', max(entity_id), TIMESTAMPTZ '2026-12-04 20:00:00+00' FROM determination WHERE specimen_id = ${x.id}`);
+    }
+    await writeLog([{ sample: beside.sample, at: "2026-12-04T12:00:00.000Z", field: "locality", from: "a", to: "b" }]);
+    await night();
+    const rowsOf = await nightly();
+    expect(rowsOf.get("BC000001")!.beelineModified).toBe("2026-01-05T00:00:00Z");
+    const text = await (await (await appFor(lead)).request("/programs/BC/data/occurrences/changed-since.csv?since=2026-12-04")).text();
+    expect(text).not.toContain("BC000001");
+    expect(text).toContain("BC000002");
+    expect(text).toContain("locality: a → b");
+    expect(text).toContain("identified: Bombus mixtus, by J. Smith, from Ecdysis");
   });
 
   it("lists a sample's new specimens as new, and a label printed", async () => {

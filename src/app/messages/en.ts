@@ -2902,8 +2902,11 @@ export const en = {
       earliest: (day: string) => `The earliest day this can answer for is ${day}, because the history it reads begins there.`,
       written: (when: string) => `It is cut from last night's files, written ${when}.`,
       /** What the file does not report, said beside the control. */
-      notReported:
-        "It does not report a change that left no record: a plant's or a bee's higher classification after a taxonomy refresh, a spelling or format changed by a new release of Beeline, an elevation worked out again for a sample that did not move, or a specimen that was deleted. A sample whose atlas changed since that day is listed in the file of the program it left, with the program it went to.",
+      notReported: "It leaves out changes Beeline keeps no record of:",
+      notReportedItems: [
+        "a plant's or a bee's family, or other higher classification, changed by an update to the taxonomy",
+        "a spelling or a format that a new version of Beeline writes differently",
+      ],
       notWritten: "It is not written yet. It appears after the next nightly run.",
       badDay: (earliest: string) => `Give a day on or after ${earliest}, written as year-month-day.`,
     },

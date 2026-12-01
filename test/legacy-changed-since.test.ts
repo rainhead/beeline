@@ -266,7 +266,8 @@ describe("the changed-since download of a program's occurrences", () => {
     expect(html).toContain('action="/programs/BC/data/occurrences/changed-since.csv"');
     expect(html).toContain(`min="${CHANGES_FROM_DAY}"`);
     expect(html).toContain("Nov 3, 2026");
-    expect(html).toContain("taxonomy refresh");
+    expect(html).toContain(en.programData.changedSince.notReported);
+    for (const item of en.programData.changedSince.notReportedItems) expect(html).toContain(item.replaceAll("'", "&#39;"));
   });
 
   it("does not write a program's file for the changed rows where it has no specimens, and removes a stale one", async () => {

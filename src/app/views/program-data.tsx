@@ -290,6 +290,11 @@ function ChangedSince({ m, program, file }: { m: Messages; program: ProgramDataA
       <Meta block>{d.earliest(m.format.date(new Date(`${CHANGES_FROM_DAY}T12:00:00Z`)))}</Meta>
       <Meta block>{d.written(m.format.dateTime(file.writtenAt))}</Meta>
       <p>{d.notReported}</p>
+      <ul>
+        {d.notReportedItems.map((item) => (
+          <li>{item}</li>
+        ))}
+      </ul>
     </>
   );
 }

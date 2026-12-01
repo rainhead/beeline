@@ -321,6 +321,27 @@ describe("the changed-since download of a program's occurrences", () => {
     expect(text).toContain("identified: Bombus mixtus, by J. Smith, from Ecdysis");
   });
 
+  it("counts and lists an entry only if it is at or after the specimen's making, to the fraction of a second", async () => {
+    const { f, lead, night, nightly, appFor, writeLog } = await setup();
+    const before = await f.specimen({ field: "BC000001" });
+    const after = await f.specimen({ field: "BC000002" });
+    await f.conn.run(`UPDATE specimen SET created_at = TIMESTAMPTZ '2026-11-20 12:00:00.900+00' WHERE entity_id = ${before.id}`);
+    await f.conn.run(`UPDATE specimen SET created_at = TIMESTAMPTZ '2026-11-20 12:00:00.100+00' WHERE entity_id = ${after.id}`);
+    await writeLog([
+      // 800 ms before the specimen was made, in the same second: no change to it.
+      { sample: before.sample, at: "2026-11-20T12:00:00.100Z", field: "locality", from: "a", to: "too early" },
+      // 800 ms after.
+      { sample: after.sample, at: "2026-11-20T12:00:00.900Z", field: "locality", from: "c", to: "in time" },
+    ]);
+    await night();
+    const rowsOf = await nightly();
+    expect(rowsOf.get("BC000001")!.beelineModified).toBe("2026-11-20T12:00:00Z");
+    expect(rowsOf.get("BC000002")!.beelineModified).toBe("2026-11-20T12:00:00Z");
+    const text = await (await (await appFor(lead)).request("/programs/BC/data/occurrences/changed-since.csv?since=2026-11-20")).text();
+    expect(text).not.toContain("too early");
+    expect(text).toContain("locality: c → in time");
+  });
+
   it("orders two entries within one second by their time, not their words", async () => {
     const { f, lead, night, appFor, writeLog } = await setup();
     const a = await f.specimen({ field: "BC000001" });

@@ -94,6 +94,8 @@ const STAGED = [
 
 /** A stored time as the file writes one: ISO 8601 in UTC, to the second, whatever the session's time zone. */
 export const isoMs = (x: string) => `strftime(timezone('UTC', ${x}), '%Y-%m-%dT%H:%M:%S.%g')`;
+/** A time written by `isoMs` or JavaScript's toISOString, as a TIMESTAMP in UTC, for comparing at full precision. */
+export const asTimestamp = (x: string) => `CAST(replace(${x}, 'Z', '') AS TIMESTAMP)`;
 export const iso = (x: string) => `strftime(timezone('UTC', ${x}), '%Y-%m-%dT%H:%M:%SZ')`;
 
 const scalar = async (conn: DuckDBConnection, sql: string): Promise<number> => {
@@ -621,7 +623,7 @@ rows AS (
   -- Only the sample's entries from the specimen's making on: what was changed before the specimen existed is no change to it.
   LEFT JOIN (SELECT sp2.entity_id AS specimen_id, max(h.happened_at) AS happened_at
              FROM specimen sp2 JOIN ${history} h ON h.sample_id = sp2.sample_id
-             WHERE h.happened_at >= ${iso("sp2.created_at")} GROUP BY sp2.entity_id) hm ON hm.specimen_id = sp.entity_id`}
+             WHERE ${asTimestamp("h.sort_at")} >= timezone('UTC', sp2.created_at) GROUP BY sp2.entity_id) hm ON hm.specimen_id = sp.entity_id`}
   LEFT JOIN plant_lineage pl ON pl.sample_id = s.entity_id
   LEFT JOIN host_follows hf ON hf.sample_id = s.entity_id
   ${staged}
@@ -695,6 +697,10 @@ export async function loadExportEvents(conn: DuckDBConnection, history: string =
   const by = `coalesce(nullif(trim(d.determiner_name), ''), dp.display_name)`;
   const identified = `concat(CASE WHEN d.is_expert THEN ${quoted(m.identified.expert)} ELSE ${quoted(m.identified.volunteer)} END, ': ', ${name},
         CASE WHEN ${by} IS NULL THEN '' ELSE concat(', ${m.identified.by} ', ${by}) END, ', ', CASE ${where} ELSE '' END)`;
+  // Where a time is compared to the first day, whole seconds are deliberate: the first day starts on a whole second, so
+  // a time cut down to its second is on or after it exactly when the time itself is. Where an entry is compared to the
+  // specimen's making (the history branch below, and `hm` in legacyExportSql) the comparison is at full precision,
+  // since an entry a fraction of a second before the specimen exists must not count.
   // The first day's filter is in every branch, ahead of the joins, so the table holds only what a download can ask
   // for: a few thousand rows, not every determination ever made.
   await conn.run(`CREATE OR REPLACE TEMP TABLE legacy_export_events AS
@@ -720,7 +726,7 @@ export async function loadExportEvents(conn: DuckDBConnection, history: string =
       SELECT sp.entity_id, h.happened_at, h.sort_at, h.text, h.left_program, h.text_left
       FROM (SELECT * FROM ${history} h0 WHERE NOT h0.arrival AND h0.happened_at >= ${since}) h
       JOIN specimen sp ON sp.sample_id = h.sample_id
-      WHERE h.happened_at >= ${iso("sp.created_at")}`);
+      WHERE ${asTimestamp("h.sort_at")} >= timezone('UTC', sp.created_at)`);
 }
 
 /**

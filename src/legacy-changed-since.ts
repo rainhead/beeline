@@ -98,6 +98,7 @@ export async function* changedSince(source: AsyncIterable<string>, dayStart: str
         return { time: time!, left: left === "L", words: words.join(EVENT_PART) };
       })
       .filter((e) => e.time >= dayStart);
+    // Whole seconds on purpose: the day starts on a whole second, and `modified` is written to the second.
     if (here ? modified < dayStart : !entries.some((e) => e.left)) continue;
     const listed = here ? entries : entries.filter((e) => e.left);
     yield `${shared},${cell(listed.map((e) => e.words).join("; "))}\n`;

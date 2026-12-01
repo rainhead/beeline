@@ -594,10 +594,6 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
       )
     ).map((r) => ({ name: String(r[0]), rows: Number(r[1]), resolved: Boolean(r[2]) }));
 
-    // The current identification is recorded now; a superseded one at the
-    // moment Ecdysis entered it, or a second before now where that did not
-    // parse, so it can never be the record. A microsecond per row keeps a
-    // specimen's rows in order within one load.
     // An archive whose history holds, unflagged, exactly what the occurrence
     // says gets the occurrence's copy as its current identification (above).
     // The history row says the same thing, so it is not a second
@@ -619,6 +615,10 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
        WHERE NOT h.is_current AND NOT h.placeholder AND NOT h.already AND h.adopt_id IS NULL AND h.record_id NOT LIKE 'occ:%'
        QUALIFY row_number() OVER (PARTITION BY h.occ_id ORDER BY h.entered_at DESC NULLS LAST, h.record_id) = 1`,
     );
+    // The current identification is recorded now; a superseded one at the
+    // moment Ecdysis entered it, or a second before now where that did not
+    // parse, so it can never be the record. A microsecond per row keeps a
+    // specimen's rows in order within one load.
     await conn.run(
       `CREATE OR REPLACE TEMP TABLE ecd_insert AS
        SELECT c.* REPLACE (

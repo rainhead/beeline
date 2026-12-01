@@ -47,6 +47,24 @@ describe("listingAttributes", () => {
     });
   });
 
+  it("counts every filter the listing defines, the labels, Ecdysis and flag filters included", () => {
+    // Until beeline-k407 step 4 the list here was written by hand and lacked these three.
+    const attrs = listingAttributes(
+      "samples",
+      "page",
+      { ...EMPTY_QUERY, labels: "waiting", ecdysis: "in", flag: "missing_required_field" },
+      volunteer,
+    );
+    expect(attrs).toMatchObject({
+      filter_count: 3,
+      filters: "labels+ecdysis+flag",
+      "filter.labels": true,
+      "filter.ecdysis": true,
+      "filter.flag": true,
+      "filter.area": false,
+    });
+  });
+
   it("names every filter in use and the enumerated values, and none of the text", () => {
     const attrs = listingAttributes("specimens", "csv", everyFilter, staff);
     expect(attrs).toMatchObject({

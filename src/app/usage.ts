@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/node";
-import { DEFAULT_SORT, defaultDirection, MEMBER_ANY, MINE, type ListingQuery } from "./listings.js";
+import { DEFAULT_SORT, defaultDirection, LISTING, MEMBER_ANY, MINE, type FilterKey, type ListingQuery } from "./listings.js";
 import { DEFAULT_ROSTER_SORT, defaultRosterDirection, LEAD_OFF, type RosterQuery } from "./roster.js";
 
 /**
@@ -38,21 +38,10 @@ export function listingAttributes(
   q: ListingQuery,
   viewer: Viewer,
 ): Attributes {
-  const used = {
-    search: q.q !== "",
-    from: q.from !== null,
-    to: q.to !== null,
-    place: q.place !== "",
-    area: q.area !== "",
-    collector: q.collector !== "",
-    member: q.member !== MEMBER_ANY,
-    taxon: q.taxon !== "",
-    host: q.host !== "",
-    det: q.det !== "any",
-    year: q.year !== null,
-    kind: q.kind !== "any",
-    qc: q.qc !== "any",
-  };
+  // Every filter the listing defines (src/app/listings.ts), under its own name but for the search box, `q`, which has always been "search".
+  const used = Object.fromEntries(
+    Object.keys(LISTING.filters).map((key) => [key === "q" ? "search" : key, LISTING.inUse(q, key as FilterKey, {})]),
+  );
   const filters = Object.entries(used)
     .filter(([, on]) => on)
     .map(([name]) => name);

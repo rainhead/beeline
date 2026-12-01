@@ -4,12 +4,13 @@ import type { DuckDBConnection } from "@duckdb/node-api";
 import { createKysely, loadSpatial } from "../src/db.js";
 import type { InatClient } from "../src/app/auth.js";
 import { createApi } from "../src/app/api.js";
-import { describedRoutes } from "../src/app/api-description.js";
+import { describeApi, describedRoutes } from "../src/app/api-description.js";
 import { createKey, keyRateLimiter } from "../src/app/api-keys.js";
 import { ReadQueue } from "../src/app/api-queue.js";
 import { plain, sampleJson } from "../src/app/api-read.js";
 import {
   COUNT_GROUPS,
+  parseListingQuery,
   QC_RULE_NAMES,
   SAMPLE_CSV_HEADER,
   SORT_KEYS,
@@ -1077,5 +1078,48 @@ describe("how much the API lets one person ask of the machine", () => {
     const broken = createApi({ db: w.db.withPlugin(plugin), isStaff: async () => false, readQueue: queue, read: { changesPath: w.paths.sampleChangesPath, origin: ORIGIN } });
     expect((await asking(broken, w.keys.alice, "/samples/count")).status).toBe(500);
     expect(queue.state).toEqual({ running: 0, waiting: 0 });
+  });
+});
+
+describe("which parameters the listing endpoints take", () => {
+  // A filter is offered by the API only when its definition (src/app/listings.ts) carries an `api` text. This
+  // list is the whole of what is offered, so a new filter is not exposed to programs without somebody changing it here.
+  const FILTERS_AND_ORDER = ["scope", "q", "from", "to", "place", "collector", "member", "taxon", "host", "det", "year", "labels", "ecdysis", "kind", "qc", "flag"];
+  const LOOKUPS = ["sample_number", "field_number", "catalog_number", "inat_observation_id"];
+
+  it("describes exactly these parameters for the samples and specimens listings and their counts", () => {
+    const api = describeApi("https://example.test", ["OBA"]);
+    const named = (route: string) => Object.keys(api.endpoints.find((e) => e.method === "GET" && e.route === route)!.parameters!);
+    for (const route of ["/samples", "/specimens"]) {
+      expect(named(route)).toEqual([...FILTERS_AND_ORDER, "sort", "dir", "page", "page_size", ...LOOKUPS]);
+    }
+    for (const route of ["/samples/count", "/specimens/count"]) {
+      expect(named(route)).toEqual([...FILTERS_AND_ORDER, ...LOOKUPS, "group_by"]);
+    }
+    expect(named("/samples/:id")).toEqual(["page"]);
+    // The area filter is a page filter only.
+    expect(FILTERS_AND_ORDER).not.toContain("area");
+  });
+
+  it("refuses with each filter's own sentence what the pages quietly change", () => {
+    const refusal = (query: string) => {
+      let said: string | null = null;
+      parseListingQuery(new URLSearchParams(query), { atlasCodes: ["OBA"] }, (problem) => (said ??= problem));
+      return said;
+    };
+    expect(refusal("year=1850")).toBe("year must be a four-digit year, such as 2025.");
+    expect(refusal("year=2025")).toBeNull();
+    expect(refusal(`host=${"x".repeat(101)}`)).toBe("host may be at most 100 characters.");
+    expect(refusal("from=2026-02-31")).toBe("from must be a date as YYYY-MM-DD.");
+    expect(refusal("det=nope")).toBe('"nope" is not a det. Use one of: any, determined, undetermined, coarse, genus, species, from_genus.');
+    expect(refusal("page=0")).toBe("page must be a whole number from 1 to 10000.");
+    expect(refusal("scope=nowhere")).toContain('"nowhere" is not a scope. Use one of: mine, all, outside');
+    // A blank value is no filter, as on the pages.
+    expect(refusal("year=&det=&scope=&member=&from=")).toBeNull();
+    // The pages themselves carry on with the default, and still cut a long text.
+    const page = parseListingQuery(new URLSearchParams(`year=1850&host=${"x".repeat(150)}`), { atlasCodes: [] });
+    expect(page.year).toBeNull();
+    expect(page.host).toBe("x".repeat(100));
+    expect(parseListingQuery(new URLSearchParams("year=2150"), { atlasCodes: [] }).year).toBe(2150);
   });
 });

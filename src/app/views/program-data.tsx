@@ -7,7 +7,7 @@ import { sharedLicense, type AllYearsEntry, type ArchiveEntry, type ArchiveManif
 import { governanceFor, LICENSES, type LicenseId, type ProgramGovernance } from "../../program-governance.js";
 import type { ExportFile } from "./exports.js";
 import { CHANGES_FROM_DAY } from "../../legacy-export-history.js";
-import { Absent, Callout, DataTable, EmptyState, Meta, PageHeader, Step, Steps } from "./components/index.js";
+import { Absent, Button, Callout, DataTable, EmptyState, Field, FilterBar, Meta, PageHeader, Step, Steps } from "./components/index.js";
 
 /**
  * The program's collection in Ecdysis, as far as the tab shows it: its host plant associations file for each year.
@@ -281,13 +281,14 @@ function ChangedSince({ m, program, file }: { m: Messages; program: ProgramDataA
     <>
       <h2>{d.heading}</h2>
       <p>{d.intro}</p>
-      <form class="row" method="get" action={`${programDataHref(program.code)}/occurrences/changed-since.csv`}>
-        <label>
-          {d.label} <input type="date" name="since" min={CHANGES_FROM_DAY} required />
-        </label>
-        <button type="submit" class="outlined">{d.download}</button>
-      </form>
-      <Meta block>{d.earliest(m.format.date(new Date(`${CHANGES_FROM_DAY}T12:00:00Z`)))}</Meta>
+      <FilterBar
+        action={`${programDataHref(program.code)}/occurrences/changed-since.csv`}
+        actions={<Button>{d.download}</Button>}
+      >
+        <Field id="changed-since" label={d.label} hint={d.earliest(m.format.date(new Date(`${CHANGES_FROM_DAY}T12:00:00Z`)))}>
+          <input id="changed-since" name="since" type="date" min={CHANGES_FROM_DAY} required />
+        </Field>
+      </FilterBar>
       <Meta block>{d.written(m.format.dateTime(file.writtenAt))}</Meta>
       <p>{d.notReported}</p>
     </>

@@ -168,7 +168,9 @@ function locate(path: string): { input: "archive"; occurrences: string; identifi
 /**
  * The repair of beeline-f4qy only looks at pairs whose copy from the occurrence was loaded before this moment: the
  * deploy of PR #476, which stopped the loader recording one identification twice. Nothing loaded after it can match,
- * so the repair cannot merge two determinations that really are two. Once a nightly reports `merged = 0` the repair
+ * so the repair cannot merge two determinations that really are two. Once every collection's nightly load reports both
+ * `merged = 0` and `mergePending = 0` (each collection merges only its own pairs, and only this code retries a pending
+ * deletion), the repair
  * (`findDuplicatePairs`, `finishMerges`, `determination_merged`'s use in `adopt_id`) can be removed, though the table
  * stays as the record of what was deleted.
  */
@@ -894,7 +896,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     const loaded = await scalar(conn, `SELECT count(*) FROM ecd_insert WHERE refile_from IS NULL`);
     // The repair of beeline-f4qy, last so it sees everything this load recorded. Pairs found go into
     // determination_merged and the history row's recordID moves to the copy's determination; the deleting waits for
-    // the commit (finishMerges). It can be removed once a nightly reports merged = 0.
+    // the commit (finishMerges). It can be removed once every collection's load reports merged = 0 and mergePending = 0.
     const mergeSkipped = await findDuplicatePairs(conn, files.input === "archive");
     const merged = await scalar(conn, `SELECT count(*) FROM ecd_pair`);
     await conn.run(

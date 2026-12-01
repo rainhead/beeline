@@ -443,6 +443,15 @@ describe("a flat occurrence export", () => {
       expect(await one(`SELECT r.recorded_at > TIMESTAMPTZ '2026-01-01' FROM determination_of_record r WHERE r.specimen_id = ${a}`)).toEqual([true]);
     });
 
+    test("a history row with remarks the occurrence lacks keeps its own event, so the remarks are not lost", async () => {
+      const dir = await archive("Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,dissected specimen,id-2,2025-10-27 12:24:55\n");
+      await load(dir);
+      expect(await events()).toEqual([2n]);
+      const pointers = await recorded();
+      expect(pointers[0]![1]).not.toBe(pointers[1]![1]);
+      expect(await one(`SELECT count(*) FROM determination WHERE specimen_id = ${a} AND contains(notes, 'dissected specimen')`)).toEqual([1n]);
+    });
+
     test("links only the newest of several matching history rows; the older ones stay history", async () => {
       const dir = await archive(
         "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-old,12/31/2025 10:00\n" +

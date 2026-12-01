@@ -600,7 +600,9 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     // determination: its recordID is linked to the copy's event instead
     // (specimen 25039030 and about 580 more were recorded twice,
     // beeline-f4qy). Only the newest such row; older identical ones are
-    // earlier entries and stay history. A row already recorded is left alone.
+    // earlier entries and stay history. A row already recorded is left alone,
+    // and so is one whose remarks differ or whose name did not resolve: it is
+    // recorded, or reported, as before, so a merge never loses what it said.
     await conn.run(
       `CREATE OR REPLACE TEMP TABLE ecd_merged AS
        SELECT h.record_id, o.record_id AS copy_record_id
@@ -612,7 +614,8 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
         AND coalesce(o.identified_by, '') = coalesce(h.identified_by, '')
         AND coalesce(o.date_identified, '') = coalesce(h.date_identified, '')
         AND coalesce(o.qualifier_text, '') = coalesce(h.qualifier_text, '')
-       WHERE NOT h.is_current AND NOT h.placeholder AND NOT h.already AND h.adopt_id IS NULL AND h.record_id NOT LIKE 'occ:%'
+        AND coalesce(o.remarks, '') = coalesce(h.remarks, '')
+       WHERE NOT h.is_current AND NOT h.placeholder AND h.animal_id IS NOT NULL AND NOT h.already AND h.adopt_id IS NULL AND h.record_id NOT LIKE 'occ:%'
        QUALIFY row_number() OVER (PARTITION BY h.occ_id ORDER BY h.entered_at DESC NULLS LAST, h.record_id) = 1`,
     );
     // The current identification is recorded now; a superseded one at the

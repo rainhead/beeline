@@ -391,7 +391,7 @@ const LEAD_FIELDS = {
     pill: (v, m, view) => ({
       label: m.listings.scope.program,
       value: v === OUTSIDE || v === CATCH_ALL ? m.listings.scope.outside : view.atlasName(v),
-      clear: { scope: ALL },
+      clear: { scope: ALL } satisfies Partial<{ scope: string }>,
     }),
   }),
 };
@@ -1687,7 +1687,7 @@ async function filteredSamples(
   ids?: readonly number[],
   prepared?: Prepared,
 ) {
-  const ready = prepared ?? (await prepareFilters(db, query));
+  const ready = await prepareFilters(db, query, prepared ?? {});
   const place = placeColumns(reader);
   let base = sampleSelection(db, reader, rollup || joinsNeeded(query, "sample").has("rollup"));
 
@@ -2085,7 +2085,7 @@ export async function filteredSpecimens(
   /** What the filters looked up beforehand, where the caller has done it already (listSpecimens calls this twice). */
   prepared?: Prepared,
 ) {
-  const ready = prepared ?? (await prepareFilters(db, query));
+  const ready = await prepareFilters(db, query, prepared ?? {});
   const place = placeColumns(reader);
   // The name of record (`d`, `an`), who gave it (`det`) and their ORCID iD: the page's rows select them, and the
   // choice of the page needs only what a filter or the order reads, so a caller says which it selects and does
@@ -2147,7 +2147,7 @@ export async function specimenListingBase(
   taxa?: readonly number[] | null,
 ) {
   // The total reads no column of the name of record, only the filters that do (which join it themselves).
-  return filteredSpecimens(db, query, personId, reader, opts.year, opts.exact, false, opts.ids, NO_SPECIMEN_JOINS, taxa === undefined ? undefined : { taxon: taxa });
+  return filteredSpecimens(db, query, personId, reader, opts.year, opts.exact, false, opts.ids, NO_SPECIMEN_JOINS, taxa == null ? undefined : { taxon: taxa });
 }
 
 export async function listSpecimens(
@@ -2349,11 +2349,14 @@ const FILTER_PREPARE: { [K in FilterKey]?: (v: ListingQuery[K], db: Kysely<Datab
   taxon: async (v, db) => (v === "" ? null : await taxonIds(db, v)),
 };
 
-/** Runs the lookups the filters in force need; `known` holds results the caller already has, which are not asked again. */
+/**
+ * Runs the lookups the filters in force need. `known` holds results the caller already has, which are not asked
+ * again; a key that is missing or null is looked up (the lookup of an empty filter is null too).
+ */
 export async function prepareFilters(db: Kysely<Database>, query: ListingQuery, known: Prepared = {}): Promise<Prepared> {
   const out: Prepared = { ...known };
   for (const key of Object.keys(FILTER_PREPARE) as FilterKey[]) {
-    if (key in out) continue;
+    if (out[key] != null) continue;
     const prepare = FILTER_PREPARE[key] as (v: unknown, db: Kysely<Database>) => Promise<unknown>;
     out[key] = await prepare(query[key], db);
   }
@@ -2379,17 +2382,26 @@ type Cond<B> =
  * `where`, and `part` says which of a filter's two places in the order a call is for (see {@link Step}).
  */
 type WhereTable<C> = {
-  [K in FilterKey]: (value: ListingQuery[K], context: WhereContext, part?: string) => readonly C[];
+  [K in FilterKey]: (value: ListingQuery[K], context: WhereContext, part?: DetPart) => readonly C[];
 };
 
 /**
  * One place in the order a listing applies its conditions: a filter, the API's exact lookups ("exact"), or one
  * part of a filter that is applied in two places.
  */
-type Step = FilterKey | "exact" | readonly [FilterKey, string];
+type Step = FilterKey | "exact" | readonly ["det", DetPart];
+/** The two places the determination filter is applied on samples. */
+type DetPart = "band" | "state";
 
 /** A listing must apply every filter at least once, which a table cannot say. */
 function checkSteps(name: string, steps: readonly Step[]) {
+  const names = steps.map((step) => (typeof step === "string" ? step : `${step[0]}.${step[1]}`));
+  const twice = names.filter((n, i) => names.indexOf(n) !== i);
+  if (twice.length > 0) throw new Error(`The ${name} listing applies ${twice.join(", ")} twice.`);
+  // A filter is applied whole (its bare name) or in parts, never both.
+  const split = new Set(steps.filter((s) => typeof s !== "string").map((s) => (s as readonly [string, string])[0]));
+  const both = [...split].filter((k) => names.includes(k));
+  if (both.length > 0) throw new Error(`The ${name} listing applies ${both.join(", ")} whole and in parts.`);
   const seen = new Set(steps.map((step) => (typeof step === "string" ? step : step[0])));
   const missing = (Object.keys(FILTER_FIELDS) as FilterKey[]).filter((key) => !seen.has(key));
   if (missing.length > 0) throw new Error(`The ${name} listing never applies ${missing.join(", ")}.`);
@@ -2400,7 +2412,7 @@ function conditionsOf<C>(step: Exclude<Step, "exact">, table: WhereTable<C>, que
   const [key, part] = typeof step === "string" ? [step, undefined] : step;
   const value = query[key];
   if (value === EMPTY_QUERY[key]) return [];
-  return (table[key] as (v: unknown, c: WhereContext, part?: string) => readonly C[])(value, context, part);
+  return (table[key] as (v: unknown, c: WhereContext, part?: DetPart) => readonly C[])(value, context, part);
 }
 
 // The two selections are different query builders over the same sample

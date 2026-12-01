@@ -391,8 +391,8 @@ describe("sample listing", () => {
   });
 
   it("clears the membership filter along with every other one", async () => {
-    // Clear kept `member` while clearing the rest, because emptyFilters is
-    // spread over the query and the key was simply missing (CodeRabbit).
+    // Clear kept `member` while clearing the rest, because the Clear link's overrides
+    // were spread over the query and the key was simply missing (CodeRabbit).
     const { app } = await listingApp("staffer");
     const body = await get(app, "/samples?scope=all&member=program&place=Fallon");
     const clear = /href="([^"]*)"[^>]*>Clear all</.exec(body)?.[1] ?? "";
@@ -2691,13 +2691,20 @@ describe("a listing's total (beeline-amdt.1)", () => {
       const query = { ...EMPTY_QUERY, scope: "all", ...patch };
       const sampleSql = (await samplesCountQuery(fx.db, query, fx.staffer, STAFF_READER, {})).compile().sql;
       const specimenSql = (await specimenListingBase(fx.db, query, fx.staffer, STAFF_READER, {})).select(({ fn }) => fn.countAll().as("n")).compile().sql;
-      const uses = joinsNeeded(query, "sample").has("rollup");
+      // Written out, not asked of joinsNeeded: the four statuses that count flags read the roll-up, "locality" reads
+      // the findings itself, and nothing else does.
+      const uses = patch.qc !== undefined && ["flagged", "blocking", "warning", "clean"].includes(patch.qc);
       // A flag-by-name or locality filter asks sample_qc_finding itself, in a subquery of its own, so look for the roll-up's join.
       expect(sampleSql.includes("qc_rule"), `samples, ${name}`).toBe(uses);
       expect(specimenSql.includes("qc_rule"), `specimens, ${name}`).toBe(uses);
     }
-    expect(joinsNeeded({ ...EMPTY_QUERY, qc: "flagged" }, "sample").has("rollup")).toBe(true);
-    expect(joinsNeeded(EMPTY_QUERY, "specimen").has("rollup")).toBe(false);
+    for (const grain of ["sample", "specimen"] as const) {
+      for (const qc of ["flagged", "blocking", "warning", "clean"] as const) {
+        expect(joinsNeeded({ ...EMPTY_QUERY, qc }, grain).has("rollup"), `${grain} ${qc}`).toBe(true);
+      }
+      expect(joinsNeeded({ ...EMPTY_QUERY, qc: "locality" }, grain).has("rollup"), `${grain} locality`).toBe(false);
+      expect(joinsNeeded(EMPTY_QUERY, grain).has("rollup"), `${grain} none`).toBe(false);
+    }
   });
 });
 

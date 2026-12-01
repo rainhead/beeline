@@ -192,7 +192,7 @@ function activeFilters(
   }).map((pill) => ({
     label: pill.label,
     value: pill.value,
-    clearHref: listingHref(path, query, { ...(pill.clear as Partial<ListingQuery>), page: 1 }),
+    clearHref: listingHref(path, query, { ...pill.clear, page: 1 }),
   }));
 }
 

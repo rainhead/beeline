@@ -31,7 +31,10 @@ export interface PillText {
 export interface FieldDef<V, Parse, Use, View> {
   /** The URL parameter. */
   param: string;
-  /** The value that stays out of the URL: the field switched off. */
+  /**
+   * The value that stays out of the URL: the field switched off. "In use" compares with `!==` (unless `inUse`
+   * says otherwise), so only primitive values, and null, can be empty values.
+   */
   empty: V;
   /**
    * Reads the field from the query string. It returns the field's own default
@@ -65,8 +68,10 @@ type Flat<T> = { [K in keyof T]: T[K] };
 export type QueryOf<L, F, T> = Flat<ValuesOf<L> & ValuesOf<F> & ValuesOf<T>>;
 
 /** A pill with the key of the field it belongs to. */
-export interface ListedPill extends PillText {
+export interface ListedPill<Q = Record<string, unknown>> extends Omit<PillText, "clear"> {
   key: string;
+  /** What clearing sets: the fields to override on the query. */
+  clear: Partial<Q>;
 }
 
 export interface ListingSpec<L, F, T> {
@@ -139,10 +144,10 @@ function build<
       const search = writeParams(query, overrides).toString();
       return search === "" ? path : `${path}?${search}`;
     },
-    /** Whether any filter (the lead and tail fields aside) is narrowing the listing. */
-    isFiltered(query: Q): boolean {
+    /** Whether any filter (the lead and tail fields aside) is narrowing the listing, by each one's own in-use rule. */
+    isFiltered(query: Q, use: Use = {} as Use): boolean {
       const q = query as Readonly<Record<string, unknown>>;
-      return filters.some(([key, def]) => q[key] !== def.empty);
+      return filters.some(([key, def]) => (def.inUse ? def.inUse(q[key], use) : q[key] !== def.empty));
     },
     /** Whether one field is narrowing the listing, by its own rule. */
     inUse(query: Q, key: keyof Q & string, use: Use): boolean {
@@ -152,16 +157,16 @@ function build<
       return def.inUse ? def.inUse(value, use) : value !== def.empty;
     },
     /** The pills of every field in use that has one: the lead fields first, then the filters. */
-    pills(query: Q, m: Messages, view: Use & View): ListedPill[] {
+    pills(query: Q, m: Messages, view: Use & View): ListedPill<Q>[] {
       const q = query as Readonly<Record<string, unknown>>;
-      const out: ListedPill[] = [];
+      const out: ListedPill<Q>[] = [];
       for (const [key, def] of [...lead, ...filters]) {
         if (def.pill === undefined) continue;
         const value = q[key];
         const inUse = def.inUse ? def.inUse(value, view) : value !== def.empty;
         if (!inUse) continue;
         const pill = def.pill(value, m, view);
-        out.push({ key, ...pill, clear: pill.clear ?? { [key]: def.empty } });
+        out.push({ key, ...pill, clear: (pill.clear ?? { [key]: def.empty }) as Partial<Q> });
       }
       return out;
     },

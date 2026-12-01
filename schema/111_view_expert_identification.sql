@@ -55,6 +55,7 @@ CREATE VIEW expert_identification AS
 WITH evidence AS (
   SELECT d.entity_id, d.specimen_id, d.animal_id, d.qualifier,
          d.determiner_id, d.determiner_name, d.recorded_at,
+         coalesce(ei.nomenclatural_adjustment, false) AS is_adjustment,
          CASE
            WHEN d.determined_on IS NOT NULL AND d.determined_on_precision IS NULL
              THEN CAST(d.determined_on AS TIMESTAMPTZ) + INTERVAL '12 hours'
@@ -167,7 +168,9 @@ stretches AS (
          max(CASE WHEN evidence_at IS NULL THEN 1 ELSE 0 END) = 0
            AND max(earliest_is_bound) = 1 AS identified_at_is_bound,
          min(recorded_at) AS first_recorded_at,
-         max(recorded_at) AS last_recorded_at
+         max(recorded_at) AS last_recorded_at,
+         -- Every determination in the stretch is Symbiota renaming the record.
+         bool_and(is_adjustment) AS is_nomenclatural_adjustment
   FROM credited
   GROUP BY specimen_id, stretch, animal_id, qualifier
 )
@@ -178,7 +181,8 @@ SELECT s.specimen_id, CAST(s.stretch AS INTEGER) AS stretch, s.animal_id, s.qual
        lag(s.qualifier) OVER w AS previous_qualifier,
        lag(s.determiner_id) OVER w AS previous_determiner_id,
        lag(s.determiner_name) OVER w AS previous_determiner_name,
-       s.stretch = max(s.stretch) OVER (PARTITION BY s.specimen_id) AS is_latest
+       s.stretch = max(s.stretch) OVER (PARTITION BY s.specimen_id) AS is_latest,
+       s.is_nomenclatural_adjustment
 FROM stretches s
 WINDOW w AS (PARTITION BY s.specimen_id ORDER BY s.stretch);
 
@@ -193,3 +197,4 @@ COMMENT ON COLUMN expert_identification.previous_animal_id IS 'The name the stre
 COMMENT ON COLUMN expert_identification.previous_determiner_id IS 'Who gave the name the stretch before, if Beeline knows them: a volunteer, where Washington''s staff uploaded the collector''s own identification to Ecdysis, where it reads as an expert''s.';
 COMMENT ON COLUMN expert_identification.previous_determiner_name IS 'Who gave the name the stretch before, as written there.';
 COMMENT ON COLUMN expert_identification.is_latest IS 'Whether this is the expert name the specimen has now, which is its determination of record (schema/110).';
+COMMENT ON COLUMN expert_identification.is_nomenclatural_adjustment IS 'True when every determination in the stretch is Symbiota''s taxonomy update renaming the record, with no determiner (ecdysis_identification.nomenclatural_adjustment, beeline-uhx1). Nobody identified the bee, so the front page and Your bees leave the stretch out; it stays here because it is the name the specimen has.';

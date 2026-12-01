@@ -206,8 +206,8 @@ describe("an unpacked Darwin Core archive", () => {
       )) as [[number]])[0][0],
     );
     const result = await loadEcdysis(conn, { path: `${FIXTURES}archive`, catalogPrefix: "WSDA_", determinerAliases: ALIASES });
-    // occ-a's three identifications wait: neither specimen is given them.
-    expect(result).toMatchObject({ ambiguousCatalogNumbers: 1, ambiguousIdentifications: 3, loaded: 4 });
+    // occ-a's three identifications and its record wait: neither specimen is given them.
+    expect(result).toMatchObject({ ambiguousCatalogNumbers: 1, ambiguousIdentifications: 4, loaded: 4 });
     expect(await one(`SELECT count(*) FROM determination WHERE specimen_id IN (${a}, ${twin})`)).toEqual([0n]);
     expect(await record(b)).toEqual(["Lasioglossum cooleyi", "cf.", "Ellen Expert", "2025-04-28", null, "Dialictus", "ecdysis_import"]);
   });
@@ -230,15 +230,16 @@ describe("an unpacked Darwin Core archive", () => {
       matched: 4,
       unmatched: 2,
       unmatchedSample: ["OTHER_2303966", "WSDA_9999999"],
-      identifications: 8,
+      identifications: 12,
       placeholders: 1,
       alreadyLoaded: 0,
       unresolvedNames: [{ name: "Nomada", rows: 1 }],
       loaded: 6,
     });
     expect(result.determiners).toEqual([
-      { name: "Ellen Expert", rows: 3, resolved: false },
-      { name: "Sam A. Staff", rows: 3, resolved: true },
+      // Each name counted in the history and again as the record restates it.
+      { name: "Ellen Expert", rows: 6, resolved: false },
+      { name: "Sam A. Staff", rows: 4, resolved: true },
     ]);
 
     // Specimen A: the placeholder is skipped, the genus-level entry is
@@ -274,7 +275,7 @@ describe("an unpacked Darwin Core archive", () => {
   test("is idempotent: the same archive again records nothing", async () => {
     await loadEcdysis(conn, { path: `${FIXTURES}archive`, catalogPrefix: "WSDA_", determinerAliases: ALIASES });
     const again = await loadEcdysis(conn, { path: `${FIXTURES}archive`, catalogPrefix: "WSDA_", determinerAliases: ALIASES });
-    expect(again).toMatchObject({ loaded: 0, alreadyLoaded: 6, unresolvedNames: [{ name: "Nomada", rows: 1 }] });
+    expect(again).toMatchObject({ loaded: 0, alreadyLoaded: 9, unresolvedNames: [{ name: "Nomada", rows: 1 }] });
     expect(await one(`SELECT count(*) FROM determination`)).toEqual([6n]);
   });
 
@@ -322,7 +323,7 @@ describe("a flat occurrence export", () => {
     // The archive's current rows for A and D are the flat load's events,
     // now under their recordIDs; the older rows are new history and land
     // before them in time.
-    expect(archive).toMatchObject({ alreadyLoaded: 2, loaded: 4 });
+    expect(archive).toMatchObject({ alreadyLoaded: 4, loaded: 4 });
     expect(await one(`SELECT count(*) FROM ecdysis_identification WHERE occurrence_id = 'occ-a'`)).toEqual([3n]);
     expect((await record(a))![0]).toBe("Andrena sladeni");
     // The history row carries the moment Ecdysis entered it; the current
@@ -384,24 +385,25 @@ describe("a flat occurrence export", () => {
     expect(await record(c)).toEqual(["Nomada", null, "Ellen Expert", "2024-01-01", "year", "zonalis group", "ecdysis_import"]);
   });
 
-  test("where the history flags nothing current, the occurrence's own determination is current", async () => {
+  test("where the history flags nothing current, the record's own name is what counts", async () => {
     // 484 occurrences in the 2026-09-24 Washington archive, this one's
     // shape copied from them: a placeholder, then a genus and a nameless row
     // entered together, none flagged current, while the occurrence itself
-    // says Lasioglossum, "cf. cooleyi", 2025. Read only from the flags, all
-    // of it was history and the legacy copy stayed the record (beeline-9ut.6).
+    // says Lasioglossum, "cf. cooleyi", 2025. The flags decide nothing now
+    // (beeline-uhx1): the record is compared with the newest event.
     await conn.run(`INSERT INTO determination (specimen_id, animal_id, is_expert, channel, determiner_name, recorded_at)
                     SELECT ${a}, entity_id, true, 'legacy_import', 'Sam A. Staff', TIMESTAMPTZ '2026-08-20 22:20:40Z' FROM animal WHERE scientific_name = 'Andrena sladeni'`);
     const result = await loadEcdysis(conn, { path: `${FIXTURES}archive-no-current`, catalogPrefix: "WSDA_", determinerAliases: ALIASES });
-    expect(result).toMatchObject({ identifications: 4, loaded: 2 });
-    expect(await record(a)).toEqual(["Lasioglossum", null, "Ellen Expert", "2025-01-01", "year", "cf. cooleyi", "ecdysis_import"]);
-    // The history's genus row stays history, in the past, beside the legacy copy.
-    expect(
-      await rows(conn, `SELECT d.channel, an.scientific_name FROM determination d JOIN animal an ON an.entity_id = d.animal_id WHERE d.specimen_id = ${a} ORDER BY d.recorded_at`),
-    ).toEqual([["ecdysis_import", "Lasioglossum"], ["legacy_import", "Andrena sladeni"], ["ecdysis_import", "Lasioglossum"]]);
-    // Keyed as a flat export keys the same row, so the archive again, or a
-    // flat export of the same state, records nothing.
-    expect(await rows(conn, `SELECT record_id FROM ecdysis_identification ORDER BY record_id`)).toEqual([["id-n2"], [expect.stringMatching(/^occ:occ-n:/)]]);
+    // The record's only difference from the history's Lasioglossum row is its
+    // qualifier ('cf. cooleyi', kept in the notes of a record filed above
+    // species), and a qualifier alone is no new event (beeline-uhx1): so one
+    // event, the history row, which is the newest Ecdysis event.
+    expect(result).toMatchObject({ identifications: 4, loaded: 1, fromRecord: 0 });
+    expect(await rows(conn, `SELECT record_id, source FROM ecdysis_identification ORDER BY record_id`)).toEqual([["id-n2", "history"]]);
+    expect(await rows(conn, `SELECT d.channel, an.scientific_name FROM determination d JOIN animal an ON an.entity_id = d.animal_id WHERE d.specimen_id = ${a} ORDER BY d.recorded_at`)).toEqual([
+      ["ecdysis_import", "Lasioglossum"],
+      ["legacy_import", "Andrena sladeni"],
+    ]);
     expect((await loadEcdysis(conn, { path: `${FIXTURES}archive-no-current`, catalogPrefix: "WSDA_", determinerAliases: ALIASES })).loaded).toBe(0);
   });
 });
@@ -504,16 +506,16 @@ describe("names the tree lacks", () => {
     await eumeninaeArrives();
     const second = await loadEcdysis(conn, { path: await archive(), catalogPrefix: "WSDA_", determinerAliases: ALIASES });
     expect(second.adopted.map((n) => n.name)).toEqual(["Eumeninae"]);
-    expect(second.refiled).toBe(1);
-    expect(second.loaded).toBe(0);
+    expect(second).toMatchObject({ fromRecord: 1, loaded: 1 });
     expect(await record(b)).toEqual(["Eumeninae", null, "Ellen Expert", "2025-01-01", "year", null, "ecdysis_import"]);
     expect(await rows(conn, `SELECT p.scientific_name FROM animal_tree a JOIN animal p ON p.entity_id = a.filed_under_id WHERE a.scientific_name = 'Eumeninae'`)).toEqual([["Vespidae"]]);
-    // The old event stays, superseded; the recordID follows the new one, so the
-    // entry time Ecdysis gave is the new determination's.
+    // The old event stays, superseded. The new one is the record, and the
+    // history row that states the same identification gives it its entry time.
     expect(await rows(conn, `SELECT count(*) FROM determination WHERE specimen_id = ${b}`)).toEqual([[2n]]);
     const newEvent = await one(`SELECT d.entity_id FROM determination_of_record d WHERE d.specimen_id = ${b}`);
     expect(Number(newEvent![0])).toBeGreaterThan(Number(oldEvent![0]));
-    expect(await rows(conn, `SELECT determination_id FROM ecdysis_identification WHERE record_id = 'id-occ-b'`)).toEqual([[newEvent![0]]]);
+    expect(await rows(conn, `SELECT source, CAST(entered_at AS VARCHAR) FROM ecdysis_identification WHERE determination_id = ${newEvent![0]}`)).toEqual([["occurrence", "2025-09-23 14:13:48"]]);
+    expect(await rows(conn, `SELECT source FROM ecdysis_identification WHERE record_id = 'id-occ-b'`)).toEqual([["occurrence"]]);
     // What the front page reads (schema/111): one expert identification for the specimen, now Eumeninae, dated by the entry in Ecdysis.
     expect(
       await rows(
@@ -525,7 +527,7 @@ describe("names the tree lacks", () => {
 
     // Nothing more to do the third time.
     const third = await loadEcdysis(conn, { path: await archive(), catalogPrefix: "WSDA_", determinerAliases: ALIASES });
-    expect(third).toMatchObject({ refiled: 0, loaded: 0, adopted: [] });
+    expect(third).toMatchObject({ fromRecord: 0, loaded: 0, adopted: [] });
     expect(await rows(conn, `SELECT count(*) FROM determination WHERE specimen_id = ${b}`)).toEqual([[2n]]);
   });
 
@@ -536,7 +538,7 @@ describe("names the tree lacks", () => {
     await conn.run(`UPDATE determination SET sex = 'female' WHERE specimen_id = ${b}`);
     await eumeninaeArrives();
     const result = await loadEcdysis(conn, { path: await archive(), catalogPrefix: "WSDA_", determinerAliases: ALIASES });
-    expect(result.refiled).toBe(1);
+    expect(result.fromRecord).toBe(1);
     expect(await rows(conn, `SELECT an.scientific_name, r.sex, r.caste FROM determination_of_record r JOIN animal an ON an.entity_id = r.animal_id WHERE r.specimen_id = ${b}`)).toEqual([["Eumeninae", "female", null]]);
   });
 
@@ -550,7 +552,7 @@ describe("names the tree lacks", () => {
     );
     await eumeninaeArrives();
     const result = await loadEcdysis(conn, { path: await archive(), catalogPrefix: "WSDA_", determinerAliases: ALIASES });
-    expect(result.refiled).toBe(0);
+    expect(result.fromRecord).toBe(0);
     expect(await rows(conn, `SELECT count(*) FROM determination WHERE specimen_id = ${b}`)).toEqual([[2n]]);
   });
 

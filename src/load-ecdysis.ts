@@ -12,16 +12,16 @@ import { DEFAULT_DB } from "./person-change.js";
  * (beeline-9ut; CONTEXT.md, Ecosystem). This is the `ecdysis_import`
  * channel: expert determinations made in Ecdysis, brought back as events.
  *
- * Two shapes of input, one row model. A Symbiota Darwin Core archive, once
- * unpacked, holds `occurrences.*` and `identifications.*`: every
- * identification an occurrence has ever had, each with the moment it was
- * entered and, usually, one of them flagged current — the whole history,
- * which is what an append-only determination log wants. Where none is
- * flagged, the occurrence's own determination is the current one, read as a
- * flat export's is. A flat occurrence export,
- * which is what staff have downloaded until now, carries only the current
- * identification, with no id of its own; it is read as one current
- * identification per occurrence and keyed by the occurrence and its fields.
+ * Two shapes of input. A Symbiota Darwin Core archive, once unpacked, holds
+ * `occurrences.*` and `identifications.*`: every identification an
+ * occurrence has ever had, each with the moment it was entered, and, usually,
+ * one flagged current. A flat occurrence export, which is what staff have
+ * downloaded until now, carries only the occurrence rows. Either way the
+ * name Ecdysis shows on the occurrence's record is the name Beeline holds
+ * (beeline-uhx1, Peter 2026-12-01: relying on the history is risky): the
+ * history's rows load as past identifications, and the record's name is
+ * recorded as a new event whenever it differs from the newest event Ecdysis
+ * gave the specimen. The flag in the history decides nothing.
  *
  * The join is the museum's catalog number: `WSDA_2303966` is Beeline's field
  * number `2303966` under the collection's prefix. Occurrences that match no
@@ -40,28 +40,22 @@ import { DEFAULT_DB } from "./person-change.js";
  *
  * Ordering is the point (Peter, 2026-09-26). `dateIdentified` is "s.d." on
  * two thirds of Ecdysis's identifications and a bare year on the rest, so it
- * orders nothing. Two moments do. The identification Ecdysis calls current
- * is recorded when it crosses into Beeline, like any event, so it supersedes
- * whatever stood before — the legacy import's copy of the same assertion
- * included, which is how a record gains the year Ecdysis holds for it — and
- * a later export's revision supersedes it in turn. A superseded
- * identification is recorded at the moment Ecdysis entered it, which
- * Symbiota exports as `modified`: it is history, and it lands in the past
- * where it belongs, before whatever is current, whichever export brought
- * it. A microsecond per row keeps a specimen's rows in order within one
- * load. So determination_of_record (schema/110), which orders by
- * recorded_at, lands on the current one, and a flat export loaded in
- * February and the archive's history loaded in July agree. Loading is
- * idempotent twice over: each identification's Symbiota recordID is
- * remembered, and an identification the store already holds under another
- * key — the same node, qualifier and determiner on the same specimen,
- * recorded from a flat export that could not know the recordID — is
- * ADOPTED, its recordID linked to the event that already exists, rather
- * than recorded again or skipped. Skipping was the first version, and it
- * skipped a superseded row for matching what happened to be current, so the
- * next load recorded it. The one thing none of this survives is an older
- * export loaded after a newer one, whose since-revised "current" rows would
- * supersede the revisions; the loader refuses that unless forced.
+ * orders nothing. Two moments do. A history row is recorded at the moment
+ * Ecdysis entered it, which Symbiota exports as `modified`: it lands in the
+ * past, so it can never be the record by its own time. The record's name is
+ * recorded when it crosses into Beeline, like any event, so it supersedes
+ * whatever stood before, the legacy import's undated copy of the same
+ * assertion included. A microsecond per row keeps a specimen's rows in order
+ * within one load. So determination_of_record (schema/110), which orders by
+ * recorded_at, lands on the record's name. Loading is idempotent twice over:
+ * each history row's Symbiota recordID is remembered, and a history row the
+ * store holds under another key — the same node, qualifier and determiner on
+ * the same specimen, recorded from a flat export that could not know the
+ * recordID — is ADOPTED, its recordID linked to the event that already
+ * exists. The record is compared with the newest event instead, never adopted.
+ * The one thing none of this survives is an older export loaded after a newer
+ * one, whose since-revised names would supersede the revisions; the loader
+ * refuses that unless forced.
  */
 
 export interface LoadEcdysisOptions {
@@ -107,12 +101,10 @@ export interface LoadEcdysisResult {
   unresolvedNames: Array<{ name: string; rows: number }>;
   /** Bycatch rows recorded under a broader name the tree holds, since their own is not there yet; each is a curation task too. */
   filedUnder: Array<{ name: string; under: string; rows: number }>;
-  /**
-   * Current records loaded earlier under a broader name, since their own was
-   * not in the tree, that now resolve to it: each was recorded again under its
-   * own node and its recordID moved to the new event (beeline-stoi). Not in `loaded`.
-   */
-  refiled: number;
+  /** Records whose name Ecdysis emptied (none, or 'undetermined') on a specimen it had named: Beeline keeps the name, since a name is never withdrawn. */
+  emptied: number;
+  /** Events recorded because the name on the record differed from the newest event Ecdysis gave the specimen (beeline-uhx1); part of `loaded`. */
+  fromRecord: number;
   loaded: number;
   /** The determiners seen, and whether each reached a person. */
   determiners: Array<{ name: string; rows: number; resolved: boolean }>;
@@ -183,17 +175,20 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
               ${await occurrenceColumn("reproductiveCondition")} AS caste_text
        FROM read_csv(${sqlString(files.occurrences)}, header = true, all_varchar = true)`,
     );
-    // An occurrence row read as its current identification, keyed by the
-    // occurrence and the fields that make it: a later export whose current
-    // identification differs derives a different key and so is new. It is
-    // all a flat export has, and what an archive falls back on below.
-    const occurrenceAsCurrent = `
+    // The name Ecdysis shows on each occurrence's record, read as an
+    // identification of its own kind ('record'). The history's rows are kind
+    // 'history', all of them past identifications: Symbiota flags one of them
+    // current, but the flag and the record's name disagree often enough
+    // (beeline-9ut.6, beeline-uhx1) that what Ecdysis shows and publishes is
+    // the record's, and the history only says what came before. A flat export
+    // has no history, so it is the record rows alone.
+    const occurrenceAsRecord = `
          SELECT "id" AS occ_id,
-                concat('occ:', "recordID", ':', md5(concat_ws('|', trim("scientificName"), trim("identifiedBy"), trim("dateIdentified"), trim("identificationQualifier")))) AS record_id,
+                concat('occ:', "recordID") AS record_id,
                 trim("identifiedBy") AS identified_by, trim("dateIdentified") AS date_identified,
                 trim("identificationQualifier") AS qualifier_text, trim("scientificName") AS scientific_name,
-                true AS is_current, trim("identificationRemarks") AS remarks, "modified" AS entered_text,
-                ${await occurrenceColumn("genus")} AS genus_text
+                trim("identificationRemarks") AS remarks, "modified" AS entered_text,
+                ${await occurrenceColumn("genus")} AS genus_text, 'record' AS kind
          FROM read_csv(${sqlString(files.occurrences)}, header = true, all_varchar = true)`;
     if (files.input === "archive") {
       await conn.run(
@@ -201,27 +196,13 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
          SELECT "coreid" AS occ_id, "recordID" AS record_id,
                 trim("identifiedBy") AS identified_by, trim("dateIdentified") AS date_identified,
                 trim("identificationQualifier") AS qualifier_text, trim("scientificName") AS scientific_name,
-                "identificationIsCurrent" = '1' AS is_current,
                 trim("identificationRemarks") AS remarks, "modified" AS entered_text,
-                ${await optionalColumn(conn, files.identifications, "genus")} AS genus_text
+                ${await optionalColumn(conn, files.identifications, "genus")} AS genus_text, 'history' AS kind
          FROM read_csv(${sqlString(files.identifications)}, header = true, all_varchar = true)`,
       );
-      // Symbiota keeps an occurrence's current determination on the
-      // occurrence itself; the history's flag usually agrees, but not always.
-      // 484 occurrences in Washington's 2026-09-24 archive flag nothing
-      // current — typically a placeholder, then a name and a nameless row
-      // entered together — while the occurrence names its determination, and
-      // in a third of them the newest history row is not what it names. Read
-      // from the flags alone, all of it was history and the legacy copy stayed
-      // the record (beeline-9ut.6). There the occurrence row is the current
-      // identification, keyed as a flat export would key it.
-      await conn.run(
-        `INSERT INTO ecd_identification
-         SELECT * FROM (${occurrenceAsCurrent}) o
-         WHERE NOT EXISTS (SELECT 1 FROM ecd_identification i WHERE i.occ_id = o.occ_id AND i.is_current)`,
-      );
+      await conn.run(`INSERT INTO ecd_identification ${occurrenceAsRecord}`);
     } else {
-      await conn.run(`CREATE OR REPLACE TEMP TABLE ecd_identification AS ${occurrenceAsCurrent}`);
+      await conn.run(`CREATE OR REPLACE TEMP TABLE ecd_identification AS ${occurrenceAsRecord}`);
     }
     await conn.run(
       `CREATE OR REPLACE TEMP TABLE ecd_taxon_alias AS
@@ -379,23 +360,26 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     await conn.run(
       `CREATE OR REPLACE TEMP TABLE ecd_candidate AS
        WITH ident AS (
-         SELECT i.*, m.specimen_id, o.occurrence_record_id,
+         SELECT i.*, i.kind = 'record' AS is_current, m.specimen_id, o.occurrence_record_id,
                 o.family AS occ_family, o.order_name AS occ_order, o.class_name AS occ_class,
                 -- The occurrence's sex and caste are its current
                 -- identification's; a superseded one states neither. Mapped
                 -- onto the model's vocabulary (schema/040): the caste decides
                 -- the sex, and a word outside it is dropped.
-                CASE WHEN i.is_current THEN
+                CASE WHEN i.kind = 'record' THEN
                   CASE lower(coalesce(o.caste_text, ''))
                     WHEN 'queen' THEN 'gyne' WHEN 'gyne' THEN 'gyne' WHEN 'worker' THEN 'worker' WHEN 'drone' THEN 'drone' END
                 END AS caste,
-                CASE WHEN i.is_current THEN
+                CASE WHEN i.kind = 'record' THEN
                   CASE lower(coalesce(o.caste_text, ''))
                     WHEN 'queen' THEN 'female' WHEN 'gyne' THEN 'female' WHEN 'worker' THEN 'female' WHEN 'drone' THEN 'male'
                     ELSE CASE lower(coalesce(o.sex_text, '')) WHEN 'female' THEN 'female' WHEN 'male' THEN 'male' WHEN 'gynandromorph' THEN 'gynandromorph' END END
                 END AS sex,
-                lower(i.scientific_name) IN ('', 'undetermined', 'unidentified') AS placeholder,
-                nullif(lower(i.identified_by), 'unknown') AS by_text,
+                coalesce(lower(i.scientific_name) IN ('', 'undetermined', 'unidentified'), true) AS placeholder,
+                -- Symbiota's taxonomy update renaming a record is not a
+                -- person: no determiner, and the event is marked (beeline-uhx1).
+                lower(i.identified_by) = 'nomenclatural adjustment' AS is_adjustment,
+                CASE WHEN lower(i.identified_by) = 'nomenclatural adjustment' THEN NULL ELSE nullif(lower(i.identified_by), 'unknown') END AS by_text,
                 regexp_extract(i.qualifier_text, '^(cf|aff|af|nr)\\.?\\s+(\\S+)$', 1) AS q_word,
                 regexp_extract(i.qualifier_text, '^(cf|aff|af|nr)\\.?\\s+(\\S+)$', 2) AS q_epithet,
                 regexp_extract(i.scientific_name, '(\\S+)$', 1) AS last_word
@@ -436,7 +420,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                 coalesce(try_strptime(entered_text, '%Y-%m-%d %H:%M:%S'), try_strptime(entered_text, '%m/%d/%Y %H:%M'),
                          try_strptime(entered_text, '%Y-%m-%d')) AS entered_at,
                 (SELECT min(p.entity_id) FROM ecd_alias al JOIN person p ON p.display_name = al.person
-                  WHERE al.alias = named.identified_by) AS determiner_id
+                  WHERE al.alias = named.identified_by AND NOT named.is_adjustment) AS determiner_id
          FROM named
        ),
        filed AS (
@@ -490,52 +474,33 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
          FROM placed
        )
        SELECT *,
-              EXISTS (SELECT 1 FROM ecdysis_identification e WHERE e.record_id = resolved.record_id) AS already,
-              -- A current record loaded before its name was in the tree, and
-              -- filed under a broader one: its event is the specimen's
-              -- determination of record, and what it says is not its node's
-              -- name (a subfamily such as Eumeninae under its family, before
-              -- beeline-stoi). Where the name now resolves to one node, the
-              -- record is made again through the insert below, and its
-              -- recordID follows it, so the new event carries Ecdysis's entry
-              -- time (Peter, 2026-11-23). The old event stays, superseded.
-              -- The name it says is the one it was filed from, so a later
-              -- load, finding the event named for its node, does nothing.
-              (SELECT min(d.entity_id)
-                 FROM ecdysis_identification e
-                 JOIN determination_of_record d ON d.entity_id = e.determination_id
-                 JOIN animal filed ON filed.entity_id = d.animal_id
-                WHERE e.record_id = resolved.record_id
-                  AND resolved.is_current AND resolved.nodes = 1 AND resolved.animal_id IS NOT NULL
-                  AND d.channel = 'ecdysis_import'
-                  AND d.animal_id <> resolved.animal_id
-                  AND d.verbatim_identification = resolved.scientific_name
-                  AND d.verbatim_identification <> filed.scientific_name) AS refile_from,
-              -- The same identification under another key. A flat export
-              -- and an archive key one identification differently, so an
+              kind = 'history' AND EXISTS (SELECT 1 FROM ecdysis_identification e WHERE e.record_id = resolved.record_id) AS already,
+              -- A history row whose name the record states too: the record is
+              -- what gets recorded, so a name it cannot place is reported once, by it.
+              kind = 'history' AND EXISTS (SELECT 1 FROM ecd_identification r WHERE r.kind = 'record' AND r.occ_id = resolved.occ_id
+                                            AND r.scientific_name IS NOT DISTINCT FROM resolved.scientific_name) AS echoed_by_record,
+              -- The same identification under another key. An event recorded
+              -- from the record (a flat export has no history) is keyed by
+              -- the occurrence's fields, not by a Symbiota recordID, so an
               -- event on this specimen with this node, qualifier and
-              -- determiner that no Symbiota recordID has claimed yet is this
-              -- identification, seen before its id was: the row adopts it.
-              -- An event a recordID already claims is a different
-              -- identification that happens to say the same thing — Ecdysis
-              -- does re-enter one — and is left alone. A flat row, being
-              -- current by definition, may also adopt the specimen's
-              -- current Ecdysis record whatever claims it, since one
-              -- current identification cannot be two events. The name as
-              -- written is part of what it says, since two names filed under
-              -- one broader node are not one identification, and so, for such
-              -- a record, are the notes its qualifier moved to.
-              (SELECT min(d.entity_id) FROM determination d
+              -- determiner that no recordID has claimed yet is this history
+              -- row, seen before its id was: the row adopts it. An event a
+              -- recordID already claims is a different identification that
+              -- happens to say the same thing — Ecdysis does re-enter one —
+              -- and is left alone. The name as written is part of what it
+              -- says, since two names filed under one broader node are not
+              -- one identification, and so, for such a row, are the notes
+              -- its qualifier moved to. Only history rows adopt: the
+              -- record rows are compared with the newest event below.
+              CASE WHEN kind = 'history' THEN (SELECT min(d.entity_id) FROM determination d
                 WHERE d.specimen_id = resolved.specimen_id AND d.channel = 'ecdysis_import'
                   AND d.animal_id = resolved.animal_id
                   AND d.qualifier IS NOT DISTINCT FROM resolved.qualifier
                   AND d.verbatim_identification IS NOT DISTINCT FROM resolved.scientific_name
                   AND (resolved.nodes = 1 OR d.notes IS NOT DISTINCT FROM resolved.notes)
                   AND d.determiner_name IS NOT DISTINCT FROM CASE WHEN resolved.by_text IS NULL OR resolved.by_text = '' THEN NULL ELSE resolved.identified_by END
-                  AND (NOT EXISTS (SELECT 1 FROM ecdysis_identification e WHERE e.determination_id = d.entity_id AND e.record_id NOT LIKE 'occ:%')
-                       OR ($1 AND EXISTS (SELECT 1 FROM determination_of_record r WHERE r.entity_id = d.entity_id)))) AS adopt_id
+                  AND NOT EXISTS (SELECT 1 FROM ecdysis_identification e WHERE e.determination_id = d.entity_id AND e.record_id NOT LIKE 'occ:%')) END AS adopt_id
        FROM resolved`,
-      [files.input === "flat"],
     );
     // Exports must arrive in the order they were taken: an older one loaded
     // after a newer would record its since-revised identifications as new
@@ -555,7 +520,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
       // the catalog number, says which: a museum can renumber an occurrence,
       // and the number is replaced above, before this runs.
       `SELECT date_trunc('minute', max(entered_at)),
-              (SELECT date_trunc('minute', max(e.entered_at))
+              (SELECT date_trunc('minute', max(greatest(e.entered_at, e.occurrence_modified)))
                  FROM ecdysis_identification e
                 WHERE e.occurrence_id IN (SELECT occurrence_record_id FROM ecd_occurrence))
        FROM ecd_candidate`,
@@ -568,24 +533,6 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     }
     const identifications = await scalar(conn, `SELECT count(*) FROM ecd_candidate`);
     const placeholders = await scalar(conn, `SELECT count(*) FROM ecd_candidate WHERE placeholder`);
-    const alreadyLoaded = await scalar(
-      conn,
-      `SELECT count(*) FROM ecd_candidate WHERE NOT placeholder AND (already OR adopt_id IS NOT NULL)`,
-    );
-    const unresolvedNames = (
-      await rows(
-        conn,
-        `SELECT scientific_name, count(*) FROM ecd_candidate
-         WHERE NOT placeholder AND NOT already AND adopt_id IS NULL AND animal_id IS NULL GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT ${REPORTED_NAMES}`,
-      )
-    ).map((r) => ({ name: String(r[0]), rows: Number(r[1]) }));
-    const filedUnder = (
-      await rows(
-        conn,
-        `SELECT c.scientific_name, a.scientific_name, count(*) FROM ecd_candidate c JOIN animal a ON a.entity_id = c.animal_id
-         WHERE NOT c.placeholder AND NOT c.already AND c.adopt_id IS NULL AND c.nodes = 0 GROUP BY 1, 2 ORDER BY 3 DESC, 1 LIMIT ${REPORTED_NAMES}`,
-      )
-    ).map((r) => ({ name: String(r[0]), under: String(r[1]), rows: Number(r[2]) }));
     const determiners = (
       await rows(
         conn,
@@ -594,101 +541,183 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
       )
     ).map((r) => ({ name: String(r[0]), rows: Number(r[1]), resolved: Boolean(r[2]) }));
 
-    // The current identification is recorded now; a superseded one at the
-    // moment Ecdysis entered it, or a second before now where that did not
-    // parse, so it can never be the record. A microsecond per row keeps a
-    // specimen's rows in order within one load.
+    // The history's rows are past identifications, recorded at the moment
+    // Ecdysis entered each (a second before now where that did not parse), so
+    // none of them can be the record by its own time; a microsecond per row
+    // keeps a specimen's rows in order within one load. A row that states
+    // what the record states, in name, determiner, date and qualifier, waits:
+    // it becomes the record's event below, at load time, carrying its own
+    // recordID and entry time.
+    const sameAsRecord = (h: string) => `EXISTS (
+      SELECT 1 FROM ecd_candidate r
+      WHERE r.kind = 'record' AND NOT r.placeholder AND r.animal_id IS NOT NULL AND r.occ_id = ${h}.occ_id
+        AND r.scientific_name IS NOT DISTINCT FROM ${h}.scientific_name AND r.identified_by IS NOT DISTINCT FROM ${h}.identified_by
+        AND r.date_identified IS NOT DISTINCT FROM ${h}.date_identified AND r.qualifier_text IS NOT DISTINCT FROM ${h}.qualifier_text)`;
     await conn.run(
       `CREATE OR REPLACE TEMP TABLE ecd_insert AS
-       SELECT c.* REPLACE (
-                -- A record made again keeps the sex and caste the old event
-                -- stated where the export row states none (a first load is
-                -- unchanged), unless the pair would break the CHECK, as the
-                -- fill step above refuses too.
-                CASE WHEN c.refile_from IS NOT NULL
-                          AND coalesce(coalesce(c.caste, o.caste) IS NULL
-                                       OR (coalesce(c.caste, o.caste) = 'drone') = (coalesce(c.sex, o.sex) = 'male'), true)
-                     THEN coalesce(c.sex, o.sex) ELSE c.sex END AS sex,
-                CASE WHEN c.refile_from IS NOT NULL
-                          AND coalesce(coalesce(c.caste, o.caste) IS NULL
-                                       OR (coalesce(c.caste, o.caste) = 'drone') = (coalesce(c.sex, o.sex) = 'male'), true)
-                     THEN coalesce(c.caste, o.caste) ELSE c.caste END AS caste),
-              CASE WHEN c.is_current THEN $1::TIMESTAMPTZ
-                   ELSE coalesce(c.entered_at::TIMESTAMPTZ, $1::TIMESTAMPTZ - INTERVAL 1 SECOND) END
-                + INTERVAL (row_number() OVER (ORDER BY c.specimen_id, c.is_current, c.entered_at NULLS FIRST, c.record_id)) MICROSECOND AS recorded_at
+       SELECT c.*,
+              coalesce(c.entered_at::TIMESTAMPTZ, $1::TIMESTAMPTZ - INTERVAL 1 SECOND)
+                + INTERVAL (row_number() OVER (ORDER BY c.specimen_id, c.entered_at NULLS FIRST, c.record_id)) MICROSECOND AS recorded_at
        FROM ecd_candidate c
-       LEFT JOIN determination o ON o.entity_id = c.refile_from
-       WHERE NOT c.placeholder AND c.animal_id IS NOT NULL
-         AND ((NOT c.already AND c.adopt_id IS NULL) OR c.refile_from IS NOT NULL)`,
+       WHERE c.kind = 'history' AND NOT c.placeholder AND c.animal_id IS NOT NULL
+         AND NOT c.already AND c.adopt_id IS NULL AND NOT ${sameAsRecord("c")}`,
       [now.toISOString()],
     );
     // Adoptions: the recordID is linked to the event that already stands.
     await conn.run(
-      `INSERT INTO ecdysis_identification (record_id, determination_id, occurrence_id, entered_at, loaded_at)
-       SELECT c.record_id, c.adopt_id, c.occurrence_record_id, c.entered_at, $1::TIMESTAMPTZ
+      `INSERT INTO ecdysis_identification (record_id, determination_id, occurrence_id, entered_at, loaded_at, source, nomenclatural_adjustment)
+       SELECT c.record_id, c.adopt_id, c.occurrence_record_id, c.entered_at, $1::TIMESTAMPTZ, 'history', c.is_adjustment
        FROM ecd_candidate c
-       WHERE NOT c.placeholder AND NOT c.already AND c.adopt_id IS NOT NULL
+       WHERE c.kind = 'history' AND NOT c.placeholder AND NOT c.already AND c.adopt_id IS NOT NULL
        QUALIFY row_number() OVER (PARTITION BY c.record_id ORDER BY c.record_id) = 1`,
       [now.toISOString()],
-    );
-    // An identification already recorded — by its recordID, or adopted
-    // above — states no sex or caste until an export carries them, which the
-    // first load after beeline-ni5m.5 is the first to do for every one on the
-    // store. Each field is filled where the event has none; a value the
-    // event already states is left, since a determination is an append-only
-    // event and Ecdysis changing one is rare, and a fill that would make the
-    // pair contradict itself (a stated male, an exported worker) is left too,
-    // as the CHECK would refuse it (CodeRabbit on this branch).
-    await conn.run(
-      `UPDATE determination SET sex = coalesce(determination.sex, c.sex), caste = coalesce(determination.caste, c.caste)
-       FROM (SELECT coalesce(c.adopt_id, e.determination_id) AS determination_id, c.sex, c.caste
-             FROM ecd_candidate c
-             LEFT JOIN ecdysis_identification e ON e.record_id = c.record_id
-             WHERE NOT c.placeholder AND c.is_current AND (c.sex IS NOT NULL OR c.caste IS NOT NULL)
-               AND coalesce(c.adopt_id, e.determination_id) IS NOT NULL
-             QUALIFY row_number() OVER (PARTITION BY coalesce(c.adopt_id, e.determination_id) ORDER BY c.record_id) = 1) c
-       WHERE determination.entity_id = c.determination_id
-         AND (determination.sex IS NULL OR determination.caste IS NULL)
-         AND coalesce(coalesce(determination.caste, c.caste) IS NULL
-                      OR (coalesce(determination.caste, c.caste) = 'drone') = (coalesce(determination.sex, c.sex) = 'male'), true)`,
     );
     // The rows this load inserts are the ones above the sequence's current
     // high-water mark, which is how the provenance rows below find them:
     // recorded_at is not an identity, since a later load can give another
     // superseded row the same entry time and offset (CodeRabbit on PR #101).
-    const before = await scalar(conn, `SELECT coalesce(max(entity_id), 0) FROM determination`);
-    await conn.run(
-      `INSERT INTO determination (specimen_id, animal_id, qualifier, verbatim_identification, sex, caste,
+    const insertEvents = (table: string) => `INSERT INTO determination (specimen_id, animal_id, qualifier, verbatim_identification, sex, caste,
                                   determiner_id, determiner_name, is_expert, channel, determined_on, determined_on_precision,
                                   recorded_at, notes)
        SELECT specimen_id, animal_id, qualifier, scientific_name, sex, caste,
               determiner_id, CASE WHEN by_text IS NULL OR by_text = '' THEN NULL ELSE identified_by END,
               true, 'ecdysis_import', determined_on, precision, recorded_at, notes
-       FROM ecd_insert`,
-    );
-    await conn.run(
-      `INSERT INTO ecdysis_identification (record_id, determination_id, occurrence_id, entered_at, loaded_at)
-       SELECT i.record_id, d.entity_id, i.occurrence_record_id, i.entered_at, $1::TIMESTAMPTZ
-       FROM ecd_insert i
+       FROM ${table}`;
+    const provenance = (table: string, key: string, entered: string, modified: string, source: string) => `INSERT INTO ecdysis_identification
+         (record_id, determination_id, occurrence_id, entered_at, loaded_at, source, nomenclatural_adjustment, occurrence_modified)
+       SELECT i.${key}, d.entity_id, i.occurrence_record_id, ${entered}, $1::TIMESTAMPTZ, '${source}', i.is_adjustment, ${modified}
+       FROM ${table} i
        JOIN determination d ON d.specimen_id = i.specimen_id AND d.recorded_at = i.recorded_at
-                            AND d.channel = 'ecdysis_import' AND d.entity_id > $2
-       WHERE i.refile_from IS NULL`,
-      [now.toISOString(), before],
-    );
-    // A record made again under its own name: its recordID moves to the new
-    // event, which is why the first insert above leaves it out.
+                            AND d.channel = 'ecdysis_import' AND d.entity_id > $2`;
+    const historyBefore = await scalar(conn, `SELECT coalesce(max(entity_id), 0) FROM determination`);
+    await conn.run(insertEvents("ecd_insert"));
+    await conn.run(provenance("ecd_insert", "record_id", "i.entered_at", "CAST(NULL AS TIMESTAMP)", "history"), [now.toISOString(), historyBefore]);
+    const loadedHistory = await scalar(conn, `SELECT count(*) FROM ecd_insert`);
+
+    // The name Ecdysis shows on the record is the name Beeline holds
+    // (Peter, 2026-12-01: relying on the identification history is risky).
+    // Compared after the history's rows are in, so a revision entered since
+    // the last load is the newest event and the record is compared with it:
+    // where the record's name, qualifier or verbatim name differs from the
+    // newest event Ecdysis gave the specimen, the record is recorded again, at
+    // load time, as a new event. An empty name or 'undetermined' says nothing
+    // (a name is never withdrawn), and a qualifier alone is not compared.
     await conn.run(
-      `UPDATE ecdysis_identification SET determination_id = n.entity_id
-       FROM (SELECT i.record_id, d.entity_id
-             FROM ecd_insert i
-             JOIN determination d ON d.specimen_id = i.specimen_id AND d.recorded_at = i.recorded_at
-                                  AND d.channel = 'ecdysis_import' AND d.entity_id > $1
-             WHERE i.refile_from IS NOT NULL) n
-       WHERE ecdysis_identification.record_id = n.record_id`,
-      [before],
+      `CREATE OR REPLACE TEMP TABLE ecd_newest AS
+       SELECT specimen_id, entity_id, animal_id, qualifier, verbatim_identification, recorded_at
+       FROM determination
+       WHERE channel = 'ecdysis_import' AND specimen_id IN (SELECT specimen_id FROM ecd_candidate WHERE kind = 'record')
+       QUALIFY row_number() OVER (PARTITION BY specimen_id ORDER BY recorded_at DESC, entity_id DESC) = 1`,
     );
-    const refiled = await scalar(conn, `SELECT count(*) FROM ecd_insert WHERE refile_from IS NOT NULL`);
-    const loaded = await scalar(conn, `SELECT count(*) FROM ecd_insert WHERE refile_from IS NULL`);
+    await conn.run(
+      `CREATE OR REPLACE TEMP TABLE ecd_record AS
+       SELECT c.*, n.entity_id AS newest_id, n.recorded_at AS newest_at,
+              coalesce(n.animal_id = c.animal_id AND n.qualifier IS NOT DISTINCT FROM c.qualifier
+                       AND n.verbatim_identification IS NOT DISTINCT FROM c.scientific_name, false)
+              -- Ecdysis's name is the one Beeline already holds, and only the
+              -- node it resolves to has changed (a name that has since reached
+              -- the tree): it is recorded again only where the event it
+              -- replaces is the specimen's determination of record, so a later
+              -- expert determination made in Beeline is not set aside by it
+              -- (beeline-stoi).
+              OR coalesce(n.verbatim_identification IS NOT DISTINCT FROM c.scientific_name
+                          AND NOT EXISTS (SELECT 1 FROM determination_of_record d WHERE d.entity_id = n.entity_id), false) AS unchanged,
+              -- A history row that states what the record states, not yet
+              -- recorded: its recordID keys the record's event.
+              (SELECT min(h.record_id) FROM ecd_candidate h
+                WHERE h.kind = 'history' AND h.occ_id = c.occ_id
+                  AND h.scientific_name IS NOT DISTINCT FROM c.scientific_name AND h.identified_by IS NOT DISTINCT FROM c.identified_by
+                  AND h.date_identified IS NOT DISTINCT FROM c.date_identified AND h.qualifier_text IS NOT DISTINCT FROM c.qualifier_text
+                  AND NOT EXISTS (SELECT 1 FROM ecdysis_identification e WHERE e.record_id = h.record_id)) AS history_key
+       FROM ecd_candidate c
+       LEFT JOIN ecd_newest n ON n.specimen_id = c.specimen_id
+       WHERE c.kind = 'record' AND NOT c.placeholder AND c.animal_id IS NOT NULL
+       QUALIFY row_number() OVER (PARTITION BY c.specimen_id ORDER BY c.occ_id) = 1`,
+    );
+    const emptied = await scalar(
+      conn,
+      `SELECT count(*) FROM ecd_candidate c
+       WHERE c.kind = 'record' AND c.placeholder
+         AND EXISTS (SELECT 1 FROM determination d WHERE d.specimen_id = c.specimen_id AND d.channel = 'ecdysis_import')`,
+    );
+    // A record that restates the newest event says the sex and caste of it,
+    // which an event recorded before they were read does not: each field is
+    // filled where the event has none, and a value it states is left, since a
+    // determination is an append-only event; a fill that would make the pair
+    // contradict itself (a stated male, an exported worker) is left too, as
+    // the CHECK would refuse it.
+    await conn.run(
+      `UPDATE determination SET sex = coalesce(determination.sex, r.sex), caste = coalesce(determination.caste, r.caste)
+       FROM ecd_record r
+       WHERE r.unchanged AND determination.entity_id = r.newest_id AND (r.sex IS NOT NULL OR r.caste IS NOT NULL)
+         AND (determination.sex IS NULL OR determination.caste IS NULL)
+         AND coalesce(coalesce(determination.caste, r.caste) IS NULL
+                      OR (coalesce(determination.caste, r.caste) = 'drone') = (coalesce(determination.sex, r.sex) = 'male'), true)`,
+    );
+    // The event's key: the matching history row's recordID where one is
+    // free, with its entry time; else one made of the occurrence and what
+    // the record says, with the event it replaces, so that going from A to B
+    // and back to A is three events and not two.
+    await conn.run(
+      `CREATE OR REPLACE TEMP TABLE ecd_record_insert AS
+       SELECT r.* REPLACE (
+                -- A record that changes the name keeps the sex and caste the
+                -- event it follows stated where the export row states none,
+                -- unless the pair would break the CHECK.
+                CASE WHEN coalesce(coalesce(r.caste, o.caste) IS NULL
+                                   OR (coalesce(r.caste, o.caste) = 'drone') = (coalesce(r.sex, o.sex) = 'male'), true)
+                     THEN coalesce(r.sex, o.sex) ELSE r.sex END AS sex,
+                CASE WHEN coalesce(coalesce(r.caste, o.caste) IS NULL
+                                   OR (coalesce(r.caste, o.caste) = 'drone') = (coalesce(r.sex, o.sex) = 'male'), true)
+                     THEN coalesce(r.caste, o.caste) ELSE r.caste END AS caste),
+              coalesce(r.history_key, concat('occ:', r.occurrence_record_id, ':',
+                md5(concat_ws('|', coalesce(r.scientific_name, ''), coalesce(r.identified_by, ''), coalesce(r.date_identified, ''),
+                                   coalesce(r.qualifier_text, ''), coalesce(CAST(r.newest_id AS VARCHAR), ''))))) AS event_key,
+              -- The entry time of the history row that states the same identification,
+              -- where its recordID is free (it keys the event) or is the newest
+              -- event's own, which this record names again under another node (a
+              -- subfamily that has reached the tree since): the same entry, and
+              -- the evidence of when the name was given (Peter, 2026-11-23).
+              (SELECT min(h.entered_at) FROM ecd_candidate h
+                LEFT JOIN ecdysis_identification e ON e.record_id = h.record_id
+                WHERE h.kind = 'history' AND h.occ_id = r.occ_id
+                  AND h.scientific_name IS NOT DISTINCT FROM r.scientific_name AND h.identified_by IS NOT DISTINCT FROM r.identified_by
+                  AND h.date_identified IS NOT DISTINCT FROM r.date_identified AND h.qualifier_text IS NOT DISTINCT FROM r.qualifier_text
+                  AND (e.record_id IS NULL OR e.determination_id = r.newest_id)) AS history_entered_at,
+              -- Never before the event it replaces, whatever clock a test sets.
+              greatest($1::TIMESTAMPTZ, coalesce(r.newest_at, $1::TIMESTAMPTZ))
+                + INTERVAL (row_number() OVER (ORDER BY r.specimen_id)) MICROSECOND AS recorded_at
+       FROM ecd_record r
+       LEFT JOIN determination o ON o.entity_id = r.newest_id
+       WHERE NOT r.unchanged`,
+      [now.toISOString()],
+    );
+    const recordBefore = await scalar(conn, `SELECT coalesce(max(entity_id), 0) FROM determination`);
+    await conn.run(insertEvents("ecd_record_insert"));
+    await conn.run(provenance("ecd_record_insert", "event_key", "i.history_entered_at", "i.entered_at", "occurrence"), [now.toISOString(), recordBefore]);
+    const fromRecord = await scalar(conn, `SELECT count(*) FROM ecd_record_insert`);
+    // Reported after the record step: a record that says what the newest
+    // event does has nothing filed or waiting this time.
+    const unresolvedNames = (
+      await rows(
+        conn,
+        `SELECT scientific_name, count(*) FROM ecd_candidate
+         WHERE NOT placeholder AND NOT already AND adopt_id IS NULL AND animal_id IS NULL AND NOT echoed_by_record GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT ${REPORTED_NAMES}`,
+      )
+    ).map((r) => ({ name: String(r[0]), rows: Number(r[1]) }));
+    const filedUnder = (
+      await rows(
+        conn,
+        `SELECT c.scientific_name, a.scientific_name, count(*) FROM ecd_candidate c JOIN animal a ON a.entity_id = c.animal_id
+         WHERE NOT c.placeholder AND NOT c.already AND c.adopt_id IS NULL AND c.nodes = 0 AND NOT c.echoed_by_record
+           AND (c.kind = 'history' OR NOT EXISTS (SELECT 1 FROM ecd_record r WHERE r.occ_id = c.occ_id AND r.unchanged)) GROUP BY 1, 2 ORDER BY 3 DESC, 1 LIMIT ${REPORTED_NAMES}`,
+      )
+    ).map((r) => ({ name: String(r[0]), under: String(r[1]), rows: Number(r[2]) }));
+    // Already recorded: a history row by its recordID or adopted, a record that
+    // says what the newest event does.
+    const alreadyLoaded =
+      (await scalar(conn, `SELECT count(*) FROM ecd_candidate WHERE NOT placeholder AND kind = 'history' AND (already OR adopt_id IS NOT NULL)`)) +
+      (await scalar(conn, `SELECT count(*) FROM ecd_record WHERE unchanged`));
     await conn.run("COMMIT");
     return {
       input: files.input,
@@ -705,8 +734,9 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
       adopted: adoptedNames,
       unresolvedNames,
       filedUnder,
-      refiled,
-      loaded,
+      emptied,
+      fromRecord,
+      loaded: loadedHistory + fromRecord,
       determiners,
     };
   } catch (err) {

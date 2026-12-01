@@ -86,7 +86,8 @@ describe("case", () => {
     const dir = await archive([[["megachile nonesuch", true]], [["bombus vosnesenskii", true]]]);
     const first = await load(dir);
     expect(first).toMatchObject({ loaded: 1, unresolvedNames: [{ name: "megachile nonesuch", rows: 1 }] });
-    expect(await load(dir)).toMatchObject({ loaded: 0, alreadyLoaded: 1 });
+    // The history row and the record that restates it.
+    expect(await load(dir)).toMatchObject({ loaded: 0, alreadyLoaded: 2 });
     expect(await events()).toBe(1);
   });
 });
@@ -131,7 +132,8 @@ describe("a subspecies the tree lacks", () => {
       `INSERT INTO animal (rank, scientific_name, parent_id) SELECT 'subspecies', 'Bombus vosnesenskii nearctica', entity_id FROM animal WHERE scientific_name = 'Bombus vosnesenskii'`,
     );
     const again = await load(await archive([[["Bombus vosnesenskii nearctica", true]]]));
-    expect(again).toMatchObject({ refiled: 1, loaded: 0 });
+    // The record now names a node it did not before, so it is recorded again, carrying the history row's entry time.
+    expect(again).toMatchObject({ fromRecord: 1, loaded: 1 });
     expect(await record(1)).toEqual(["Bombus vosnesenskii nearctica", "Bombus vosnesenskii nearctica", null]);
   });
 

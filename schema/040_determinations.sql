@@ -45,11 +45,19 @@ CREATE TABLE ecdysis_identification (
   determination_id INTEGER NOT NULL REFERENCES determination(entity_id),
   occurrence_id    TEXT,
   entered_at       TIMESTAMP,
-  loaded_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+  loaded_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  -- A deployed store has no CHECK on source: DuckDB cannot add one to an
+  -- existing table (migrations/0130), so the loader is what keeps it.
+  source           TEXT CHECK (source IN ('history', 'occurrence')),
+  nomenclatural_adjustment BOOLEAN DEFAULT false,
+  occurrence_modified TIMESTAMP
 );
 COMMENT ON TABLE ecdysis_identification IS 'Provenance and idempotence for determinations imported from Ecdysis: the Symbiota identification recordID each one came from. A row here means that identification is already recorded, whatever export it next arrives in.';
 COMMENT ON COLUMN ecdysis_identification.occurrence_id IS 'The Symbiota occurrence recordID the identification hangs off — dwc:occurrenceID as Ecdysis publishes it.';
 COMMENT ON COLUMN ecdysis_identification.entered_at IS 'When the identification was entered in Ecdysis (its initialTimeStamp, exported as modified). What orders the history within one load; recorded_at on the determination stays the moment it crossed into Beeline.';
+COMMENT ON COLUMN ecdysis_identification.source IS 'Which rule recorded the event. history: a row of the identification history, recorded as a past identification at the moment Ecdysis entered it. occurrence: the name Ecdysis shows on the record, recorded at load time because it differed from the newest event Beeline held for the specimen (beeline-uhx1); when a history row states the same name, determiner, date and qualifier as the record, the event carries that row''s recordID and entry time. The migration filled earlier rows from their keys: occ: keys are occurrence, the rest history.';
+COMMENT ON COLUMN ecdysis_identification.occurrence_modified IS 'For an event recorded from the record (source occurrence): the occurrence''s modified stamp in the export that carried it, which is when the record was last changed in Ecdysis, not when the identification was entered. It is what stops an export older than one already loaded from putting back names a newer one revised; entered_at stays empty unless a history row states the same identification (beeline-uhx1).';
+COMMENT ON COLUMN ecdysis_identification.nomenclatural_adjustment IS 'True where Ecdysis''s identifiedBy is ''Nomenclatural Adjustment'': Symbiota''s taxonomy update renamed the record, and no person identified it. The event names no determiner (determiner_id and determiner_name are NULL), so this column is what tells it from an identification whose determiner is blank or ''unknown''. expert_identification keeps the event and marks it; Your bees and the front page leave it out (beeline-uhx1).';
 
 -- The museum's catalog number for a specimen, as the museum's own system
 -- reports it. A catalog number is the collection's, never Beeline's: Lincoln

@@ -199,6 +199,7 @@ import {
   setHost,
   releaseLabels,
   setMethod,
+  setCollectors,
   setTrapCount,
   setPlace,
   takeLocation,
@@ -277,6 +278,8 @@ import {
   sampleHref,
 } from "./record.js";
 import { SamplePage, SpecimenPage } from "./views/record.js";
+import { CollectorsEditPage, type CollectorsAnswer } from "./views/collectors-edit.js";
+import { nobodyCanSignIn } from "./sample-collectors.js";
 import { readMethodCodes } from "./sample-method.js";
 import { AtlasMark } from "./views/components/atlas-mark.js";
 import { ATLAS_IDENTITY } from "./theme/atlas.js";
@@ -1441,6 +1444,7 @@ export function createApp({
           enteredPastItsForm={entered !== null && !entered.editable}
           methodChoices={c.get("admin") ? await readMethodCodes(db, { trapOnly: entered !== null }) : []}
           placePending={c.get("admin") && c.req.query("place") === "pending"}
+          collectorsSaved={c.get("admin") && c.req.query("collectors") === "saved"}
         />,
       ),
     );
@@ -1887,6 +1891,100 @@ export function createApp({
       default:
         return unreachable(result);
     }
+  });
+
+  // Staff changing who collected a sample (beeline-v0j), from the Change link
+  // on its page. Checking the change runs the correction as a dry run and
+  // shows the answer; the confirm button sends the same list again to save it,
+  // as the API's collectors endpoint does (src/app/sample-corrections.ts).
+  const collectorsPage = async (c: Context<AppEnv>, id: number, names: readonly string[], note: string, answer: CollectorsAnswer | null, status: 200 | 400 | 409 = 200) => {
+    const m = c.get("m");
+    const number = (await db.selectFrom("sample").select("sample_number").where("entity_id", "=", id).executeTakeFirst())?.sample_number;
+    if (number === undefined) return errorResponse(c, "notFound");
+    return c.html(
+      await page(
+        c,
+        m.collectorsEdit.title(number),
+        <CollectorsEditPage m={m} sampleId={id} sampleNumber={number} names={names} note={note} choices={await collectorChoices(conn!)} answer={answer} />,
+      ),
+      status,
+    );
+  };
+  const collectorsGate = (c: Context<AppEnv>, writing: boolean): Response | Promise<Response> | null => {
+    const m = c.get("m");
+    if (writing && c.get("acting").impersonating) return c.text(m.errors.readOnlyImpersonating, 403);
+    if (!c.get("admin") || c.get("acting").impersonating) return errorResponse(c, "notFound");
+    if (conn === undefined) return c.text("This instance cannot change collectors.", 503);
+    return null;
+  };
+  app.get("/samples/:id{[0-9]+}/collectors", async (c) => {
+    const refused = collectorsGate(c, false);
+    if (refused !== null) return refused;
+    const id = Number(c.req.param("id"));
+    const found = await conn!.runAndReadAll(
+      `SELECT p.display_name FROM sample_collector sc JOIN person p ON p.entity_id = sc.person_id WHERE sc.sample_id = $1 ORDER BY sc.position`,
+      [id] as never,
+    );
+    return collectorsPage(c, id, found.getRowObjectsJS().map((r) => String(r.display_name)), "", null);
+  });
+  app.post("/samples/:id{[0-9]+}/collectors", async (c) => {
+    const refused = collectorsGate(c, true);
+    if (refused !== null) return refused;
+    const m = c.get("m");
+    const t = m.collectorsEdit.refused;
+    const id = Number(c.req.param("id"));
+    const body = await c.req.parseBody({ all: true });
+    const listed = body["collector"];
+    const names = (Array.isArray(listed) ? listed : listed === undefined ? [] : [listed]).filter((n): n is string => typeof n === "string").slice(0, 20);
+    const note = typeof body["note"] === "string" ? (body["note"] as string) : "";
+    const confirmed = body["confirm"] === "1";
+    let result: Awaited<ReturnType<typeof setCollectors>>;
+    try {
+      result = await setCollectors(corrective, actorOf(c), id, { collectors: names, note, dryRun: !confirmed });
+    } catch (err) {
+      if (!isWriteConflict(err)) throw err;
+      return collectorsPage(c, id, names, note, { kind: "refused", reason: t.write_conflict }, 409);
+    }
+    if (!result.ok) {
+      const refusedWith = (reason: string, status: 400 | 409 = 409) => collectorsPage(c, id, names, note, { kind: "refused", reason }, status);
+      switch (result.refusal) {
+        case "impersonating":
+          return c.text(m.errors.readOnlyImpersonating, 403);
+        case "not_admin":
+          return errorResponse(c, "notFound");
+        case "not_found":
+          return errorResponse(c, "notFound");
+        case "busy":
+          return refusedWith(t.busy);
+        case "in_print_run":
+          return refusedWith(t.in_print_run);
+        case "conflict":
+          return refusedWith(t.changed);
+        case "not_applied":
+          return refusedWith(t.not_applied);
+        case "number_taken":
+          return refusedWith(t.number_taken);
+        case "observation_tied":
+          return refusedWith(t.observation_tied);
+        case "unavailable":
+          return refusedWith(t.unavailable);
+        case "invalid":
+          return refusedWith(t.invalid(result.problem), 400);
+        default:
+          return unreachable(result);
+      }
+    }
+    if (result.outcome === "saved") {
+      console.log(`collectors of sample ${id} changed by ${c.get("session").login}`);
+      return c.redirect(`${sampleHref(id)}?collectors=saved`);
+    }
+    if (result.outcome === "unchanged") return collectorsPage(c, id, names, note, { kind: "unchanged" });
+    return collectorsPage(c, id, names, note, {
+      kind: "plan",
+      names: result.collectors.map((x) => x.name),
+      warnings: result.warnings,
+      nobodySignsIn: await nobodyCanSignIn(conn!, result.collectors.map((x) => x.person_id)),
+    });
   });
 
   // Staff release a settled season's sample for printing, or take the release

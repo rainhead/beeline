@@ -1,0 +1,89 @@
+import type { Messages } from "../messages/index.js";
+import { Button, Callout, PageHeader, TextField } from "./components/index.js";
+import { Combobox } from "./components/combobox.js";
+
+/** What a check of the change answered: the list as it would be saved, or why it cannot be. */
+export type CollectorsAnswer =
+  | { kind: "refused"; reason: string }
+  | { kind: "unchanged" }
+  | { kind: "plan"; names: readonly string[]; warnings: readonly string[]; nobodySignsIn: boolean };
+
+/**
+ * Staff changing who collected a sample (beeline-v0j). The list is the trap
+ * form's collector boxes, with its combobox. Checking the change shows what
+ * saving would do, and a second button saves exactly that list.
+ */
+export function CollectorsEditPage({
+  m,
+  sampleId,
+  sampleNumber,
+  names,
+  note,
+  choices,
+  answer,
+}: {
+  m: Messages;
+  sampleId: number;
+  sampleNumber: string;
+  /** The names in the boxes: the sample's now, or what was typed. */
+  names: readonly string[];
+  note: string;
+  choices: readonly { name: string; trap: boolean }[];
+  answer: CollectorsAnswer | null;
+}) {
+  const t = m.collectorsEdit;
+  const people = choices.map((p) => ({ value: p.name, note: p.trap ? m.trapSample.trapCollectorNote : undefined }));
+  const slots = Math.max(3, names.length + 1);
+  const action = `/samples/${sampleId}/collectors`;
+  return (
+    <>
+      <PageHeader title={t.title(sampleNumber)} lede={t.intro} />
+      <form method="post" action={action} class="form-column">
+        {Array.from({ length: slots }, (_, i) => (
+          <Combobox
+            id={`collectors-${i}`}
+            name="collector"
+            label={i === 0 ? t.firstField : t.otherField(i + 1)}
+            value={names[i] ?? ""}
+            choices={people}
+            hint={i === 0 ? t.hint : undefined}
+          />
+        ))}
+        <TextField id="collectors-note" name="note" label={t.noteField} value={note} />
+        <p class="row">
+          <Button>{t.check}</Button>
+          <a href={`/samples/${sampleId}`}>{t.cancel}</a>
+        </p>
+      </form>
+      {answer === null ? null : answer.kind === "refused" ? (
+        <Callout tone="blocking">{answer.reason}</Callout>
+      ) : answer.kind === "unchanged" ? (
+        <Callout>{t.unchanged}</Callout>
+      ) : (
+        <section class="collectors-answer">
+          <h2>{t.resultHeading}</h2>
+          <p>{t.listLabel}</p>
+          <ol>
+            {answer.names.map((n) => (
+              <li>{n}</li>
+            ))}
+          </ol>
+          {answer.warnings.map((w) => (
+            <Callout tone="warning">{w}</Callout>
+          ))}
+          {answer.nobodySignsIn && <Callout tone="warning">{t.nobodySignsIn}</Callout>}
+          <form method="post" action={action} class="form-column">
+            <input type="hidden" name="confirm" value="1" />
+            {names.filter((n) => n.trim() !== "").map((n) => (
+              <input type="hidden" name="collector" value={n} />
+            ))}
+            <input type="hidden" name="note" value={note} />
+            <p class="row">
+              <Button>{t.confirm}</Button>
+            </p>
+          </form>
+        </section>
+      )}
+    </>
+  );
+}

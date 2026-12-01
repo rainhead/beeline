@@ -8,8 +8,7 @@ import { mirrorCorrectionsOn } from "./correction-store.js";
 /**
  * Staff correcting who collected a sample (beeline-kgyd.4.5): adding,
  * removing and reordering its collectors, the first included, for the API and
- * the samples upload (beeline-kgyd.4). No page offers it yet (Peter,
- * 2026-11-18).
+ * the samples upload (beeline-kgyd.4), and the Change link on the sample page (beeline-v0j).
  *
  * The list is `sample_collector`, position 1 being the primary collector,
  * whose numbering the sample's number is (AGENTS.md). The names are matched
@@ -335,4 +334,24 @@ export async function setStaffCollectors(deps: CollectorsDeps, sampleId: number,
     }
     return { outcome: "saved", ...answer };
   });
+}
+
+/**
+ * Whether nobody among these people can sign in to Beeline: none has an
+ * iNaturalist account, and nobody with one acts for any of them
+ * (`person_delegate`). The page says so before a change is saved, since a
+ * sample whose collectors cannot sign in can be seen and corrected only by
+ * staff.
+ */
+export async function nobodyCanSignIn(conn: DuckDBConnection, personIds: readonly number[]): Promise<boolean> {
+  const ids = personIds.map((id) => Math.trunc(Number(id))).filter((id) => Number.isFinite(id));
+  if (ids.length === 0) return true;
+  return !(await exists(
+    conn,
+    `SELECT 1 FROM person p
+     WHERE p.entity_id IN (${ids.join(", ")})
+       AND (EXISTS (SELECT 1 FROM inat_account a WHERE a.person_id = p.entity_id)
+            OR EXISTS (SELECT 1 FROM person_delegate d JOIN inat_account da ON da.person_id = d.person_id WHERE d.acts_for_id = p.entity_id))`,
+    [],
+  ));
 }

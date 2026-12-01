@@ -224,6 +224,10 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
       // rows: the newest by entry time. Only where none matches is the
       // occurrence's copy inserted. A row an earlier load recorded as history
       // is already recorded under its recordID, so a later load adds nothing.
+      // One exception: a row already recorded that is not the specimen's
+      // determination of record stays history. The occurrence has gone back to
+      // an older identification than the record, and only the occurrence's
+      // copy, recorded now, can make that the record again.
       await conn.run(
         `UPDATE ecd_identification SET is_current = true
          WHERE record_id IN (
@@ -235,6 +239,9 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
             AND coalesce(o.date_identified, '') = coalesce(i.date_identified, '')
             AND coalesce(o.qualifier_text, '') = coalesce(i.qualifier_text, '')
            WHERE NOT EXISTS (SELECT 1 FROM ecd_identification c WHERE c.occ_id = i.occ_id AND c.is_current)
+             AND (NOT EXISTS (SELECT 1 FROM ecdysis_identification e WHERE e.record_id = i.record_id)
+                  OR EXISTS (SELECT 1 FROM ecdysis_identification e JOIN determination_of_record r ON r.entity_id = e.determination_id
+                              WHERE e.record_id = i.record_id))
            QUALIFY row_number() OVER (PARTITION BY i.occ_id ORDER BY i.entered_text DESC NULLS LAST, i.record_id) = 1
          )`,
       );

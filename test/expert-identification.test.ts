@@ -125,6 +125,20 @@ describe("expert_identification", () => {
     expect(batches[0]!.seasons.map((x) => x.count)).toEqual([1]);
   });
 
+  it("counts a replaced name of the person's own when any row of the bee's kind replaces one", async () => {
+    // Ada's name is replaced by Best's; Best's is then replaced twice. The
+    // newest rows, seen first, replace nobody of Ada's, the oldest does.
+    const { db, ada, spec, expert } = await fixture();
+    const s = await spec("26000101");
+    await expert(s, "Bombus caliginosus", "ecdysis_import", "2026-11-01 11:00:00Z", { enteredAt: "2026-11-09 10:00:00", by: ada });
+    await expert(s, "Bombus mixtus", "ecdysis_import", "2026-11-09 21:00:00Z", { enteredAt: "2026-11-09 11:00:00", byName: "L. Best" });
+    await expert(s, "Bombus caliginosus", "ecdysis_import", "2026-11-09 22:00:00Z", { enteredAt: "2026-11-09 12:00:00", byName: "L. Best" });
+    await expert(s, "Bombus mixtus", "ecdysis_import", "2026-11-09 23:00:00Z", { enteredAt: "2026-11-09 13:00:00", byName: "L. Best" });
+    const { batches } = await identificationBatches(db, ada);
+    const corrections = batches.flatMap((b) => b.kinds).filter((k) => k.kind === "corrected");
+    expect(corrections.map((k) => [k.count, k.own])).toEqual([[1, 1]]);
+  });
+
   it("makes a changed name a new identification that remembers the old one", async () => {
     const { conn, spec, expert } = await fixture();
     const s = await spec("26000102");

@@ -312,7 +312,12 @@ export async function identificationBatches(
     if (!day.counted.has(`k:${kindKey}:${specimenId}`)) {
       day.counted.add(`k:${kindKey}:${specimenId}`);
       k.count++;
-      if (r.previous_animal_id !== null && isMe(r.previous_determiner_id, r.previous_determiner_name)) k.own++;
+    }
+    // Whether the person's own earlier name was replaced is judged on any row
+    // for the bee under this kind, not only the first.
+    if (r.previous_animal_id !== null && isMe(r.previous_determiner_id, r.previous_determiner_name) && !day.counted.has(`o:${kindKey}:${specimenId}`)) {
+      day.counted.add(`o:${kindKey}:${specimenId}`);
+      k.own++;
     }
     day.kinds.set(kindKey, k);
 

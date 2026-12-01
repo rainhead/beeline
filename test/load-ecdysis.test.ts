@@ -409,12 +409,12 @@ describe("a flat occurrence export", () => {
     // Specimen 25039030's shape (beeline-f4qy): the occurrence names
     // Lasioglossum cf. cooleyi by Ellen Expert, 2025, and the history has the
     // same identification, unflagged, among others.
-    const archive = async (history: string) => {
+    const archive = async (history: string, occurrence = "Lasioglossum,Ellen Expert,2025,cf. cooleyi") => {
       const dir = await mkdtemp(join(tmpdir(), "beeline-ecdysis-"));
       await writeFile(
         join(dir, "occurrences.csv"),
         "id,institutionCode,collectionCode,catalogNumber,recordID,scientificName,identifiedBy,dateIdentified,identificationQualifier,identificationRemarks,modified\n" +
-          "200,WSUC,WSDA,WSDA_2303966,occ-n,Lasioglossum,Ellen Expert,2025,cf. cooleyi,,2026-05-29 18:09:59\n",
+          `200,WSUC,WSDA,WSDA_2303966,occ-n,${occurrence},,2026-05-29 18:09:59\n`,
       );
       await writeFile(
         join(dir, "identifications.csv"),
@@ -444,6 +444,21 @@ describe("a flat occurrence export", () => {
       );
       await load(dir);
       expect(await rows(conn, `SELECT e.record_id FROM determination_of_record r JOIN ecdysis_identification e ON e.determination_id = r.entity_id WHERE r.specimen_id = ${a}`)).toEqual([["id-new"]]);
+    });
+
+    test("an older recorded identification the occurrence goes back to becomes the record again", async () => {
+      // id-A (Lasioglossum) was history and id-B (Bombus) the record; now the
+      // occurrence names id-A's again and flags nothing, so it is recorded
+      // again as the current identification, which makes it the record.
+      const rows2 =
+        "Ellen Expert,2025,cf. cooleyi,Lasioglossum,%A,Lasioglossum,,id-A,2025-10-27 12:24:55\n" +
+        "Sam A. Staff,2026,,Bombus vosnesenskii,%B,Bombus,,id-B,2026-02-01 09:00:00\n";
+      await load(await archive(rows2.replace("%A", "0").replace("%B", "1"), "Bombus vosnesenskii,Sam A. Staff,2026,"));
+      expect((await record(a))?.[0]).toBe("Bombus vosnesenskii");
+      const back = await archive(rows2.replace("%A", "0").replace("%B", "0"));
+      expect(await load(back)).toMatchObject({ loaded: 1 });
+      expect(await record(a)).toEqual(["Lasioglossum", null, "Ellen Expert", "2025-01-01", "year", "cf. cooleyi", "ecdysis_import"]);
+      expect((await load(back)).loaded).toBe(0);
     });
 
     test("loading the same archive again adds nothing, even beside a copy an earlier load made under a derived id", async () => {

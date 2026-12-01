@@ -291,8 +291,7 @@ export const SORT_KEYS = [
   "determined",
 ] as const;
 /**
- * The sorts each listing has a column for (`sampleOrder` and `specimenOrder`
- * below). A sort the listing lacks falls back to the default order on the
+ * The sorts each listing has a column for (`grains` in {@link SORTS}). A sort the listing lacks falls back to the default order on the
  * page, where a URL is sometimes typed by hand; the API refuses it, since a
  * program that asked for an order and silently got another has no way to
  * know.
@@ -312,12 +311,90 @@ export const SPECIMEN_SORT_KEYS = [
 ] as const satisfies readonly SortKey[];
 export type SortDirection = "asc" | "desc";
 export const DEFAULT_SORT: SortKey = "date";
-/** Newest first is the default for dates; everything else reads A–Z or smallest first. */
-export const defaultDirection = (key: SortKey): SortDirection =>
-  key === "date" || key === "determined" ? "desc" : "asc";
-
+/** What a sort's values are, which words its menu uses ("A to Z", "newest first") and which way it first runs. */
+export type SortKind = "text" | "number" | "date";
 /** Which listing a filter is read at: a sample's own, or one of its specimens'. */
 export type Grain = "sample" | "specimen";
+
+/**
+ * How a sort is ordered. `order` is the sort's own ORDER BY expression in the direction asked; {@link listingOrder} appends a tie-breaker for equal
+ * values in one place (the order is total once each caller adds its listing's unique key). Three endings exist, because
+ * three behaviours are recorded in the stored statements and must not change:
+ *   "full" (the default): `, s.date_start DESC, <sample number>`: equal values come newest first, then by number;
+ *   "date": `, s.date_start DESC`, for a sort that already ends in the sample number;
+ *   "none": the sort is its own ending (the date sort, which ends in the sample number, and the field number).
+ */
+export interface SortDef {
+  kind: SortKind;
+  /** The listings that have a column for this sort. A listing that lacks it orders by date instead. */
+  grains: readonly Grain[];
+  order(dir: SortDirection, p: PlaceColumns): RawBuilder<unknown>;
+  tie?: "full" | "date" | "none";
+  /** Joins the page's inner query must add for the order to read its columns. */
+  needs?: readonly Join[];
+}
+
+const BOTH: readonly Grain[] = ["sample", "specimen"];
+const dirSql = (dir: SortDirection) => (dir === "desc" ? sql`DESC` : sql`ASC`);
+const NULLS_LAST = sql`NULLS LAST`;
+
+/**
+ * Every sort, once. A key means the same thing on both listings where both have the column. The default, newest
+ * first and then the collector's own numbering, is `date` descending, and stays out of the URL. A new column that
+ * sorts adds an entry here, its key to SortKey and SORT_KEYS, and to the listing's list of keys below.
+ */
+export const SORTS: { [K in SortKey]: SortDef } = {
+  date: {
+    kind: "date",
+    grains: BOTH,
+    tie: "none",
+    order: (dir) => sql`s.date_start ${dirSql(dir)}, ${sampleNumber(dir)}`,
+  },
+  number: { kind: "number", grains: BOTH, tie: "date", order: (dir) => sampleNumber(dir) },
+  field: {
+    kind: "number",
+    grains: ["specimen"],
+    tie: "none",
+    order: (dir) => sql`length(sp.field_number) ${dirSql(dir)} ${NULLS_LAST}, sp.field_number ${dirSql(dir)} ${NULLS_LAST}`,
+  },
+  collector: { kind: "text", grains: BOTH, order: (dir) => sql`${PRIMARY_COLLECTOR_SORT} ${dirSql(dir)} ${NULLS_LAST}` },
+  place: {
+    kind: "text",
+    grains: BOTH,
+    order: (dir, p) =>
+      sql`lower(${p.locality}) ${dirSql(dir)} ${NULLS_LAST}, lower(${p.county}) ${dirSql(dir)} ${NULLS_LAST}, s.state_province ${dirSql(dir)} ${NULLS_LAST}`,
+  },
+  host: { kind: "text", grains: BOTH, order: (dir) => sql`lower(s.host_name_as_observed) ${dirSql(dir)} ${NULLS_LAST}` },
+  specimens: { kind: "number", grains: ["sample"], order: (dir) => sql`s.specimen_count ${dirSql(dir)}` },
+  flags: {
+    kind: "number",
+    grains: ["sample"],
+    needs: ["rollup"],
+    // Blocking outranks a warning outranks clean, whichever way it runs.
+    order: (dir) => sql`${blockingCount} ${dirSql(dir)}, ${warningCount} ${dirSql(dir)}`,
+  },
+  atlas: { kind: "text", grains: BOTH, order: (dir) => sql`coalesce(pab.abbreviation, a.code) ${dirSql(dir)} ${NULLS_LAST}` },
+  determination: {
+    kind: "text",
+    grains: ["specimen"],
+    needs: ["determination"],
+    order: (dir) => sql`an.scientific_name ${dirSql(dir)} ${NULLS_LAST}`,
+  },
+  determiner: {
+    kind: "text",
+    grains: ["specimen"],
+    needs: ["determination", "determiner"],
+    order: (dir) => sql`lower(coalesce(det.display_name, d.determiner_name)) ${dirSql(dir)} ${NULLS_LAST}`,
+  },
+  determined: {
+    kind: "date",
+    grains: ["specimen"],
+    needs: ["determination"],
+    order: (dir) => sql`d.determined_on ${dirSql(dir)} ${NULLS_LAST}`,
+  },
+};
+/** Newest first is the default for dates; everything else reads A–Z or smallest first. */
+export const defaultDirection = (key: SortKey): SortDirection => (SORTS[key].kind === "date" ? "desc" : "asc");
 
 /** What reading a query string needs to know. */
 export interface ListingParseOptions {
@@ -1181,65 +1258,29 @@ const PRIMARY_COLLECTOR_SORT = sql`(SELECT concat_ws(' ', p.family_name, p.given
   WHERE pc.sample_id = s.entity_id)`;
 
 /**
- * A column's ORDER BY. Every key ends in the default order so paging is
- * stable across equal values, and a key a listing does not have falls back
- * to the default rather than erroring — the URL is typed by hand sometimes.
+ * A listing's ORDER BY: the chosen sort, then a tie-breaker that orders equal values (newest first, then by sample
+ * number). The order is total only once the caller appends the listing's own key (`s.entity_id`, or `sp.sample_id` and
+ * `sp.specimen_number`), which it does after this. A sort the listing lacks falls back to the default order rather than erroring: the URL is typed by
+ * hand sometimes.
  */
-function sampleOrder(query: ListingQuery, p: PlaceColumns) {
-  const dir = query.dir === "desc" ? sql`DESC` : sql`ASC`;
-  const nulls = sql`NULLS LAST`;
-  const byDate = sql`s.date_start ${dir}, ${sampleNumber(query.dir)}`;
-  switch (query.sort) {
-    case "number":
-      return sql`${sampleNumber(query.dir)}, s.date_start DESC`;
-    case "collector":
-      return sql`${PRIMARY_COLLECTOR_SORT} ${dir} ${nulls}, s.date_start DESC, ${BY_SAMPLE_NUMBER}`;
-    case "place":
-      return sql`lower(${p.locality}) ${dir} ${nulls}, lower(${p.county}) ${dir} ${nulls}, s.state_province ${dir} ${nulls}, s.date_start DESC, ${BY_SAMPLE_NUMBER}`;
-    case "host":
-      return sql`lower(s.host_name_as_observed) ${dir} ${nulls}, s.date_start DESC, ${BY_SAMPLE_NUMBER}`;
-    case "specimens":
-      return sql`s.specimen_count ${dir}, s.date_start DESC, ${BY_SAMPLE_NUMBER}`;
-    case "flags":
-      // Blocking outranks a warning outranks clean, whichever way it runs.
-      return sql`${blockingCount} ${dir}, ${warningCount} ${dir}, s.date_start DESC, ${BY_SAMPLE_NUMBER}`;
-    case "atlas":
-      return sql`coalesce(pab.abbreviation, a.code) ${dir} ${nulls}, s.date_start DESC, ${BY_SAMPLE_NUMBER}`;
+function listingOrder(query: ListingQuery, grain: Grain, p: PlaceColumns) {
+  const chosen = SORTS[query.sort];
+  const def = chosen.grains.includes(grain) ? chosen : SORTS.date;
+  const body = def.order(query.dir, p);
+  switch (def.tie ?? "full") {
+    case "none":
+      return body;
+    case "date":
+      return sql`${body}, s.date_start DESC`;
     default:
-      return byDate;
+      return sql`${body}, s.date_start DESC, ${BY_SAMPLE_NUMBER}`;
   }
 }
 
-/** The specimens' sorts that read the name of record or who gave it, which a page's choice of rows must then join. */
-export const sortsOnDetermination = (query: ListingQuery) =>
-  query.sort === "determination" || query.sort === "determiner" || query.sort === "determined";
-
-function specimenOrder(query: ListingQuery, p: PlaceColumns) {
-  const dir = query.dir === "desc" ? sql`DESC` : sql`ASC`;
-  const nulls = sql`NULLS LAST`;
-  const byDate = sql`s.date_start ${dir}, ${sampleNumber(query.dir)}`;
-  switch (query.sort) {
-    case "field":
-      return sql`length(sp.field_number) ${dir} ${nulls}, sp.field_number ${dir} ${nulls}`;
-    case "number":
-      return sql`${sampleNumber(query.dir)}, s.date_start DESC`;
-    case "collector":
-      return sql`${PRIMARY_COLLECTOR_SORT} ${dir} ${nulls}, s.date_start DESC, ${BY_SAMPLE_NUMBER}`;
-    case "place":
-      return sql`lower(${p.locality}) ${dir} ${nulls}, lower(${p.county}) ${dir} ${nulls}, s.state_province ${dir} ${nulls}, s.date_start DESC, ${BY_SAMPLE_NUMBER}`;
-    case "host":
-      return sql`lower(s.host_name_as_observed) ${dir} ${nulls}, s.date_start DESC, ${BY_SAMPLE_NUMBER}`;
-    case "determination":
-      return sql`an.scientific_name ${dir} ${nulls}, s.date_start DESC, ${BY_SAMPLE_NUMBER}`;
-    case "determiner":
-      return sql`lower(coalesce(det.display_name, d.determiner_name)) ${dir} ${nulls}, s.date_start DESC, ${BY_SAMPLE_NUMBER}`;
-    case "determined":
-      return sql`d.determined_on ${dir} ${nulls}, s.date_start DESC, ${BY_SAMPLE_NUMBER}`;
-    case "atlas":
-      return sql`coalesce(pab.abbreviation, a.code) ${dir} ${nulls}, s.date_start DESC, ${BY_SAMPLE_NUMBER}`;
-    default:
-      return byDate;
-  }
+/** The joins the chosen sort reads, which the page's inner query adds to the filters' on top of (a count has no order). */
+export function orderJoins(query: ListingQuery, grain: Grain): ReadonlySet<Join> {
+  const sort = SORTS[query.sort];
+  return new Set(sort.grains.includes(grain) ? (sort.needs ?? []) : []);
 }
 
 /**
@@ -1809,7 +1850,7 @@ export async function listSamples(
   const place = placeColumns(reader);
   // The flag roll-up is read to choose the page only by a status filter and by the Flags sort. When it was, the page
   // carries the three columns it gave and the rows take them from there, rather than computing it a second time.
-  const rolled = joinsNeeded(query, "sample").has("rollup") || query.sort === "flags";
+  const rolled = joinsNeeded(query, "sample").has("rollup") || orderJoins(query, "sample").has("rollup");
   const base = await filteredSamples(db, query, personId, reader, opts.exact, rolled, opts.ids);
   const countQuery = opts.withTotal === false ? undefined : await samplesCountQuery(db, query, personId, reader, opts, base);
 
@@ -1826,7 +1867,7 @@ export async function listSamples(
       rolled ? sql<number | null>`qc.warning`.as("warning") : sql<number | null>`CAST(NULL AS INTEGER)`.as("warning"),
       rolled ? sql<string | null>`qc.flag_list`.as("flag_list") : sql<string | null>`CAST(NULL AS TEXT)`.as("flag_list"),
     ])
-    .orderBy(sampleOrder(query, place))
+    .orderBy(listingOrder(query, "sample", place))
     .orderBy("s.entity_id")
     .limit(limit)
     .offset(offset);
@@ -1917,7 +1958,7 @@ export async function listSamples(
         sql<boolean>`EXISTS (SELECT 1 FROM sample_entry e JOIN settled_sample ss ON ss.sample_id = e.sample_id WHERE e.sample_id = s.entity_id)`.as("entered_settled"),
       ])
       // The chosen rows in the order they were chosen in: the same total order, over fifty rows.
-      .orderBy(sampleOrder(query, place))
+      .orderBy(listingOrder(query, "sample", place))
       .orderBy("s.entity_id")
       .execute(),
     // A streamed download pages through everything and never shows a total.
@@ -2225,12 +2266,12 @@ export async function listSpecimens(
       opts.exact,
       false,
       opts.ids,
-      { name: sortsOnDetermination(query), determiner: query.sort === "determiner", orcid: false },
+      { name: orderJoins(query, "specimen").has("determination"), determiner: orderJoins(query, "specimen").has("determiner"), orcid: false },
       prepared,
     )
   )
     .select("sp.entity_id as specimen_id")
-    .orderBy(specimenOrder(query, place))
+    .orderBy(listingOrder(query, "specimen", place))
     .orderBy("sp.sample_id")
     .orderBy("sp.specimen_number")
     .limit(limit)
@@ -2316,7 +2357,7 @@ export async function listSpecimens(
         "det_orcid.orcid as determiner_orcid",
       ])
       // The chosen rows in the order they were chosen in: the same total order, over fifty rows.
-      .orderBy(specimenOrder(query, place))
+      .orderBy(listingOrder(query, "specimen", place))
       .orderBy("sp.sample_id")
       .orderBy("sp.specimen_number")
       .execute(),
@@ -2358,8 +2399,8 @@ const groupExpression = (group: CountGroup): RawBuilder<string | number | null> 
       ? sql<string | null>`a.code`
       : sql<string>`s.kind`;
 
-/** A join the inner query of a listing must add because a filter reads it. */
-export type Join = "rollup" | "determination";
+/** A join the inner query of a listing must add because a filter or the sort reads it. */
+export type Join = "rollup" | "determination" | "determiner";
 
 /**
  * The joins a filter needs, where it needs any. Each is paid for every sample or specimen in the store, so a

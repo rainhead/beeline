@@ -1,4 +1,4 @@
-import { sql, type Kysely } from "kysely";
+import { sql, type Kysely, type RawBuilder } from "kysely";
 import { likeContains } from "./like-pattern.js";
 import { PROGRAM_MEMBERSHIP, type Database, type MembershipKind } from "../model.js";
 import type { PersonChange } from "../person-change.js";
@@ -127,8 +127,28 @@ export const ROSTER_SORTS = ["name", "login", "samples", "lastSample", "lastSeen
 export type SortDirection = "asc" | "desc";
 /** Ordered as a roster: the people who collect most, first, and then by name. */
 export const DEFAULT_ROSTER_SORT: RosterSort = "samples";
-export const defaultRosterDirection = (key: RosterSort): SortDirection =>
-  key === "name" || key === "login" || key === "membership" ? "asc" : "desc";
+
+/**
+ * One People sort. `kind` gives the menu its words ("A to Z", "newest first"); `first` is the direction it runs
+ * when the URL does not say, which here is the largest or newest first for counts and dates (unlike the record
+ * listings, whose counts start smallest). `order` is over the judged roster's own column names; every order is
+ * followed by the same ending, in {@link rosterOrder}.
+ */
+export interface RosterSortDef {
+  kind: "text" | "number" | "date";
+  first: SortDirection;
+  order(dir: SortDirection): RawBuilder<unknown>;
+}
+const rosterDir = (dir: SortDirection) => (dir === "desc" ? sql`DESC` : sql`ASC`);
+export const ROSTER_SORT_DEFS: { [K in RosterSort]: RosterSortDef } = {
+  name: { kind: "text", first: "asc", order: (dir) => sql`lower(display_name) ${rosterDir(dir)}` },
+  login: { kind: "text", first: "asc", order: (dir) => sql`lower(login) ${rosterDir(dir)} NULLS LAST` },
+  samples: { kind: "number", first: "desc", order: (dir) => sql`samples ${rosterDir(dir)}` },
+  lastSample: { kind: "date", first: "desc", order: (dir) => sql`last_sample ${rosterDir(dir)} NULLS LAST` },
+  lastSeen: { kind: "date", first: "desc", order: (dir) => sql`greatest(last_visit, last_login) ${rosterDir(dir)} NULLS LAST` },
+  membership: { kind: "text", first: "asc", order: (dir) => sql`coalesce(atlas_code, membership) ${rosterDir(dir)} NULLS LAST` },
+};
+export const defaultRosterDirection = (key: RosterSort): SortDirection => ROSTER_SORT_DEFS[key].first;
 
 /** What reading a roster URL needs to know: which atlas and program codes exist. */
 export interface RosterParseOptions {
@@ -537,24 +557,9 @@ export async function listRoster(
   };
 }
 
-/** A column's ORDER BY, over the judged roster's own column names. */
+/** The chosen sort over the judged roster's own column names; its ending is added in the statement, in one place. */
 function rosterOrder(query: RosterQuery) {
-  const dir = query.dir === "desc" ? sql`DESC` : sql`ASC`;
-  const nulls = sql`NULLS LAST`;
-  switch (query.sort) {
-    case "name":
-      return sql`lower(display_name) ${dir}`;
-    case "login":
-      return sql`lower(login) ${dir} ${nulls}`;
-    case "lastSample":
-      return sql`last_sample ${dir} ${nulls}`;
-    case "lastSeen":
-      return sql`greatest(last_visit, last_login) ${dir} ${nulls}`;
-    case "membership":
-      return sql`coalesce(atlas_code, membership) ${dir} ${nulls}`;
-    default:
-      return sql`samples ${dir}`;
-  }
+  return ROSTER_SORT_DEFS[query.sort].order(query.dir);
 }
 
 /**

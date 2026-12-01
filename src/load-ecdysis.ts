@@ -594,6 +594,30 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
       )
     ).map((r) => ({ name: String(r[0]), rows: Number(r[1]), resolved: Boolean(r[2]) }));
 
+    // An archive whose history holds, unflagged, exactly what the occurrence
+    // says gets the occurrence's copy as its current identification (above).
+    // The history row says the same thing, so it is not a second
+    // determination: its recordID is linked to the copy's event instead
+    // (specimen 25039030 and about 580 more were recorded twice,
+    // beeline-f4qy). Only the newest such row; older identical ones are
+    // earlier entries and stay history. A row already recorded is left alone,
+    // and so is one whose remarks differ or whose name did not resolve: it is
+    // recorded, or reported, as before, so a merge never loses what it said.
+    await conn.run(
+      `CREATE OR REPLACE TEMP TABLE ecd_merged AS
+       SELECT h.record_id, o.record_id AS copy_record_id
+       FROM ecd_candidate h
+       JOIN ecd_candidate o
+         ON o.occ_id = h.occ_id AND o.is_current AND o.record_id LIKE 'occ:%'
+        AND NOT o.placeholder AND o.animal_id IS NOT NULL AND NOT o.already AND o.adopt_id IS NULL
+        AND coalesce(o.scientific_name, '') = coalesce(h.scientific_name, '')
+        AND coalesce(o.identified_by, '') = coalesce(h.identified_by, '')
+        AND coalesce(o.date_identified, '') = coalesce(h.date_identified, '')
+        AND coalesce(o.qualifier_text, '') = coalesce(h.qualifier_text, '')
+        AND coalesce(o.remarks, '') = coalesce(h.remarks, '')
+       WHERE NOT coalesce(h.is_current, false) AND NOT h.placeholder AND h.animal_id IS NOT NULL AND NOT h.already AND h.adopt_id IS NULL AND h.record_id NOT LIKE 'occ:%'
+       QUALIFY row_number() OVER (PARTITION BY h.occ_id ORDER BY h.entered_at DESC NULLS LAST, h.record_id) = 1`,
+    );
     // The current identification is recorded now; a superseded one at the
     // moment Ecdysis entered it, or a second before now where that did not
     // parse, so it can never be the record. A microsecond per row keeps a
@@ -619,7 +643,8 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
        FROM ecd_candidate c
        LEFT JOIN determination o ON o.entity_id = c.refile_from
        WHERE NOT c.placeholder AND c.animal_id IS NOT NULL
-         AND ((NOT c.already AND c.adopt_id IS NULL) OR c.refile_from IS NOT NULL)`,
+         AND ((NOT c.already AND c.adopt_id IS NULL) OR c.refile_from IS NOT NULL)
+         AND c.record_id NOT IN (SELECT record_id FROM ecd_merged)`,
       [now.toISOString()],
     );
     // Adoptions: the recordID is linked to the event that already stands.
@@ -674,6 +699,15 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                             AND d.channel = 'ecdysis_import' AND d.entity_id > $2
        WHERE i.refile_from IS NULL`,
       [now.toISOString(), before],
+    );
+    // The history rows that say what a copy says, linked to the copy's event.
+    await conn.run(
+      `INSERT INTO ecdysis_identification (record_id, determination_id, occurrence_id, entered_at, loaded_at)
+       SELECT m.record_id, e.determination_id, h.occurrence_record_id, h.entered_at, $1::TIMESTAMPTZ
+       FROM ecd_merged m
+       JOIN ecdysis_identification e ON e.record_id = m.copy_record_id
+       JOIN ecd_candidate h ON h.record_id = m.record_id`,
+      [now.toISOString()],
     );
     // A record made again under its own name: its recordID moves to the new
     // event, which is why the first insert above leaves it out.

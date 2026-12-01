@@ -268,7 +268,7 @@ export async function identificationBatches(
   const notBeeNow = new Set(rows.filter((r) => r.is_latest && !isBee(Number(r.animal_id))).map((r) => Number(r.specimen_id)));
   // A season's count is of bees, not identifications: an expert who renames one
   // bee twice in a day has identified one bee, as the chart by year counts it.
-  const byDay = new Map<string, { batch: Batch; kinds: Map<string, BatchKind>; names: Map<string, BatchName>; seasons: Map<number, Set<number>>; determiners: Set<string> }>();
+  const byDay = new Map<string, { batch: Batch; kinds: Map<string, BatchKind>; names: Map<string, BatchName>; seasons: Map<number, Set<number>>; determiners: Set<string>; counted: Set<string> }>();
   // The person's own names are not news to them: Washington's staff upload
   // volunteers' identifications to Ecdysis, where they read as experts'.
   // A stretch that could be news: an expert's that is not the person's own,
@@ -290,6 +290,7 @@ export async function identificationBatches(
         names: new Map(),
         seasons: new Map(),
         determiners: new Set(),
+        counted: new Set(),
       };
       byDay.set(key, day);
     }
@@ -303,9 +304,21 @@ export async function identificationBatches(
     const kind = classify(Number(r.animal_id), r.qualifier, r.previous_animal_id === null ? null : Number(r.previous_animal_id), r.previous_qualifier, ancestors);
     const ranks = kind === "finer" || kind === "coarser" ? { from: r.previous_rank, to: r.rank } : { from: null, to: null };
     const kindKey = `${kind}:${ranks.from}:${ranks.to}`;
+    // A bee is counted once under each kind and each name in a day, as in a
+    // season: the same determination recorded twice (a doubled Ecdysis row,
+    // beeline-f4qy) is still one bee identified.
+    const specimenId = Number(r.specimen_id);
     const k = day.kinds.get(kindKey) ?? { kind, ...ranks, count: 0, own: 0 };
-    k.count++;
-    if (r.previous_animal_id !== null && isMe(r.previous_determiner_id, r.previous_determiner_name)) k.own++;
+    if (!day.counted.has(`k:${kindKey}:${specimenId}`)) {
+      day.counted.add(`k:${kindKey}:${specimenId}`);
+      k.count++;
+    }
+    // Whether the person's own earlier name was replaced is judged on any row
+    // for the bee under this kind, not only the first.
+    if (r.previous_animal_id !== null && isMe(r.previous_determiner_id, r.previous_determiner_name) && !day.counted.has(`o:${kindKey}:${specimenId}`)) {
+      day.counted.add(`o:${kindKey}:${specimenId}`);
+      k.own++;
+    }
     day.kinds.set(kindKey, k);
 
     const previous =
@@ -314,8 +327,11 @@ export async function identificationBatches(
         : { scientific_name: r.previous_name, rank: r.previous_rank, qualifier: r.previous_qualifier };
     const nameKey = `${r.previous_animal_id}:${r.previous_qualifier}>${r.animal_id}:${r.qualifier}`;
     const n = day.names.get(nameKey) ?? { specimens: [], scientific_name: r.scientific_name, rank: r.rank, qualifier: r.qualifier, previous, count: 0 };
-    n.count++;
-    n.specimens.push({ specimen_id: Number(r.specimen_id), field_number: r.field_number, sample_number: r.sample_number, specimen_number: Number(r.specimen_number) });
+    if (!day.counted.has(`n:${nameKey}:${specimenId}`)) {
+      day.counted.add(`n:${nameKey}:${specimenId}`);
+      n.count++;
+      n.specimens.push({ specimen_id: specimenId, field_number: r.field_number, sample_number: r.sample_number, specimen_number: Number(r.specimen_number) });
+    }
     day.names.set(nameKey, n);
   }
   const batches = [...byDay.values()].map(({ batch, kinds, names, seasons, determiners }) => ({

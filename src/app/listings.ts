@@ -592,7 +592,8 @@ export async function taxonIds(db: Kysely<Database>, term: string): Promise<numb
     )
     SELECT entity_id FROM matched
   `.execute(db);
-  return result.rows.map((row) => Number(row.entity_id));
+  // Sorted, so the ids, which become a query's parameters, come in the same order however DuckDB returned them.
+  return result.rows.map((row) => Number(row.entity_id)).sort((a, b) => a - b);
 }
 
 export interface SampleRow {

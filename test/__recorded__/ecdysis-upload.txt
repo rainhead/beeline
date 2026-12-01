@@ -1,0 +1,15 @@
+ecdysis upload / WaBA / planUpload
+  1. 22f33b22  ["WaBA"]
+  2. 3e1ff4d9  []
+
+ecdysis upload / WaBA / eligibleNow
+  1. 3e18760a  ["WaBA", 1, 2, 3]
+  2. 3e1ff4d9  []
+
+ecdysis upload / BC / planUpload
+  1. 22f33b22  ["BC"]
+  2. 3e1ff4d9  []
+
+ecdysis upload / BC / eligibleNow
+  1. 3e18760a  ["BC", 1, 2, 3]
+  2. 3e1ff4d9  []

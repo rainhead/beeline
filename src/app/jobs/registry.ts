@@ -984,8 +984,12 @@ export function buildJobs(
       async run(ctx) {
         const path = legacyExportPath(config.exportsDir ?? deploymentPath("data/exports"));
         // On one thread, as writeLegacyExport always runs, for its memory.
-        const { rows, staged, programs, files } = await ctx.step("write the export", () => writeLegacyExport(ctx.conn, path, { byProgramYear: true, sampleChangesPath: config.sampleChangesPath }));
-        return `${rows} rows written to ${path}, and ${files} files of one program's rows for one year (${Object.keys(programs).join(", ")}) beside it${staged ? "" : " (no legacy staging: legacy-only columns blank)"}`;
+        const { rows, staged, programs, files, unreadable, failure } = await ctx.step("write the export", () => writeLegacyExport(ctx.conn, path, { byProgramYear: true, sampleChangesPath: config.sampleChangesPath }));
+        const said = `${rows} rows written to ${path}, and ${files} files of one program's rows for one year (${Object.keys(programs).join(", ")}) beside it${staged ? "" : " (no legacy staging: legacy-only columns blank)"}${unreadable > 0 ? `; ${unreadable} sample history entries had a time that could not be read and were left out` : ""}`;
+        // The files other people load are written; a failure of the sample history is reported now, with the cause, and
+        // the previous night's files of changed rows stand.
+        if (failure !== null) throw new Error(`${said}; but ${failure}, so no files of changed rows were written and the times in the file come from the store alone`);
+        return said;
       },
     },
     {

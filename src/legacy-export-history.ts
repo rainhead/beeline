@@ -130,7 +130,10 @@ export function describeEntry(c: SampleChange, programs: ReadonlyMap<string, str
   const why = c.reason.trim();
   const text = m.change(m.field[c.field] ?? c.field, say(c.field, c.old_value, programs), say(c.field, c.new_value, programs), who === null && why === "" ? null : [who, why].filter((x) => x !== null && x !== "").join(": "));
   const left = c.field === "atlas" && programOf(c.old_value) !== programOf(c.new_value) ? programOf(c.old_value) : null;
-  const arrivedIn = c.field === "atlas" ? say("atlas", c.new_value, programs) : "";
+  // Where the sample went, by the program the export files it under (a sample with no atlas is Master Melittology's),
+  // named as the other programs are, by abbreviation.
+  const destination = programOf(c.new_value);
+  const arrivedIn = c.field === "atlas" ? (programs.get(destination) ?? destination) : "";
   return { text, leftProgram: left, textLeft: left === null ? null : `${text}; ${m.movedTo(arrivedIn)}` };
 }
 
@@ -142,11 +145,11 @@ export const SAMPLE_HISTORY_TABLE = "legacy_sample_history";
  * the log is not there. The caller reads the log (`readSampleLog`) before it begins its transaction on the store. `arrival` marks an entry of the pass that first entered the sample: it counts as a time but
  * is not listed, since the sample's specimens say `new` for it.
  */
-export async function loadSampleHistory(conn: DuckDBConnection, log: SampleLog | null): Promise<{ entries: number }> {
+export async function loadSampleHistory(conn: DuckDBConnection, log: SampleLog | null): Promise<{ entries: number; unreadable: number }> {
   await conn.run(`DROP TABLE IF EXISTS temp.${SAMPLE_HISTORY_TABLE}`);
   await conn.run(`CREATE TEMP TABLE ${SAMPLE_HISTORY_TABLE} (
     sample_id INTEGER, happened_at VARCHAR, sort_at VARCHAR, field VARCHAR, text VARCHAR, arrival BOOLEAN, left_program VARCHAR, text_left VARCHAR)`);
-  if (log === null || log.changes.length === 0) return { entries: 0 };
+  if (log === null || log.changes.length === 0) return { entries: 0, unreadable: 0 };
   const read = duckdbReader(conn);
   const store = String((await read(STORE_IDENTITY_SQL))[0]?.identity ?? "");
   // Each sample as the History panel finds it: the reference it is known by, and whether another sample stands on it
@@ -163,12 +166,18 @@ export async function loadSampleHistory(conn: DuckDBConnection, log: SampleLog |
   );
   const appender = await conn.createAppender(SAMPLE_HISTORY_TABLE, "main", "temp");
   let entries = 0;
+  // Entries whose time cannot be read: skipped and counted, so one bad line of the log does not stop the export.
+  let unreadable = 0;
   const add = (sample: Record<string, unknown>, collector: string | null, shared: boolean) => {
     const history = sampleHistory(log, { store, id: String(sample.sample_id), collector, sample_number: String(sample.sample_number), date_start: String(sample.date_start) }, shared);
     // The pass that entered the sample files its collector from nothing; the entries made at that instant are its arrival.
     const arrivedAt = new Set(history.filter((c) => c.field === "collector" && c.old_value === "").map((c) => c.at));
     for (const c of history) {
       if (!SHOWN.has(c.field) || c.old_value === c.new_value) continue;
+      if (Number.isNaN(new Date(c.at).getTime())) {
+        unreadable++;
+        continue;
+      }
       const said = describeEntry(c, programs);
       appender.appendInteger(Number(sample.sample_id));
       appender.appendVarchar(isoSeconds(c.at));
@@ -191,5 +200,5 @@ export async function loadSampleHistory(conn: DuckDBConnection, log: SampleLog |
   } finally {
     appender.closeSync();
   }
-  return { entries };
+  return { entries, unreadable };
 }

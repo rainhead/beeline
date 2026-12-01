@@ -1,4 +1,5 @@
 import { createReadStream } from "node:fs";
+import { Readable } from "node:stream";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -6,7 +7,7 @@ import type { InatClient } from "../src/app/auth.js";
 import { en } from "../src/app/messages/en.js";
 import { createApp } from "../src/app/server.js";
 import { parseCsv } from "../src/corrections.js";
-import { LEGACY_EXPORT_COLUMNS, legacyChangesPath, legacyExportPath, legacyProgramExportPath, writeLegacyExport } from "../src/legacy-export.js";
+import { EVENT_END, EVENT_PART, LEGACY_EXPORT_COLUMNS, legacyChangesPath, legacyExportPath, legacyProgramExportPath, writeLegacyExport } from "../src/legacy-export.js";
 import { changedSince } from "../src/legacy-changed-since.js";
 import { CHANGES_FROM_DAY, pacificDayStart, parseDay } from "../src/legacy-export-history.js";
 import { formatSampleChanges, STORE_IDENTITY_SQL, type SampleChange } from "../src/sample-change.js";
@@ -399,7 +400,7 @@ describe("the changed-since download of a program's occurrences", () => {
     expect(html).toContain(en.programData.changedSince.notReported);
   });
 
-  it("does not write a program's file for the changed rows where it has no specimens, and removes a stale one", async () => {
+  it("writes a file for every program and removes a stale one of a program that does not exist", async () => {
     const { f, night } = await setup();
     await f.specimen({ field: "BC000001" });
     await night();
@@ -409,6 +410,102 @@ describe("the changed-since download of a program's occurrences", () => {
     await expect(readFile(stale, "utf8")).rejects.toThrow();
     expect((await readFile(legacyChangesPath(f.dir, "BC"), "utf8")).length).toBeGreaterThan(0);
     await mkdir(dirname(stale), { recursive: true });
+  });
+});
+
+describe("the nightly's handling of the sample history", () => {
+  it("does not date a row by a sample's arrival, which is never listed, and holds the invariant", async () => {
+    const { f, lead, night, nightly, appFor, writeLog } = await setup();
+    const a = await f.specimen({ field: "BC000001" });
+    await writeLog([
+      // The recorder enters the existing sample again, every field from nothing, long after its specimen was made.
+      { sample: a.sample, at: "2026-12-06T10:00:00.000Z", field: "collector", from: "", to: "name:Casey Collector" },
+      { sample: a.sample, at: "2026-12-06T10:00:00.000Z", field: "locality", from: "", to: "Umtanum Creek" },
+    ]);
+    const result = await night();
+    expect(result.failure).toBeNull();
+    expect((await nightly()).get("BC000001")!.beelineModified).toBe("2026-01-05T00:00:00Z");
+    const text = await (await (await appFor(lead)).request("/programs/BC/data/occurrences/changed-since.csv?since=2026-12-04")).text();
+    expect(text).not.toContain("BC000001");
+  });
+
+  it("skips an entry whose time cannot be read, counts it, and still writes everything", async () => {
+    const { f, night, nightly, writeLog } = await setup();
+    const a = await f.specimen({ field: "BC000001" });
+    await writeLog([
+      { sample: a.sample, at: "not a time", field: "locality", from: "a", to: "b" },
+      { sample: a.sample, at: "2026-12-06T10:00:00.000Z", field: "host", from: "1 A", to: "2 B" },
+    ]);
+    const result = await night();
+    expect(result.unreadable).toBe(1);
+    expect(result.failure).toBeNull();
+    expect((await nightly()).get("BC000001")!.beelineModified).toBe("2026-12-06T10:00:00Z");
+    expect((await readFile(legacyChangesPath(f.dir, "BC"), "utf8")).length).toBeGreaterThan(0);
+  });
+
+  it("writes the whole file and the per-year files from the store alone when the log cannot be read, leaves the changes files of the night before, and says why", async () => {
+    const { f, nightly } = await setup();
+    await f.specimen({ field: "BC000001" });
+    const dir = join(f.dir, "a-directory-is-not-a-log");
+    await mkdir(dir);
+    await mkdir(dirname(legacyChangesPath(f.dir, "BC")), { recursive: true });
+    await writeFile(legacyChangesPath(f.dir, "BC"), "last night's");
+    const result = await writeLegacyExport(f.conn, legacyExportPath(f.dir), { byProgramYear: true, sampleChangesPath: dir });
+    expect(result.failure).toMatch(/the sample change log could not be read/);
+    expect((await nightly()).get("BC000001")!.beelineModified).toBe("2026-01-05T00:00:00Z");
+    expect(await readFile(legacyProgramExportPath(f.dir, "BC", CURRENT_SEASON), "utf8")).toContain("BC000001");
+    expect(await readFile(legacyChangesPath(f.dir, "BC"), "utf8")).toBe("last night's");
+  });
+
+  it("names the program a sample went to when it has no atlas, by the abbreviation the others get, for a blank and for none", async () => {
+    const { f, lead, night, appFor, writeLog } = await setup();
+    const a = await f.specimen({ field: "BC000001" });
+    const b = await f.specimen({ field: "BC000002" });
+    await writeLog([
+      { sample: a.sample, at: "2026-12-04T12:00:00.000Z", field: "atlas", from: "BC", to: "none" },
+      { sample: b.sample, at: "2026-12-04T12:00:00.000Z", field: "atlas", from: "BC", to: "" },
+    ]);
+    await f.conn.run(`DELETE FROM sample_atlas WHERE sample_id IN (${a.sample}, ${b.sample})`);
+    await night();
+    const text = await (await (await appFor(lead)).request("/programs/BC/data/occurrences/changed-since.csv?since=2026-12-04")).text();
+    expect(text.split(en.legacyExportChanges.movedTo("MM")).length - 1).toBe(2);
+    expect(text).not.toContain("no atlas program");
+    expect(text).not.toContain("blank program");
+  });
+});
+
+describe("the download's reading of a file", () => {
+  const row = (cells: Record<string, string>, here: string, events: string) =>
+    [...LEGACY_EXPORT_COLUMNS.map((c) => cells[c] ?? ""), here, events].join(",");
+  const header = [...LEGACY_EXPORT_COLUMNS, "beelineHere", "beelineEvents"].join(",");
+  const at = "2026-12-05T10:00:00Z";
+  const entry = `${at}${EVENT_PART}${EVENT_PART}locality: a → b`;
+  const read = async (text: string) => {
+    const pieces: string[] = [];
+    for await (const piece of changedSince(Readable.from([text.slice(0, 40), text.slice(40)]), "2026-12-04T08:00:00Z")) pieces.push(piece);
+    return pieces.join("");
+  };
+
+  it("keeps a value with a quoted line break whole, and a doubled quote, as written", async () => {
+    const newline = row({ fieldNumber: "BC1", locality: '"first line\nsecond line, with a comma"', beelineModified: at }, "1", entry);
+    const quote = row({ fieldNumber: "BC2", locality: '"the ""north"" side"', beelineModified: at }, "1", entry);
+    const out = await read(`\uFEFF${header}\n${newline}\n${quote}\n`);
+    expect(out).toContain(`"first line\nsecond line, with a comma"`);
+    expect(out).toContain(`"the ""north"" side"`);
+    const records = parseCsv(out.replace(/^\uFEFF/, "")).filter((r) => !(r.length === 1 && r[0] === ""));
+    expect(records).toHaveLength(3);
+    expect(records.map((r) => r.length)).toEqual([LEGACY_EXPORT_COLUMNS.length + 1, LEGACY_EXPORT_COLUMNS.length + 1, LEGACY_EXPORT_COLUMNS.length + 1]);
+    expect(records[1]![LEGACY_EXPORT_COLUMNS.indexOf("locality")]).toBe("first line\nsecond line, with a comma");
+    expect(records[2]![LEGACY_EXPORT_COLUMNS.indexOf("locality")]).toBe('the "north" side');
+    expect(out.match(/locality: a → b/g)).toHaveLength(2);
+    // Each row is its source text up to the stored entries, then the list.
+    expect(out).toContain(`${newline.slice(0, newline.length - `,1,${entry}`.length)},locality: a → b\n`);
+  });
+
+  it("ends an entry's words at the entry separator, and a row at a line break outside quotes", async () => {
+    const two = `${at}${EVENT_PART}${EVENT_PART}one${EVENT_END}${at}${EVENT_PART}${EVENT_PART}two`;
+    const out = await read(`${header}\n${row({ fieldNumber: "BC3", beelineModified: at }, "1", two)}\n`);
+    expect(out.trimEnd().endsWith(",one; two")).toBe(true);
   });
 });
 

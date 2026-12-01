@@ -1174,6 +1174,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     // Inside data/, which git ignores: the file is every collector's name and
     // true coordinates, and the repository is public (Fable's review of #110).
     exportPath = "data/exports/compare-legacy-export.csv";
+    // No sample change log: the comparison leaves beelineModified out (COMPARED_COLUMNS), so its times are not read.
     const { rows } = await writeLegacyExport(conn, exportPath);
     console.error(`wrote ${rows} rows to ${exportPath}`);
   }

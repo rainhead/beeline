@@ -4,7 +4,7 @@ import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { methodNamesTrapSql } from "./trap-method.js";
-import { readSampleLog } from "./sample-change.js";
+import { readSampleLog, type SampleLog } from "./sample-change.js";
 import { CHANGES_FROM_DAY, loadSampleHistory, pacificDayStart, SAMPLE_HISTORY_TABLE } from "./legacy-export-history.js";
 import { en } from "./app/messages/en.js";
 
@@ -92,7 +92,7 @@ const STAGED = [
   "recordedBy",
 ] as const;
 
-/** A stored time as the file writes one: ISO 8601 in UTC, to the second, whatever the session's time zone. */
+/** A stored time in ISO 8601 in UTC to the millisecond, the key two entries within one second are ordered by. */
 export const isoMs = (x: string) => `strftime(timezone('UTC', ${x}), '%Y-%m-%dT%H:%M:%S.%g')`;
 /** A time written by `isoMs` or JavaScript's toISOString, as a TIMESTAMP in UTC, for comparing at full precision. */
 export const asTimestamp = (x: string) => `CAST(replace(${x}, 'Z', '') AS TIMESTAMP)`;
@@ -620,10 +620,12 @@ rows AS (
   LEFT JOIN printed pr ON pr.specimen_id = sp.entity_id
   LEFT JOIN specimen_disposition sd ON sd.specimen_id = sp.entity_id
   ${history === null ? "" : `LEFT JOIN determination_times dm ON dm.specimen_id = sp.entity_id
-  -- Only the sample's entries from the specimen's making on: what was changed before the specimen existed is no change to it.
+  -- Only the sample's entries from the specimen's making on (what was changed before the specimen existed is no change to it),
+  -- and never an arrival (the pass that enters a sample again, every field from nothing): counting and listing agree, so a
+  -- row is dated only by something its list of changes shows.
   LEFT JOIN (SELECT sp2.entity_id AS specimen_id, max(h.happened_at) AS happened_at
              FROM specimen sp2 JOIN ${history} h ON h.sample_id = sp2.sample_id
-             WHERE ${asTimestamp("h.sort_at")} >= timezone('UTC', sp2.created_at) GROUP BY sp2.entity_id) hm ON hm.specimen_id = sp.entity_id`}
+             WHERE NOT h.arrival AND ${asTimestamp("h.sort_at")} >= timezone('UTC', sp2.created_at) GROUP BY sp2.entity_id) hm ON hm.specimen_id = sp.entity_id`}
   LEFT JOIN plant_lineage pl ON pl.sample_id = s.entity_id
   LEFT JOIN host_follows hf ON hf.sample_id = s.entity_id
   ${staged}
@@ -785,7 +787,7 @@ export async function writeLegacyExport(
    * those files read the sample history from; without it a row's time comes from the store alone.
    */
   options: { byProgramYear?: boolean; sampleChangesPath?: string | null } = {},
-): Promise<{ rows: number; staged: boolean; programs: Record<string, number>; files: number }> {
+): Promise<{ rows: number; staged: boolean; programs: Record<string, number>; files: number; unreadable: number; failure: string | null }> {
   await mkdir(dirname(path), { recursive: true });
   const { staging, rowSource } = await legacyExportSources(conn);
   const body = `${path}.body.tmp`;
@@ -808,30 +810,58 @@ export async function writeLegacyExport(
     await pipeline(createReadStream(body), out);
     await rename(whole, to);
   };
+  // What goes wrong with the sample history (the log cannot be read, or a step on it throws) must not stop the files
+  // other people load: the whole file and the per-year files are then written with times from the store alone, no
+  // changes files are written (the previous night's stay in place), and the failure is returned for the caller to
+  // report after the files are written.
+  let failure: string | null = null;
+  let unreadable = 0;
+  let withEvents = false;
+  const because = (what: string, err: unknown) => `${what}: ${err instanceof Error ? err.message : String(err)}`;
+  // The sample change log is read first, before the transaction on the store begins, so a correction committed in the
+  // gap shows in the row a night before its entry does, never the reverse; the download's inclusive day covers either
+  // order.
+  const readLog = async (): Promise<SampleLog | null> => {
+    if (!options.sampleChangesPath) return null;
+    try {
+      return await readSampleLog(options.sampleChangesPath);
+    } catch (err) {
+      failure = because("the sample change log could not be read", err);
+      return null;
+    }
+  };
   try {
+    const log = await readLog();
     // The sample history, the rows and (for the nightly) the events are read in one transaction, so they are one
     // snapshot of the store: a determination or a correction committed while the files are being written cannot
     // leave a changes file whose entries are newer than its rows, or a row out of it. The transaction ends before
     // any file is written. The program and year of each row are read in the same statement as the rows, so a
     // specimen deleted meanwhile cannot leave the files by program and year short of the whole file's.
-    // The sample change log is read first, before the transaction on the store begins, so a correction committed in
-    // the gap shows in the row a night before its entry does, never the reverse; the download's inclusive day
-    // covers either order.
-    const log = options.sampleChangesPath ? await readSampleLog(options.sampleChangesPath) : null;
-    await conn.run("BEGIN TRANSACTION");
+    const snapshot = async (history: SampleLog | null, events: boolean) => {
+      await conn.run("BEGIN TRANSACTION");
+      try {
+        unreadable = (await loadSampleHistory(conn, history)).unreadable;
+        await conn.run(`CREATE OR REPLACE TEMP TABLE legacy_export_rows AS
+          SELECT r.*, g.program AS export_program, g.year AS export_year
+          FROM (${sql.rows}) r LEFT JOIN (${SPECIMEN_EXPORT_PROGRAM}) g USING (sort_tiebreak)`);
+        if (events) await loadExportEvents(conn);
+        await conn.run("COMMIT");
+      } catch (err) {
+        await conn.run("ROLLBACK").catch(() => undefined);
+        throw err;
+      }
+    };
     try {
-      await loadSampleHistory(conn, log);
-      await conn.run(`CREATE OR REPLACE TEMP TABLE legacy_export_rows AS
-        SELECT r.*, g.program AS export_program, g.year AS export_year
-        FROM (${sql.rows}) r LEFT JOIN (${SPECIMEN_EXPORT_PROGRAM}) g USING (sort_tiebreak)`);
-      if (options.byProgramYear === true) await loadExportEvents(conn);
-      await conn.run("COMMIT");
+      // Without a log path (a scratch store) the events come from the store alone, as the times do.
+      await snapshot(log, options.byProgramYear === true && (log !== null || !options.sampleChangesPath));
+      withEvents = options.byProgramYear === true && (log !== null || !options.sampleChangesPath);
     } catch (err) {
-      await conn.run("ROLLBACK").catch(() => undefined);
-      throw err;
+      if (failure !== null || !options.sampleChangesPath) throw err;
+      failure = because("the sample history could not be read into the export", err);
+      await snapshot(null, false);
     }
     await write("legacy_export_rows", path);
-    if (options.byProgramYear !== true) return { rows: await scalar(conn, "SELECT count(*) FROM specimen"), staged: staging !== null, programs, files };
+    if (options.byProgramYear !== true) return { rows: await scalar(conn, "SELECT count(*) FROM specimen"), staged: staging !== null, programs, files, unreadable, failure };
     const dir = legacyProgramExportDir(dirname(path));
     await mkdir(dir, { recursive: true });
     const held = (await (await conn.run(
@@ -861,31 +891,47 @@ export async function writeLegacyExport(
       if (f.endsWith(".csv") && !kept.has(f)) await rm(`${dir}/${f}`, { force: true });
     }
     files = kept.size;
-    // Each program's rows changed since the first day, across its years, with what the history says changed them.
-    const since = quoted(pacificDayStart(CHANGES_FROM_DAY));
-    const changesDir = legacyChangesDir(dirname(path));
-    await mkdir(changesDir, { recursive: true });
-    const wrote = new Set<string>();
-    // Every current program, and every program a sample left: a program whose last specimen has moved away holds no
-    // row and still has the departure to download.
-    const codes = (await (await conn.run(
-      `SELECT code FROM program UNION SELECT left_program FROM legacy_export_events WHERE left_program IS NOT NULL ORDER BY 1`,
-    )).getRows()) as [string][];
-    for (const [code] of codes.filter(([c]) => /^[A-Za-z0-9_]+$/.test(c))) {
-      // Each entry is its time, whether it says the sample left this program, and its words, in the order they were made.
-      const events = `(SELECT string_agg(concat(e.happened_at, '${EVENT_PART}', CASE WHEN e.left_program = ${quoted(code)} THEN 'L' ELSE '' END, '${EVENT_PART}',
-                                                 CASE WHEN e.left_program = ${quoted(code)} THEN coalesce(e.text_left, e.text) ELSE e.text END), '${EVENT_END}' ORDER BY e.sort_at, e.text)
-                      FROM legacy_export_events e WHERE e.specimen_id = r.sort_tiebreak)`;
-      await write(
-        `(SELECT r.* FROM legacy_export_rows r WHERE (r.export_program = ${quoted(code)} AND r."beelineModified" >= ${since})
-            OR r.sort_tiebreak IN (SELECT specimen_id FROM legacy_export_events WHERE left_program = ${quoted(code)})) AS r`,
-        legacyChangesPath(dirname(path), code),
-        `, CASE WHEN r.export_program = ${quoted(code)} THEN '1' ELSE '' END AS "beelineHere", ${events} AS "beelineEvents"`,
-      );
-      wrote.add(`${code}.csv`);
-    }
-    for (const f of await readdir(changesDir)) {
-      if (f.endsWith(".csv") && !wrote.has(f)) await rm(`${changesDir}/${f}`, { force: true });
+    if (withEvents) {
+      try {
+        // Each program's rows changed since the first day, across its years, with what the history says changed them.
+        const since = quoted(pacificDayStart(CHANGES_FROM_DAY));
+        // THE INVARIANT: every row in a program's changes file that is still the program's has at least one listed entry at
+        // its `beelineModified`, because the time is the latest of the things that are listed (an arrival and an Ecdysis
+        // identification are the two things not counted). Checked here, so a time that something unlisted moved fails
+        // the night's changes files instead of reaching a download as a row with nothing to say.
+        const undated = await scalar(
+          conn,
+          `SELECT count(*) FROM legacy_export_rows r WHERE r."beelineModified" >= ${since}
+             AND NOT EXISTS (SELECT 1 FROM legacy_export_events e WHERE e.specimen_id = r.sort_tiebreak AND e.happened_at = r."beelineModified")`,
+        );
+        if (undated > 0) throw new Error(`${undated} rows are dated by a change their list of changes does not show`);
+        const changesDir = legacyChangesDir(dirname(path));
+        await mkdir(changesDir, { recursive: true });
+        const wrote = new Set<string>();
+        // Every current program, and every program a sample left: a program whose last specimen has moved away holds no
+        // row and still has the departure to download.
+        const codes = (await (await conn.run(
+          `SELECT code FROM program UNION SELECT left_program FROM legacy_export_events WHERE left_program IS NOT NULL ORDER BY 1`,
+        )).getRows()) as [string][];
+        for (const [code] of codes.filter(([c]) => /^[A-Za-z0-9_]+$/.test(c))) {
+          // Each entry is its time, whether it says the sample left this program, and its words, in the order they were made.
+          const events = `(SELECT string_agg(concat(e.happened_at, '${EVENT_PART}', CASE WHEN e.left_program = ${quoted(code)} THEN 'L' ELSE '' END, '${EVENT_PART}',
+                                                     CASE WHEN e.left_program = ${quoted(code)} THEN coalesce(e.text_left, e.text) ELSE e.text END), '${EVENT_END}' ORDER BY e.sort_at, e.text)
+                          FROM legacy_export_events e WHERE e.specimen_id = r.sort_tiebreak)`;
+          await write(
+            `(SELECT r.* FROM legacy_export_rows r WHERE (r.export_program = ${quoted(code)} AND r."beelineModified" >= ${since})
+                OR r.sort_tiebreak IN (SELECT specimen_id FROM legacy_export_events WHERE left_program = ${quoted(code)})) AS r`,
+            legacyChangesPath(dirname(path), code),
+            `, CASE WHEN r.export_program = ${quoted(code)} THEN '1' ELSE '' END AS "beelineHere", ${events} AS "beelineEvents"`,
+          );
+          wrote.add(`${code}.csv`);
+        }
+        for (const f of await readdir(changesDir)) {
+          if (f.endsWith(".csv") && !wrote.has(f)) await rm(`${changesDir}/${f}`, { force: true });
+        }
+      } catch (err) {
+        failure ??= because("the files of changed rows were not written", err);
+      }
     }
   } finally {
     try {
@@ -902,5 +948,5 @@ export async function writeLegacyExport(
     }
   }
   const rows = await scalar(conn, "SELECT count(*) FROM specimen");
-  return { rows, staged: staging !== null, programs, files };
+  return { rows, staged: staging !== null, programs, files, unreadable, failure };
 }

@@ -207,7 +207,7 @@ describe("the taxonomy pages", () => {
     expect(rowFor(index, "family", "Halictidae")).toContain(`<a href="${all("Halictidae")}">2</a>`);
     expect(rowFor(index, "family", "Apidae")).toContain(`<a href="${all("Apidae")}">1</a>`);
     // Nothing to open behind a zero.
-    expect(rowFor(index, "family", "Andrenidae")).toContain("<td>0</td>");
+    expect(rowFor(index, "family", "Andrenidae")).toContain(`<td class="align-number">0</td>`);
 
     const genus = await page(app, taxonHref({ rank: "genus", scientific_name: "Lasioglossum" }));
     expect(genus).toContain(`href="${all("Lasioglossum")}"`);
@@ -236,7 +236,7 @@ describe("the taxonomy pages", () => {
     expect(body).toContain(`href="/specimens?taxon=Lasioglossum&amp;scope=all"`);
     expect(body).toContain(en.taxonomy.seeSpecimens);
     // The superseded volunteer determination counts for nothing.
-    expect(rowFor(body, "species", "Lasioglossum tenax")).toContain("<td>0</td>");
+    expect(rowFor(body, "species", "Lasioglossum tenax")).toContain(`<td class="align-number">0</td>`);
     expect(rowFor(body, "species", "Lasioglossum zonulum")).toContain(">1</a></td>");
     // A subgenus is bracketed by construction, not by its stored spelling.
     expect(rowFor(body, "subgenus", "Lasioglossum (Dialictus)")).toContain("<i>Lasioglossum</i> (<i>Dialictus</i>)");

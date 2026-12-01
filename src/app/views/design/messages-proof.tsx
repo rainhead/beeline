@@ -41,16 +41,13 @@ export function MessagesProof({ m }: { m: Messages }) {
       {[...sections].map(([section, entries]) => (
         <>
           <h2>{section}</h2>
-          <DataTable columns={["Key", "Rendered"]}>
-            {entries.map(([path, text]) => (
-              <tr>
-                <td>
-                  <code>{path}</code>
-                </td>
-                <td>{text}</td>
-              </tr>
-            ))}
-          </DataTable>
+          <DataTable
+            rows={entries}
+            columns={[
+              { label: "Key", cell: ([path]) => <code>{path}</code> },
+              { label: "Rendered", cell: ([, text]) => text },
+            ]}
+          />
         </>
       ))}
     </DesignPage>

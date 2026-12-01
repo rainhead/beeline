@@ -1128,10 +1128,13 @@ function SampleSpecimens({ m, sample, page }: { m: Messages; sample: SampleDetai
                 disagree and the page says so rather than picking one. */}
             {page.total !== sample.specimen_count && <> {c.counted(sample.specimen_count, page.total)}</>}
           </Meta>
-          <DataTable columns={[c.colFieldNumber, c.colNumber, c.colLabel, c.colDetermination, c.colDeterminer]}>
-            {page.rows.map((row) => (
-              <tr>
-                <td>
+          <DataTable
+            rows={page.rows}
+            columns={[
+              {
+                label: c.colFieldNumber,
+                align: "code",
+                cell: (row) => (
                   <a href={specimenHref(row.specimen_id)}>
                     {row.field_number === null ? (
                       /* Two absences, told apart by the label column's state:
@@ -1139,32 +1142,40 @@ function SampleSpecimens({ m, sample, page }: { m: Messages; sample: SampleDetai
                          run replaces, or a label that predates numbering. */
                       <Absent label={row.label_state === "canceled" ? c.awaitingNumber : c.noFieldNumber} spelled />
                     ) : (
-                      <span class="mono">{row.field_number}</span>
+                      row.field_number
                     )}
                   </a>
-                </td>
-                <td>{m.format.number(row.specimen_number)}</td>
-                <td>
-                  <LabelState m={m} state={row.label_state} at={row.label_at} />
-                  {row.reprint_requested && <Meta block>{c.label.reprintRequested}</Meta>}
-                </td>
-                <td>
-                  <RecordedName m={m} row={row} />
-                </td>
-                <td>
-                  {/* An undetermined specimen has nobody here; the dash, since
-                      the determination cell already spells it out. */}
-                  <OrAbsent value={row.determiner} label={m.absence.none} />
-                  {row.is_expert === true && (
-                    <>
-                      {" "}
-                      <Chip>{c.expert}</Chip>
-                    </>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </DataTable>
+                ),
+              },
+              { label: c.colNumber, align: "number", cell: (row) => m.format.number(row.specimen_number) },
+              {
+                label: c.colLabel,
+                cell: (row) => (
+                  <>
+                    <LabelState m={m} state={row.label_state} at={row.label_at} />
+                    {row.reprint_requested && <Meta block>{c.label.reprintRequested}</Meta>}
+                  </>
+                ),
+              },
+              { label: c.colDetermination, cell: (row) => <RecordedName m={m} row={row} /> },
+              {
+                label: c.colDeterminer,
+                cell: (row) => (
+                  <>
+                    {/* An undetermined specimen has nobody here; the dash, since
+                        the determination cell already spells it out. */}
+                    <OrAbsent value={row.determiner} label={m.absence.none} />
+                    {row.is_expert === true && (
+                      <>
+                        {" "}
+                        <Chip>{c.expert}</Chip>
+                      </>
+                    )}
+                  </>
+                ),
+              },
+            ]}
+          />
           <Pager
             summary={m.listings.paging.page(page.page, page.pages)}
             previousHref={page.page > 1 ? sampleHref(sample.sample_id, page.page - 1) : null}
@@ -1329,13 +1340,15 @@ function SampleHistory({ m, history: logged }: { m: Messages; history: readonly 
       {history.length === 0 ? (
         <Meta block>{h.empty}</Meta>
       ) : (
-        <DataTable columns={[h.colWhen, h.colWhat, h.colChange, h.colWho]}>
-          {history.map((row) => (
-            <tr>
-              <td>{m.format.dateTime(new Date(row.at))}</td>
-              <td>{h.field[row.field]}</td>
-              <td>
-                {row.old_value === "" ? (
+        <DataTable
+          rows={history}
+          columns={[
+            { label: h.colWhen, align: "date", cell: (row) => m.format.dateTime(new Date(row.at)) },
+            { label: h.colWhat, cell: (row) => h.field[row.field] },
+            {
+              label: h.colChange,
+              cell: (row) =>
+                row.old_value === "" ? (
                   <>
                     {h.set} {value(row.new_value)}
                   </>
@@ -1347,16 +1360,20 @@ function SampleHistory({ m, history: logged }: { m: Messages; history: readonly 
                   <>
                     {value(row.old_value)} → {value(row.new_value)}
                   </>
-                )}
-              </td>
-              <td>
-                {row.author === "" ? <Meta>{h.source[row.source]}</Meta> : <code>{row.author}</code>}
-                {row.author !== "" && row.source === "api" && <Meta block>{h.viaApi}</Meta>}
-                {row.reason !== "" && <Meta block>{row.reason}</Meta>}
-              </td>
-            </tr>
-          ))}
-        </DataTable>
+                ),
+            },
+            {
+              label: h.colWho,
+              cell: (row) => (
+                <>
+                  {row.author === "" ? <Meta>{h.source[row.source]}</Meta> : <code>{row.author}</code>}
+                  {row.author !== "" && row.source === "api" && <Meta block>{h.viaApi}</Meta>}
+                  {row.reason !== "" && <Meta block>{row.reason}</Meta>}
+                </>
+              ),
+            },
+          ]}
+        />
       )}
     </>
   );
@@ -1388,57 +1405,74 @@ export function Determinations({ m, events }: { m: Messages; events: readonly De
     <>
       <h2>{d.heading}</h2>
       <Meta block>{d.intro}</Meta>
-      <DataTable columns={[d.colDetermination, d.colDeterminer, d.colDetermined, d.colRecorded, d.colStatus]}>
-        {events.map((e) => (
-          <tr>
-            <td>
-              <TaxonName
-                rank={e.rank}
-                scientificName={e.scientific_name}
-                authorship={e.authorship}
-                qualifier={e.qualifier ?? undefined}
-              />
-              {/* The name as the source wrote it, beside the node it
-                  resolved to — the only record of what was actually said
-                  once staging is frozen (schema/040). Shown only when it
-                  differs, so it reads as information rather than as noise. */}
-              {e.verbatim_identification !== null && e.verbatim_identification !== e.scientific_name && (
-                <Meta block>{d.verbatim(e.verbatim_identification)}</Meta>
-              )}
-              {(e.sex !== null || e.caste !== null) && (
-                <Meta block>
-                  {m.format.list([
-                    ...(e.sex === null ? [] : [d.sex(e.sex)]),
-                    ...(e.caste === null ? [] : [d.caste(e.caste)]),
-                  ])}
-                </Meta>
-              )}
-              {e.notes !== null && <Meta block>{e.notes}</Meta>}
-            </td>
-            <td>
-              {e.determiner ?? <Meta>{d.determinerUnknown}</Meta>}
-              {e.is_expert && (
-                <>
-                  {" "}
-                  <Chip>{d.expert}</Chip>
-                </>
-              )}
-            </td>
-            <td>
-              {e.determined_on === null ? (
+      <DataTable
+        rows={events}
+        columns={[
+          {
+            label: d.colDetermination,
+            cell: (e) => (
+              <>
+                <TaxonName
+                  rank={e.rank}
+                  scientificName={e.scientific_name}
+                  authorship={e.authorship}
+                  qualifier={e.qualifier ?? undefined}
+                />
+                {/* The name as the source wrote it, beside the node it
+                    resolved to — the only record of what was actually said
+                    once staging is frozen (schema/040). Shown only when it
+                    differs, so it reads as information rather than as noise. */}
+                {e.verbatim_identification !== null && e.verbatim_identification !== e.scientific_name && (
+                  <Meta block>{d.verbatim(e.verbatim_identification)}</Meta>
+                )}
+                {(e.sex !== null || e.caste !== null) && (
+                  <Meta block>
+                    {m.format.list([
+                      ...(e.sex === null ? [] : [d.sex(e.sex)]),
+                      ...(e.caste === null ? [] : [d.caste(e.caste)]),
+                    ])}
+                  </Meta>
+                )}
+                {e.notes !== null && <Meta block>{e.notes}</Meta>}
+              </>
+            ),
+          },
+          {
+            label: d.colDeterminer,
+            cell: (e) => (
+              <>
+                {e.determiner ?? <Meta>{d.determinerUnknown}</Meta>}
+                {e.is_expert && (
+                  <>
+                    {" "}
+                    <Chip>{d.expert}</Chip>
+                  </>
+                )}
+              </>
+            ),
+          },
+          {
+            label: d.colDetermined,
+            align: "date",
+            cell: (e) =>
+              e.determined_on === null ? (
                 <Meta>{d.determinedUnknown}</Meta>
               ) : (
                 m.format.datePrecise(e.determined_on, e.determined_on_precision)
-              )}
-            </td>
-            <td>
-              {m.format.day(e.recorded_at)}
-              <Meta block>{d.channels[e.channel] ?? e.channel}</Meta>
-            </td>
-            <td>{e.of_record && <Chip tone="success">{d.ofRecord}</Chip>}</td>
-          </tr>
-        ))}
-      </DataTable>
+              ),
+          },
+          {
+            label: d.colRecorded,
+            cell: (e) => (
+              <>
+                {m.format.day(e.recorded_at)}
+                <Meta block>{d.channels[e.channel] ?? e.channel}</Meta>
+              </>
+            ),
+          },
+          { label: d.colStatus, cell: (e) => e.of_record && <Chip tone="success">{d.ofRecord}</Chip> },
+        ]}
+      />
       <Meta block>
         {d.recordRule}
         {!recordIsNewest && <> {d.recordNotNewest}</>}
@@ -1535,48 +1569,52 @@ function SpecimenLabels({ m, labels, admin }: { m: Messages; labels: readonly Sp
       ) : (
         <>
           <Meta block>{c.intro}</Meta>
-          <DataTable columns={[c.colRun, c.colNumber, c.colState, c.colSheet, c.colPrepared, c.colPrinted, c.colMailed]}>
-            {labels.map((l) => (
-              <tr>
-                <td>
-                  {admin ? (
-                    <a href={`/print-runs/${l.print_run_id}`}>{m.printRuns.run.title(l.prepared_at, l.atlas_abbreviation)}</a>
-                  ) : (
-                    m.printRuns.run.title(l.prepared_at, l.atlas_abbreviation)
-                  )}
-                  {l.reprint && (
-                    <>
-                      {" "}
-                      <Chip>{c.reprint}</Chip>
-                    </>
-                  )}
-                  {l.request !== null && (
-                    <Meta block>
-                      {c.requestedBy(
-                        l.request.requested_by,
-                        l.request.reason === null ? null : (m.printRuns.reprintReason[l.request.reason] ?? l.request.reason),
-                        l.request.note,
-                      )}
-                    </Meta>
-                  )}
-                </td>
-                {/* The number as it printed or would have. On a canceled
-                    run it is burned and gone from the registry, so this cell
-                    is where a proof sheet from that run is matched to its
-                    specimen (beeline-1kb.21). */}
-                <td>
-                  <span class="mono">{l.number_text}</span>
-                </td>
-                <td>{state[l.state] ?? l.state}</td>
-                <td class="nowrap">
-                  {m.format.number(l.sheet)} · {m.format.number(l.cell)}
-                </td>
-                <td>{m.format.day(l.prepared_at)}</td>
-                <td>{when(l.printed_at)}</td>
-                <td>{when(l.mailed_at)}</td>
-              </tr>
-            ))}
-          </DataTable>
+          <DataTable
+            rows={labels}
+            columns={[
+              {
+                label: c.colRun,
+                cell: (l) => (
+                  <>
+                    {admin ? (
+                      <a href={`/print-runs/${l.print_run_id}`}>{m.printRuns.run.title(l.prepared_at, l.atlas_abbreviation)}</a>
+                    ) : (
+                      m.printRuns.run.title(l.prepared_at, l.atlas_abbreviation)
+                    )}
+                    {l.reprint && (
+                      <>
+                        {" "}
+                        <Chip>{c.reprint}</Chip>
+                      </>
+                    )}
+                    {l.request !== null && (
+                      <Meta block>
+                        {c.requestedBy(
+                          l.request.requested_by,
+                          l.request.reason === null ? null : (m.printRuns.reprintReason[l.request.reason] ?? l.request.reason),
+                          l.request.note,
+                        )}
+                      </Meta>
+                    )}
+                  </>
+                ),
+              },
+              // The number as it printed or would have. On a canceled
+              // run it is burned and gone from the registry, so this cell
+              // is where a proof sheet from that run is matched to its
+              // specimen (beeline-1kb.21).
+              { label: c.colNumber, align: "code", cell: (l) => l.number_text },
+              { label: c.colState, cell: (l) => state[l.state] ?? l.state },
+              {
+                label: c.colSheet,
+                align: "number",
+                cell: (l) => `${m.format.number(l.sheet)} · ${m.format.number(l.cell)}`,
+              },
+              { label: c.colPrepared, align: "date", cell: (l) => m.format.day(l.prepared_at) },
+              { label: c.colPrinted, align: "date", cell: (l) => when(l.printed_at) },
+              { label: c.colMailed, align: "date", cell: (l) => when(l.mailed_at) },
+            ]}
+          />
         </>
       )}
     </>

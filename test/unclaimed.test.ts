@@ -166,8 +166,8 @@ describe("the unknown collectors screen", () => {
     await refreshObservationFields(ctx.conn);
     const body = await (await ctx.app.request("/unclaimed")).text();
     const section = (heading: string) => body.slice(body.indexOf(`<h2>${heading}</h2>`)).split("</table>")[0]!;
-    expect(section("Oregon Bee Atlas")).toMatch(/@newbee.*?<td>2<\/td>/s);
-    expect(section("Washington Bee Atlas")).toMatch(/@newbee.*?<td>1<\/td>/s);
+    expect(section("Oregon Bee Atlas")).toMatch(/@newbee.*?<td class="align-number">2<\/td>/s);
+    expect(section("Washington Bee Atlas")).toMatch(/@newbee.*?<td class="align-number">1<\/td>/s);
     expect(body).toContain("3 records from 1 person");
   });
 

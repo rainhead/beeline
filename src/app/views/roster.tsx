@@ -210,25 +210,26 @@ function RecentChanges({ m, changes }: { m: Messages; changes: readonly LinkedCh
     <Card>
       <h2>{h.recentHeading}</h2>
       <Meta block>{h.recentHint}</Meta>
-      <DataTable columns={[h.colWhen, h.colPerson, h.colWhat, h.colChange, h.colWho]}>
-        {changes.map((row) => (
-          <tr>
-            <td>{m.format.dateTime(new Date(row.at))}</td>
-            <td>
-              {row.handle === null ? (
+      <DataTable
+        rows={changes}
+        columns={[
+          { label: h.colWhen, align: "date", cell: (row) => m.format.dateTime(new Date(row.at)) },
+          {
+            label: h.colPerson,
+            cell: (row) =>
+              row.handle === null ? (
                 <>
                   {row.current_name ?? row.person_ref} <Meta block>{h.personGone}</Meta>
                 </>
               ) : (
                 <a href={`/people/${encodeURIComponent(row.handle)}`}>{row.current_name}</a>
-              )}
-            </td>
-            <td>{h.field[row.field]}</td>
-            <td>{changeCell(m, row)}</td>
-            <td>{whoCell(m, row)}</td>
-          </tr>
-        ))}
-      </DataTable>
+              ),
+          },
+          { label: h.colWhat, cell: (row) => h.field[row.field] },
+          { label: h.colChange, cell: (row) => changeCell(m, row) },
+          { label: h.colWho, cell: (row) => whoCell(m, row) },
+        ]}
+      />
     </Card>
   );
 }
@@ -382,100 +383,26 @@ export function Roster({
         <EmptyState>{p.noPeople}</EmptyState>
       ) : (
         <DataTable
+          rows={page.rows}
           columns={[
-            column({ ...col, label: p.colPerson, sort: "name" }),
+            {
+              ...column({ ...col, label: p.colPerson, sort: "name" }),
+              cell: (row) => <a href={`/people/${encodeURIComponent(personHandle(row))}`}>{row.display_name}</a>,
+            },
             // The account's filter is the one check this page still makes,
             // and only while there is anything to check against.
-            column({
-              ...col,
-              label: p.colAccount,
-              sort: "login",
-              fields: checking ? ["suspect"] : [],
-              controls: checking && (
-                <CheckboxField id="suspect" name="suspect" label={p.onlySuspect} checked={query.suspect} />
-              ),
-            }),
-            column({ ...col, label: p.colSamples, sort: "samples", kind: "number" }),
-            column({
-              ...col,
-              label: p.colLastSample,
-              sort: "lastSample",
-              kind: "date",
-              fields: ["active"],
-              controls: (
-                <SelectField
-                  id="active"
-                  name="active"
-                  label={p.activity}
-                  hint={p.activityHint}
-                  value={query.active}
-                  options={[
-                    ["any", p.activityAny],
-                    ["active", p.activityActive],
-                    ["inactive", p.activityInactive],
-                  ]}
-                />
-              ),
-            }),
-            column({ ...col, label: p.colLastSeen, sort: "lastSeen", kind: "date" }),
-            column({
-              ...col,
-              label: p.colMembership,
-              sort: "membership",
-              fields: ["member"],
-              controls: (
-                <SelectField
-                  id="member"
-                  name="member"
-                  label={p.colMembership}
-                  value={query.member}
-                  options={[
-                    [MEMBER_ANY, p.memberAny] as const,
-                    ...atlases.map((a) => [a.code, a.name] as const),
-                    [PROGRAM_MEMBERSHIP, p.membershipProgram] as const,
-                    [MEMBER_UNRECORDED, p.memberUnrecorded] as const,
-                  ]}
-                />
-              ),
-            }),
-            // A yes/no has no "A to Z": this one filters and does not sort.
-            column({
-              ...col,
-              label: p.colAdmin,
-              sort: null,
-              fields: ["admin"],
-              controls: <CheckboxField id="admin" name="admin" label={p.onlyAdmins} checked={query.admin} />,
-            }),
-            // Filters and does not sort, like Admin: a list of codes has no
-            // order anybody would ask for.
-            column({
-              ...col,
-              label: p.colLeads,
-              sort: null,
-              fields: ["lead"],
-              controls: (
-                <SelectField
-                  id="lead"
-                  name="lead"
-                  label={p.colLeads}
-                  value={query.lead}
-                  options={[
-                    [LEAD_OFF, p.leadAny] as const,
-                    [LEAD_SOME, p.leadSome] as const,
-                    ...programs.map((x) => [x.code, x.name] as const),
-                  ]}
-                />
-              ),
-            }),
-          ]}
-        >
-          {page.rows.map((row) => (
-            <tr>
-              <td>
-                <a href={`/people/${encodeURIComponent(personHandle(row))}`}>{row.display_name}</a>
-              </td>
-              <td>
-                {row.login === null ? (
+            {
+              ...column({
+                ...col,
+                label: p.colAccount,
+                sort: "login",
+                fields: checking ? ["suspect"] : [],
+                controls: checking && (
+                  <CheckboxField id="suspect" name="suspect" label={p.onlySuspect} checked={query.suspect} />
+                ),
+              }),
+              cell: (row) =>
+                row.login === null ? (
                   <>
                     <Absent label={p.noAccount} spelled />
                     {checking && row.top_login !== null && row.top_holder !== null && (
@@ -490,17 +417,103 @@ export function Roster({
                   <>
                     <code>{row.login}</code> {checking && wrongChip(m, row.verdict)}
                   </>
-                )}
-              </td>
-              <td>{m.format.number(row.samples)}</td>
-              <td class="nowrap">{when(m, row.last_sample)}</td>
-              <td class="nowrap">{lastSeen(m, row)}</td>
-              <td>{membershipCell(m, row)}</td>
-              <td>{row.is_admin ? <Chip tone="success">{p.colAdmin}</Chip> : <Absent label={p.notAdmin} />}</td>
-              <td>{row.leads.length === 0 ? <Absent label={p.notALead} /> : row.leads_shown}</td>
-            </tr>
-          ))}
-        </DataTable>
+                ),
+            },
+            {
+              ...column({ ...col, label: p.colSamples, sort: "samples", kind: "number" }),
+              align: "number",
+              cell: (row) => m.format.number(row.samples),
+            },
+            {
+              ...column({
+                ...col,
+                label: p.colLastSample,
+                sort: "lastSample",
+                kind: "date",
+                fields: ["active"],
+                controls: (
+                  <SelectField
+                    id="active"
+                    name="active"
+                    label={p.activity}
+                    hint={p.activityHint}
+                    value={query.active}
+                    options={[
+                      ["any", p.activityAny],
+                      ["active", p.activityActive],
+                      ["inactive", p.activityInactive],
+                    ]}
+                  />
+                ),
+              }),
+              align: "date",
+              cell: (row) => when(m, row.last_sample),
+            },
+            {
+              ...column({ ...col, label: p.colLastSeen, sort: "lastSeen", kind: "date" }),
+              align: "date",
+              cell: (row) => lastSeen(m, row),
+            },
+            {
+              ...column({
+                ...col,
+                label: p.colMembership,
+                sort: "membership",
+                fields: ["member"],
+                controls: (
+                  <SelectField
+                    id="member"
+                    name="member"
+                    label={p.colMembership}
+                    value={query.member}
+                    options={[
+                      [MEMBER_ANY, p.memberAny] as const,
+                      ...atlases.map((a) => [a.code, a.name] as const),
+                      [PROGRAM_MEMBERSHIP, p.membershipProgram] as const,
+                      [MEMBER_UNRECORDED, p.memberUnrecorded] as const,
+                    ]}
+                  />
+                ),
+              }),
+              cell: (row) => membershipCell(m, row),
+            },
+            // A yes/no has no "A to Z": this one filters and does not sort.
+            {
+              ...column({
+                ...col,
+                label: p.colAdmin,
+                sort: null,
+                fields: ["admin"],
+                controls: <CheckboxField id="admin" name="admin" label={p.onlyAdmins} checked={query.admin} />,
+              }),
+              cell: (row) => (row.is_admin ? <Chip tone="success">{p.colAdmin}</Chip> : <Absent label={p.notAdmin} />),
+            },
+            // Filters and does not sort, like Admin: a list of codes has no
+            // order anybody would ask for.
+            {
+              ...column({
+                ...col,
+                label: p.colLeads,
+                sort: null,
+                fields: ["lead"],
+                controls: (
+                  <SelectField
+                    id="lead"
+                    name="lead"
+                    label={p.colLeads}
+                    value={query.lead}
+                    options={[
+                      [LEAD_OFF, p.leadAny] as const,
+                      [LEAD_SOME, p.leadSome] as const,
+                      ...programs.map((x) => [x.code, x.name] as const),
+                    ]}
+                  />
+                ),
+              }),
+              cell: (row) => (row.leads.length === 0 ? <Absent label={p.notALead} /> : row.leads_shown),
+            },
+          ]}
+        />
       )}
 
       <Pager
@@ -814,20 +827,28 @@ export function PersonPage({
             {/* Status and action share the last column: 'bound' and 'Bind this
                 one' answer the same question for a row, so they line up under
                 one heading instead of straddling two. */}
-            <DataTable columns={[p.inatLogin, p.inatUserId, p.colRecords, ""]}>
-              {person.logins.map((l) => (
-                <tr>
-                  <td>
+            <DataTable
+              rows={person.logins}
+              columns={[
+                {
+                  label: p.inatLogin,
+                  cell: (l) => (
                     <a href={inatProfileHref(l.login)}>
                       <code>{l.login}</code>
                     </a>
-                  </td>
-                  <td>
-                    <OrAbsent value={l.uid} label={m.absence.notRecorded} />
-                  </td>
-                  <td>{p.records(l.records)}</td>
-                  <td>
-                    {l.bound ? (
+                  ),
+                },
+                {
+                  label: p.inatUserId,
+                  align: "code",
+                  cell: (l) => <OrAbsent value={l.uid} label={m.absence.notRecorded} />,
+                },
+                // A count with its noun ("12 records"): a number first, so it lines up on the right.
+                { label: p.colRecords, align: "number", cell: (l) => p.records(l.records) },
+                {
+                  label: "",
+                  cell: (l) =>
+                    l.bound ? (
                       <Chip tone="success">{p.boundMark}</Chip>
                     ) : l.uid === null ? null : (
                       <form method="post" action={`${action}/account`}>
@@ -836,11 +857,10 @@ export function PersonPage({
                         <input type="hidden" name="reason" value={p.records(l.records)} />
                         <Button variant="tonal">{p.useThis}</Button>
                       </form>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </DataTable>
+                    ),
+                },
+              ]}
+            />
           </>
         )}
       </Card>
@@ -1043,16 +1063,15 @@ export function PersonPage({
         {history.length === 0 ? (
           <EmptyState>{p.history.empty}</EmptyState>
         ) : (
-          <DataTable columns={[p.history.colWhen, p.history.colWhat, p.history.colChange, p.history.colWho]}>
-            {history.map((row) => (
-              <tr>
-                <td>{m.format.dateTime(new Date(row.at))}</td>
-                <td>{p.history.field[row.field]}</td>
-                <td>{changeCell(m, row)}</td>
-                <td>{whoCell(m, row)}</td>
-              </tr>
-            ))}
-          </DataTable>
+          <DataTable
+            rows={history}
+            columns={[
+              { label: p.history.colWhen, align: "date", cell: (row) => m.format.dateTime(new Date(row.at)) },
+              { label: p.history.colWhat, cell: (row) => p.history.field[row.field] },
+              { label: p.history.colChange, cell: (row) => changeCell(m, row) },
+              { label: p.history.colWho, cell: (row) => whoCell(m, row) },
+            ]}
+          />
         )}
       </Card>
     </>

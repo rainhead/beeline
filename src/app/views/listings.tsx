@@ -89,6 +89,21 @@ function PlaceCell({ m, row }: { m: Messages; row: SampleRow | SpecimenRow }) {
   );
 }
 
+/**
+ * A row's host plant, or a dash: a bee off no flower has no host, and that is
+ * complete rather than missing. On a trap sample, a note says the plant is
+ * only the one nearest the trap.
+ */
+function HostCell({ m, row }: { m: Messages; row: SampleRow | SpecimenRow }) {
+  if (row.host_name === null) return <Absent label={m.absence.none} />;
+  return (
+    <>
+      <TaxonName rank={row.host_rank ?? ""} scientificName={row.host_name} vernacular={row.host_common_name} />
+      {row.near_trap && <Meta block>{m.listings.filters.nearTrap}</Meta>}
+    </>
+  );
+}
+
 /** The listing's 'name<TAB>basis' lines (`locality_choices`), best first. */
 function parseLocalityChoices(lines: string | null): LocalitySuggestion[] {
   if (lines === null) return [];
@@ -841,192 +856,202 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
       ) : (
         <>
           <DataTable
+            rows={page.rows}
             columns={[
-              column({ ...col, label: copy.colSample, sort: "number", kind: "number" }),
-              dateColumn({ ...col, label: copy.colDate }),
-              collectorsColumn({ ...col, label: copy.colCollectors, atlases }),
-              placeColumn({ ...col, label: copy.colPlace }),
-              hostColumn({ ...col, label: copy.colHost }),
+              {
+                ...column({ ...col, label: copy.colSample, sort: "number", kind: "number" }),
+                // Text such as OBAS-00657, not a number, whatever the sort menu calls it.
+                align: "code",
+                cell: (row) => <Pill href={sampleHref(row.sample_id)}>{row.sample_number}</Pill>,
+              },
+              {
+                ...dateColumn({ ...col, label: copy.colDate }),
+                align: "date",
+                cell: (row) => m.format.dateRange(row.date_start, row.date_end),
+              },
+              {
+                ...collectorsColumn({ ...col, label: copy.colCollectors, atlases }),
+                // The label form: on a listing, the question about a
+                // collector is whose name will be printed (/design/names).
+                cell: (row) => m.format.list((page.collectors.get(row.sample_id) ?? []).map((c) => c.label)),
+              },
+              {
+                ...placeColumn({ ...col, label: copy.colPlace }),
+                cell: (row) => (
+                  <>
+                    <span class="inline-edit-text">
+                      <PlaceCell m={m} row={row} />
+                    </span>
+                    {placeEditable(row, admin) && (
+                      <PlaceEdit
+                        m={m}
+                        sampleId={row.sample_id}
+                        sampleNumber={row.sample_number}
+                        locality={row.locality}
+                        county={row.county}
+                        stateProvince={row.state_province}
+                        observed={row.inat_observation_id === null ? null : row.observed_locality}
+                        suggestions={parseLocalityChoices(row.locality_choices)}
+                        free={admin || row.entered}
+                        printed={row.printed}
+                        back={listingHref(path, query)}
+                      />
+                    )}
+                  </>
+                ),
+              },
+              { ...hostColumn({ ...col, label: copy.colHost }), cell: (row) => <HostCell m={m} row={row} /> },
               // Two values, so a filter and no order: sorting would only
               // put one kind first, which the filter does better.
-              column({
-                ...col,
-                label: copy.colMethod,
-                sort: null,
-                fields: ["kind"],
-                controls: (
-                  <SelectField
-                    id="kind"
-                    name="kind"
-                    label={f.method}
-                    value={query.kind}
-                    options={[
-                      ["any", f.methodAny],
-                      ["net", f.methodNet],
-                      ["trap", f.methodTrap],
-                    ]}
-                  />
-                ),
-              }),
+              {
+                ...column({
+                  ...col,
+                  label: copy.colMethod,
+                  sort: null,
+                  fields: ["kind"],
+                  controls: (
+                    <SelectField
+                      id="kind"
+                      name="kind"
+                      label={f.method}
+                      value={query.kind}
+                      options={[
+                        ["any", f.methodAny],
+                        ["net", f.methodNet],
+                        ["trap", f.methodTrap],
+                      ]}
+                    />
+                  ),
+                }),
+                cell: (row) => (row.kind === "trap" ? f.methodTrap : f.methodNet),
+              },
               // A taxon name only ever matches something already determined,
               // so the gap needs its own control rather than a magic word in
               // the box. On samples both are about the sample's specimens.
-              column({
-                ...col,
-                label: copy.colSpecimens,
-                sort: "specimens",
-                kind: "number",
-                fields: ["taxon", "det", "labels", "ecdysis"],
-                controls: (
+              {
+                ...column({
+                  ...col,
+                  label: copy.colSpecimens,
+                  sort: "specimens",
+                  kind: "number",
+                  fields: ["taxon", "det", "labels", "ecdysis"],
+                  controls: (
+                    <>
+                      <TextField id="taxon" name="taxon" label={f.taxon} value={query.taxon} hint={f.taxonHint} />
+                      <DetSelect m={m} query={query} />
+                      <SelectField
+                        id="labels"
+                        name="labels"
+                        label={f.labels}
+                        value={query.labels}
+                        hint={f.labelsWaitingHint}
+                        options={[
+                          ["any", f.labelsAny],
+                          ["waiting", f.labelsWaiting],
+                          ["printed", f.labelsPrinted],
+                        ]}
+                      />
+                      <EcdysisSelect m={m} query={query} />
+                    </>
+                  ),
+                }),
+                // A count, usually alone; a sample with labels waiting adds
+                // "3 waiting on labels" on a line below it, both against the
+                // right edge.
+                align: "number",
+                cell: (row) => (
                   <>
-                    <TextField id="taxon" name="taxon" label={f.taxon} value={query.taxon} hint={f.taxonHint} />
-                    <DetSelect m={m} query={query} />
-                    <SelectField
-                      id="labels"
-                      name="labels"
-                      label={f.labels}
-                      value={query.labels}
-                      hint={f.labelsWaitingHint}
-                      options={[
-                        ["any", f.labelsAny],
-                        ["waiting", f.labelsWaiting],
-                        ["printed", f.labelsPrinted],
-                      ]}
-                    />
-                    <EcdysisSelect m={m} query={query} />
+                    {m.format.number(row.specimen_count)}
+                    {row.labels_waiting > 0 && <Meta block>{f.labelsWaitingCount(row.labels_waiting)}</Meta>}
                   </>
                 ),
-              }),
-              column({
-                ...col,
-                label: copy.colStatus,
-                sort: "flags",
-                kind: "number",
-                fields: ["qc", "flag"],
-                controls: (
-                  <>
-                    <SelectField
-                      id="qc"
-                      name="qc"
-                      label={f.qc}
-                      value={query.qc}
-                      options={[
-                        ["any", f.qcAny],
-                        ["flagged", f.qcFlagged],
-                        ["blocking", f.qcBlocking],
-                        ["warning", f.qcWarning],
-                        ["clean", f.qcClean],
-                        ["locality", f.qcLocality],
-                      ]}
-                    />
-                    {/* One kind of flag, named as its chip is (beeline-ik0d). */}
-                    <SelectField
-                      id="flag"
-                      name="flag"
-                      label={f.flagKind}
-                      value={query.flag}
-                      options={[
-                        ["", f.flagKindAny],
-                        ...QC_RULE_NAMES.map((rule) => [rule, m.listings.status.flag[rule]] as const).sort(([, a], [, b]) =>
-                          a.localeCompare(b),
-                        ),
-                      ]}
-                    />
-                  </>
-                ),
-              }),
-              atlasColumn({ ...col, label: copy.colAtlas, programs: props.programs ?? atlases }),
-              // Read aloud, never drawn: the column of links out.
-              { label: copy.colLinks, hidden: true },
-            ]}
-          >
-            {page.rows.map((row) => (
-              <tr>
-                <td>
-                  <Pill href={sampleHref(row.sample_id)}>{row.sample_number}</Pill>
-                </td>
-                <td class="nowrap">{m.format.dateRange(row.date_start, row.date_end)}</td>
-                {/* The label form: on a listing, the question about a
-                    collector is whose name will be printed (/design/names). */}
-                <td>{m.format.list((page.collectors.get(row.sample_id) ?? []).map((c) => c.label))}</td>
-                <td>
-                  <span class="inline-edit-text">
-                    <PlaceCell m={m} row={row} />
-                  </span>
-                  {placeEditable(row, admin) && (
-                    <PlaceEdit
-                      m={m}
-                      sampleId={row.sample_id}
-                      sampleNumber={row.sample_number}
-                      locality={row.locality}
-                      county={row.county}
-                      stateProvince={row.state_province}
-                      observed={row.inat_observation_id === null ? null : row.observed_locality}
-                      suggestions={parseLocalityChoices(row.locality_choices)}
-                      free={admin || row.entered}
-                      printed={row.printed}
-                      back={listingHref(path, query)}
-                    />
-                  )}
-                </td>
-                <td>
-                  {row.host_name === null ? (
-                    <Absent label={m.absence.none} />
-                  ) : (
+              },
+              {
+                ...column({
+                  ...col,
+                  label: copy.colStatus,
+                  sort: "flags",
+                  kind: "number",
+                  fields: ["qc", "flag"],
+                  controls: (
                     <>
-                      <TaxonName rank={row.host_rank ?? ""} scientificName={row.host_name} vernacular={row.host_common_name} />
-                      {row.near_trap && <Meta block>{f.nearTrap}</Meta>}
+                      <SelectField
+                        id="qc"
+                        name="qc"
+                        label={f.qc}
+                        value={query.qc}
+                        options={[
+                          ["any", f.qcAny],
+                          ["flagged", f.qcFlagged],
+                          ["blocking", f.qcBlocking],
+                          ["warning", f.qcWarning],
+                          ["clean", f.qcClean],
+                          ["locality", f.qcLocality],
+                        ]}
+                      />
+                      {/* One kind of flag, named as its chip is (beeline-ik0d). */}
+                      <SelectField
+                        id="flag"
+                        name="flag"
+                        label={f.flagKind}
+                        value={query.flag}
+                        options={[
+                          ["", f.flagKindAny],
+                          ...QC_RULE_NAMES.map((rule) => [rule, m.listings.status.flag[rule]] as const).sort(([, a], [, b]) =>
+                            a.localeCompare(b),
+                          ),
+                        ]}
+                      />
                     </>
-                  )}
-                </td>
-                <td>{row.kind === "trap" ? f.methodTrap : f.methodNet}</td>
-                <td>
-                  {m.format.number(row.specimen_count)}
-                  {row.labels_waiting > 0 && (
-                    <>
-                      {" "}
-                      · <Meta>{f.labelsWaitingCount(row.labels_waiting)}</Meta>
-                    </>
-                  )}
-                </td>
-                <td>
+                  ),
+                }),
+                cell: (row) => (
                   <FlagsCell
                     m={m}
                     flags={page.findings?.get(row.sample_id) ?? []}
                     sampleId={row.sample_id}
                     selected={query.flag}
                   />
-                </td>
-                <td>
-                  <OrAbsent value={row.atlas_abbreviation} label={copy.atlasOutside} spelled />
-                </td>
-                {/* Links out, not a value: empty when there is nothing to offer. */}
-                <td class="actions">
-                  {row.observation_gone ? null : row.inat_observation_id !== null ? (
-                    // Not where iNaturalist no longer has it: the link would
-                    // open a page that is not there (beeline-wcc6).
-                    <a
-                      class="inat-link"
-                      href={`https://www.inaturalist.org/observations/${row.inat_observation_id}`}
-                      title={copy.viewOnInat}
-                    >
-                      <img src="/static/inat-logo.png" alt={copy.viewOnInat} width="66" height="12" />
-                    </a>
-                  ) : (
-                    // No observation to fix upstream: an old Beeline record is
-                    // corrected here by its collectors (ADR 0004, beeline-2c3.8).
-                    !row.entered && row.mine && <a href={`/samples/${row.sample_id}/edit`}>{copy.edit}</a>
-                  )}
-                  {/* A sample entered in Beeline has its own form, for staff, its
-                      collectors and its enterer (beeline-3vs.5), whatever an
-                      observation linked to it later says. */}
-                  {row.entered && !row.printed && (admin || row.entered_by_me || (row.mine && !row.entered_settled)) && (
-                    <a href={`/samples/${row.sample_id}/trap`}>{copy.edit}</a>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </DataTable>
+                ),
+              },
+              {
+                ...atlasColumn({ ...col, label: copy.colAtlas, programs: props.programs ?? atlases }),
+                cell: (row) => <OrAbsent value={row.atlas_abbreviation} label={copy.atlasOutside} spelled />,
+              },
+              // Read aloud, never drawn: the column of links out. Links out,
+              // not a value: empty when there is nothing to offer.
+              {
+                label: copy.colLinks,
+                hidden: true,
+                cellClass: "actions",
+                cell: (row) => (
+                  <>
+                    {row.observation_gone ? null : row.inat_observation_id !== null ? (
+                      // Not where iNaturalist no longer has it: the link would
+                      // open a page that is not there (beeline-wcc6).
+                      <a
+                        class="inat-link"
+                        href={`https://www.inaturalist.org/observations/${row.inat_observation_id}`}
+                        title={copy.viewOnInat}
+                      >
+                        <img src="/static/inat-logo.png" alt={copy.viewOnInat} width="66" height="12" />
+                      </a>
+                    ) : (
+                      // No observation to fix upstream: an old Beeline record is
+                      // corrected here by its collectors (ADR 0004, beeline-2c3.8).
+                      !row.entered && row.mine && <a href={`/samples/${row.sample_id}/edit`}>{copy.edit}</a>
+                    )}
+                    {/* A sample entered in Beeline has its own form, for staff, its
+                        collectors and its enterer (beeline-3vs.5), whatever an
+                        observation linked to it later says. */}
+                    {row.entered && !row.printed && (admin || row.entered_by_me || (row.mine && !row.entered_settled)) && (
+                      <a href={`/samples/${row.sample_id}/trap`}>{copy.edit}</a>
+                    )}
+                  </>
+                ),
+              },
+            ]}
+          />
           <ListingPager m={m} path={path} query={query} total={page.total} />
         </>
       )}
@@ -1165,113 +1190,108 @@ export function SpecimenListing(
       ) : (
         <>
           <DataTable
+            rows={page.rows}
             columns={[
-              ...(marking ? [tickColumn] : []),
+              ...(marking
+                ? [
+                    {
+                      label: copy.bulk.tickPage,
+                      heading: tickColumn,
+                      cell: (row: SpecimenRow) =>
+                        // A row the action cannot take says why, instead of a
+                        // box that would only be refused after pressing.
+                        row.reprint_blocker === null ? (
+                          <input
+                            type="checkbox"
+                            name="specimen"
+                            value={String(row.specimen_id)}
+                            form={BULK_FORM}
+                            data-bulk-row=""
+                            aria-label={copy.bulk.tickOne(row.field_number ?? String(row.specimen_number))}
+                          />
+                        ) : (
+                          <Meta>{copy.bulk.blocker[row.reprint_blocker]}</Meta>
+                        ),
+                    },
+                  ]
+                : []),
               // The number is what the label carries, so whether it is on
               // paper yet is asked here (beeline-3v33).
-              column({
-                ...col,
-                label: copy.colFieldNumber,
-                sort: "field",
-                kind: "number",
-                fields: ["labels", "ecdysis"],
-                controls: (
+              {
+                ...column({
+                  ...col,
+                  label: copy.colFieldNumber,
+                  sort: "field",
+                  kind: "number",
+                  fields: ["labels", "ecdysis"],
+                  controls: (
+                    <>
+                      <SelectField
+                        id="labels"
+                        name="labels"
+                        label={f.labels}
+                        value={query.labels}
+                        options={[
+                          ["any", f.labelsAny],
+                          ["waiting", f.labelWaiting],
+                          ["printed", f.labelPrinted],
+                        ]}
+                      />
+                      <EcdysisSelect m={m} query={query} />
+                    </>
+                  ),
+                }),
+                align: "code",
+                cell: (row) => (
                   <>
-                    <SelectField
-                      id="labels"
-                      name="labels"
-                      label={f.labels}
-                      value={query.labels}
-                      options={[
-                        ["any", f.labelsAny],
-                        ["waiting", f.labelWaiting],
-                        ["printed", f.labelPrinted],
-                      ]}
-                    />
-                    <EcdysisSelect m={m} query={query} />
+                    <Pill href={specimenHref(row.specimen_id)} mono={row.field_number !== null}>
+                      {row.field_number !== null
+                        ? row.field_number
+                        : row.awaiting_number
+                          ? copy.awaitingNumber
+                          : copy.noFieldNumber}
+                    </Pill>
+                    {/* While marking, the tick column already says so. */}
+                    {row.reprint_requested && !marking && <Meta block>{copy.reprintRequested}</Meta>}
                   </>
                 ),
-              }),
-              column({ ...col, label: copy.colSample, sort: "number", kind: "number" }),
-              dateColumn({ ...col, label: copy.colDate }),
-              collectorsColumn({ ...col, label: copy.colCollectors, atlases }),
-              placeColumn({ ...col, label: copy.colPlace }),
-              hostColumn({ ...col, label: copy.colHost }),
+              },
+              {
+                ...column({ ...col, label: copy.colSample, sort: "number", kind: "number" }),
+                align: "code",
+                cell: (row) => <Pill href={sampleHref(row.sample_id)}>{row.sample_number}</Pill>,
+              },
+              {
+                ...dateColumn({ ...col, label: copy.colDate }),
+                align: "date",
+                cell: (row) => m.format.date(row.date_start),
+              },
+              {
+                ...collectorsColumn({ ...col, label: copy.colCollectors, atlases }),
+                cell: (row) => m.format.list((page.collectors.get(row.sample_id) ?? []).map((c) => c.label)),
+              },
+              {
+                ...placeColumn({ ...col, label: copy.colPlace }),
+                cell: (row) => <PlaceCell m={m} row={row} />,
+              },
+              { ...hostColumn({ ...col, label: copy.colHost }), cell: (row) => <HostCell m={m} row={row} /> },
               // On a specimen listing the taxon filter is about *this*
               // specimen's determination, not its sample's.
-              column({
-                ...col,
-                label: copy.colDetermination,
-                sort: "determination",
-                fields: ["taxon", "det"],
-                controls: (
-                  <>
-                    <TextField id="taxon" name="taxon" label={f.taxon} value={query.taxon} hint={f.taxonHint} />
-                    <DetSelect m={m} query={query} />
-                  </>
-                ),
-              }),
-              column({ ...col, label: copy.colDeterminer, sort: "determiner" }),
-              // When it was determined: an order and no filter, since the
-              // question it answers — what came back from the taxonomist
-              // this winter — is asked by sorting, not by a window.
-              column({ ...col, label: copy.colDetermined, sort: "determined", kind: "date" }),
-              atlasColumn({ ...col, label: copy.colAtlas, programs: props.programs ?? atlases }),
-            ]}
-          >
-            {page.rows.map((row) => (
-              <tr>
-                {marking && (
-                  <td>
-                    {/* A row the action cannot take says why, instead of a
-                        box that would only be refused after pressing. */}
-                    {row.reprint_blocker === null ? (
-                      <input
-                        type="checkbox"
-                        name="specimen"
-                        value={String(row.specimen_id)}
-                        form={BULK_FORM}
-                        data-bulk-row=""
-                        aria-label={copy.bulk.tickOne(row.field_number ?? String(row.specimen_number))}
-                      />
-                    ) : (
-                      <Meta>{copy.bulk.blocker[row.reprint_blocker]}</Meta>
-                    )}
-                  </td>
-                )}
-                <td>
-                  <Pill href={specimenHref(row.specimen_id)} mono={row.field_number !== null}>
-                    {row.field_number !== null
-                      ? row.field_number
-                      : row.awaiting_number
-                        ? copy.awaitingNumber
-                        : copy.noFieldNumber}
-                  </Pill>
-                  {/* While marking, the tick column already says so. */}
-                  {row.reprint_requested && !marking && <Meta block>{copy.reprintRequested}</Meta>}
-                </td>
-                <td>
-                  <Pill href={sampleHref(row.sample_id)}>{row.sample_number}</Pill>
-                </td>
-                <td class="nowrap">{m.format.date(row.date_start)}</td>
-                <td>{m.format.list((page.collectors.get(row.sample_id) ?? []).map((c) => c.label))}</td>
-                <td>
-                  <PlaceCell m={m} row={row} />
-                </td>
-                <td>
-                  {/* As on the samples listing: a bee off no flower has no
-                      host, and that is complete rather than missing. */}
-                  {row.host_name === null ? (
-                    <Absent label={m.absence.none} />
-                  ) : (
+              {
+                ...column({
+                  ...col,
+                  label: copy.colDetermination,
+                  sort: "determination",
+                  fields: ["taxon", "det"],
+                  controls: (
                     <>
-                      <TaxonName rank={row.host_rank ?? ""} scientificName={row.host_name} vernacular={row.host_common_name} />
-                      {row.near_trap && <Meta block>{f.nearTrap}</Meta>}
+                      <TextField id="taxon" name="taxon" label={f.taxon} value={query.taxon} hint={f.taxonHint} />
+                      <DetSelect m={m} query={query} />
                     </>
-                  )}
-                </td>
-                <td>
-                  {row.scientific_name !== null && row.taxon_rank !== null ? (
+                  ),
+                }),
+                cell: (row) =>
+                  row.scientific_name !== null && row.taxon_rank !== null ? (
                     <TaxonName
                       rank={row.taxon_rank}
                       scientificName={row.scientific_name}
@@ -1279,33 +1299,44 @@ export function SpecimenListing(
                     />
                   ) : (
                     <Absent label={copy.undetermined} spelled />
-                  )}
-                </td>
-                <td>
-                  <OrAbsent value={row.determiner} label={m.absence.none} />
-                  {row.is_expert === true && (
-                    <>
-                      {" "}
-                      <Chip>{copy.expert}</Chip>
-                    </>
-                  )}
-                </td>
-                <td class="nowrap">
-                  {/* The dash: most legacy determinations carry no date, so
-                      the words would be noise down the column; the specimen
-                      page spells it. */}
-                  {row.determined_on === null ? (
+                  ),
+              },
+              {
+                ...column({ ...col, label: copy.colDeterminer, sort: "determiner" }),
+                cell: (row) => (
+                  <>
+                    <OrAbsent value={row.determiner} label={m.absence.none} />
+                    {row.is_expert === true && (
+                      <>
+                        {" "}
+                        <Chip>{copy.expert}</Chip>
+                      </>
+                    )}
+                  </>
+                ),
+              },
+              // When it was determined: an order and no filter, since the
+              // question it answers — what came back from the taxonomist
+              // this winter — is asked by sorting, not by a window.
+              {
+                ...column({ ...col, label: copy.colDetermined, sort: "determined", kind: "date" }),
+                align: "date",
+                // The dash: most legacy determinations carry no date, so
+                // the words would be noise down the column; the specimen
+                // page spells it.
+                cell: (row) =>
+                  row.determined_on === null ? (
                     <Absent label={m.absence.none} />
                   ) : (
                     m.format.datePrecise(row.determined_on, row.determined_on_precision)
-                  )}
-                </td>
-                <td>
-                  <OrAbsent value={row.atlas_abbreviation} label={m.listings.samples.atlasOutside} spelled />
-                </td>
-              </tr>
-            ))}
-          </DataTable>
+                  ),
+              },
+              {
+                ...atlasColumn({ ...col, label: copy.colAtlas, programs: props.programs ?? atlases }),
+                cell: (row) => <OrAbsent value={row.atlas_abbreviation} label={m.listings.samples.atlasOutside} spelled />,
+              },
+            ]}
+          />
           <ListingPager m={m} path={path} query={query} total={page.total} />
         </>
       )}

@@ -51,19 +51,14 @@ export function AddPersonPage({
       {turnedAway.length === 0 ? (
         <EmptyState>{a.turnedAwayEmpty}</EmptyState>
       ) : (
-        <DataTable columns={[a.colAccount, a.colTried, ""]}>
-          {turnedAway.map((t) => (
-            <tr>
-              <td>
-                <a href={profileHref(t.login)}>@{t.login}</a>
-              </td>
-              <td>{a.tried(t.first_tried, t.last_tried)}</td>
-              <td class="actions">
-                <a href={addHref(t.login)}>{a.addThem}</a>
-              </td>
-            </tr>
-          ))}
-        </DataTable>
+        <DataTable
+          rows={turnedAway}
+          columns={[
+            { label: a.colAccount, cell: (t) => <a href={profileHref(t.login)}>@{t.login}</a> },
+            { label: a.colTried, cell: (t) => a.tried(t.first_tried, t.last_tried) },
+            { label: "", cellClass: "actions", cell: (t) => <a href={addHref(t.login)}>{a.addThem}</a> },
+          ]}
+        />
       )}
     </>
   );

@@ -1,7 +1,7 @@
 import type { Messages } from "../messages/index.js";
 import type { HeldBack, HeldBackRecord } from "../held-back.js";
 import { programDataHref, type ProgramDataAccess } from "../programs.js";
-import { Absent, DataTable, EmptyState, Meta, PageHeader } from "./components/index.js";
+import { Absent, type CellColumn, DataTable, EmptyState, Meta, PageHeader } from "./components/index.js";
 
 /**
  * The old Beeline's records new Beeline held back, and why (beeline-cel0,
@@ -39,16 +39,17 @@ export function HeldBackPage({ m, heldBack, program }: { m: Messages; heldBack: 
             <a href={csv}>{h.download}</a> <Meta>{h.downloadNote}</Meta>
           </p>
           <h2>{h.reasonsHeading}</h2>
-          <DataTable columns={[h.colReason, ...heldBack.programs]}>
-            {heldBack.reasons.map((r) => (
-              <tr>
-                <td>{h.reason[r.rule]}</td>
-                {heldBack.programs.map((p) => (
-                  <td>{m.format.number(r.records[p] ?? 0)}</td>
-                ))}
-              </tr>
-            ))}
-          </DataTable>
+          <DataTable
+            rows={heldBack.reasons}
+            columns={[
+              { label: h.colReason, cell: (r) => h.reason[r.rule] },
+              ...heldBack.programs.map((p) => ({
+                label: p,
+                align: "number" as const,
+                cell: (r: (typeof heldBack.reasons)[number]) => m.format.number(r.records[p] ?? 0),
+              })),
+            ]}
+          />
           <Meta block>{h.reasonsNote}</Meta>
           {heldBack.bare !== null && (
             <p>{h.bare(heldBack.bare.fieldNumbers, heldBack.bare.first, heldBack.bare.last, heldBack.bare.records)}</p>
@@ -60,15 +61,7 @@ export function HeldBackPage({ m, heldBack, program }: { m: Messages; heldBack: 
               {heldBack.programs.map((program) => (
                 <section>
                   <h3>{program}</h3>
-                  <DataTable
-                    columns={[h.colFieldNumber, h.colCollector, h.colSample, h.colSpecimen, h.colDate, h.colIdentification, h.colWhy, h.colObservation]}
-                  >
-                    {heldBack.records
-                      .filter((r) => r.program === program)
-                      .map((r) => (
-                        <Row m={m} record={r} />
-                      ))}
-                  </DataTable>
+                  <DataTable rows={heldBack.records.filter((r) => r.program === program)} columns={recordColumns(m)} />
                 </section>
               ))}
             </>
@@ -79,18 +72,20 @@ export function HeldBackPage({ m, heldBack, program }: { m: Messages; heldBack: 
   );
 }
 
-function Row({ m, record: r }: { m: Messages; record: HeldBackRecord }) {
+function recordColumns(m: Messages): CellColumn<HeldBackRecord>[] {
   const h = m.heldBack;
   const blank = <Absent label={h.notWritten} />;
-  return (
-    <tr>
-      <td>{r.fieldNumber === "" ? blank : r.fieldNumber}</td>
-      <td>{r.collector ?? blank}</td>
-      <td>{r.sampleNumber ?? blank}</td>
-      <td>{r.specimenNumber ?? blank}</td>
-      <td class="date-written">{r.date ?? blank}</td>
-      <td>
-        {r.expert !== null ? (
+  return [
+    { label: h.colFieldNumber, align: "code", cell: (r) => (r.fieldNumber === "" ? blank : r.fieldNumber) },
+    { label: h.colCollector, cell: (r) => r.collector ?? blank },
+    { label: h.colSample, align: "code", cell: (r) => r.sampleNumber ?? blank },
+    { label: h.colSpecimen, align: "code", cell: (r) => r.specimenNumber ?? blank },
+    // A date as written in the source, so it may not be a date at all.
+    { label: h.colDate, align: "date", cell: (r) => r.date ?? blank },
+    {
+      label: h.colIdentification,
+      cell: (r) =>
+        r.expert !== null ? (
           r.expert
         ) : r.volunteer !== null ? (
           <>
@@ -98,28 +93,37 @@ function Row({ m, record: r }: { m: Messages; record: HeldBackRecord }) {
           </>
         ) : (
           blank
-        )}
-      </td>
-      <td>
-        {r.rules.length === 0 ? h.noReason : r.rules.map((rule) => h.reason[rule]).join("; ")}
-        {r.related !== null && (
-          <Meta block>
-            {h.related} <a href={`/specimens/${r.related.specimenId}`}>{r.related.fieldNumber}</a>: {r.related.remark}
-          </Meta>
-        )}
-      </td>
-      <td>
-        {r.observationId === null ? (
-          blank
-        ) : (
-          <a href={`https://www.inaturalist.org/observations/${r.observationId}`}>{r.observationId}</a>
-        )}
-        {r.sample !== null && (
-          <Meta block>
-            <a href={`/samples/${r.sample.sampleId}`}>{h.sampleLink}</a> {h.sampleCounts(r.sample.counts, r.sample.holds)}
-          </Meta>
-        )}
-      </td>
-    </tr>
-  );
+        ),
+    },
+    {
+      label: h.colWhy,
+      cell: (r) => (
+        <>
+          {r.rules.length === 0 ? h.noReason : r.rules.map((rule) => h.reason[rule]).join("; ")}
+          {r.related !== null && (
+            <Meta block>
+              {h.related} <a href={`/specimens/${r.related.specimenId}`}>{r.related.fieldNumber}</a>: {r.related.remark}
+            </Meta>
+          )}
+        </>
+      ),
+    },
+    {
+      label: h.colObservation,
+      cell: (r) => (
+        <>
+          {r.observationId === null ? (
+            blank
+          ) : (
+            <a href={`https://www.inaturalist.org/observations/${r.observationId}`}>{r.observationId}</a>
+          )}
+          {r.sample !== null && (
+            <Meta block>
+              <a href={`/samples/${r.sample.sampleId}`}>{h.sampleLink}</a> {h.sampleCounts(r.sample.counts, r.sample.holds)}
+            </Meta>
+          )}
+        </>
+      ),
+    },
+  ];
 }

@@ -2,13 +2,46 @@ import type { Child } from "hono/jsx";
 import { ColumnMenu, type ColumnMenuSpec } from "./listing.js";
 
 /**
+ * What a column holds, which decides how its heading and cells are set
+ * (components.css, `.align-*`):
+ *  - `text`: words, left-aligned and free to wrap. The default.
+ *  - `number`: a count or an amount, right-aligned with digits of one width,
+ *    so the figures in a column line up.
+ *  - `date`: a date or time, kept on one line.
+ *  - `code`: an identifier such as OBAS-00657, in the monospace face, kept on
+ *    one line.
+ * The name is not `kind`: a listing column's `kind` already picks the words
+ * of its sort menu.
+ */
+export type Align = "text" | "number" | "date" | "code";
+
+const alignClass = (align: Align | undefined): string | undefined =>
+  align === undefined || align === "text" ? undefined : `align-${align}`;
+
+const joinClass = (...names: Array<string | undefined>): string | undefined => {
+  const joined = names.filter((n) => n !== undefined && n !== "").join(" ");
+  return joined === "" ? undefined : joined;
+};
+
+/** A column of a table that draws its own cells: the heading and how to draw each row's cell. */
+export interface CellColumn<Row> extends TableColumn {
+  cell: (row: Row) => Child;
+  /** A class for every cell of the column (`actions`), beside the alignment's. */
+  cellClass?: string;
+}
+
+/**
  * A column with more to it than a heading: a menu to sort or filter by, or
  * a heading that is read aloud and never shown (a column of links out).
  */
 export interface TableColumn {
   label: string;
+  /** What the column holds, which sets its alignment and wrapping (see `Align`). */
+  align?: Align;
   /** Sort orders and a filter, opened from the heading. */
   menu?: ColumnMenuSpec;
+  /** A heading that is not words (a tick box), drawn in place of the label. */
+  heading?: Child;
   /** The heading is this accessible name only; nothing is drawn. */
   hidden?: boolean;
 }
@@ -31,15 +64,23 @@ const isSpec = (column: Child | TableColumn): column is TableColumn =>
  * listing describes its columns and cannot draw them differently from the
  * next one.
  */
-export function DataTable({
-  columns,
-  children,
-}: {
-  /** Heading cells. A column with no heading (an actions column) passes "". */
-  columns: ReadonlyArray<Child | TableColumn>;
-  /** The `<tr>` rows. */
-  children: Child;
-}) {
+export function DataTable<Row = never>(
+  props:
+    | {
+        /** Heading cells. A column with no heading (an actions column) passes "". */
+        columns: ReadonlyArray<Child | TableColumn>;
+        /** The `<tr>` rows. */
+        children: Child;
+        rows?: undefined;
+      }
+    | {
+        /** Each column's heading and the cell it draws for a row, from one definition. */
+        columns: ReadonlyArray<CellColumn<Row>>;
+        rows: ReadonlyArray<Row>;
+        children?: undefined;
+      },
+) {
+  const { columns } = props;
   return (
     <div class="table-scroll">
       <table>
@@ -47,11 +88,13 @@ export function DataTable({
           <tr>
             {columns.map((column) => {
               if (!isSpec(column)) return <th>{column}</th>;
-              if (column.hidden) return <th aria-label={column.label} />;
-              if (column.menu === undefined) return <th>{column.label}</th>;
+              const cls = alignClass(column.align);
+              if (column.hidden) return <th class={cls} aria-label={column.label} />;
+              if (column.menu === undefined) return <th class={cls}>{column.heading ?? column.label}</th>;
               const current = column.menu.sort?.current ?? null;
               return (
                 <th
+                  class={cls}
                   aria-sort={current === null ? undefined : current === "asc" ? "ascending" : "descending"}
                   data-filtered={column.menu.filtered ? "true" : undefined}
                 >
@@ -61,7 +104,17 @@ export function DataTable({
             })}
           </tr>
         </thead>
-        <tbody>{children}</tbody>
+        <tbody>
+          {props.rows === undefined
+            ? props.children
+            : props.rows.map((row) => (
+                <tr>
+                  {(props.columns as ReadonlyArray<CellColumn<Row>>).map((column) => (
+                    <td class={joinClass(alignClass(column.align), column.cellClass)}>{column.cell(row)}</td>
+                  ))}
+                </tr>
+              ))}
+        </tbody>
       </table>
     </div>
   );

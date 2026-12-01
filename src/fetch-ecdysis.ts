@@ -416,6 +416,9 @@ export function describeFetch(r: FetchEcdysisResult): string {
     parts.push(`${l.ambiguousIdentifications} identification(s) held back for the same reason`);
   if (l.adopted.length > 0) parts.push(`${l.adopted.length} name(s) adopted from Ecdysis's thesaurus: ${l.adopted.map((a) => a.name).join(", ")}`);
   if (l.refiled > 0) parts.push(`${l.refiled} record(s) made again under their own name, no longer filed under a broader one`);
+  if (l.merged > 0) parts.push(`${l.merged} determination(s) recorded twice merged into one`);
+  if (l.mergeSkipped > 0) parts.push(`${l.mergeSkipped} such pair(s) left alone because a determination is in several, or another person's statement lies between the two`);
+  if (l.mergePending > 0) parts.push(`${l.mergePending} merged determination(s) not yet deleted, left for the next load`);
   const count = (n: number) => (n >= REPORTED_NAMES ? `at least ${n}` : String(n));
   if (l.filedUnder.length > 0) parts.push(`${count(l.filedUnder.length)} bycatch name(s) recorded under a broader name`);
   if (l.unresolvedNames.length > 0) parts.push(`${count(l.unresolvedNames.length)} name(s) unresolved`);

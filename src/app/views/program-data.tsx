@@ -6,6 +6,7 @@ import { programDataHref, type ProgramDataAccess } from "../programs.js";
 import { sharedLicense, type AllYearsEntry, type ArchiveEntry, type ArchiveManifest, type ChecklistEntry } from "../program-archives.js";
 import { governanceFor, LICENSES, type LicenseId, type ProgramGovernance } from "../../program-governance.js";
 import type { ExportFile } from "./exports.js";
+import { CHANGES_FROM_DAY } from "../../legacy-export-history.js";
 import { Absent, Callout, DataTable, EmptyState, Meta, PageHeader, Step, Steps } from "./components/index.js";
 
 /**
@@ -51,6 +52,7 @@ export function ProgramData({
   governance,
   ecdysis,
   occurrences,
+  changedSince,
 }: {
   m: Messages;
   program: ProgramDataAccess;
@@ -61,6 +63,8 @@ export function ProgramData({
   ecdysis: EcdysisUploadSection | null;
   /** This program's occurrences files in the legacy system's format, by year; empty before a night has written them. */
   occurrences: Map<number, ExportFile>;
+  /** The file the night wrote of this program's rows changed since cutover, which the "changed since" download is cut from; null before the first night. */
+  changedSince: ExportFile | null;
 }) {
   const d = m.programData;
   const entries = archives.manifest?.entries.filter((a) => a.program === program.code) ?? [];
@@ -71,6 +75,7 @@ export function ProgramData({
       <Licences m={m} code={program.code} entries={entries} governance={governance} />
       <OldBeelineFiles m={m} program={program} />
       <FilesByYear m={m} program={program} ecdysis={ecdysis} archives={archives} entries={entries} governance={governance} occurrences={occurrences} />
+      {changedSince !== null && <ChangedSince m={m} program={program} file={changedSince} />}
       {ecdysis !== null && readsWholeCollection(ecdysis.collection) && <Instructions m={m} />}
     </>
   );
@@ -260,6 +265,31 @@ function FilesByYear({
         <AllYears m={m} code={program.code} entry={allYears} name={program.name} license={sharedLicense(governance, program.code, entries.map((a) => a.year))} />
       )}
       {showArchives && <Callout tone="warning">{d.archivesCaution}</Callout>}
+    </>
+  );
+}
+
+/**
+ * The occurrences file's "changed since" download (GitHub #478): one file for every year of the program, holding the
+ * rows that changed on or after a day, with what changed in a last column. A form that asks for the day, since a
+ * link cannot; the answer is a download. It says the earliest day it can answer for, when the file it is cut from
+ * was written, and what it does not report.
+ */
+function ChangedSince({ m, program, file }: { m: Messages; program: ProgramDataAccess; file: ExportFile }) {
+  const d = m.programData.changedSince;
+  return (
+    <>
+      <h2>{d.heading}</h2>
+      <p>{d.intro}</p>
+      <form method="get" action={`${programDataHref(program.code)}/occurrences/changed-since.csv`}>
+        <label>
+          {d.label} <input type="date" name="since" min={CHANGES_FROM_DAY} required />
+        </label>{" "}
+        <button type="submit" class="outlined">{d.download}</button>
+      </form>
+      <Meta block>{d.earliest(m.format.date(new Date(`${CHANGES_FROM_DAY}T12:00:00Z`)))}</Meta>
+      <Meta block>{d.written(m.format.dateTime(file.writtenAt))}</Meta>
+      <p>{d.notReported}</p>
     </>
   );
 }

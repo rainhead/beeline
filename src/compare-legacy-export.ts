@@ -133,6 +133,12 @@ const CORRECTABLE_COLUMNS = [
 ];
 /** Written from the collectors, so a corrected recordedBy changes them too (src/legacy-export.ts). */
 const COLLECTOR_DERIVED_COLUMNS = ["firstName", "lastName", "firstNameInitial"];
+/**
+ * The columns the old system's records can be compared on: the export's minus `beelineModified`, which the old system
+ * has no field for and which says only when Beeline last changed the row (GitHub #478). Compared, it would be a
+ * difference on every record.
+ */
+const COMPARED_COLUMNS = LEGACY_EXPORT_COLUMNS.filter((c) => c !== "beelineModified");
 /** Written from the first collector alone, so only a new first collector changes them. */
 const FIRST_COLLECTOR_COLUMNS = ["userLogin", "userId"];
 /** Written from the date, so a corrected date changes them too. */
@@ -295,7 +301,7 @@ export async function compareLegacyExport(
          l AS (SELECT * FROM legacy_occurrence WHERE "fieldNumber" IN (
                SELECT "fieldNumber" FROM legacy_occurrence WHERE nullif("fieldNumber", '') IS NOT NULL
                GROUP BY 1 HAVING count(*) = 1))
-    SELECT ${LEGACY_EXPORT_COLUMNS.map((c) => `coalesce(e."${c}", '') AS "e_${c}", ${legacyValue(c)} AS "l_${c}"`).join(", ")},
+    SELECT ${COMPARED_COLUMNS.map((c) => `coalesce(e."${c}", '') AS "e_${c}", ${legacyValue(c)} AS "l_${c}"`).join(", ")},
            ${seasonDate("e")} >= (SELECT active_since FROM season) AS active_season,
            coalesce(sp.program, lp.program) AS program
     FROM e JOIN l ON l."fieldNumber" = e."fieldNumber"
@@ -325,7 +331,7 @@ export async function compareLegacyExport(
   await attribute(conn, rulings);
 
   const columns: ColumnDifference[] = [];
-  for (const c of LEGACY_EXPORT_COLUMNS) {
+  for (const c of COMPARED_COLUMNS) {
     const [[o, s]] = (await (await conn.run(`
       SELECT count(*) FILTER (WHERE active_season), count(*) FILTER (WHERE NOT active_season)
       FROM cmp_attributed WHERE "column" = ${sqlString(c)}`)).getRows()) as [[bigint, bigint]];
@@ -999,7 +1005,7 @@ async function plantKinds(conn: DuckDBConnection): Promise<void> {
 }
 
 async function buildDifferences(conn: DuckDBConnection): Promise<void> {
-  const perColumn = LEGACY_EXPORT_COLUMNS.map(
+  const perColumn = COMPARED_COLUMNS.map(
     (c) => `SELECT "e_fieldNumber" AS field_number, ${sqlString(c)} AS "column", "e_${c}" AS exported, "l_${c}" AS legacy,
                    coalesce(active_season, false) AS active_season, program
             FROM cmp_pairs WHERE "e_${c}" <> "l_${c}"`,

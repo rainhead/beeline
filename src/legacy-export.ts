@@ -4,6 +4,8 @@ import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { methodNamesTrapSql } from "./trap-method.js";
+import { CHANGES_FROM_DAY, loadSampleHistory, pacificDayStart, SAMPLE_HISTORY_TABLE } from "./legacy-export-history.js";
+import { en } from "./app/messages/en.js";
 
 /**
  * Every specimen as the legacy system's occurrences file (beeline-6q8,
@@ -63,6 +65,11 @@ export const LEGACY_EXPORT_COLUMNS = [
   // own 2025 master file carries under this name and the template never
   // had. Last, so a reader of the 63 columns by position reads what it read.
   "occurrenceRemarks",
+  // The time anything the row is written from last changed (GitHub #478),
+  // ISO 8601 in UTC. After occurrenceRemarks for the same reason, and named
+  // beelineModified rather than modified because Symbiota's import reads a
+  // column called modified as its own date of last change.
+  "beelineModified",
 ] as const;
 
 /** iNaturalist's order of ranks, finest to broadest: a higher number is a broader rank. Hybrids are species-level. */
@@ -83,6 +90,9 @@ const STAGED = [
   // Not written as staged: read to tell a record whose collectors staff corrected.
   "recordedBy",
 ] as const;
+
+/** A stored time as the file writes one: ISO 8601 in UTC, to the second, whatever the session's time zone. */
+export const iso = (x: string) => `strftime(timezone('UTC', ${x}), '%Y-%m-%dT%H:%M:%SZ')`;
 
 const scalar = async (conn: DuckDBConnection, sql: string): Promise<number> => {
   const [[v]] = (await (await conn.run(sql)).getRows()) as [[bigint | number | null]];
@@ -170,7 +180,9 @@ export function legacyExportSql(
   rowSource: string | null = null,
   /** A query of specimen ids to restrict the rows to, or null for every specimen (src/legacy-copy.ts). */
   specimens: string | null = null,
-): { rows: string; ordered: (table: string) => string } {
+  /** The temporary table of the sample history (src/legacy-export-history.ts) that `beelineModified` reads, or null to leave the column blank. */
+  history: string | null = null,
+): { rows: string; ordered: (table: string, extra?: string) => string } {
   // Without staging (a store built from iNaturalist alone) every staged
   // column is simply NULL: the same query, with the join replaced by nothing.
   // With it, a column the store's staging predates is NULL the same way.
@@ -404,6 +416,17 @@ stated AS (
   GROUP BY specimen_id
 ),
 volunteer AS (SELECT * FROM latest WHERE NOT is_expert AND rn = 1),
+${history === null ? "" : `-- When each specimen's determinations last crossed into Beeline: the time Beeline
+-- loaded an identification from Ecdysis, since recorded_at on one is back-dated
+-- to when Ecdysis entered it (schema/040).
+determination_times AS (
+  SELECT d.specimen_id,
+         max(CASE WHEN d.channel = 'ecdysis_import' THEN coalesce(${iso("ei.loaded_at")}, ${iso("d.recorded_at")}) ELSE ${iso("d.recorded_at")} END) AS happened_at
+  FROM determination d
+  LEFT JOIN (SELECT determination_id, min(loaded_at) AS loaded_at FROM ecdysis_identification GROUP BY determination_id) ei
+         ON ei.determination_id = d.entity_id
+  GROUP BY d.specimen_id
+),`}
 printed AS (
   SELECT pl.specimen_id, max(r.printed_at) AS printed_at
   FROM printed_label pl JOIN print_run r ON r.entity_id = pl.print_run_id
@@ -570,6 +593,10 @@ rows AS (
     ${t(`coalesce(s.taxon_geoprivacy, nullif(lo."taxon_geoprivacy", ''))`)} AS "taxon_geoprivacy",
     -- What became of the pin, where somebody has said (beeline-fud5).
     ${t("sd.remarks")} AS "occurrenceRemarks",
+    -- The latest time of anything the row is written from (GitHub #478): the
+    -- specimen's own making, its determinations, its disposition, its labels'
+    -- printing, and its sample's history of the fields the file shows.
+    ${history === null ? 'CAST(NULL AS VARCHAR) AS "beelineModified"' : `greatest(${iso("sp.created_at")}, dm.happened_at, ${iso("sd.recorded_at")}, ${iso("pr.printed_at")}, hm.happened_at) AS "beelineModified"`},
     -- (the composite sort is computed from these columns below)
     sp.entity_id AS sort_tiebreak
   FROM specimen sp
@@ -588,6 +615,8 @@ rows AS (
   LEFT JOIN lineage vl ON vl.node_id = v.animal_id
   LEFT JOIN printed pr ON pr.specimen_id = sp.entity_id
   LEFT JOIN specimen_disposition sd ON sd.specimen_id = sp.entity_id
+  ${history === null ? "" : `LEFT JOIN determination_times dm ON dm.specimen_id = sp.entity_id
+  LEFT JOIN (SELECT sample_id, max(happened_at) AS happened_at FROM ${history} GROUP BY sample_id) hm ON hm.sample_id = s.entity_id`}
   LEFT JOIN plant_lineage pl ON pl.sample_id = s.entity_id
   LEFT JOIN host_follows hf ON hf.sample_id = s.entity_id
   ${staged}
@@ -595,8 +624,8 @@ rows AS (
   ${specimens === null ? "" : `WHERE sp.entity_id IN (${specimens})`}
 )
 SELECT * FROM rows`;
-  const ordered = (table: string) => `
-SELECT ${LEGACY_EXPORT_COLUMNS.map((c) => `"${c}"`).join(", ")}
+  const ordered = (table: string, extra = "") => `
+SELECT ${LEGACY_EXPORT_COLUMNS.map((c) => `"${c}"`).join(", ")}${extra}
 FROM ${table}
 -- The reference's composite_sort, byte for byte (OccurrenceRepository
 -- setSortField): one string of the sort fields joined with "|", a number
@@ -627,6 +656,62 @@ export const legacyProgramExportName = (name: string): { code: string; year: num
   const found = /^([A-Za-z0-9_]+)-(\d{4})\.csv$/.exec(name);
   return found === null ? null : { code: found[1]!, year: Number(found[2]) };
 };
+
+/**
+ * Where a program's rows that changed are kept for the "changed since" download (GitHub #478): the program's rows
+ * whose `beelineModified` is on or after the first day the history can answer for, in the file's own columns and
+ * order, and a last column `beelineEvents` holding each thing the history records for the row since then, with its
+ * time. The download cuts these by the day asked for. One file for each program, across all its years.
+ */
+export const legacyChangesDir = (exportsDir: string) => `${exportsDir.replace(/\/$/, "")}/occurrences-changes`;
+export const legacyChangesPath = (exportsDir: string, code: string) => `${legacyChangesDir(exportsDir)}/${code}.csv`;
+
+/** Separates the time from the words of one thing recorded, and one such entry from the next, inside `beelineEvents`. */
+export const EVENT_PART = "\u001f";
+export const EVENT_END = "\u001e";
+
+const quoted = (text: string) => `'${text.replaceAll("'", "''")}'`;
+
+/**
+ * What the store and the sample history record for each specimen since the first day the history can answer for, as
+ * a temporary table `legacy_export_events (specimen_id, happened_at, text, left_program, text_left)`: the specimen's making,
+ * its determinations (an identification from Ecdysis at the time Beeline loaded it), its disposition, its labels'
+ * printing, and the sample's history entries that are not the sample's arrival. `text_left` is `text` for the
+ * program an entry took the sample out of, which says where it went.
+ */
+export async function loadExportEvents(conn: DuckDBConnection, history: string = SAMPLE_HISTORY_TABLE): Promise<void> {
+  const m = en.legacyExportChanges;
+  const since = quoted(pacificDayStart(CHANGES_FROM_DAY));
+  const remark = quoted(m.remarks(""));
+  const where = Object.entries(m.from).map(([channel, words]) => `WHEN d.channel = ${quoted(channel)} THEN ${quoted(words)}`).join(" ");
+  const happened = `CASE WHEN d.channel = 'ecdysis_import' THEN coalesce(${iso("ei.loaded_at")}, ${iso("d.recorded_at")}) ELSE ${iso("d.recorded_at")} END`;
+  const name = `coalesce(nullif(trim(d.verbatim_identification), ''), a.scientific_name)`;
+  const by = `coalesce(nullif(trim(d.determiner_name), ''), dp.display_name)`;
+  const identified = `concat(CASE WHEN d.is_expert THEN ${quoted(m.identified.expert)} ELSE ${quoted(m.identified.volunteer)} END, ': ', ${name},
+        CASE WHEN ${by} IS NULL THEN '' ELSE concat(', ${m.identified.by} ', ${by}) END, ', ', CASE ${where} ELSE '' END)`;
+  await conn.run(`CREATE OR REPLACE TEMP TABLE legacy_export_events AS
+    SELECT specimen_id, happened_at, text, left_program, text_left FROM (
+      SELECT sp.entity_id AS specimen_id, ${iso("sp.created_at")} AS happened_at, ${quoted(m.new)} AS text, CAST(NULL AS VARCHAR) AS left_program, ${quoted(m.new)} AS text_left
+      FROM specimen sp
+      UNION ALL
+      SELECT d.specimen_id, ${happened}, ${identified}, NULL, ${identified}
+      FROM determination d
+      JOIN animal a ON a.entity_id = d.animal_id
+      LEFT JOIN person dp ON dp.entity_id = d.determiner_id
+      LEFT JOIN (SELECT determination_id, min(loaded_at) AS loaded_at FROM ecdysis_identification GROUP BY determination_id) ei ON ei.determination_id = d.entity_id
+      UNION ALL
+      SELECT sd.specimen_id, ${iso("sd.recorded_at")}, concat(${remark}, sd.remarks), NULL, concat(${remark}, sd.remarks)
+      FROM specimen_disposition sd
+      UNION ALL
+      SELECT pl.specimen_id, ${iso("r.printed_at")}, ${quoted(m.labelPrinted)}, NULL, ${quoted(m.labelPrinted)}
+      FROM printed_label pl JOIN print_run r ON r.entity_id = pl.print_run_id
+      WHERE r.printed_at IS NOT NULL AND r.canceled_at IS NULL
+      UNION ALL
+      SELECT sp.entity_id, h.happened_at, h.text, h.left_program, h.text_left
+      FROM ${history} h JOIN specimen sp ON sp.sample_id = h.sample_id
+      WHERE NOT h.arrival
+    ) WHERE happened_at >= ${since}`);
+}
 
 /**
  * The program each specimen's row belongs to, as a SELECT of `(sort_tiebreak, program)`:
@@ -677,8 +762,13 @@ const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
 export async function writeLegacyExport(
   conn: DuckDBConnection,
   path: string,
-  /** `byProgramYear`: also write each program's file for each year beside the whole file, and remove stale ones. Only the nightly job asks (beeline-xazg). */
-  options: { byProgramYear?: boolean } = {},
+  /**
+   * `byProgramYear`: also write each program's file for each year beside the whole file, and remove stale ones. Only
+   * the nightly job asks (beeline-xazg). It also writes each program's file of rows changed since cutover, for the
+   * "changed since" download (GitHub #478). `sampleChangesPath` is the sample change log that `beelineModified` and
+   * those files read the sample history from; without it a row's time comes from the store alone.
+   */
+  options: { byProgramYear?: boolean; sampleChangesPath?: string | null } = {},
 ): Promise<{ rows: number; staged: boolean; programs: Record<string, number>; files: number }> {
   await mkdir(dirname(path), { recursive: true });
   const { staging, rowSource } = await legacyExportSources(conn);
@@ -686,13 +776,13 @@ export async function writeLegacyExport(
   const whole = `${path}.tmp`;
   const [[threads]] = (await (await conn.run(`SELECT current_setting('threads')`)).getRows()) as [[bigint | number]];
   await conn.run("SET threads = 1");
-  const sql = legacyExportSql(staging, rowSource);
+  const sql = legacyExportSql(staging, rowSource, null, SAMPLE_HISTORY_TABLE);
   // Each program's own file is cut from the rows already made, not from a second run of the joins.
   const programs: Record<string, number> = {};
   let files = 0;
-  const write = async (from: string, to: string) => {
+  const write = async (from: string, to: string, extra = "") => {
     await conn.run(
-      `COPY (${sql.ordered(from)}) TO '${body.replaceAll("'", "''")}'
+      `COPY (${sql.ordered(from, extra)}) TO '${body.replaceAll("'", "''")}'
        (FORMAT csv, HEADER true, DELIMITER ',', QUOTE '"', ESCAPE '"', NULLSTR '')`,
     );
     // The same body-then-rename as the whole file: written to a temporary name and renamed once complete, so a
@@ -703,6 +793,7 @@ export async function writeLegacyExport(
     await rename(whole, to);
   };
   try {
+    await loadSampleHistory(conn, options.sampleChangesPath ?? null);
     // The program and year of each row are read in the same statement as the rows, so one snapshot of the store gives
     // both and a specimen deleted meanwhile cannot leave the files by program and year short of the whole file's.
     await conn.run(`CREATE OR REPLACE TEMP TABLE legacy_export_rows AS
@@ -739,12 +830,36 @@ export async function writeLegacyExport(
       if (f.endsWith(".csv") && !kept.has(f)) await rm(`${dir}/${f}`, { force: true });
     }
     files = kept.size;
+    // Each program's rows changed since cutover, across its years, with what the history says changed them.
+    await loadExportEvents(conn);
+    const since = quoted(pacificDayStart(CHANGES_FROM_DAY));
+    const changesDir = legacyChangesDir(dirname(path));
+    await mkdir(changesDir, { recursive: true });
+    const wrote = new Set<string>();
+    for (const code of new Set(held.map(([c]) => c))) {
+      // Each entry is its time, whether it says the sample left this program, and its words, in the order they were made.
+      const events = `(SELECT string_agg(concat(e.happened_at, '${EVENT_PART}', CASE WHEN e.left_program = ${quoted(code)} THEN 'L' ELSE '' END, '${EVENT_PART}',
+                                                 CASE WHEN e.left_program = ${quoted(code)} THEN e.text_left ELSE e.text END), '${EVENT_END}' ORDER BY e.happened_at, e.text)
+                      FROM legacy_export_events e WHERE e.specimen_id = r.sort_tiebreak)`;
+      await write(
+        `(SELECT r.* FROM legacy_export_rows r WHERE (r.export_program = ${quoted(code)} AND r."beelineModified" >= ${since})
+            OR r.sort_tiebreak IN (SELECT specimen_id FROM legacy_export_events WHERE left_program = ${quoted(code)})) AS r`,
+        legacyChangesPath(dirname(path), code),
+        `, CASE WHEN r.export_program = ${quoted(code)} THEN '1' ELSE '' END AS "beelineHere", ${events} AS "beelineEvents"`,
+      );
+      wrote.add(`${code}.csv`);
+    }
+    for (const f of await readdir(changesDir)) {
+      if (f.endsWith(".csv") && !wrote.has(f)) await rm(`${changesDir}/${f}`, { force: true });
+    }
   } finally {
     try {
       await conn.run(`SET threads = ${Number(threads)}`);
     } finally {
       try {
         await conn.run("DROP TABLE IF EXISTS temp.legacy_export_rows");
+        await conn.run("DROP TABLE IF EXISTS temp.legacy_export_events");
+        await conn.run(`DROP TABLE IF EXISTS temp.${SAMPLE_HISTORY_TABLE}`);
       } finally {
         await rm(body, { force: true });
         await rm(whole, { force: true });

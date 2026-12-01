@@ -129,6 +129,14 @@ const scalar = async (conn: DuckDBConnection, sql: string, params: unknown[] = [
 /** How many names a load's reports list; a list this long may be longer still. */
 export const REPORTED_NAMES = 40;
 
+/**
+ * Ecdysis's entry time as a timestamp, from the text of the `modified` column:
+ * archives stamp to the second, flat exports to the minute or the day. One
+ * expression, so the ranking of history rows and the stored time cannot drift.
+ */
+const enteredAtSql = (column: string) =>
+  `coalesce(try_strptime(${column}, '%Y-%m-%d %H:%M:%S'), try_strptime(${column}, '%m/%d/%Y %H:%M'), try_strptime(${column}, '%Y-%m-%d'))`;
+
 const sqlString = (s: string) => `'${s.replaceAll("'", "''")}'`;
 
 /**
@@ -228,10 +236,11 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
       // determination of record stays history. The occurrence has gone back to
       // an older identification than the record, and only the occurrence's
       // copy, recorded now, can make that the record again.
+      // Kept with the occurrence's own entry time: the freshness check below
+      // must still see it, as it did when the occurrence's copy was inserted.
       await conn.run(
-        `UPDATE ecd_identification SET is_current = true
-         WHERE record_id IN (
-           SELECT i.record_id FROM ecd_identification i
+        `CREATE OR REPLACE TEMP TABLE ecd_promoted AS
+           SELECT i.record_id, i.occ_id, o.entered_text AS occurrence_entered_text FROM ecd_identification i
            JOIN (${occurrenceAsCurrent}) o
              ON o.occ_id = i.occ_id
             AND coalesce(o.scientific_name, '') = coalesce(i.scientific_name, '')
@@ -242,9 +251,9 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
              AND (NOT EXISTS (SELECT 1 FROM ecdysis_identification e WHERE e.record_id = i.record_id)
                   OR EXISTS (SELECT 1 FROM ecdysis_identification e JOIN determination_of_record r ON r.entity_id = e.determination_id
                               WHERE e.record_id = i.record_id))
-           QUALIFY row_number() OVER (PARTITION BY i.occ_id ORDER BY i.entered_text DESC NULLS LAST, i.record_id) = 1
-         )`,
+           QUALIFY row_number() OVER (PARTITION BY i.occ_id ORDER BY ${enteredAtSql("i.entered_text")} DESC NULLS LAST, i.record_id) = 1`,
       );
+      await conn.run(`UPDATE ecd_identification SET is_current = true WHERE record_id IN (SELECT record_id FROM ecd_promoted)`);
       await conn.run(
         `INSERT INTO ecd_identification
          SELECT * FROM (${occurrenceAsCurrent}) o
@@ -252,6 +261,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
       );
     } else {
       await conn.run(`CREATE OR REPLACE TEMP TABLE ecd_identification AS ${occurrenceAsCurrent}`);
+      await conn.run(`CREATE OR REPLACE TEMP TABLE ecd_promoted (record_id VARCHAR, occ_id VARCHAR, occurrence_entered_text VARCHAR)`);
     }
     await conn.run(
       `CREATE OR REPLACE TEMP TABLE ecd_taxon_alias AS
@@ -463,8 +473,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                      WHEN regexp_matches(date_identified, '^\\d{4}-\\d{2}-\\d{2}$') THEN try_cast(date_identified AS DATE) END AS determined_on,
                 CASE WHEN regexp_matches(date_identified, '^\\d{4}$') THEN 'year'
                      WHEN regexp_matches(date_identified, '^\\d{4}-\\d{2}$') THEN 'month' END AS precision,
-                coalesce(try_strptime(entered_text, '%Y-%m-%d %H:%M:%S'), try_strptime(entered_text, '%m/%d/%Y %H:%M'),
-                         try_strptime(entered_text, '%Y-%m-%d')) AS entered_at,
+                ${enteredAtSql("entered_text")} AS entered_at,
                 (SELECT min(p.entity_id) FROM ecd_alias al JOIN person p ON p.display_name = al.person
                   WHERE al.alias = named.identified_by) AS determiner_id
          FROM named
@@ -584,7 +593,9 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
       // atlas would be refused every night. The occurrence's recordID, not
       // the catalog number, says which: a museum can renumber an occurrence,
       // and the number is replaced above, before this runs.
-      `SELECT date_trunc('minute', max(entered_at)),
+      // A history row promoted to current stands for the occurrence's copy,
+      // so the occurrence's own entry time counts as the export's too.
+      `SELECT date_trunc('minute', greatest(max(entered_at), (SELECT max(${enteredAtSql("occurrence_entered_text")}) FROM ecd_promoted))),
               (SELECT date_trunc('minute', max(e.entered_at))
                  FROM ecdysis_identification e
                 WHERE e.occurrence_id IN (SELECT occurrence_record_id FROM ecd_occurrence))

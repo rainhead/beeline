@@ -409,12 +409,12 @@ describe("a flat occurrence export", () => {
     // Specimen 25039030's shape (beeline-f4qy): the occurrence names
     // Lasioglossum cf. cooleyi by Ellen Expert, 2025, and the history has the
     // same identification, unflagged, among others.
-    const archive = async (history: string, occurrence = "Lasioglossum,Ellen Expert,2025,cf. cooleyi") => {
+    const archive = async (history: string, occurrence = "Lasioglossum,Ellen Expert,2025,cf. cooleyi", modified = "2026-05-29 18:09:59") => {
       const dir = await mkdtemp(join(tmpdir(), "beeline-ecdysis-"));
       await writeFile(
         join(dir, "occurrences.csv"),
         "id,institutionCode,collectionCode,catalogNumber,recordID,scientificName,identifiedBy,dateIdentified,identificationQualifier,identificationRemarks,modified\n" +
-          `200,WSUC,WSDA,WSDA_2303966,occ-n,${occurrence},,2026-05-29 18:09:59\n`,
+          `200,WSUC,WSDA,WSDA_2303966,occ-n,${occurrence},,${modified}\n`,
       );
       await writeFile(
         join(dir, "identifications.csv"),
@@ -459,6 +459,43 @@ describe("a flat occurrence export", () => {
       expect(await load(back)).toMatchObject({ loaded: 1 });
       expect(await record(a)).toEqual(["Lasioglossum", null, "Ellen Expert", "2025-01-01", "year", "cf. cooleyi", "ecdysis_import"]);
       expect((await load(back)).loaded).toBe(0);
+    });
+
+    test("ranks matching rows by their entry time as a time, not as text", async () => {
+      const dir = await archive(
+        "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-dec,12/31/2025 10:00\n" +
+          "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-jan,01/02/2026 08:00\n",
+      );
+      await load(dir);
+      expect(await rows(conn, `SELECT e.record_id FROM determination_of_record r JOIN ecdysis_identification e ON e.determination_id = r.entity_id WHERE r.specimen_id = ${a}`)).toEqual([["id-jan"]]);
+    });
+
+    test("an archive whose matching history row is older than a flat export already loaded is not refused", async () => {
+      // The flat export stamps the occurrence 2026-05-29; the history row was
+      // entered months before. Promoting the row stands in for the
+      // occurrence's copy, so the occurrence's own time is the export's.
+      const dir = await mkdtemp(join(tmpdir(), "beeline-ecdysis-"));
+      const flat = join(dir, "export.csv");
+      await writeFile(
+        flat,
+        "id,catalogNumber,recordID,scientificName,identifiedBy,dateIdentified,identificationQualifier,identificationRemarks,modified\n" +
+          "200,WSDA_2303966,occ-n,Lasioglossum,Ellen Expert,2025,cf. cooleyi,,2026-05-29 18:09:00\n",
+      );
+      await loadEcdysis(conn, { path: flat, catalogPrefix: "WSDA_", determinerAliases: ALIASES });
+      const result = await load(await archive("Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-2,2025-10-27 12:24:55\n"));
+      expect(result.loaded).toBe(0);
+      // The flat export's event was adopted, not doubled.
+      expect(await one(`SELECT count(*) FROM determination WHERE specimen_id = ${a} AND channel = 'ecdysis_import'`)).toEqual([1n]);
+    });
+
+    test("an archive whose occurrence is older than what was loaded is still refused", async () => {
+      await load(await archive("Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-2,2026-01-01 12:00:00\n"));
+      const older = await archive(
+        "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-3,2025-10-27 12:24:55\n",
+        "Lasioglossum,Ellen Expert,2025,cf. cooleyi",
+        "2025-11-01 00:00:00",
+      );
+      await expect(load(older)).rejects.toThrow(/before the newest already loaded/);
     });
 
     test("loading the same archive again adds nothing, even beside a copy an earlier load made under a derived id", async () => {

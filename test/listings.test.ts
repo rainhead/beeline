@@ -17,6 +17,11 @@ import {
   QC_RULE_NAMES,
   QC_STATUSES,
   joinsNeeded,
+  SORT_KEYS,
+  SORTS,
+  SAMPLE_SORT_KEYS,
+  SPECIMEN_SORT_KEYS,
+  defaultDirection,
   samplesCountQuery,
   specimenListingBase,
   specimenCsvRow,
@@ -2684,6 +2689,16 @@ describe("a listing's total (beeline-amdt.1)", () => {
       }
     });
   }
+
+  it("lists each listing's sort keys as the sorts whose grains name it, and the API lists them in that order", () => {
+    const has = (grain: "sample" | "specimen") => SORT_KEYS.filter((k) => SORTS[k].grains.includes(grain)).sort();
+    expect([...SAMPLE_SORT_KEYS].sort()).toEqual(has("sample"));
+    expect([...SPECIMEN_SORT_KEYS].sort()).toEqual(has("specimen"));
+    expect(defaultDirection("date")).toBe("desc");
+    expect(defaultDirection("determined")).toBe("desc");
+    expect(defaultDirection("host")).toBe("asc");
+    expect(defaultDirection("specimens")).toBe("asc");
+  });
 
   it("asks the samples count for the flag roll-up only when a status filter reads it", async () => {
     const fx = await listingApp("staffer");

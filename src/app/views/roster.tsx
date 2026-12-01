@@ -19,6 +19,7 @@ import {
   type RosterRow,
   type RosterQuery,
   type RosterSort,
+  ROSTER_SORT_DEFS,
 } from "../roster.js";
 import type { PersonChange } from "../../person-change.js";
 import { orcidUrl } from "../../orcid.js";
@@ -244,7 +245,6 @@ function column({
   query,
   label,
   sort,
-  kind = "text",
   fields = [],
   controls,
 }: {
@@ -252,14 +252,13 @@ function column({
   query: RosterQuery;
   label: string;
   sort: RosterSort | null;
-  kind?: SortKind;
   fields?: ReadonlyArray<keyof RosterQuery>;
   controls?: Child;
 }): TableColumn {
   return menuColumn({
     m,
     label,
-    kind,
+    kind: sort === null ? "text" : ROSTER_SORT_DEFS[sort].kind,
     sort:
       sort === null
         ? null
@@ -381,7 +380,7 @@ export function Roster({
                 ),
             },
             {
-              ...column({ ...col, label: p.colSamples, sort: "samples", kind: "number" }),
+              ...column({ ...col, label: p.colSamples, sort: "samples" }),
               align: "number",
               cell: (row) => m.format.number(row.samples),
             },
@@ -390,7 +389,6 @@ export function Roster({
                 ...col,
                 label: p.colLastSample,
                 sort: "lastSample",
-                kind: "date",
                 fields: ["active"],
                 controls: (
                   <SelectField
@@ -411,7 +409,7 @@ export function Roster({
               cell: (row) => when(m, row.last_sample),
             },
             {
-              ...column({ ...col, label: p.colLastSeen, sort: "lastSeen", kind: "date" }),
+              ...column({ ...col, label: p.colLastSeen, sort: "lastSeen" }),
               align: "date",
               cell: (row) => lastSeen(m, row),
             },

@@ -21,6 +21,8 @@ import {
   type Page,
   type SampleRow,
   type SortKey,
+  type SortKind,
+  SORTS,
   type SpecimenRow,
 } from "../listings.js";
 import { sampleHref, specimenHref, type LocalitySuggestion } from "../record.js";
@@ -223,8 +225,8 @@ function DateField({ id, name, label, value }: { id: string; name: string; label
   );
 }
 
-/** What a column's values are, which decides how its two sort orders are named. */
-export type SortKind = "text" | "date" | "number";
+/** What a column's values are, which decides how its two sort orders are named (set by the sort, `SORTS` in listings.ts). */
+export type { SortKind };
 
 /**
  * The words a column's menu needs, from the catalog: its two orders named for
@@ -298,7 +300,6 @@ interface ColumnOptions {
   label: string;
   /** The key this column orders by; null for a column with no order. */
   sort: SortKey | null;
-  kind?: SortKind;
   /** The query fields this column's filter sets; the form keeps the rest. */
   fields?: ReadonlyArray<keyof ListingQuery>;
   /** The filter's controls. */
@@ -307,14 +308,14 @@ interface ColumnOptions {
   homeAtlasCode?: string;
 }
 
-function column({ m, path, query, label, sort, kind = "text", fields = [], controls, homeAtlasCode }: ColumnOptions): TableColumn {
+function column({ m, path, query, label, sort, fields = [], controls, homeAtlasCode }: ColumnOptions): TableColumn {
   // A column is filtered while any of its fields is narrowing the list, by that field's own rule (the scope's,
   // for instance, counts only a program chosen in the Atlas column's menu).
   const filtered = fields.some((field) => LISTING.inUse(query, field, { homeAtlasCode }));
   return menuColumn({
     m,
     label,
-    kind,
+    kind: sort === null ? "text" : SORTS[sort].kind,
     filtered,
     sort:
       sort === null
@@ -592,7 +593,6 @@ function dateColumn({ m, path, query, label }: Shared): TableColumn {
     query,
     label,
     sort: "date",
-    kind: "date",
     fields: ["from", "to"],
     controls: (
       <>
@@ -765,7 +765,7 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
             rows={page.rows}
             columns={[
               {
-                ...column({ ...col, label: copy.colSample, sort: "number", kind: "number" }),
+                ...column({ ...col, label: copy.colSample, sort: "number" }),
                 // Text such as OBAS-00657, not a number, whatever the sort menu calls it.
                 align: "code",
                 cell: (row) => <Pill href={sampleHref(row.sample_id)}>{row.sample_number}</Pill>,
@@ -839,7 +839,6 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
                   ...col,
                   label: copy.colSpecimens,
                   sort: "specimens",
-                  kind: "number",
                   fields: ["taxon", "det", "labels", "ecdysis"],
                   controls: (
                     <>
@@ -877,7 +876,6 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
                   ...col,
                   label: copy.colStatus,
                   sort: "flags",
-                  kind: "number",
                   fields: ["qc", "flag"],
                   controls: (
                     <>
@@ -1128,7 +1126,6 @@ export function SpecimenListing(
                   ...col,
                   label: copy.colFieldNumber,
                   sort: "field",
-                  kind: "number",
                   fields: ["labels", "ecdysis"],
                   controls: (
                     <>
@@ -1163,7 +1160,7 @@ export function SpecimenListing(
                 ),
               },
               {
-                ...column({ ...col, label: copy.colSample, sort: "number", kind: "number" }),
+                ...column({ ...col, label: copy.colSample, sort: "number" }),
                 align: "code",
                 cell: (row) => <Pill href={sampleHref(row.sample_id)}>{row.sample_number}</Pill>,
               },
@@ -1225,7 +1222,7 @@ export function SpecimenListing(
               // question it answers — what came back from the taxonomist
               // this winter — is asked by sorting, not by a window.
               {
-                ...column({ ...col, label: copy.colDetermined, sort: "determined", kind: "date" }),
+                ...column({ ...col, label: copy.colDetermined, sort: "determined" }),
                 align: "date",
                 // The dash: most legacy determinations carry no date, so
                 // the words would be noise down the column; the specimen

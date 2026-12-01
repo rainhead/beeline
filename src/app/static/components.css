@@ -593,6 +593,8 @@ th details.col-menu > .menu-panel {
   /* A long note in a filter (the Ecdysis one) would otherwise stretch the panel
      across the whole window. */
   max-width: min(24rem, calc(100vw - 2 * var(--space-4)));
+  /* A heading over dates or codes does not wrap; its menu's notes must. */
+  white-space: normal;
   z-index: 3;
 }
 @supports (anchor-name: --col-menu) and (anchor-scope: --col-menu) {

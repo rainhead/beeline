@@ -615,7 +615,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
         AND coalesce(o.date_identified, '') = coalesce(h.date_identified, '')
         AND coalesce(o.qualifier_text, '') = coalesce(h.qualifier_text, '')
         AND coalesce(o.remarks, '') = coalesce(h.remarks, '')
-       WHERE NOT h.is_current AND NOT h.placeholder AND h.animal_id IS NOT NULL AND NOT h.already AND h.adopt_id IS NULL AND h.record_id NOT LIKE 'occ:%'
+       WHERE NOT coalesce(h.is_current, false) AND NOT h.placeholder AND h.animal_id IS NOT NULL AND NOT h.already AND h.adopt_id IS NULL AND h.record_id NOT LIKE 'occ:%'
        QUALIFY row_number() OVER (PARTITION BY h.occ_id ORDER BY h.entered_at DESC NULLS LAST, h.record_id) = 1`,
     );
     // The current identification is recorded now; a superseded one at the

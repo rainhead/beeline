@@ -443,6 +443,14 @@ describe("a flat occurrence export", () => {
       expect(await one(`SELECT r.recorded_at > TIMESTAMPTZ '2026-01-01' FROM determination_of_record r WHERE r.specimen_id = ${a}`)).toEqual([true]);
     });
 
+    test("a history row whose current flag is empty is merged as one that says no", async () => {
+      const dir = await archive("Ellen Expert,2025,cf. cooleyi,Lasioglossum,,Lasioglossum,,id-2,2025-10-27 12:24:55\n");
+      await load(dir);
+      expect(await events()).toEqual([1n]);
+      const pointers = await recorded();
+      expect(pointers[0]![1]).toBe(pointers[1]![1]);
+    });
+
     test("a history row with remarks the occurrence lacks keeps its own event, so the remarks are not lost", async () => {
       const dir = await archive("Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,dissected specimen,id-2,2025-10-27 12:24:55\n");
       await load(dir);

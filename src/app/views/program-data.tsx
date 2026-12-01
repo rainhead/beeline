@@ -281,20 +281,15 @@ function ChangedSince({ m, program, file }: { m: Messages; program: ProgramDataA
     <>
       <h2>{d.heading}</h2>
       <p>{d.intro}</p>
-      <form method="get" action={`${programDataHref(program.code)}/occurrences/changed-since.csv`}>
+      <form class="row" method="get" action={`${programDataHref(program.code)}/occurrences/changed-since.csv`}>
         <label>
           {d.label} <input type="date" name="since" min={CHANGES_FROM_DAY} required />
-        </label>{" "}
+        </label>
         <button type="submit" class="outlined">{d.download}</button>
       </form>
       <Meta block>{d.earliest(m.format.date(new Date(`${CHANGES_FROM_DAY}T12:00:00Z`)))}</Meta>
       <Meta block>{d.written(m.format.dateTime(file.writtenAt))}</Meta>
       <p>{d.notReported}</p>
-      <ul>
-        {d.notReportedItems.map((item) => (
-          <li>{item}</li>
-        ))}
-      </ul>
     </>
   );
 }

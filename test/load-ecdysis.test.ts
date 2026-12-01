@@ -1023,6 +1023,17 @@ describe("one Ecdysis identification recorded twice (beeline-f4qy)", () => {
     expect(await events()).toBe(3);
   });
 
+  test("a row Ecdysis entered after the doubling load does not keep the pair as it is, and loads as usual", async () => {
+    const { dir, o, h } = await doubled();
+    // The doubling load was on 10 November 2026, which is when the copy was recorded; Y was entered on the 20th.
+    await conn.run(`UPDATE determination SET recorded_at = TIMESTAMPTZ '2026-11-10 12:00:00+00' WHERE entity_id = ${o}`);
+    const later = await archive(SAME + "Sam A. Staff,2026,,Bombus vosnesenskii,0,Bombus,,id-y,2026-11-20 09:00:00\n");
+    expect(await load(later)).toMatchObject({ merged: 1, loaded: 1 });
+    expect(await pointsAt("id-2")).toBe(o);
+    expect(await count(`SELECT count(*) FROM determination WHERE entity_id = ${h}`)).toBe(0);
+    expect(await events()).toBe(2);
+  });
+
   test("a pair whose occurrence is not in the archive, or in a flat export, is left alone", async () => {
     const { dir } = await doubled();
     const other = await mkdtemp(join(tmpdir(), "beeline-ecdysis-"));

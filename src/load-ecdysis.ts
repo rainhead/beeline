@@ -287,6 +287,7 @@ async function findDuplicatePairs(conn: DuckDBConnection, archive: boolean): Pro
      AND NOT EXISTS (
        SELECT 1 FROM ecd_candidate ch JOIN ecd_candidate l ON l.occ_id = ch.occ_id AND l.record_id <> ch.record_id
        WHERE ch.record_id = c.record_id AND NOT l.placeholder AND l.entered_at > ch.entered_at
+         AND l.entered_at::TIMESTAMPTZ <= c.load_at
          AND (coalesce(l.scientific_name, '') <> coalesce(ch.scientific_name, '')
               OR coalesce(l.identified_by, '') <> coalesce(ch.identified_by, '')
               OR coalesce(l.date_identified, '') <> coalesce(ch.date_identified, '')

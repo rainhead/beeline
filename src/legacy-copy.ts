@@ -105,8 +105,12 @@ export function specimenOfLegacyCopyId(id: string): number | null {
   return /^[1-9][0-9]*$/.test(rest) ? Number(rest) : null;
 }
 
-/** The old system's template columns, the export's minus Beeline's own occurrenceRemarks. */
-export const COPIED_COLUMNS = LEGACY_EXPORT_COLUMNS.filter((c) => c !== "occurrenceRemarks");
+/**
+ * The old system's template columns: the export's minus Beeline's own two after them, occurrenceRemarks and
+ * beelineModified (and the "changed since" download's beelineChanges, which is not in the export at all). The old
+ * system has no field for either, and a time that moves with every change would make every row look changed.
+ */
+export const COPIED_COLUMNS = LEGACY_EXPORT_COLUMNS.filter((c) => c !== "occurrenceRemarks" && c !== "beelineModified");
 
 /** The only columns a volunteer can write in the old system (OccurrencesController's noAuthFields). */
 export const VOLUNTEER_COLUMNS = ["familyVolDet", "genusVolDet", "speciesVolDet", "sexVolDet", "casteVolDet"] as const;

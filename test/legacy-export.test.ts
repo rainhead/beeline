@@ -47,9 +47,10 @@ describe("the legacy-format export", () => {
     expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const header = bytes.subarray(3).toString("utf8").split("\n")[0];
     expect(header).toBe(LEGACY_EXPORT_COLUMNS.join(","));
-    // The template's 63, and occurrenceRemarks after them (beeline-fud5).
-    expect(LEGACY_EXPORT_COLUMNS).toHaveLength(64);
-    expect(LEGACY_EXPORT_COLUMNS.at(-1)).toBe("occurrenceRemarks");
+    // The template's 63, occurrenceRemarks after them (beeline-fud5), and beelineModified last (GitHub #478).
+    expect(LEGACY_EXPORT_COLUMNS).toHaveLength(65);
+    expect(LEGACY_EXPORT_COLUMNS.at(-2)).toBe("occurrenceRemarks");
+    expect(LEGACY_EXPORT_COLUMNS.at(-1)).toBe("beelineModified");
   });
 
   test("writes the inventory's remark on a specimen as occurrenceRemarks, and nothing where there is none", async () => {

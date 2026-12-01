@@ -911,6 +911,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   if (exportPath === undefined) {
     // Under data/, which git ignores: the file names every collector.
     exportPath = legacyExportPath("data/exports");
+    // No sample change log: the comparison leaves beelineModified out (COMPARED_COLUMNS), so its times are not read.
     await writeLegacyExport(conn, exportPath);
   }
   const summary = await writeChanges(conn, exportPath, await readRulings(DEFAULT_RULINGS), out);

@@ -75,7 +75,9 @@ import { HeldBackPage } from "./views/held-back.js";
 import { LegacyChangesPage } from "./views/legacy-changes.js";
 import { changesDir, GENERATION, LINES, lineFile, lineProgramFile, lineUnownedFile, readChangesSummary, summaryFor } from "../legacy-changes.js";
 import { heldBackCsvRows, heldBackRecords, UNOWNED_PROGRAMS } from "./held-back.js";
-import { legacyExportPath, legacyProgramExportDir, legacyProgramExportName, legacyProgramExportPath } from "../legacy-export.js";
+import { legacyChangesPath, legacyExportPath, legacyProgramExportDir, legacyProgramExportName, legacyProgramExportPath } from "../legacy-export.js";
+import { changedSince } from "../legacy-changed-since.js";
+import { CHANGES_FROM_DAY, pacificDayStart, parseDay } from "../legacy-export-history.js";
 import { PrintRun, PrintRuns } from "./views/print-runs.js";
 import { addressRows, needsLookup, runCollectors, runHasRegistration, type RunCollectors } from "./print-run-addresses.js";
 import { IdealLogicError, type Registrant } from "../ideal-logic.js";
@@ -2507,6 +2509,7 @@ export function createApp({
           governance={await readProgramGovernance(programGovernance)}
           ecdysis={ecdysis}
           occurrences={occurrences}
+          changedSince={await fileInfo(legacyChangesPath(exportsDir(), program.code))}
         />,
       ),
     );
@@ -3360,6 +3363,54 @@ export function createApp({
     const line = LINES.find((l) => l.download === undefined && lineProgramFile(l.id, gate.program.label) === name);
     if (!GENERATION.test(generation) || line === undefined) return errorResponse(c, "notFound");
     return sendFile(c, join(changesDir(exportsDir()), generation, name), "text/csv; charset=utf-8", `beeline-changed-${line.id.replaceAll("_", "-")}-${gate.program.code}-${generation.slice(0, 10)}.csv`);
+  });
+
+  // The program's occurrences changed since a day, across all its years (GitHub #478): the rows of the file the night
+  // wrote for the program (legacyChangesPath) whose beelineModified is on or after the start of that day in Pacific
+  // time, with a last column listing what changed. It is cut from that file, not built from the store, so a request
+  // reads one small file and nothing else, and its rows are the nightly files' own text.
+  app.get("/programs/:code/data/occurrences/changed-since.csv", async (c) => {
+    const gate = await dataGate(c, { acts: true });
+    if (gate instanceof Response) return gate;
+    const day = parseDay(c.req.query("since"));
+    if (day === null || day < CHANGES_FROM_DAY) {
+      return refusing(c, gate.program.code)(400, c.get("m").programData.changedSince.badDay(CHANGES_FROM_DAY));
+    }
+    const path = legacyChangesPath(exportsDir(), gate.program.code);
+    // One handle for the file's time and its rows, as the per-year route does: the nightly replaces the file by rename.
+    let handle;
+    try {
+      handle = await open(path, "r");
+    } catch {
+      return errorResponse(c, "notFound", { message: c.get("m").programData.changedSince.notWritten });
+    }
+    let info;
+    try {
+      info = await handle.stat();
+    } catch (err) {
+      await handle.close();
+      throw err;
+    }
+    const pieces = changedSince(handle.createReadStream({ encoding: "utf8", autoClose: true }), pacificDayStart(day));
+    const body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        try {
+          const next = await pieces.next();
+          if (next.done) controller.close();
+          else controller.enqueue(Buffer.from(next.value));
+        } catch (err) {
+          controller.error(err);
+        }
+      },
+      async cancel() {
+        await pieces.return(undefined);
+      },
+    });
+    return c.body(body, 200, {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": `attachment; filename="occurrences_${gate.program.code}_changed-since-${day}_${info.mtime.toISOString().slice(0, 19).replaceAll(":", ".")}.csv"`,
+      "cache-control": "no-store",
+    });
   });
 
   app.get("/programs/:code/data/occurrences/:file{[0-9]{4}\\.csv}", async (c) => {

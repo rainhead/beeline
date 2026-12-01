@@ -2836,6 +2836,46 @@ export const en = {
     programData: (program: string) => `${program}: Data`,
   },
   /**
+   * The words of the `beelineChanges` column in the occurrences file's "changed since" download (GitHub #478): a
+   * list, in the file, of what the recorded history holds for one specimen since the day asked for. Read by people
+   * who load the file into Ecdysis by hand, so the fields are named as the sample's History panel names them, in
+   * lower case, with who decided and why where the history says.
+   */
+  legacyExportChanges: {
+    new: "new",
+    labelPrinted: "label printed",
+    remarks: (text: string) => `remark: ${text}`,
+    /** `identified: Bombus vosnesenskii, by J. Smith, from Ecdysis`: the name, who made it where known, and where it came from, after one of these. */
+    identified: { expert: "identified", volunteer: "volunteer identified", by: "by" },
+    from: { ecdysis_import: "from Ecdysis", worksheet_import: "from a worksheet", in_app: "in Beeline", legacy_import: "from the old Beeline" } as Record<string, string>,
+    /** `location: 49.1021, -123.4 → 49.1201, -123.4 (bzand: moved to the trailhead)` */
+    change: (field: string, was: string, now: string, who: string | null) => `${field}: ${was} → ${now}${who === null ? "" : ` (${who})`}`,
+    nothing: "blank",
+    noAtlas: "no atlas",
+    inatUser: (id: string) => `iNaturalist user ${id}`,
+    /** Added, in the file of the program a sample left, to the entry saying its atlas changed. */
+    movedTo: (program: string) => `now in the ${program} program`,
+    field: {
+      location: "location",
+      location_source: "how the location was found",
+      geoprivacy: "geoprivacy",
+      taxon_geoprivacy: "taxon geoprivacy",
+      country: "country",
+      state_province: "state or province",
+      county: "county",
+      locality: "locality",
+      protocol: "method as written",
+      method: "method",
+      host: "host",
+      atlas: "atlas",
+      co_collectors: "other collectors",
+      collector: "collector",
+      sample_number: "sample number",
+      date_start: "start date",
+      date_end: "end date",
+    } as Record<string, string>,
+  },
+  /**
    * A program's Data tab (/programs/:code/data, beeline-q8di): its licence and
    * privacy policy, the files made for uploading to Ecdysis, and the nightly
    * Darwin Core archives. For the program's leads and admins.
@@ -2852,6 +2892,20 @@ export const en = {
     occurrencesLabel: (program: string, year: number) => `${program} occurrences file for ${year}, in the old Beeline format`,
     legacyHeading: "The old Beeline's records",
     legacyIntro: "Where this program's records from the old Beeline went in new Beeline. The occurrences file for each year, in the old system's columns, order and format, is under Files by year.",
+    changedSince: {
+      heading: "Records changed since a day",
+      intro:
+        "The occurrences file in the old Beeline's format, for every year of this program together, with only the rows that changed on or after the day you give. Each row has a last column, beelineChanges, listing what Beeline recorded since that day: what changed, from and to, and who decided and why where it says.",
+      label: "Changed since",
+      download: "Download",
+      /** The earliest day the file can answer for, and when the file it is cut from was written. */
+      earliest: (day: string) => `The earliest day this can answer for is ${day}, because the history it reads begins there.`,
+      written: (when: string) => `It is cut from last night's files, written ${when}.`,
+      /** What the file does not report, said beside the control. */
+      notReported: "It does not record changes to spelling, formatting, or taxonomic ranks above genus.",
+      notWritten: "It is not written yet. It appears after the next nightly run.",
+      badDay: (earliest: string) => `Give a day on or after ${earliest}, written as year-month-day.`,
+    },
     legacyChangesLink: "What new Beeline changed in this program's old Beeline records",
     legacyHeldBackLink: "This program's old Beeline records held back, and why",
     written: (when: string) => `Written ${when}`,

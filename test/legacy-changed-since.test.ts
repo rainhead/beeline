@@ -226,6 +226,68 @@ describe("the changed-since download of a program's occurrences", () => {
     expect(all).toMatch(/BC000001[^\n]*locality: x → y/);
   });
 
+  it("does not count the load of the old Beeline's records, which finished on 3 November, as a change", async () => {
+    const { f, lead, night, nightly, appFor } = await setup();
+    const loaded = await f.specimen({ field: "BC000001" });
+    await f.conn.run(`UPDATE specimen SET created_at = TIMESTAMPTZ '2026-11-03 22:24:00+00' WHERE entity_id = ${loaded.id}`);
+    await night();
+    expect((await nightly()).get("BC000001")!.beelineModified).toBe("2026-11-03T22:24:00Z");
+    const text = await (await (await appFor(lead)).request(`/programs/BC/data/occurrences/changed-since.csv?since=${CHANGES_FROM_DAY}`)).text();
+    expect(text).not.toContain("BC000001");
+  });
+
+  it("lists a sample's entries for a specimen only from the specimen's making on, and does not let earlier ones move its time", async () => {
+    const { f, lead, night, nightly, appFor, writeLog } = await setup();
+    const a = await f.specimen({ field: "BC000001" });
+    await f.conn.run(`UPDATE specimen SET created_at = TIMESTAMPTZ '2026-11-20 00:00:00+00' WHERE entity_id = ${a.id}`);
+    await writeLog([
+      { sample: a.sample, at: "2026-11-10T10:00:00.000Z", field: "locality", from: "x", to: "before the specimen" },
+      { sample: a.sample, at: "2026-11-25T10:00:00.000Z", field: "host", from: "1 A", to: "2 B" },
+    ]);
+    await night();
+    expect((await nightly()).get("BC000001")!.beelineModified).toBe("2026-11-25T10:00:00Z");
+    const text = await (await (await appFor(lead)).request(`/programs/BC/data/occurrences/changed-since.csv?since=${CHANGES_FROM_DAY}`)).text();
+    expect(text).toContain("host: A → B");
+    expect(text).not.toContain("before the specimen");
+  });
+
+  it("writes a file for a program whose last specimen moved away, so it can download the departure", async () => {
+    const { f, lead, night, appFor, writeLog } = await setup();
+    const a = await f.specimen({ field: "BC000001" });
+    await writeLog([{ sample: a.sample, at: "2026-12-04T12:00:00.000Z", field: "atlas", from: "BC", to: "OBA", author: "bzand", source: "app" }]);
+    await f.conn.run(`UPDATE sample_atlas SET atlas_id = (SELECT entity_id FROM program WHERE code = 'OBA') WHERE sample_id = ${a.sample}`);
+    await night();
+    // BC holds no specimen now, so no per-year file; its changes file is still written.
+    await expect(readFile(legacyProgramExportPath(f.dir, "BC", CURRENT_SEASON), "utf8")).rejects.toThrow();
+    const res = await (await appFor(lead)).request("/programs/BC/data/occurrences/changed-since.csv?since=2026-12-04");
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(text).toContain("BC000001");
+    expect(text).toContain(`atlas: BCBA → OBA (bzand); ${en.legacyExportChanges.movedTo("OBA")}`);
+  });
+
+  it("reads a sample that had no atlas row as Master Melittology's, so its first atlas is a departure from it, and its arrival is not", async () => {
+    const { f, night, appFor, writeLog, age } = await setup();
+    const mm = ((await rows(f.conn, `INSERT INTO person (display_name) VALUES ('Mia Lead') RETURNING entity_id`)) as [[number]])[0][0];
+    await f.conn.run(`INSERT INTO program_lead (program_id, person_id) VALUES ((SELECT entity_id FROM program WHERE code = 'MM'), ${mm})`);
+    const a = await f.specimen({ field: "BC000001" });
+    const b = await f.specimen({ field: "BC000002" });
+    await age(a.id);
+    await age(b.id);
+    await writeLog([
+      // a: was filed under no atlas (blank), then BC. Its first fields arrive from nothing in the same pass as its collector.
+      { sample: a.sample, at: "2026-12-04T12:00:00.000Z", field: "atlas", from: "", to: "BC", author: "bzand", source: "app" },
+      // b: arrives at BC, every field from nothing.
+      { sample: b.sample, at: "2026-12-05T12:00:00.000Z", field: "collector", from: "", to: "name:Casey Collector" },
+      { sample: b.sample, at: "2026-12-05T12:00:00.000Z", field: "atlas", from: "", to: "BC" },
+    ]);
+    await night();
+    const text = await (await (await appFor(mm)).request("/programs/MM/data/occurrences/changed-since.csv?since=2026-12-04")).text();
+    expect(text).toContain("BC000001");
+    expect(text).toContain(`atlas: nothing → BCBA (bzand); ${en.legacyExportChanges.movedTo("BCBA")}`);
+    expect(text).not.toContain("BC000002");
+  });
+
   it("lists a sample's new specimens as new, and a label printed", async () => {
     const { f, lead, night, appFor } = await setup();
     await f.specimen({ field: "BC000001" });
@@ -265,7 +327,7 @@ describe("the changed-since download of a program's occurrences", () => {
     expect(html).toContain(en.programData.changedSince.heading);
     expect(html).toContain('action="/programs/BC/data/occurrences/changed-since.csv"');
     expect(html).toContain(`min="${CHANGES_FROM_DAY}"`);
-    expect(html).toContain("Nov 3, 2026");
+    expect(html).toContain("Nov 4, 2026");
     expect(html).toContain(en.programData.changedSince.notReported);
   });
 

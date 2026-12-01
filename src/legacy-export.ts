@@ -616,7 +616,10 @@ rows AS (
   LEFT JOIN printed pr ON pr.specimen_id = sp.entity_id
   LEFT JOIN specimen_disposition sd ON sd.specimen_id = sp.entity_id
   ${history === null ? "" : `LEFT JOIN determination_times dm ON dm.specimen_id = sp.entity_id
-  LEFT JOIN (SELECT sample_id, max(happened_at) AS happened_at FROM ${history} GROUP BY sample_id) hm ON hm.sample_id = s.entity_id`}
+  -- Only the sample's entries from the specimen's making on: what was changed before the specimen existed is no change to it.
+  LEFT JOIN (SELECT sp2.entity_id AS specimen_id, max(h.happened_at) AS happened_at
+             FROM specimen sp2 JOIN ${history} h ON h.sample_id = sp2.sample_id
+             WHERE h.happened_at >= ${iso("sp2.created_at")} GROUP BY sp2.entity_id) hm ON hm.specimen_id = sp.entity_id`}
   LEFT JOIN plant_lineage pl ON pl.sample_id = s.entity_id
   LEFT JOIN host_follows hf ON hf.sample_id = s.entity_id
   ${staged}
@@ -676,8 +679,8 @@ const quoted = (text: string) => `'${text.replaceAll("'", "''")}'`;
  * What the store and the sample history record for each specimen since the first day the history can answer for, as
  * a temporary table `legacy_export_events (specimen_id, happened_at, text, left_program, text_left)`: the specimen's making,
  * its determinations (an identification from Ecdysis at the time Beeline loaded it), its disposition, its labels'
- * printing, and the sample's history entries that are not the sample's arrival. `text_left` is `text` for the
- * program an entry took the sample out of, which says where it went.
+ * printing, and the sample's history entries that are not the sample's arrival. `text_left` is set only for
+ * an entry that took the sample out of a program (`left_program`), and says where it went.
  */
 export async function loadExportEvents(conn: DuckDBConnection, history: string = SAMPLE_HISTORY_TABLE): Promise<void> {
   const m = en.legacyExportChanges;
@@ -689,28 +692,32 @@ export async function loadExportEvents(conn: DuckDBConnection, history: string =
   const by = `coalesce(nullif(trim(d.determiner_name), ''), dp.display_name)`;
   const identified = `concat(CASE WHEN d.is_expert THEN ${quoted(m.identified.expert)} ELSE ${quoted(m.identified.volunteer)} END, ': ', ${name},
         CASE WHEN ${by} IS NULL THEN '' ELSE concat(', ${m.identified.by} ', ${by}) END, ', ', CASE ${where} ELSE '' END)`;
+  // The first day's filter is in every branch, ahead of the joins, so the table holds only what a download can ask
+  // for: a few thousand rows, not every determination ever made.
   await conn.run(`CREATE OR REPLACE TEMP TABLE legacy_export_events AS
-    SELECT specimen_id, happened_at, text, left_program, text_left FROM (
-      SELECT sp.entity_id AS specimen_id, ${iso("sp.created_at")} AS happened_at, ${quoted(m.new)} AS text, CAST(NULL AS VARCHAR) AS left_program, ${quoted(m.new)} AS text_left
-      FROM specimen sp
+      SELECT sp.entity_id AS specimen_id, ${iso("sp.created_at")} AS happened_at, ${quoted(m.new)} AS text, CAST(NULL AS VARCHAR) AS left_program, CAST(NULL AS VARCHAR) AS text_left
+      FROM specimen sp WHERE ${iso("sp.created_at")} >= ${since}
       UNION ALL
-      SELECT d.specimen_id, ${happened}, ${identified}, NULL, ${identified}
-      FROM determination d
+      SELECT d.specimen_id, ${happened}, ${identified}, NULL, NULL
+      FROM (SELECT * FROM determination d0
+            WHERE ${iso("d0.recorded_at")} >= ${since} OR d0.channel = 'ecdysis_import') d
       JOIN animal a ON a.entity_id = d.animal_id
       LEFT JOIN person dp ON dp.entity_id = d.determiner_id
       LEFT JOIN (SELECT determination_id, min(loaded_at) AS loaded_at FROM ecdysis_identification GROUP BY determination_id) ei ON ei.determination_id = d.entity_id
+      WHERE ${happened} >= ${since}
       UNION ALL
-      SELECT sd.specimen_id, ${iso("sd.recorded_at")}, concat(${remark}, sd.remarks), NULL, concat(${remark}, sd.remarks)
-      FROM specimen_disposition sd
+      SELECT sd.specimen_id, ${iso("sd.recorded_at")}, concat(${remark}, sd.remarks), NULL, NULL
+      FROM specimen_disposition sd WHERE ${iso("sd.recorded_at")} >= ${since}
       UNION ALL
-      SELECT pl.specimen_id, ${iso("r.printed_at")}, ${quoted(m.labelPrinted)}, NULL, ${quoted(m.labelPrinted)}
+      SELECT pl.specimen_id, ${iso("r.printed_at")}, ${quoted(m.labelPrinted)}, NULL, NULL
       FROM printed_label pl JOIN print_run r ON r.entity_id = pl.print_run_id
-      WHERE r.printed_at IS NOT NULL AND r.canceled_at IS NULL
+      WHERE r.printed_at IS NOT NULL AND r.canceled_at IS NULL AND ${iso("r.printed_at")} >= ${since}
       UNION ALL
+      -- Only the entries from the specimen's making on (what changed before the specimen existed is no change to it).
       SELECT sp.entity_id, h.happened_at, h.text, h.left_program, h.text_left
-      FROM ${history} h JOIN specimen sp ON sp.sample_id = h.sample_id
-      WHERE NOT h.arrival
-    ) WHERE happened_at >= ${since}`);
+      FROM (SELECT * FROM ${history} h0 WHERE NOT h0.arrival AND h0.happened_at >= ${since}) h
+      JOIN specimen sp ON sp.sample_id = h.sample_id
+      WHERE h.happened_at >= ${iso("sp.created_at")}`);
 }
 
 /**
@@ -793,12 +800,23 @@ export async function writeLegacyExport(
     await rename(whole, to);
   };
   try {
-    await loadSampleHistory(conn, options.sampleChangesPath ?? null);
-    // The program and year of each row are read in the same statement as the rows, so one snapshot of the store gives
-    // both and a specimen deleted meanwhile cannot leave the files by program and year short of the whole file's.
-    await conn.run(`CREATE OR REPLACE TEMP TABLE legacy_export_rows AS
-      SELECT r.*, g.program AS export_program, g.year AS export_year
-      FROM (${sql.rows}) r LEFT JOIN (${SPECIMEN_EXPORT_PROGRAM}) g USING (sort_tiebreak)`);
+    // The sample history, the rows and (for the nightly) the events are read in one transaction, so they are one
+    // snapshot of the store: a determination or a correction committed while the files are being written cannot
+    // leave a changes file whose entries are newer than its rows, or a row out of it. The transaction ends before
+    // any file is written. The program and year of each row are read in the same statement as the rows, so a
+    // specimen deleted meanwhile cannot leave the files by program and year short of the whole file's.
+    await conn.run("BEGIN TRANSACTION");
+    try {
+      await loadSampleHistory(conn, options.sampleChangesPath ?? null);
+      await conn.run(`CREATE OR REPLACE TEMP TABLE legacy_export_rows AS
+        SELECT r.*, g.program AS export_program, g.year AS export_year
+        FROM (${sql.rows}) r LEFT JOIN (${SPECIMEN_EXPORT_PROGRAM}) g USING (sort_tiebreak)`);
+      if (options.byProgramYear === true) await loadExportEvents(conn);
+      await conn.run("COMMIT");
+    } catch (err) {
+      await conn.run("ROLLBACK").catch(() => undefined);
+      throw err;
+    }
     await write("legacy_export_rows", path);
     if (options.byProgramYear !== true) return { rows: await scalar(conn, "SELECT count(*) FROM specimen"), staged: staging !== null, programs, files };
     const dir = legacyProgramExportDir(dirname(path));
@@ -830,16 +848,20 @@ export async function writeLegacyExport(
       if (f.endsWith(".csv") && !kept.has(f)) await rm(`${dir}/${f}`, { force: true });
     }
     files = kept.size;
-    // Each program's rows changed since cutover, across its years, with what the history says changed them.
-    await loadExportEvents(conn);
+    // Each program's rows changed since the first day, across its years, with what the history says changed them.
     const since = quoted(pacificDayStart(CHANGES_FROM_DAY));
     const changesDir = legacyChangesDir(dirname(path));
     await mkdir(changesDir, { recursive: true });
     const wrote = new Set<string>();
-    for (const code of new Set(held.map(([c]) => c))) {
+    // Every current program, and every program a sample left: a program whose last specimen has moved away holds no
+    // row and still has the departure to download.
+    const codes = (await (await conn.run(
+      `SELECT code FROM program UNION SELECT left_program FROM legacy_export_events WHERE left_program IS NOT NULL ORDER BY 1`,
+    )).getRows()) as [string][];
+    for (const [code] of codes.filter(([c]) => /^[A-Za-z0-9_]+$/.test(c))) {
       // Each entry is its time, whether it says the sample left this program, and its words, in the order they were made.
       const events = `(SELECT string_agg(concat(e.happened_at, '${EVENT_PART}', CASE WHEN e.left_program = ${quoted(code)} THEN 'L' ELSE '' END, '${EVENT_PART}',
-                                                 CASE WHEN e.left_program = ${quoted(code)} THEN e.text_left ELSE e.text END), '${EVENT_END}' ORDER BY e.happened_at, e.text)
+                                                 CASE WHEN e.left_program = ${quoted(code)} THEN coalesce(e.text_left, e.text) ELSE e.text END), '${EVENT_END}' ORDER BY e.happened_at, e.text)
                       FROM legacy_export_events e WHERE e.specimen_id = r.sort_tiebreak)`;
       await write(
         `(SELECT r.* FROM legacy_export_rows r WHERE (r.export_program = ${quoted(code)} AND r."beelineModified" >= ${since})

@@ -17,8 +17,14 @@ import { en } from "./app/messages/en.js";
  * which only that reader follows to the sample.
  */
 
-/** The first day the history can answer for, as Pacific time reads it: cutover, 3 November 2026. */
-export const CHANGES_FROM_DAY = "2026-11-03";
+/**
+ * The first day the history can answer for, as Pacific time reads it: 4 November 2026, the day after the load of the
+ * old Beeline's records. That load finished on 3 November Pacific and made every imported specimen, its determinations
+ * and its sample's first entries at one instant (22:24 UTC); counting it would make every row of every program a
+ * change, each one "new". It is not a change, so the days from the load on are left out. A row last changed in the
+ * load may still read 3 November in `beelineModified`.
+ */
+export const CHANGES_FROM_DAY = "2026-11-04";
 
 /**
  * The sample fields the occurrences file shows, so a change to one is a change
@@ -108,19 +114,24 @@ function say(field: string, value: string, programs: ReadonlyMap<string, string>
   }
 }
 
-/** The program an atlas value of the log names, as a program code: none is Master Melittology's, blank is nobody's. */
-const programOf = (value: string): string | null => (value === "" ? null : value === "none" ? "MM" : value);
+/**
+ * The program an atlas value of the log names, as a program code. The export files a sample under no atlas row
+ * (the log writes it blank) and under an atlas row with no atlas (`none`) alike under Master Melittology
+ * (`SPECIMEN_EXPORT_PROGRAM`), so both are Master Melittology's here. A sample's arrival, every field from nothing,
+ * is not read as leaving it: those entries are marked `arrival` and never listed.
+ */
+const programOf = (value: string): string => (value === "" || value === "none" ? "MM" : value);
 
 /** One entry as a line of the list of changes. */
-export function describeEntry(c: SampleChange, programs: ReadonlyMap<string, string>): { text: string; leftProgram: string | null; textLeft: string } {
+export function describeEntry(c: SampleChange, programs: ReadonlyMap<string, string>): { text: string; leftProgram: string | null; textLeft: string | null } {
   const m = en.legacyExportChanges;
   const source = (en.record.history.source as Record<string, string>)[c.source];
   const who = c.author !== "" ? c.author : (source ?? null);
   const why = c.reason.trim();
   const text = m.change(m.field[c.field] ?? c.field, say(c.field, c.old_value, programs), say(c.field, c.new_value, programs), who === null && why === "" ? null : [who, why].filter((x) => x !== null && x !== "").join(": "));
-  const leftProgram = c.field === "atlas" ? programOf(c.old_value) : null;
+  const left = c.field === "atlas" && programOf(c.old_value) !== programOf(c.new_value) ? programOf(c.old_value) : null;
   const arrivedIn = c.field === "atlas" ? say("atlas", c.new_value, programs) : "";
-  return { text, leftProgram: leftProgram !== null && leftProgram !== programOf(c.new_value) ? leftProgram : null, textLeft: `${text}; ${m.movedTo(arrivedIn)}` };
+  return { text, leftProgram: left, textLeft: left === null ? null : `${text}; ${m.movedTo(arrivedIn)}` };
 }
 
 /** The columns of the table the file's query reads. One row for each entry of a sample's history that the file shows. */
@@ -140,11 +151,12 @@ export async function loadSampleHistory(conn: DuckDBConnection, sampleChangesPat
   if (log.changes.length === 0) return { entries: 0 };
   const read = duckdbReader(conn);
   const store = String((await read(STORE_IDENTITY_SQL))[0]?.identity ?? "");
-  // Each sample as the History panel finds it: the reference it is known by, and whether another sample stands on it.
-  const states = await read(SAMPLE_STATE_SQL);
-  const triples = new Map<string, number>();
-  const triple = (r: Record<string, unknown>) => `${String(r.collector)}\u001f${String(r.sample_number)}\u001f${String(r.date_start)}`;
-  for (const r of states) if (r.collector != null) triples.set(triple(r), (triples.get(triple(r)) ?? 0) + 1);
+  // Each sample as the History panel finds it: the reference it is known by, and whether another sample stands on it
+  // (counted by the query, with only the four columns read, so the heap holds no map of references and no wide rows).
+  const states = await read(`
+    SELECT sample_id, collector, sample_number, date_start,
+           CASE WHEN collector IS NULL THEN 1 ELSE count(*) OVER (PARTITION BY collector, sample_number, date_start) END AS stands
+    FROM (${SAMPLE_STATE_SQL}) t`);
   const without = await read(`
     SELECT CAST(s.entity_id AS VARCHAR) AS sample_id, s.sample_number, CAST(s.date_start AS VARCHAR) AS date_start
     FROM sample s WHERE NOT EXISTS (SELECT 1 FROM sample_primary_collector pc WHERE pc.sample_id = s.entity_id)`);
@@ -167,13 +179,14 @@ export async function loadSampleHistory(conn: DuckDBConnection, sampleChangesPat
       appender.appendBoolean(c.old_value === "" && arrivedAt.has(c.at));
       if (said.leftProgram === null) appender.appendNull();
       else appender.appendVarchar(said.leftProgram);
-      appender.appendVarchar(said.textLeft);
+      if (said.textLeft === null) appender.appendNull();
+      else appender.appendVarchar(said.textLeft);
       appender.endRow();
       entries++;
     }
   };
   try {
-    for (const s of states) add(s, s.collector == null ? null : String(s.collector), s.collector != null && (triples.get(triple(s)) ?? 1) > 1);
+    for (const s of states) add(s, s.collector == null ? null : String(s.collector), Number(s.stands) > 1);
     for (const s of without) add(s, null, false);
   } finally {
     appender.closeSync();

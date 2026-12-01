@@ -204,23 +204,85 @@ describe("Nomenclatural Adjustment", () => {
 });
 
 describe("the migration's backfill", () => {
-  test("fills source from the key and marks the adjustments recorded before the column existed", async () => {
+  test("adds the columns and backfills them together, in one transaction, on rows keyed the old way", async () => {
     const { readFileSync } = await import("node:fs");
-    // A store as it was before the migration: the columns removed, rows keyed as the old loader keyed them.
-    await load(await flat([[A, "occ-a", "Panurginus", "Nomenclatural Adjustment", "2026"]]));
-    await conn.run(`UPDATE determination SET determiner_name = 'Nomenclatural Adjustment'`);
-    await conn.run(`INSERT INTO determination (specimen_id, animal_id, is_expert, channel, verbatim_identification, recorded_at)
-                    SELECT ${b}, entity_id, true, 'ecdysis_import', 'Andrena', TIMESTAMPTZ '2026-06-01 00:00:00Z' FROM animal WHERE scientific_name = 'Andrena'`);
-    await conn.run(`INSERT INTO ecdysis_identification (record_id, determination_id, occurrence_id) SELECT 'id-history', max(entity_id), 'occ-b' FROM determination`);
-    await conn.run(`UPDATE ecdysis_identification SET source = NULL, nomenclatural_adjustment = false, occurrence_modified = NULL`);
+    const { DuckDBInstance } = await import("@duckdb/node-api");
+    // The two tables as a deployed store had them before this change.
+    const old = await (await DuckDBInstance.create(":memory:")).connect();
+    await old.run(`CREATE TABLE determination (entity_id INTEGER PRIMARY KEY, determiner_name TEXT)`);
+    await old.run(`CREATE TABLE ecdysis_identification (record_id TEXT PRIMARY KEY, determination_id INTEGER, occurrence_id TEXT, entered_at TIMESTAMP, loaded_at TIMESTAMPTZ DEFAULT now())`);
+    await old.run(`INSERT INTO determination VALUES (1, 'Nomenclatural Adjustment'), (2, 'Ellen Expert'), (3, NULL)`);
+    await old.run(`INSERT INTO ecdysis_identification (record_id, determination_id) VALUES ('occ:occ-a:abc', 1), ('id-b', 2), ('occ:occ-c:def', 3)`);
     const sql = readFileSync(new URL("../migrations/0130-ecdysis-record-name-and-its-source.sql", import.meta.url), "utf8");
-    // The migration adds the columns, which the fresh schema already has; run the rest.
-    const updates = sql.split("\n").join("\n").match(/UPDATE ecdysis_identification[\s\S]*?;/g)!;
-    expect(updates).toHaveLength(2);
-    for (const u of updates) await conn.run(u);
-    expect(await rows(conn, `SELECT record_id LIKE 'occ:%', source, nomenclatural_adjustment FROM ecdysis_identification ORDER BY 1`)).toEqual([
-      [false, "history", false],
-      [true, "occurrence", true],
+    // Everything up to the view, which needs the rest of the schema and is run by the migrate test.
+    const statements = sql.slice(0, sql.indexOf("CREATE OR REPLACE VIEW")).split(/;\s*\n/).map((x) => x.replace(/^(--.*\n)+/gm, "").trim()).filter((x) => x !== "" && !x.startsWith("COMMENT ON TABLE expert"));
+    await old.run("BEGIN TRANSACTION");
+    for (const st of statements) await old.run(st);
+    await old.run("COMMIT");
+    const got = (q: string) => old.runAndReadAll(q).then((r) => r.getRows().map((x) => x.map((v) => (typeof v === "bigint" ? Number(v) : v))));
+    expect(await got(`SELECT record_id, source, nomenclatural_adjustment FROM ecdysis_identification ORDER BY record_id`)).toEqual([
+      ["id-b", "history", false],
+      ["occ:occ-a:abc", "occurrence", true],
+      ["occ:occ-c:def", "occurrence", false],
     ]);
+    expect(await got(`SELECT entity_id, determiner_name FROM determination ORDER BY 1`)).toEqual([[1, null], [2, "Ellen Expert"], [3, null]]);
+  });
+});
+
+describe("a confirmation, a qualifier and inherited sex", () => {
+  test("the record naming the same taxon by another determiner is a new event, keyed by the history row that states it", async () => {
+    await load(await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026-05-01"]], { "occ-a": [["h1", "Osmia tristella", "Ellen Expert", "2026-05-01", "2026-05-01 10:00:00"]] }), "2026-11-25T10:00:00Z");
+    // Bea Bee confirms the name on 28 November; the record now says her.
+    const later = await archive(
+      [[A, "occ-a", "Osmia tristella", "Bea Bee", "2026-11-28"]],
+      { "occ-a": [["h1", "Osmia tristella", "Ellen Expert", "2026-05-01", "2026-05-01 10:00:00"], ["h2", "Osmia tristella", "Bea Bee", "2026-11-28", "2026-11-28 09:30:00"]] },
+      "2026-11-28 09:30:00",
+    );
+    expect(await load(later, "2026-12-02T10:00:00Z")).toMatchObject({ fromRecord: 1, loaded: 1 });
+    expect(await rows(conn, `SELECT record_id, CAST(entered_at AS VARCHAR) FROM ecdysis_identification WHERE source = 'occurrence' ORDER BY 1`)).toEqual([
+      ["h1", "2026-05-01 10:00:00"],
+      ["h2", "2026-11-28 09:30:00"],
+    ]);
+    expect(await load(later, "2026-12-03T10:00:00Z")).toMatchObject({ loaded: 0, fromRecord: 0 });
+  });
+
+  test("a confirmation whose history row is older than the event it follows is recorded under the record's own key, once", async () => {
+    // A, then B, then A again by the same person: the history row for A is the first event's.
+    const hist = (rec: string): Record<string, Array<[string, string, string, string, string]>> => ({ "occ-a": [["h1", "Osmia tristella", "Ellen Expert", "2026-05-01", "2026-05-01 10:00:00"] as [string, string, string, string, string], ...(rec === "B" ? [["h2", "Andrena sladeni", "Ellen Expert", "2026-06-01", "2026-06-01 10:00:00"] as [string, string, string, string, string]] : [])] });
+    await load(await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026-05-01"]], hist("A")), "2026-11-20T10:00:00Z");
+    await load(await archive([[A, "occ-a", "Andrena sladeni", "Ellen Expert", "2026-06-01"]], hist("B")), "2026-11-21T10:00:00Z");
+    const third = await load(await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026-05-01"]], hist("B")), "2026-11-22T10:00:00Z");
+    expect(third).toMatchObject({ fromRecord: 1, loaded: 1 });
+    expect((await names(a)).map((n) => n[0])).toEqual(["Osmia tristella", "Andrena sladeni", "Osmia tristella"]);
+    // The third event keeps no entry time older than the second event's.
+    expect(await rows(conn, `SELECT count(*) FROM ecdysis_identification WHERE entered_at < TIMESTAMP '2026-06-01 10:00:00'`)).toEqual([[1n]]);
+    expect(await load(await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026-05-01"]], hist("B")), "2026-11-23T10:00:00Z")).toMatchObject({ loaded: 0, fromRecord: 0 });
+  });
+
+  test("a qualifier alone records nothing", async () => {
+    await load(await flat([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026-05-01"]]));
+    const cf = await load(await flat([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026-05-01", "cf. tristella"]], "2026-11-21 10:00:00"));
+    expect(cf).toMatchObject({ loaded: 0, fromRecord: 0 });
+    expect(await names(a)).toHaveLength(1);
+  });
+
+  test("sex and caste carry over only a finer or coarser name of an export with no such column, never across genera", async () => {
+    const noColumns = async (name: string, modified: string) => {
+      const dir = await mkdtemp(join(tmpdir(), "ecdysis-record-nosex-"));
+      await writeFile(join(dir, "export.csv"), `id,catalogNumber,recordID,scientificName,identifiedBy,dateIdentified,identificationQualifier,identificationRemarks,modified\n100,${A},occ-a,${name},Ellen Expert,2026,,,${modified}\n`);
+      return join(dir, "export.csv");
+    };
+    await load(await noColumns("Osmia", "2026-11-20 10:00:00"));
+    await conn.run(`UPDATE determination SET sex = 'female'`);
+    await load(await noColumns("Osmia tristella", "2026-11-21 10:00:00"));
+    await load(await noColumns("Bombus vosnesenskii", "2026-11-22 10:00:00"));
+    expect(await rows(conn, `SELECT an.scientific_name, d.sex FROM determination d JOIN animal an ON an.entity_id = d.animal_id ORDER BY d.recorded_at`)).toEqual([
+      ["Osmia", "female"],
+      ["Osmia tristella", "female"],
+      ["Bombus vosnesenskii", null],
+    ]);
+    // An export that has the column and states none gives none.
+    await load(await flat([[A, "occ-a", "Osmia lignaria", "Ellen Expert", "2026"]], "2026-11-23 10:00:00"));
+    expect((await rows(conn, `SELECT d.sex FROM determination d ORDER BY d.recorded_at DESC LIMIT 1`))[0]![0]).toBeNull();
   });
 });

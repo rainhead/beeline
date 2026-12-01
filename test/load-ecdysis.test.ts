@@ -394,16 +394,13 @@ describe("a flat occurrence export", () => {
     await conn.run(`INSERT INTO determination (specimen_id, animal_id, is_expert, channel, determiner_name, recorded_at)
                     SELECT ${a}, entity_id, true, 'legacy_import', 'Sam A. Staff', TIMESTAMPTZ '2026-08-20 22:20:40Z' FROM animal WHERE scientific_name = 'Andrena sladeni'`);
     const result = await loadEcdysis(conn, { path: `${FIXTURES}archive-no-current`, catalogPrefix: "WSDA_", determinerAliases: ALIASES });
-    // The record's only difference from the history's Lasioglossum row is its
-    // qualifier ('cf. cooleyi', kept in the notes of a record filed above
-    // species), and a qualifier alone is no new event (beeline-uhx1): so one
-    // event, the history row, which is the newest Ecdysis event.
-    expect(result).toMatchObject({ identifications: 4, loaded: 1, fromRecord: 0 });
-    expect(await rows(conn, `SELECT record_id, source FROM ecdysis_identification ORDER BY record_id`)).toEqual([["id-n2", "history"]]);
-    expect(await rows(conn, `SELECT d.channel, an.scientific_name FROM determination d JOIN animal an ON an.entity_id = d.animal_id WHERE d.specimen_id = ${a} ORDER BY d.recorded_at`)).toEqual([
-      ["ecdysis_import", "Lasioglossum"],
-      ["legacy_import", "Andrena sladeni"],
-    ]);
+    // The history's Lasioglossum row (no qualifier) is backdated to its entry
+    // time, so it must not stand for the record: the record, with its
+    // 'cf. cooleyi', is recorded after it and is the determination of record
+    // over the legacy copy (beeline-9ut.6, beeline-uhx1).
+    expect(result).toMatchObject({ identifications: 4, loaded: 2, fromRecord: 1 });
+    expect(await record(a)).toEqual(["Lasioglossum", null, "Ellen Expert", "2025-01-01", "year", "cf. cooleyi", "ecdysis_import"]);
+    expect(await rows(conn, `SELECT record_id LIKE 'occ:%', source FROM ecdysis_identification ORDER BY record_id`)).toEqual([[false, "history"], [true, "occurrence"]]);
     expect((await loadEcdysis(conn, { path: `${FIXTURES}archive-no-current`, catalogPrefix: "WSDA_", determinerAliases: ALIASES })).loaded).toBe(0);
   });
 });

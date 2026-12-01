@@ -21,6 +21,10 @@ COMMENT ON COLUMN ecdysis_identification.nomenclatural_adjustment IS 'True where
 UPDATE ecdysis_identification SET source = CASE WHEN record_id LIKE 'occ:%' THEN 'occurrence' ELSE 'history' END;
 UPDATE ecdysis_identification SET nomenclatural_adjustment = true
 WHERE determination_id IN (SELECT entity_id FROM determination WHERE lower(determiner_name) = 'nomenclatural adjustment');
+-- Such an event names no determiner now, so the old ones lose the name too:
+-- the archives and the legacy export would otherwise print it for old events
+-- and nothing for new ones.
+UPDATE determination SET determiner_name = NULL WHERE lower(determiner_name) = 'nomenclatural adjustment';
 
 -- What experts have said each specimen is, as a story rather than as rows
 -- (beeline-xegx): one row for each stretch of a specimen's expert

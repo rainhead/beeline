@@ -404,6 +404,66 @@ describe("a flat occurrence export", () => {
     expect(await rows(conn, `SELECT record_id FROM ecdysis_identification ORDER BY record_id`)).toEqual([["id-n2"], [expect.stringMatching(/^occ:occ-n:/)]]);
     expect((await loadEcdysis(conn, { path: `${FIXTURES}archive-no-current`, catalogPrefix: "WSDA_", determinerAliases: ALIASES })).loaded).toBe(0);
   });
+
+  describe("where the history flags nothing current but holds what the occurrence says", () => {
+    // Specimen 25039030's shape (beeline-f4qy): the occurrence names
+    // Lasioglossum cf. cooleyi by Ellen Expert, 2025, and the history has the
+    // same identification, unflagged, among others.
+    const archive = async (history: string) => {
+      const dir = await mkdtemp(join(tmpdir(), "beeline-ecdysis-"));
+      await writeFile(
+        join(dir, "occurrences.csv"),
+        "id,institutionCode,collectionCode,catalogNumber,recordID,scientificName,identifiedBy,dateIdentified,identificationQualifier,identificationRemarks,modified\n" +
+          "200,WSUC,WSDA,WSDA_2303966,occ-n,Lasioglossum,Ellen Expert,2025,cf. cooleyi,,2026-05-29 18:09:59\n",
+      );
+      await writeFile(
+        join(dir, "identifications.csv"),
+        "coreid,identifiedBy,dateIdentified,identificationQualifier,scientificName,identificationIsCurrent,genus,identificationRemarks,recordID,modified\n" +
+          history.replace(/^(?=.)/gm, "200,"),
+      );
+      return dir;
+    };
+    const load = (path: string) => loadEcdysis(conn, { path, catalogPrefix: "WSDA_", determinerAliases: ALIASES });
+    const recorded = () =>
+      rows(conn, `SELECT e.record_id FROM determination d JOIN ecdysis_identification e ON e.determination_id = d.entity_id WHERE d.specimen_id = ${a} ORDER BY d.recorded_at`);
+
+    test("is recorded once, under the history's recordID, and is the record", async () => {
+      const dir = await archive(
+        "unknown,s.d.,,undetermined,0,,,id-1,2025-02-17 17:59:02\n" +
+          "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-2,2025-10-27 12:24:55\n",
+      );
+      expect(await load(dir)).toMatchObject({ identifications: 2, loaded: 1 });
+      expect(await recorded()).toEqual([["id-2"]]);
+      expect(await record(a)).toEqual(["Lasioglossum", null, "Ellen Expert", "2025-01-01", "year", "cf. cooleyi", "ecdysis_import"]);
+    });
+
+    test("takes the newest of several history rows that match", async () => {
+      const dir = await archive(
+        "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-old,2025-10-27 12:24:55\n" +
+          "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-new,2026-01-02 08:00:00\n",
+      );
+      await load(dir);
+      expect(await rows(conn, `SELECT e.record_id FROM determination_of_record r JOIN ecdysis_identification e ON e.determination_id = r.entity_id WHERE r.specimen_id = ${a}`)).toEqual([["id-new"]]);
+    });
+
+    test("loading the same archive again adds nothing, even beside a copy an earlier load made under a derived id", async () => {
+      const dir = await archive("Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-2,2025-10-27 12:24:55\n");
+      await load(dir);
+      expect((await load(dir)).loaded).toBe(0);
+      // What loads before this fix left: the same identification also
+      // recorded under the occurrence's derived id. The next load makes no
+      // third event, and leaves the two as they are.
+      const [[copy]] = (await rows(
+        conn,
+        `INSERT INTO determination (specimen_id, animal_id, is_expert, channel, verbatim_identification, determiner_name, determined_on, determined_on_precision, recorded_at)
+         SELECT specimen_id, animal_id, true, 'ecdysis_import', 'Lasioglossum', determiner_name, determined_on, determined_on_precision, recorded_at + INTERVAL 1 DAY
+         FROM determination WHERE specimen_id = ${a} AND channel = 'ecdysis_import' RETURNING entity_id`,
+      )) as [[number]];
+      await conn.run(`INSERT INTO ecdysis_identification (record_id, determination_id, occurrence_id, loaded_at) VALUES ('occ:occ-n:abc', ${copy}, 'occ-n', current_timestamp)`);
+      expect((await load(dir)).loaded).toBe(0);
+      expect(await one(`SELECT count(*) FROM determination WHERE specimen_id = ${a} AND channel = 'ecdysis_import'`)).toEqual([2n]);
+    });
+  });
 });
 
 describe("names the tree lacks", () => {

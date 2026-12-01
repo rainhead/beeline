@@ -215,6 +215,29 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
       // from the flags alone, all of it was history and the legacy copy stayed
       // the record (beeline-9ut.6). There the occurrence row is the current
       // identification, keyed as a flat export would key it.
+      //
+      // But when a history row says exactly what the occurrence says (same
+      // name, determiner, date and qualifier), that row is the current
+      // identification, merely left unflagged; the occurrence's copy would
+      // record the same determination a second time under a derived id
+      // (specimen 25039030, and about 580 more, beeline-f4qy). Several such
+      // rows: the newest by entry time. Only where none matches is the
+      // occurrence's copy inserted. A row an earlier load recorded as history
+      // is already recorded under its recordID, so a later load adds nothing.
+      await conn.run(
+        `UPDATE ecd_identification SET is_current = true
+         WHERE record_id IN (
+           SELECT i.record_id FROM ecd_identification i
+           JOIN (${occurrenceAsCurrent}) o
+             ON o.occ_id = i.occ_id
+            AND coalesce(o.scientific_name, '') = coalesce(i.scientific_name, '')
+            AND coalesce(o.identified_by, '') = coalesce(i.identified_by, '')
+            AND coalesce(o.date_identified, '') = coalesce(i.date_identified, '')
+            AND coalesce(o.qualifier_text, '') = coalesce(i.qualifier_text, '')
+           WHERE NOT EXISTS (SELECT 1 FROM ecd_identification c WHERE c.occ_id = i.occ_id AND c.is_current)
+           QUALIFY row_number() OVER (PARTITION BY i.occ_id ORDER BY i.entered_text DESC NULLS LAST, i.record_id) = 1
+         )`,
+      );
       await conn.run(
         `INSERT INTO ecd_identification
          SELECT * FROM (${occurrenceAsCurrent}) o

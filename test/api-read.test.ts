@@ -10,6 +10,7 @@ import { ReadQueue } from "../src/app/api-queue.js";
 import { plain, sampleJson } from "../src/app/api-read.js";
 import {
   COUNT_GROUPS,
+  LISTING,
   parseListingQuery,
   QC_RULE_NAMES,
   SAMPLE_CSV_HEADER,
@@ -388,9 +389,13 @@ describe("the listings", () => {
       expect(body.error, path).toBe("invalid_request");
     }
     expect((await w.json(w.keys.alice, "/samples?colour=red", 400)).message).toContain('"colour"');
-    for (const bad of ["scope=nowhere", "qc=flaged", "sort=size", "dir=up", "from=2026-13-99", "page=0", "kind=wing", "flag=nope", "member=zzz"]) {
+    for (const bad of ["scope=nowhere", "qc=flaged", "sort=size", "dir=up", "from=2026-13-99", "page=0", "kind=wing", "flag=nope", "member=zzz", "year=1850", "year=20x5", "det=nope", "labels=nope", "ecdysis=nope", "area=x:1"]) {
       const body = await w.json(w.keys.alice, `/samples?${bad}`, 400);
       expect(body.message, bad).toContain(bad.split("=")[0]!);
+    }
+    // The area filter is a page filter only: the API does not know it, on either listing.
+    for (const path of ["/samples?area=x:1", "/specimens?area=x:1"]) {
+      expect((await w.json(w.keys.alice, path, 400)).message, path).toContain('Unknown parameter "area"');
     }
     // A sort only the other listing has is refused too: the page falls back to
     // the default order, and a program would not know it had.
@@ -1097,8 +1102,21 @@ describe("which parameters the listing endpoints take", () => {
       expect(named(route)).toEqual([...FILTERS_AND_ORDER, ...LOOKUPS, "group_by"]);
     }
     expect(named("/samples/:id")).toEqual(["page"]);
-    // The area filter is a page filter only.
-    expect(FILTERS_AND_ORDER).not.toContain("area");
+  });
+
+  it("has a reject for every parameter whose definition says what it takes", () => {
+    // A field that carries an `api` text must refuse a junk value, or the API would answer a misspelt filter with everything.
+    // The sort is the one exception: the API checks it against each listing's own sorts.
+    const junk = (name: string) => (name === "from" || name === "to" ? "2026-13-99" : name === "year" ? "1850" : name === "page" ? "0" : "zzz-not-a-value");
+    const needsReject = (name: string, values: readonly string[] | undefined) =>
+      name !== "sort" && (values !== undefined || ["from", "to", "year", "page", "q", "place", "collector", "taxon", "host"].includes(name));
+    for (const [name, api] of LISTING.apiParameters()) {
+      if (!needsReject(name, api.values)) continue;
+      const value = ["q", "place", "collector", "taxon", "host"].includes(name) ? "x".repeat(101) : junk(name);
+      let said = false;
+      parseListingQuery(new URLSearchParams({ [name]: value }), { atlasCodes: ["OBA"] }, () => (said = true));
+      expect(said, name).toBe(true);
+    }
   });
 
   it("refuses with each filter's own sentence what the pages quietly change", () => {

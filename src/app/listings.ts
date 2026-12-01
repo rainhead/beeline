@@ -402,6 +402,9 @@ const LEAD_FIELDS = {
   }),
 };
 
+/** The longest search text the pages keep; the API refuses a longer one. */
+export const MAX_TEXT_CHARS = 100;
+
 /** Free-text fields are trimmed and bounded: a filter is not an essay. */
 const textField = (param: string, label: (m: Messages) => string, api?: ApiText) =>
   field<string>({
@@ -648,9 +651,6 @@ export type ListingQuery = QueryOf<typeof LEAD_FIELDS, typeof FILTER_FIELDS, typ
 export type FilterKey = keyof typeof FILTER_FIELDS;
 
 export const EMPTY_QUERY: ListingQuery = LISTING.EMPTY;
-
-/** The longest search text the pages keep; the API refuses a longer one. */
-export const MAX_TEXT_CHARS = 100;
 
 /** A real calendar date in ISO form: shape alone would admit 2026-13-99. */
 function isoDay(value: string): string | null {

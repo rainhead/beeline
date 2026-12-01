@@ -39,7 +39,7 @@ export interface ApiText {
   values?: readonly string[];
 }
 
-/** Says what is wrong with a value, in a sentence. The API turns it into a 400; the pages do not call it. */
+/** Says what is wrong with a value, in a sentence. The API turns it into a 400; the pages pass one that does nothing. */
 export type Reject = (problem: string) => void;
 
 /** What a field has to say about itself, over a value of type V. */
@@ -58,7 +58,7 @@ export interface FieldDef<V, Parse, Use, View> {
    * unusable, or the pages would quietly change it (cut a long text, take a
    * four-digit year), it also calls `reject` with a sentence saying so: the
    * pages pass a `reject` that does nothing, and the API refuses the request
-   * with that sentence. The field's strict rule is stated here, once, beside
+   * with that sentence. The sort deliberately does not reject: the sorts differ by listing, so the API checks it against each listing's own list. The field's strict rule is stated here, once, beside
    * the lenient one.
    */
   parse(params: URLSearchParams, ctx: Parse, soFar: Readonly<Record<string, unknown>>, reject: Reject): V;

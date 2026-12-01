@@ -129,14 +129,6 @@ const scalar = async (conn: DuckDBConnection, sql: string, params: unknown[] = [
 /** How many names a load's reports list; a list this long may be longer still. */
 export const REPORTED_NAMES = 40;
 
-/**
- * Ecdysis's entry time as a timestamp, from the text of the `modified` column:
- * archives stamp to the second, flat exports to the minute or the day. One
- * expression, so the ranking of history rows and the stored time cannot drift.
- */
-const enteredAtSql = (column: string) =>
-  `coalesce(try_strptime(${column}, '%Y-%m-%d %H:%M:%S'), try_strptime(${column}, '%m/%d/%Y %H:%M'), try_strptime(${column}, '%Y-%m-%d'))`;
-
 const sqlString = (s: string) => `'${s.replaceAll("'", "''")}'`;
 
 /**
@@ -223,37 +215,6 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
       // from the flags alone, all of it was history and the legacy copy stayed
       // the record (beeline-9ut.6). There the occurrence row is the current
       // identification, keyed as a flat export would key it.
-      //
-      // But when a history row says exactly what the occurrence says (same
-      // name, determiner, date and qualifier), that row is the current
-      // identification, merely left unflagged; the occurrence's copy would
-      // record the same determination a second time under a derived id
-      // (specimen 25039030, and about 580 more, beeline-f4qy). Several such
-      // rows: the newest by entry time. Only where none matches is the
-      // occurrence's copy inserted. A row an earlier load recorded as history
-      // is already recorded under its recordID, so a later load adds nothing.
-      // One exception: a row already recorded that is not the specimen's
-      // determination of record stays history. The occurrence has gone back to
-      // an older identification than the record, and only the occurrence's
-      // copy, recorded now, can make that the record again.
-      // Kept with the occurrence's own entry time: the freshness check below
-      // must still see it, as it did when the occurrence's copy was inserted.
-      await conn.run(
-        `CREATE OR REPLACE TEMP TABLE ecd_promoted AS
-           SELECT i.record_id, i.occ_id, o.entered_text AS occurrence_entered_text FROM ecd_identification i
-           JOIN (${occurrenceAsCurrent}) o
-             ON o.occ_id = i.occ_id
-            AND coalesce(o.scientific_name, '') = coalesce(i.scientific_name, '')
-            AND coalesce(o.identified_by, '') = coalesce(i.identified_by, '')
-            AND coalesce(o.date_identified, '') = coalesce(i.date_identified, '')
-            AND coalesce(o.qualifier_text, '') = coalesce(i.qualifier_text, '')
-           WHERE NOT EXISTS (SELECT 1 FROM ecd_identification c WHERE c.occ_id = i.occ_id AND c.is_current)
-             AND (NOT EXISTS (SELECT 1 FROM ecdysis_identification e WHERE e.record_id = i.record_id)
-                  OR EXISTS (SELECT 1 FROM ecdysis_identification e JOIN determination_of_record r ON r.entity_id = e.determination_id
-                              WHERE e.record_id = i.record_id))
-           QUALIFY row_number() OVER (PARTITION BY i.occ_id ORDER BY ${enteredAtSql("i.entered_text")} DESC NULLS LAST, i.record_id) = 1`,
-      );
-      await conn.run(`UPDATE ecd_identification SET is_current = true WHERE record_id IN (SELECT record_id FROM ecd_promoted)`);
       await conn.run(
         `INSERT INTO ecd_identification
          SELECT * FROM (${occurrenceAsCurrent}) o
@@ -261,7 +222,6 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
       );
     } else {
       await conn.run(`CREATE OR REPLACE TEMP TABLE ecd_identification AS ${occurrenceAsCurrent}`);
-      await conn.run(`CREATE OR REPLACE TEMP TABLE ecd_promoted (record_id VARCHAR, occ_id VARCHAR, occurrence_entered_text VARCHAR)`);
     }
     await conn.run(
       `CREATE OR REPLACE TEMP TABLE ecd_taxon_alias AS
@@ -473,7 +433,8 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                      WHEN regexp_matches(date_identified, '^\\d{4}-\\d{2}-\\d{2}$') THEN try_cast(date_identified AS DATE) END AS determined_on,
                 CASE WHEN regexp_matches(date_identified, '^\\d{4}$') THEN 'year'
                      WHEN regexp_matches(date_identified, '^\\d{4}-\\d{2}$') THEN 'month' END AS precision,
-                ${enteredAtSql("entered_text")} AS entered_at,
+                coalesce(try_strptime(entered_text, '%Y-%m-%d %H:%M:%S'), try_strptime(entered_text, '%m/%d/%Y %H:%M'),
+                         try_strptime(entered_text, '%Y-%m-%d')) AS entered_at,
                 (SELECT min(p.entity_id) FROM ecd_alias al JOIN person p ON p.display_name = al.person
                   WHERE al.alias = named.identified_by) AS determiner_id
          FROM named
@@ -593,9 +554,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
       // atlas would be refused every night. The occurrence's recordID, not
       // the catalog number, says which: a museum can renumber an occurrence,
       // and the number is replaced above, before this runs.
-      // A history row promoted to current stands for the occurrence's copy,
-      // so the occurrence's own entry time counts as the export's too.
-      `SELECT date_trunc('minute', greatest(max(entered_at), (SELECT max(${enteredAtSql("occurrence_entered_text")}) FROM ecd_promoted))),
+      `SELECT date_trunc('minute', max(entered_at)),
               (SELECT date_trunc('minute', max(e.entered_at))
                  FROM ecdysis_identification e
                 WHERE e.occurrence_id IN (SELECT occurrence_record_id FROM ecd_occurrence))
@@ -639,6 +598,27 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     // moment Ecdysis entered it, or a second before now where that did not
     // parse, so it can never be the record. A microsecond per row keeps a
     // specimen's rows in order within one load.
+    // An archive whose history holds, unflagged, exactly what the occurrence
+    // says gets the occurrence's copy as its current identification (above).
+    // The history row says the same thing, so it is not a second
+    // determination: its recordID is linked to the copy's event instead
+    // (specimen 25039030 and about 580 more were recorded twice,
+    // beeline-f4qy). Only the newest such row; older identical ones are
+    // earlier entries and stay history. A row already recorded is left alone.
+    await conn.run(
+      `CREATE OR REPLACE TEMP TABLE ecd_merged AS
+       SELECT h.record_id, o.record_id AS copy_record_id
+       FROM ecd_candidate h
+       JOIN ecd_candidate o
+         ON o.occ_id = h.occ_id AND o.is_current AND o.record_id LIKE 'occ:%'
+        AND NOT o.placeholder AND o.animal_id IS NOT NULL AND NOT o.already AND o.adopt_id IS NULL
+        AND coalesce(o.scientific_name, '') = coalesce(h.scientific_name, '')
+        AND coalesce(o.identified_by, '') = coalesce(h.identified_by, '')
+        AND coalesce(o.date_identified, '') = coalesce(h.date_identified, '')
+        AND coalesce(o.qualifier_text, '') = coalesce(h.qualifier_text, '')
+       WHERE NOT h.is_current AND NOT h.placeholder AND NOT h.already AND h.adopt_id IS NULL AND h.record_id NOT LIKE 'occ:%'
+       QUALIFY row_number() OVER (PARTITION BY h.occ_id ORDER BY h.entered_at DESC NULLS LAST, h.record_id) = 1`,
+    );
     await conn.run(
       `CREATE OR REPLACE TEMP TABLE ecd_insert AS
        SELECT c.* REPLACE (
@@ -660,7 +640,8 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
        FROM ecd_candidate c
        LEFT JOIN determination o ON o.entity_id = c.refile_from
        WHERE NOT c.placeholder AND c.animal_id IS NOT NULL
-         AND ((NOT c.already AND c.adopt_id IS NULL) OR c.refile_from IS NOT NULL)`,
+         AND ((NOT c.already AND c.adopt_id IS NULL) OR c.refile_from IS NOT NULL)
+         AND c.record_id NOT IN (SELECT record_id FROM ecd_merged)`,
       [now.toISOString()],
     );
     // Adoptions: the recordID is linked to the event that already stands.
@@ -715,6 +696,15 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                             AND d.channel = 'ecdysis_import' AND d.entity_id > $2
        WHERE i.refile_from IS NULL`,
       [now.toISOString(), before],
+    );
+    // The history rows that say what a copy says, linked to the copy's event.
+    await conn.run(
+      `INSERT INTO ecdysis_identification (record_id, determination_id, occurrence_id, entered_at, loaded_at)
+       SELECT m.record_id, e.determination_id, h.occurrence_record_id, h.entered_at, $1::TIMESTAMPTZ
+       FROM ecd_merged m
+       JOIN ecdysis_identification e ON e.record_id = m.copy_record_id
+       JOIN ecd_candidate h ON h.record_id = m.record_id`,
+      [now.toISOString()],
     );
     // A record made again under its own name: its recordID moves to the new
     // event, which is why the first insert above leaves it out.

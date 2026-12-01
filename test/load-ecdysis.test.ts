@@ -424,26 +424,71 @@ describe("a flat occurrence export", () => {
       return dir;
     };
     const load = (path: string) => loadEcdysis(conn, { path, catalogPrefix: "WSDA_", determinerAliases: ALIASES });
+    // Each recordID with the event it points at, so two ids on one event show.
     const recorded = () =>
-      rows(conn, `SELECT e.record_id FROM determination d JOIN ecdysis_identification e ON e.determination_id = d.entity_id WHERE d.specimen_id = ${a} ORDER BY d.recorded_at`);
+      rows(conn, `SELECT e.record_id, d.entity_id FROM determination d JOIN ecdysis_identification e ON e.determination_id = d.entity_id WHERE d.specimen_id = ${a} ORDER BY e.record_id`);
+    const events = () => one(`SELECT count(*) FROM determination WHERE specimen_id = ${a} AND channel = 'ecdysis_import'`);
 
-    test("is recorded once, under the history's recordID, and is the record", async () => {
+    test("is one determination, recorded now and the record, that its history recordID and the occurrence's key both point to", async () => {
       const dir = await archive(
         "unknown,s.d.,,undetermined,0,,,id-1,2025-02-17 17:59:02\n" +
           "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-2,2025-10-27 12:24:55\n",
       );
-      expect(await load(dir)).toMatchObject({ identifications: 2, loaded: 1 });
-      expect(await recorded()).toEqual([["id-2"]]);
+      expect(await load(dir)).toMatchObject({ identifications: 3, loaded: 1 });
+      expect(await events()).toEqual([1n]);
+      const pointers = await recorded();
+      expect(pointers.map((r) => r[0])).toEqual(["id-2", expect.stringMatching(/^occ:occ-n:/)]);
+      expect(pointers[0]![1]).toBe(pointers[1]![1]);
       expect(await record(a)).toEqual(["Lasioglossum", null, "Ellen Expert", "2025-01-01", "year", "cf. cooleyi", "ecdysis_import"]);
+      expect(await one(`SELECT r.recorded_at > TIMESTAMPTZ '2026-01-01' FROM determination_of_record r WHERE r.specimen_id = ${a}`)).toEqual([true]);
     });
 
-    test("takes the newest of several history rows that match", async () => {
+    test("links only the newest of several matching history rows; the older ones stay history", async () => {
       const dir = await archive(
-        "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-old,2025-10-27 12:24:55\n" +
-          "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-new,2026-01-02 08:00:00\n",
+        "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-old,12/31/2025 10:00\n" +
+          "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-new,01/02/2026 08:00\n",
       );
       await load(dir);
-      expect(await rows(conn, `SELECT e.record_id FROM determination_of_record r JOIN ecdysis_identification e ON e.determination_id = r.entity_id WHERE r.specimen_id = ${a}`)).toEqual([["id-new"]]);
+      expect(await events()).toEqual([2n]);
+      const pointers = new Map((await recorded()).map((r) => [String(r[0]), r[1]]));
+      expect(pointers.get("id-new")).toBe([...pointers].find(([k]) => k.startsWith("occ:"))![1]);
+      expect(pointers.get("id-old")).not.toBe(pointers.get("id-new"));
+    });
+
+    test("an archive again adds nothing, and nor does one beside a pair an earlier load recorded as two events", async () => {
+      const dir = await archive("Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-2,2025-10-27 12:24:55\n");
+      await load(dir);
+      expect((await load(dir)).loaded).toBe(0);
+      // The state production holds: the history recordID on one event, the
+      // occurrence's derived key on another.
+      const [[copy]] = (await rows(
+        conn,
+        `INSERT INTO determination (specimen_id, animal_id, is_expert, channel, verbatim_identification, determiner_name, determined_on, determined_on_precision, recorded_at)
+         SELECT specimen_id, animal_id, true, 'ecdysis_import', 'Lasioglossum', determiner_name, determined_on, determined_on_precision, recorded_at - INTERVAL 1 DAY
+         FROM determination WHERE specimen_id = ${a} AND channel = 'ecdysis_import' RETURNING entity_id`,
+      )) as [[number]];
+      await conn.run(`UPDATE ecdysis_identification SET determination_id = ${copy} WHERE record_id = 'id-2'`);
+      expect((await load(dir)).loaded).toBe(0);
+      expect(await events()).toEqual([2n]);
+    });
+
+    test("an older archive is refused even where the newer one's occurrence had gone back to an earlier name", async () => {
+      // The occurrence (modified in May) names A, entered in January; B was
+      // entered in February and nothing is flagged. The May time is stored
+      // through the occurrence's copy, so a March archive naming B is older.
+      await load(
+        await archive(
+          "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-A,2026-01-10 09:00:00\n" +
+            "Sam A. Staff,2026,,Bombus vosnesenskii,0,Bombus,,id-B,2026-02-10 09:00:00\n",
+        ),
+      );
+      const march = await archive(
+        "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-A,2026-01-10 09:00:00\n" +
+          "Sam A. Staff,2026,,Bombus vosnesenskii,0,Bombus,,id-B,2026-02-10 09:00:00\n",
+        "Bombus vosnesenskii,Sam A. Staff,2026,",
+        "2026-03-10 09:00:00",
+      );
+      await expect(load(march)).rejects.toThrow(/before the newest already loaded/);
     });
 
     test("an older recorded identification the occurrence goes back to becomes the record again", async () => {
@@ -461,16 +506,7 @@ describe("a flat occurrence export", () => {
       expect((await load(back)).loaded).toBe(0);
     });
 
-    test("ranks matching rows by their entry time as a time, not as text", async () => {
-      const dir = await archive(
-        "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-dec,12/31/2025 10:00\n" +
-          "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-jan,01/02/2026 08:00\n",
-      );
-      await load(dir);
-      expect(await rows(conn, `SELECT e.record_id FROM determination_of_record r JOIN ecdysis_identification e ON e.determination_id = r.entity_id WHERE r.specimen_id = ${a}`)).toEqual([["id-jan"]]);
-    });
-
-    test("an archive whose matching history row is older than a flat export already loaded is not refused", async () => {
+    test("an archive after a flat export of the same identification adopts the flat export's event", async () => {
       // The flat export stamps the occurrence 2026-05-29; the history row was
       // entered months before. Promoting the row stands in for the
       // occurrence's copy, so the occurrence's own time is the export's.
@@ -498,23 +534,6 @@ describe("a flat occurrence export", () => {
       await expect(load(older)).rejects.toThrow(/before the newest already loaded/);
     });
 
-    test("loading the same archive again adds nothing, even beside a copy an earlier load made under a derived id", async () => {
-      const dir = await archive("Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-2,2025-10-27 12:24:55\n");
-      await load(dir);
-      expect((await load(dir)).loaded).toBe(0);
-      // What loads before this fix left: the same identification also
-      // recorded under the occurrence's derived id. The next load makes no
-      // third event, and leaves the two as they are.
-      const [[copy]] = (await rows(
-        conn,
-        `INSERT INTO determination (specimen_id, animal_id, is_expert, channel, verbatim_identification, determiner_name, determined_on, determined_on_precision, recorded_at)
-         SELECT specimen_id, animal_id, true, 'ecdysis_import', 'Lasioglossum', determiner_name, determined_on, determined_on_precision, recorded_at + INTERVAL 1 DAY
-         FROM determination WHERE specimen_id = ${a} AND channel = 'ecdysis_import' RETURNING entity_id`,
-      )) as [[number]];
-      await conn.run(`INSERT INTO ecdysis_identification (record_id, determination_id, occurrence_id, loaded_at) VALUES ('occ:occ-n:abc', ${copy}, 'occ-n', current_timestamp)`);
-      expect((await load(dir)).loaded).toBe(0);
-      expect(await one(`SELECT count(*) FROM determination WHERE specimen_id = ${a} AND channel = 'ecdysis_import'`)).toEqual([2n]);
-    });
   });
 });
 

@@ -113,7 +113,7 @@ function readWebp(file: Buffer): { width: number; height: number; chunks: string
   }
 }
 
-const EMPTY_VALUE_CELL =/<td><\/td>|<td class="nowrap"><\/td>/;
+const EMPTY_VALUE_CELL = /<td(?! class="actions")[^>]*><\/td>/;
 
 describe("the programs listing", () => {
   it("is read by everyone signed in, and is in the menu beside the brand", async () => {
@@ -126,11 +126,11 @@ describe("the programs listing", () => {
     const body = await page(await programsApp(), "/programs");
     const waba = rowFor(body, "WaBA");
     // Two samples this season; three specimens across every season, all on one sample.
-    expect(waba).toContain("<td>2</td>");
+    expect(waba).toContain(`<td class="align-number">2</td>`);
     expect(waba).toContain("Karen Lead");
     expect(waba).toContain("2 people");
     const mm = rowFor(body, "MM");
-    expect(mm).toContain("<td>1</td>");
+    expect(mm).toContain(`<td class="align-number">1</td>`);
     // Membership of the program with no atlas is Master Melittology's.
     expect(mm).toContain("1 person");
   });

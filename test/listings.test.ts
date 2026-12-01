@@ -2094,7 +2094,7 @@ describe("a location iNaturalist keeps from everyone but its observer, on the li
     return fx;
   }
   const rowOf = (body: string, sample: string) =>
-    new RegExp(`<tr><td><a href="/samples/\\d+" class="pill">${sample}</a>.*?</tr>`, "s").exec(body)?.[0] ?? "";
+    new RegExp(`<tr><td[^>]*><a href="/samples/\\d+" class="pill">${sample}</a>.*?</tr>`, "s").exec(body)?.[0] ?? "";
 
   it("withholds another volunteer's locality, keeping the county and state, and says so", async () => {
     const { app } = await protectedApp("alice");

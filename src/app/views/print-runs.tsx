@@ -103,47 +103,34 @@ export function PrintRuns({
         <EmptyState>{p.none}</EmptyState>
       ) : (
         <DataTable
+          rows={runs}
           columns={[
-            p.colRun,
-            p.colScope,
-            p.colState,
-            p.colPrepared,
-            p.colLabels,
-            p.colSamples,
-            p.colCollectors,
-            p.colSheets,
-            p.colPrinted,
-            p.colMailed,
-          ]}
-        >
-          {runs.map((run) => (
-            <tr>
-              <td>
+            {
+              label: p.colRun,
+              cell: (run) => (
                 <a href={printRunHref(run.print_run_id)}>{p.run.title(run.prepared_at, run.atlas_abbreviation)}</a>
-              </td>
-              <td>
-                <Scope m={m} run={run} />
-              </td>
-              <td>
-                <StateChip m={m} state={run.state} />
-              </td>
-              <td>
-                {m.format.day(run.prepared_at)}
-                <Meta block>{run.prepared_by}</Meta>
-              </td>
-              <td>{m.format.number(run.label_count)}</td>
-              <td>{m.format.number(run.sample_count)}</td>
-              <td>{m.format.number(run.collector_count)}</td>
-              <td>{m.format.number(run.sheet_count)}</td>
-              <td>
-                <When m={m} at={run.printed_at} />
-              </td>
-              <td>
-                <When m={m} at={run.mailed_at} />
-              </td>
-            </tr>
-          ))}
-        </DataTable>
+              ),
+            },
+            { label: p.colScope, cell: (run) => <Scope m={m} run={run} /> },
+            { label: p.colState, cell: (run) => <StateChip m={m} state={run.state} /> },
+            {
+              label: p.colPrepared,
+              align: "date",
+              cell: (run) => (
+                <>
+                  {m.format.day(run.prepared_at)}
+                  <Meta block>{run.prepared_by}</Meta>
+                </>
+              ),
+            },
+            { label: p.colLabels, align: "number", cell: (run) => m.format.number(run.label_count) },
+            { label: p.colSamples, align: "number", cell: (run) => m.format.number(run.sample_count) },
+            { label: p.colCollectors, align: "number", cell: (run) => m.format.number(run.collector_count) },
+            { label: p.colSheets, align: "number", cell: (run) => m.format.number(run.sheet_count) },
+            { label: p.colPrinted, align: "date", cell: (run) => <When m={m} at={run.printed_at} /> },
+            { label: p.colMailed, align: "date", cell: (run) => <When m={m} at={run.mailed_at} /> },
+          ]}
+        />
       )}
     </>
   );
@@ -305,47 +292,33 @@ function LabelTable({ m, labels }: { m: Messages; labels: RunLabelRow[] }) {
   const r = m.printRuns.run;
   return (
     <DataTable
+      rows={labels}
       columns={[
-        r.colSheet,
-        r.colCell,
-        r.colNumber,
-        r.colCollector,
-        r.colDate,
-        r.colLocation,
-        r.colCoordinates,
-        r.colMethod,
-        r.colSample,
-        r.colWarnings,
+        { label: r.colSheet, align: "number", cell: (l) => m.format.number(l.sheet) },
+        { label: r.colCell, align: "number", cell: (l) => m.format.number(l.cell) },
+        {
+          label: r.colNumber,
+          align: "code",
+          cell: (l) => (
+            <>
+              <a href={specimenHref(l.specimen_id)}>{l.number_text}</a>
+              {l.reprint && (
+                <>
+                  {" "}
+                  <Chip>{r.reprint}</Chip>
+                </>
+              )}
+            </>
+          ),
+        },
+        { label: r.colCollector, cell: (l) => l.collector_text },
+        { label: r.colDate, align: "date", cell: (l) => l.date_text },
+        { label: r.colLocation, cell: (l) => l.location_text },
+        { label: r.colCoordinates, align: "code", cell: (l) => l.coordinates_text },
+        { label: r.colMethod, cell: (l) => l.method_text },
+        { label: r.colSample, align: "code", cell: (l) => <a href={sampleHref(l.sample_id)}>{l.sample_number}</a> },
+        { label: r.colWarnings, cell: (l) => <OrAbsent value={l.warnings} label={m.absence.none} /> },
       ]}
-    >
-      {labels.map((l) => (
-        <tr>
-          <td>{m.format.number(l.sheet)}</td>
-          <td>{m.format.number(l.cell)}</td>
-          <td>
-            <a href={specimenHref(l.specimen_id)} class="mono">
-              {l.number_text}
-            </a>
-            {l.reprint && (
-              <>
-                {" "}
-                <Chip>{r.reprint}</Chip>
-              </>
-            )}
-          </td>
-          <td>{l.collector_text}</td>
-          <td class="nowrap">{l.date_text}</td>
-          <td>{l.location_text}</td>
-          <td class="nowrap">{l.coordinates_text}</td>
-          <td>{l.method_text}</td>
-          <td>
-            <a href={sampleHref(l.sample_id)}>{l.sample_number}</a>
-          </td>
-          <td>
-            <OrAbsent value={l.warnings} label={m.absence.none} />
-          </td>
-        </tr>
-      ))}
-    </DataTable>
+    />
   );
 }

@@ -312,7 +312,7 @@ describe("the print-run screens", () => {
     expect(specimen).toContain(`${burned} was taken back when`);
     expect(specimen).toContain("was canceled; the next run will number this specimen again.");
     expect(specimen).not.toContain("predates field numbering");
-    expect(specimen).toContain(`<span class="mono">${burned}</span>`);
+    expect(specimen).toContain(`<td class="align-code">${burned}</td>`);
     // And the listing, which cannot see the Label column, says the same.
     const listing = await (await app.request("/specimens?scope=all")).text();
     expect(listing).toContain("awaiting a number");

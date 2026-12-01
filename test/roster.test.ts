@@ -111,13 +111,13 @@ describe("the roster screen", () => {
     expect(menus).toHaveLength(8);
     expect(body.match(/d="m19\.5 8\.25-7\.5 7\.5-7\.5-7\.5"/g)).toHaveLength(8);
     // Ordered by samples, highest first, by default — and says so.
-    expect(body).toContain(`<th aria-sort="descending">`);
+    expect(body).toContain(`<th class="align-number" aria-sort="descending">`);
     expect(body).toMatch(/class="col-filter">.*?<button type="submit">Apply<\/button>/s);
   });
 
   it("never leaves a value cell empty, and says what each absence is", async () => {
     const body = await (await ctx.app.request("/people")).text();
-    expect(body).not.toMatch(/<td><\/td>|<td class="nowrap"><\/td>/);
+    expect(body).not.toMatch(/<td[^>]*><\/td>/);
     // A bare em dash said nothing; each one now carries its meaning.
     expect(body).toContain(`<span class="visually-hidden">never</span>`);
     expect(body).toContain(`<span class="visually-hidden">Not recorded</span>`);

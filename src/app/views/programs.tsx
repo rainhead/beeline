@@ -58,23 +58,26 @@ export function ProgramIndex({ m, programs, admin }: { m: Messages; programs: Pr
   return (
     <>
       <PageHeader title={p.title} lede={p.intro} />
-      <DataTable columns={[p.colProgram, p.colLeads, p.colMembers, p.colSamples(season), p.colSpecimens]}>
-        {programs.map((program) => (
-          <tr>
-            <td>
-              <a href={programHref(program.code)}>{program.name}</a>
-            </td>
-            <td>
-              <Leads m={m} leads={program.leads} admin={admin} />
-            </td>
-            <td>
-              <Members m={m} program={program} admin={admin} />
-            </td>
-            <td>{program.scope === null ? <Absent label={p.notMembership} /> : m.format.number(program.currentSeason.samples)}</td>
-            <td>{program.scope === null ? <Absent label={p.notMembership} /> : m.format.number(program.specimens)}</td>
-          </tr>
-        ))}
-      </DataTable>
+      <DataTable
+        rows={programs}
+        columns={[
+          { label: p.colProgram, cell: (program) => <a href={programHref(program.code)}>{program.name}</a> },
+          { label: p.colLeads, cell: (program) => <Leads m={m} leads={program.leads} admin={admin} /> },
+          { label: p.colMembers, cell: (program) => <Members m={m} program={program} admin={admin} /> },
+          {
+            label: p.colSamples(season),
+            align: "number",
+            cell: (program) =>
+              program.scope === null ? <Absent label={p.notMembership} /> : m.format.number(program.currentSeason.samples),
+          },
+          {
+            label: p.colSpecimens,
+            align: "number",
+            cell: (program) =>
+              program.scope === null ? <Absent label={p.notMembership} /> : m.format.number(program.specimens),
+          },
+        ]}
+      />
     </>
   );
 }
@@ -151,16 +154,15 @@ function Seasons({ m, program, admin }: { m: Messages; program: ProgramDetail; a
         <EmptyState>{p.noRecords}</EmptyState>
       ) : (
         <>
-          <DataTable columns={[p.colSeason, p.colSeasonSamples, p.colSeasonSpecimens, p.colSeasonCollectors]}>
-            {program.seasons.map((s) => (
-              <tr>
-                <td>{p.season(s.season)}</td>
-                <td>{m.format.number(s.samples)}</td>
-                <td>{m.format.number(s.specimens)}</td>
-                <td>{m.format.number(s.collectors)}</td>
-              </tr>
-            ))}
-          </DataTable>
+          <DataTable
+            rows={program.seasons}
+            columns={[
+              { label: p.colSeason, cell: (s) => p.season(s.season) },
+              { label: p.colSeasonSamples, align: "number", cell: (s) => m.format.number(s.samples) },
+              { label: p.colSeasonSpecimens, align: "number", cell: (s) => m.format.number(s.specimens) },
+              { label: p.colSeasonCollectors, align: "number", cell: (s) => m.format.number(s.collectors) },
+            ]}
+          />
           {admin && (
             <p>
               <a href={scopedHref("/samples", program.scope)}>{p.seeSamples}</a> ·{" "}

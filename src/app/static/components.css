@@ -221,6 +221,24 @@ th, td {
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
 }
+/* What a column holds (DataTable's `align`, beeline-k407). Text is the
+   default and needs no class. The same class is on the heading and on every
+   cell, so a heading sits over its figures. */
+.align-number { text-align: right; font-variant-numeric: tabular-nums; }
+.align-date { white-space: nowrap; }
+/* A note under a figure ("3 waiting on labels") stays on one line. */
+td.align-number .meta { white-space: nowrap; }
+.align-code { white-space: nowrap; }
+/* The monospace face is for the cells; a heading keeps the heading face. */
+td.align-code {
+  font-family: var(--md-sys-typescale-mono);
+  font-size: 0.875em;
+}
+/* A heading that is a menu: its summary fills the heading, so it is the
+   summary that is pushed to the right. */
+th.align-number details.col-menu > summary { justify-content: flex-end; }
+/* The panel is a menu, not a figure: its words stay left-aligned. */
+th.align-number details.col-menu > .menu-panel { text-align: left; font-variant-numeric: normal; }
 /* A row reads along its first line (Peter, 2026-11-06): a cell with a
    second line under it ("imported from Ecdysis") would otherwise push its
    first line above its neighbours'. Baseline rather than top, so a cell
@@ -575,6 +593,8 @@ th details.col-menu > .menu-panel {
   /* A long note in a filter (the Ecdysis one) would otherwise stretch the panel
      across the whole window. */
   max-width: min(24rem, calc(100vw - 2 * var(--space-4)));
+  /* A heading over dates or codes does not wrap; its menu's notes must. */
+  white-space: normal;
   z-index: 3;
 }
 @supports (anchor-name: --col-menu) and (anchor-scope: --col-menu) {
@@ -585,6 +605,17 @@ th details.col-menu > .menu-panel {
     top: anchor(bottom);
     left: anchor(left);
     position-try-fallbacks: --col-menu-right, --col-menu-above, --col-menu-above-right;
+  }
+  /* A right-aligned heading's panel opens from its right edge, so it stays
+     under the figures rather than running off to the right. */
+  th.align-number details.col-menu > .menu-panel {
+    left: auto;
+    right: anchor(right);
+    position-try-fallbacks: --col-menu-left, --col-menu-above-right, --col-menu-above;
+  }
+  @position-try --col-menu-left {
+    right: auto;
+    left: anchor(left);
   }
   @position-try --col-menu-right {
     left: auto;
@@ -865,7 +896,6 @@ nav.tabs a[aria-current="page"] {
 .found-family h3 .meta { font-weight: normal; }
 td.found-bees { white-space: nowrap; min-width: 8rem; }
 /* A date as an old record wrote it (/exports/held-back): year-month-day, which wraps at every hyphen otherwise. */
-td.date-written { white-space: nowrap; }
 .found-bar {
   display: block; height: 4px; margin-top: var(--space-1);
   border-radius: 2px; background: var(--chart-genus);

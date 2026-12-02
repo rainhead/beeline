@@ -116,6 +116,20 @@ const dateRange = (start: Date | string, end: Date | string) =>
 const place = (parts: ReadonlyArray<string | null> | string) =>
   (Array.isArray(parts) ? parts : [parts]).filter(Boolean).join(", ");
 
+// What the feedback email says about where the person was. Shared by the
+// email body and the copy shown beside the address (GitHub #497).
+type FeedbackContext = { url: string; when: string; userAgent: string; login: string; session: string; reference?: string };
+const feedbackDetails = (context: FeedbackContext) =>
+  [
+    `Page: ${context.url}`,
+    `Page loaded: ${context.when}`,
+    `Signed in as: ${context.login}`,
+    `Session: ${context.session}`,
+    // Only on an error page: the reference that finds the failure in the logs (beeline-0kj).
+    ...(context.reference === undefined ? [] : [`Error reference: ${context.reference}`]),
+    `Browser: ${context.userAgent}`,
+  ].join("\n");
+
 export const en = {
   locale,
   brand: "Beeline",
@@ -301,29 +315,39 @@ export const en = {
     /** The records nav as it appears inside the menu on a narrow screen. Read aloud, never shown. */
     records: "Records",
     /**
-     * The feedback link in the header: an email, pre-filled with what staff
-     * need to find what the person was looking at. In the header rather than
-     * a menu so nobody has to go looking for it; the body leaves room at the
-     * top for the person's own words, which are the point.
+     * The feedback button in the header opens a small panel: an email link,
+     * pre-filled with what staff need to find what the person was looking at,
+     * and the address and those details to copy by hand. In the header rather
+     * than a menu so nobody has to go looking for it; the body leaves room at
+     * the top for the person's own words, which are the point.
      */
     feedback: {
       label: "Send feedback",
       subject: "Beeline feedback",
-      body: (context: { url: string; when: string; userAgent: string; login: string; session: string; reference?: string }) =>
+      /** Above the panel's main button: the pre-filled email, which most computers can open. */
+      lead: "Click this button to email us:",
+      openMail: "Write an email",
+      /**
+       * Under the button: the email works only where the computer has a mail
+       * program, so the address and the page details are there to copy into
+       * any email instead (GitHub #497).
+       */
+      fallback: "If no email opens, write to the address below, and paste in the page details so we can see what you were looking at.",
+      addressLabel: "Address",
+      detailsLabel: "Page details",
+      copy: "Copy",
+      copied: "Copied",
+      body: (context: FeedbackContext) =>
         [
           "What happened, or what would you like to tell us?",
           "",
           "",
           "",
           "-- Please leave the lines below: they help us find what you were looking at. --",
-          `Page: ${context.url}`,
-          `Page loaded: ${context.when}`,
-          `Signed in as: ${context.login}`,
-          `Session: ${context.session}`,
-          // Only on an error page: the reference that finds the failure in the logs (beeline-0kj).
-          ...(context.reference === undefined ? [] : [`Error reference: ${context.reference}`]),
-          `Browser: ${context.userAgent}`,
+          feedbackDetails(context),
         ].join("\n"),
+      /** The lines that say where the person was, for the email body and for copying by hand. */
+      details: feedbackDetails,
     },
     /** The hamburger button left of the brand: reference pages and staff tools, and the nav on narrow screens. */
     menu: "Menu",

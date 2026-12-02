@@ -29,12 +29,24 @@ export interface PageEnv {
    * about a household.
    */
   acting: Acting;
-  /**
-   * The header's "Send feedback" mailto, already carrying the page, the time,
-   * the browser and the session; null when no address is configured.
-   */
-  feedbackHref: string | null;
+  /** The header's "Send feedback" panel; null when no address is configured. */
+  feedback: Feedback | null;
   m: Messages;
+}
+
+/**
+ * What the "Send feedback" panel offers. A mailto link does nothing useful on
+ * a computer with no mail program (Windows offers to install one), so the
+ * address and the page details are also shown, to copy into any email
+ * (GitHub #497).
+ */
+export interface Feedback {
+  /** The mailto link, already carrying the page, the time, the browser and the session. */
+  href: string;
+  /** The address the link writes to: one, or a comma-separated list. */
+  address: string;
+  /** The lines of the email body that say where the person was. */
+  details: string;
 }
 
 /**
@@ -280,11 +292,39 @@ export function Layout(props: {
           </div>
           {/* In the header itself, never in a menu: the one thing a person
               who has hit something wrong must not have to hunt for. */}
-          {env.feedbackHref !== null && (
-            <a class="feedback-link" href={env.feedbackHref}>
-              <FeedbackIcon />
-              <span>{m.layout.feedback.label}</span>
-            </a>
+          {env.feedback !== null && (
+            <details class="menu feedback-menu">
+              <summary class="feedback-link">
+                <FeedbackIcon />
+                <span>{m.layout.feedback.label}</span>
+              </summary>
+              <div class="menu-panel feedback-panel">
+                {/* Most computers have a mail program, so the email is the
+                    panel's one action; copying is for those that don't. */}
+                <p>{m.layout.feedback.lead}</p>
+                <a class="button feedback-mail" href={env.feedback.href}>
+                  {m.layout.feedback.openMail}
+                </a>
+                <p>{m.layout.feedback.fallback}</p>
+                <div class="feedback-copy">
+                  <label for="feedback-address">{m.layout.feedback.addressLabel}</label>
+                  <input id="feedback-address" readonly value={env.feedback.address} />
+                  {/* Shown by the islands bundle, which does the copying; without it the text is there to select. */}
+                  <button type="button" class="outlined" hidden data-copy="feedback-address" data-copied={m.layout.feedback.copied}>
+                    {m.layout.feedback.copy}
+                  </button>
+                </div>
+                <div class="feedback-copy">
+                  <label for="feedback-details">{m.layout.feedback.detailsLabel}</label>
+                  <textarea id="feedback-details" readonly rows={env.feedback.details.split("\n").length}>
+                    {env.feedback.details}
+                  </textarea>
+                  <button type="button" class="outlined" hidden data-copy="feedback-details" data-copied={m.layout.feedback.copied}>
+                    {m.layout.feedback.copy}
+                  </button>
+                </div>
+              </div>
+            </details>
           )}
           {/* The account menu is about the person signed in — who they are,
               who they act for, signing out — and never a place to find pages. */}

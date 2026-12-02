@@ -470,10 +470,29 @@ the line should not appear again. A sample change log that grows by thousands
 of lines at that boot means the seeding failed (the first line of the snapshot
 should end in `,colliding_by_id`). Rolling back to a release older than this
 one makes the next boot re-baseline the snapshot and lose the changes made
-since. The 198 counties of 2 December that the log lacks are filed afterwards
-by the administrator's jobs `county-stamp-backfill-dry-run` and
-`county-stamp-backfill-apply`, started only when Peter asks
-(`src/county-stamp-backfill.ts`).
+since.
+
+The 198 counties of 2 December that the log lacks are filed afterwards, by
+two jobs that run only when someone starts them (no schedule, no deploy hook):
+`county-stamp-backfill-dry-run` and `county-stamp-backfill-apply`. Start them
+when Peter asks, through `POST /api/v1/jobs/<name>` (see "Beeline API key" in
+the agent notes), so that they run in the app, the log's one writer. Their
+input is a CSV, `sample_id,old_county`, made from the backup of 2 December
+11:00 UTC, with optional `# reason=...` and `# expect rows=N active=N settled=N`
+lines above the header. Store it first with `pnpm received:store` (its
+provenance), then put it on the machine at `data/county-stamp-backfill/input.csv`
+with `fly ssh sftp put`; it names no one but is not for git. The dry run writes
+`data/county-stamp-backfill/dry-run.csv` for Peter to read (each sample's old
+county, county now, the gazetteer's county for its point, and any problem) and
+fails the run if anything is wrong. The apply plans again, refuses unless the
+dry run's file lists exactly what it is about to file, copies the log to
+`data/county-stamp-backfill/sample-change.before-apply.csv`, appends one entry
+for each, at the instant the stamp's own entries carry, credited to the
+`coordinates` source, with a reason that says it was filed afterwards, and
+prints the log's line count before and after. Running it again files nothing.
+What the jobs cannot check is a county staff edited between the backup and the
+stamp; after migration 0133 such an edit is refused, so the window is the hours
+between the backup and that deploy.
 
 Once the counts look right, swap, keeping the old store until the app has been
 checked against the new one:

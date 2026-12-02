@@ -30,6 +30,7 @@ import { recordSampleChanges, type SampleLogPaths } from "../../sample-change.js
 import { promoteObservations } from "../../promote-observations.js";
 import { checkObservationFields } from "../../refresh-observation-fields.js";
 import { checkSampleMethods } from "../../check-sample-methods.js";
+import { applyBackfill, backfillPaths, BACKFILL_INPUT, dryRunBackfill } from "../../county-stamp-backfill.js";
 import { fetchObservationsById, pruneSightings, syncINat, type FetchByIdOptions } from "../../sync-inat.js";
 import { DEFAULT_QUERY_COPY_PATH, type AppConfig } from "../config.js";
 import { deploymentPath } from "../../deployment-path.js";
@@ -1029,6 +1030,31 @@ export function buildJobs(
           writeChanges(ctx.conn, path, rulings, changesDir(dir), config.sampleChangesPath),
         );
         return describeChanges(summary);
+      },
+    },
+    {
+      // The county changes of the 2 December 2026 stamp that the sample change log did not record, because the samples
+      // shared a collector, number and date (beeline-vdd3). A dry run that writes a file for review beside its input,
+      // and an apply that files the entries the file listed, in two jobs started by an administrator and never by
+      // anything else: no schedule, no waiting work (so the scheduler's tick does not start them), no deploy hook.
+      // Both run here, since the app is the log's one writer. The input is a file put on the machine
+      // (src/county-stamp-backfill.ts says what it holds). Night window: a long read of the log and the gazetteer is
+      // exempt from the write budget, and the jobs write only the log.
+      name: "county-stamp-backfill-dry-run",
+      schedule: { kind: "onDemand" },
+      window: "night",
+      async run(ctx) {
+        const paths = backfillPaths(config.sampleChangesPath, deploymentPath(GAZETTEER_PATH), deploymentPath(BACKFILL_INPUT));
+        return ctx.step("plan the backfill", () => dryRunBackfill(ctx.conn, paths));
+      },
+    },
+    {
+      name: "county-stamp-backfill-apply",
+      schedule: { kind: "onDemand" },
+      window: "night",
+      async run(ctx) {
+        const paths = backfillPaths(config.sampleChangesPath, deploymentPath(GAZETTEER_PATH), deploymentPath(BACKFILL_INPUT));
+        return ctx.step("file the entries", () => applyBackfill(ctx.conn, paths));
       },
     },
     {

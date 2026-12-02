@@ -4,6 +4,7 @@ import { createKysely } from "../src/db.js";
 import type { InatClient } from "../src/app/auth.js";
 import { createApp } from "../src/app/server.js";
 import { en } from "../src/app/messages/en.js";
+import { IMPERSONATING_COOKIE } from "../src/app/acting.js";
 import { duckdbReader } from "../src/person-change.js";
 import { readSampleChanges, recordSampleChanges } from "../src/sample-change.js";
 import { createMemoryDb, insertCleanSample, rows, scratchPaths } from "./helpers.js";
@@ -66,16 +67,17 @@ const list = async (conn: DuckDBConnection, id: number) =>
   (await rows(conn, `SELECT p.display_name FROM sample_collector c JOIN person p ON p.entity_id = c.person_id WHERE c.sample_id = ${id} ORDER BY c.position`)).map(([n]) => n);
 
 describe("the Change link and page for a sample's collectors", () => {
-  it("offers the link to staff only, and the page likewise", async () => {
+  it("offers the link to staff, and the page likewise, and not to a reader with no part in the sample", async () => {
     const s = await setup();
     const href = `/samples/${s.sample}/collectors`;
     expect(await (await s.staff.app.request(`/samples/${s.sample}`)).text()).toContain(href);
-    expect(await (await s.alice.app.request(`/samples/${s.sample}`)).text()).not.toContain(href);
+    const stranger = s.as(s.people.cora, "cora");
+    expect(await (await stranger.app.request(`/samples/${s.sample}`)).text()).not.toContain(href);
     const form = await s.staff.app.request(href);
     expect(form.status).toBe(200);
     expect(await form.text()).toContain("Alice Adams");
-    expect((await s.alice.app.request(href)).status).toBe(404);
-    expect((await s.alice.post(href, [["collector", "Bob Brown"]])).status).toBe(404);
+    expect((await stranger.app.request(href)).status).toBe(404);
+    expect((await stranger.post(href, [["collector", "Bob Brown"]])).status).toBe(404);
     expect(await list(s.conn, s.sample)).toEqual(["Alice Adams"]);
   });
 
@@ -209,6 +211,94 @@ describe("the Change link and page for a sample's collectors", () => {
     const busy = s.as(s.people.sam, "samstaff", "nightly-pipeline");
     const res = await busy.post(`/samples/${s.sample}/collectors`, [["collector", "Bob Brown"], ["confirm", "1"]]);
     expect(await res.text()).toContain(esc(t.refused.busy));
+    expect(await list(s.conn, s.sample)).toEqual(["Alice Adams"]);
+  });
+});
+
+/**
+ * A collector changing their own sample (beeline-phiy): the first collector,
+ * or someone acting for the first collector through person_delegate, may; a
+ * collector after the first and anyone else may not.
+ */
+describe("a collector changing who collected their sample", () => {
+  const withHousehold = async () => {
+    const s = await setup();
+    // Gretchen holds a login and acts for Robert, who has none (the pandg household).
+    const gretchen = await person(s.conn, "Gretchen Gray", { login: "pandg", userId: 10 });
+    const robert = await person(s.conn, "Robert Gray");
+    await s.conn.run(`INSERT INTO person_delegate (person_id, acts_for_id, granted_by) VALUES (${gretchen}, ${robert}, 'peter')`);
+    const robertsSample = await insertCleanSample(s.conn, { collector_id: String(robert), sample_number: "'8'" });
+    const gretchensSample = await insertCleanSample(s.conn, { collector_id: String(gretchen), sample_number: "'9'" });
+    return { ...s, gretchen, robert, robertsSample, gretchensSample, she: s.as(gretchen, "pandg") };
+  };
+  const hrefOf = (id: number) => `/samples/${id}/collectors`;
+
+  it("lets the first collector change the list and shows them the Change link", async () => {
+    const s = await setup();
+    const href = hrefOf(s.sample);
+    expect(await (await s.alice.app.request(`/samples/${s.sample}`)).text()).toContain(href);
+    expect((await s.alice.app.request(href)).status).toBe(200);
+    const res = await s.alice.post(href, [["collector", "Alice Adams"], ["collector", "Cora Cole"], ["was", String(s.people.alice)], ["confirm", "1"], ["note", "Cora helped"]]);
+    expect(res.status).toBe(302);
+    expect(await list(s.conn, s.sample)).toEqual(["Alice Adams", "Cora Cole"]);
+    // Credited to the signed-in collector, as a change made in the app.
+    const logged = (await readSampleChanges(s.base.sampleChangesPath)).filter((c) => c.source !== "observation_promotion");
+    expect(logged.map((c) => [c.author, c.source, c.reason])).toContainEqual(["alice", "app", "Cora helped"]);
+    // The saved message shows to the collector who made the change.
+    expect(await (await s.alice.app.request(`/samples/${s.sample}?collectors=saved`)).text()).toContain(t.saved);
+  });
+
+  it("lets someone acting for the first collector make herself first, on the partner's sample", async () => {
+    const s = await withHousehold();
+    const href = hrefOf(s.robertsSample);
+    expect(await (await s.she.app.request(`/samples/${s.robertsSample}`)).text()).toContain(href);
+    const res = await s.she.post(href, [["collector", "Gretchen Gray"], ["collector", "Robert Gray"], ["was", String(s.robert)], ["confirm", "1"]]);
+    expect(res.status).toBe(302);
+    expect(await list(s.conn, s.robertsSample)).toEqual(["Gretchen Gray", "Robert Gray"]);
+    // Robert is no longer first, so someone acting for him no longer has the page, but Gretchen, now first, does.
+    expect((await s.she.app.request(href)).status).toBe(200);
+  });
+
+  it("lets the first collector make the partner first on her own sample", async () => {
+    const s = await withHousehold();
+    const res = await s.she.post(hrefOf(s.gretchensSample), [["collector", "Robert Gray"], ["collector", "Gretchen Gray"], ["was", String(s.gretchen)], ["confirm", "1"]]);
+    expect(res.status).toBe(302);
+    expect(await list(s.conn, s.gretchensSample)).toEqual(["Robert Gray", "Gretchen Gray"]);
+  });
+
+  it("does not let a collector who is not first, a delegate of one, or a stranger change the list", async () => {
+    const s = await withHousehold();
+    // Gretchen is second on Alice's sample; Cora acts for Gretchen, and is not on it.
+    await s.conn.run(`INSERT INTO sample_collector (sample_id, person_id, position) VALUES (${s.sample}, ${s.gretchen}, 2)`);
+    await s.conn.run(`INSERT INTO person_delegate (person_id, acts_for_id, granted_by) VALUES (${s.people.cora}, ${s.gretchen}, 'peter')`);
+    const href = hrefOf(s.sample);
+    const body: [string, string][] = [["collector", "Gretchen Gray"], ["collector", "Alice Adams"], ["was", String(s.people.alice)], ["confirm", "1"]];
+    for (const who of [s.she, s.as(s.people.cora, "cora"), s.as(s.people.bob, "bob")]) {
+      expect(await (await who.app.request(`/samples/${s.sample}`)).text()).not.toContain(href);
+      expect((await who.app.request(href)).status).toBe(404);
+      expect((await who.post(href, body)).status).toBe(404);
+    }
+    expect(await list(s.conn, s.sample)).toEqual(["Alice Adams", "Gretchen Gray"]);
+  });
+
+  it("says to ask staff, where staff would add a person or ask for a reprint", async () => {
+    const s = await setup();
+    const unknown = await s.alice.post(hrefOf(s.sample), [["collector", "Nobody Atall"], ["confirm", "1"]]);
+    expect(await unknown.text()).toContain("ask staff to add them");
+    const preview = await (await s.alice.post(hrefOf(s.sample), [["collector", "Alice Adams"], ["collector", "Cora Cole"]])).text();
+    expect(preview).toContain("Cora Cole");
+    const reprint = await (await s.alice.post(hrefOf(s.sample), [["collector", "Bob Brown"]])).text();
+    expect(reprint).toContain("ask staff for a reprint once the change is saved");
+    expect(await (await s.staff.post(hrefOf(s.sample), [["collector", "Bob Brown"]])).text()).toContain("ask for a reprint once the change is saved");
+  });
+
+  it("refuses while staff are viewing as the first collector", async () => {
+    const s = await setup();
+    const viewing = { cookie: `${IMPERSONATING_COOKIE}=${encodeURIComponent("Alice Adams")}` };
+    const href = hrefOf(s.sample);
+    expect((await s.staff.app.request(href, { headers: viewing })).status).toBe(404);
+    const post = await s.staff.app.request(href, { method: "POST", headers: { origin: ORIGIN, ...viewing }, body: new URLSearchParams([["collector", "Bob Brown"], ["confirm", "1"]]) });
+    expect(post.status).toBe(403);
     expect(await list(s.conn, s.sample)).toEqual(["Alice Adams"]);
   });
 });

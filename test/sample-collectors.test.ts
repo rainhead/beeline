@@ -8,6 +8,7 @@ import { compareLegacyExport, writeDifferences } from "../src/compare-legacy-exp
 import { parseCsv } from "../src/corrections.js";
 import { writeLegacyExport } from "../src/legacy-export.js";
 import { duckdbReader } from "../src/person-change.js";
+import { promoteObservations } from "../src/promote-observations.js";
 import { readSampleChanges, recordSampleChanges } from "../src/sample-change.js";
 import { loadSample } from "../src/app/record.js";
 import { setCollectors, type Actor, type CorrectionDeps } from "../src/app/sample-corrections.js";
@@ -430,6 +431,40 @@ describe("staff correcting a sample's collectors", { timeout: 120_000 }, () => {
     });
   });
 
+  describe("a sample found through the observer of the observation it cites (beeline-v0j)", () => {
+    const syncSecondObservation = async (s: World) => {
+      const [[start]] = (await rows(s.conn, `SELECT date_start FROM sample WHERE entity_id = ${s.linked}`)) as [[unknown]];
+      const [[adaUser]] = (await rows(s.conn, `SELECT inat_user_id FROM inat_account WHERE person_id = ${s.people.ada}`)) as [[bigint]];
+      await s.conn.run(
+        `INSERT INTO observation_field (inat_id, user_id, user_login, sample_number_raw, specimen_count_raw, observed_on)
+         VALUES (250000002, ${adaUser}, 'adacollects', '1', '2', DATE '${String(start).slice(0, 10)}')`,
+      );
+    };
+
+    it("does not refuse a change to the observer's person because of another observation by that observer", async () => {
+      const s = await setup();
+      await syncCitedObservation(s);
+      // Ada's sample goes to a household member with no account, and Ada's login still finds it.
+      expect(await answer(s, s.linked, ["Cy Newcomer", "Ada Collector"])).toBe("saved");
+      await syncSecondObservation(s);
+      // Putting Ada first again: her second observation matched the sample before and matches it after.
+      expect(await answer(s, s.linked, ["Ada Collector", "Cy Newcomer"])).toBe("saved");
+    });
+
+    it("keeps a second observation of the observer matched to the sample after promotion, and mints none beside it", async () => {
+      const s = await setup();
+      await syncCitedObservation(s);
+      expect(await answer(s, s.linked, ["Cy Newcomer", "Ada Collector"])).toBe("saved");
+      await syncSecondObservation(s);
+      const samples = async () => Number(((await rows(s.conn, `SELECT count(*) FROM sample`)) as [[bigint]])[0][0]);
+      const before = await samples();
+      const counts = await promoteObservations(s.conn, { refreshFields: false });
+      expect(counts).toMatchObject({ samplesMinted: 0 });
+      expect(await samples()).toBe(before);
+      expect(await rows(s.conn, `SELECT inat_id FROM sample_claiming_observation WHERE sample_id = ${s.linked} ORDER BY inat_id`)).toEqual([[250000001n], [250000002n]]);
+    });
+  });
+
   describe("the legacy-format export and its comparison", () => {
     const exported = async (s: World) => {
       const dir = await mkdtemp(join(tmpdir(), "sample-collectors-"));
@@ -492,6 +527,19 @@ describe("staff correcting a sample's collectors", { timeout: 120_000 }, () => {
           `SELECT DISTINCT "recordedBy", "userLogin", "userId" FROM read_csv('${path}', header = true, all_varchar = true) WHERE "recordedBy" = 'Cy Newcomer | Ada Collector'`,
         ),
       ).toEqual([["Cy Newcomer | Ada Collector", "adacollects", "100001"]]);
+    });
+
+    it("exports an untouched old record with a blank login as it was, though the sample cites an observation", async () => {
+      const s = await setup();
+      await s.conn.run(`DELETE FROM inat_account WHERE person_id = ${s.people.bea}`);
+      await s.conn.run(`UPDATE legacy_occurrence SET "userLogin" = '', "userId" = '' WHERE _id = 'bbbb2222'`);
+      await s.conn.run(
+        `INSERT INTO observation_field (inat_id, user_id, user_login, sample_number_raw, specimen_count_raw, observed_on)
+         VALUES (250000099, 777, 'someoneelse', '1', '1', DATE '2025-01-01')`,
+      );
+      await s.conn.run(`UPDATE sample SET inat_observation_id = 250000099 WHERE entity_id = ${s.solo}`);
+      const out = await exported(s);
+      expect((await out.record("bbbb2222"))?.slice(4)).toEqual([null, null]);
     });
 
     it("keeps the old record's own login where the first collector stays and has no account", async () => {

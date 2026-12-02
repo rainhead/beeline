@@ -6,7 +6,7 @@ import { Combobox } from "./components/combobox.js";
 export type CollectorsAnswer =
   | { kind: "refused"; reason: string }
   | { kind: "unchanged" }
-  | { kind: "plan"; names: readonly string[]; warnings: readonly string[]; nobodySignsIn: boolean };
+  | { kind: "plan"; names: readonly string[]; warnings: readonly string[]; nobodySignsIn: boolean; before: readonly number[] };
 
 /**
  * Staff changing who collected a sample (beeline-v0j). The list is the trap
@@ -34,7 +34,8 @@ export function CollectorsEditPage({
   const t = m.collectorsEdit;
   const people = choices.map((p) => ({ value: p.name, note: p.trap ? m.trapSample.trapCollectorNote : undefined }));
   // The first collector and one more, or a box for each of the sample's own where it has more.
-  const slots = Math.max(2, names.filter((n) => n.trim() !== "").length);
+  // Counted from every box submitted, so a blank box above a name does not drop it.
+  const slots = Math.max(2, names.length);
   const action = `/samples/${sampleId}/collectors`;
   return (
     <>
@@ -79,6 +80,9 @@ export function CollectorsEditPage({
               <input type="hidden" name="collector" value={n} />
             ))}
             <input type="hidden" name="note" value={note} />
+            {answer.before.map((id) => (
+              <input type="hidden" name="was" value={String(id)} />
+            ))}
             <p class="row">
               <Button>{t.confirm}</Button>
             </p>

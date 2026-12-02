@@ -4,6 +4,8 @@ import { createKysely } from "../src/db.js";
 import type { InatClient } from "../src/app/auth.js";
 import { createApp } from "../src/app/server.js";
 import { en } from "../src/app/messages/en.js";
+import { duckdbReader } from "../src/person-change.js";
+import { readSampleChanges, recordSampleChanges } from "../src/sample-change.js";
 import { createMemoryDb, insertCleanSample, rows, scratchPaths } from "./helpers.js";
 
 /**
@@ -39,6 +41,9 @@ async function setup() {
   // A label on paper naming Alice, so that a change has something to reprint.
   await conn.run(`INSERT INTO specimen (sample_id, specimen_number) VALUES (${sample}, 1)`);
   const base = await scratchPaths();
+  // A store that was built, as production was, with the change log's baseline taken.
+  await conn.run("INSERT INTO schema_migration (name) VALUES ('0001-a-store-that-was-built.sql')");
+  await recordSampleChanges(duckdbReader(conn), { log: base.sampleChangesPath, state: base.sampleStatePath }, { source: "observation_promotion" });
   const as = (personId: number, login: string, running?: string) => {
     const app = createApp({
       ...base,
@@ -54,7 +59,7 @@ async function setup() {
       app.request(path, { method: "POST", headers: { origin: ORIGIN }, body: new URLSearchParams(fields) });
     return { app, post };
   };
-  return { conn, sample, people: { alice, bob, cora, sam }, as, staff: as(sam, "samstaff"), alice: as(alice, "alice") };
+  return { conn, sample, base, people: { alice, bob, cora, sam }, as, staff: as(sam, "samstaff"), alice: as(alice, "alice") };
 }
 
 const list = async (conn: DuckDBConnection, id: number) =>
@@ -96,16 +101,59 @@ describe("the Change link and page for a sample's collectors", () => {
     expect(acted).not.toContain(esc(t.nobodySignsIn));
   });
 
+  it("shows the collectors the preview was worked out from in the form that saves", async () => {
+    const s = await setup();
+    const text = await (await s.staff.post(`/samples/${s.sample}/collectors`, [["collector", "Bob Brown"]])).text();
+    expect(text).toContain(`name="was" value="${s.people.alice}"`);
+  });
+
   it("saves the confirmed list with a history entry and returns to the sample with a saved message", async () => {
     const s = await setup();
-    const res = await s.staff.post(`/samples/${s.sample}/collectors`, [["collector", "Cora Cole"], ["collector", "Alice Adams"], ["confirm", "1"], ["note", "Cora led"]]);
+    const res = await s.staff.post(`/samples/${s.sample}/collectors`, [
+      ["collector", "Cora Cole"], ["collector", "Alice Adams"], ["was", String(s.people.alice)], ["confirm", "1"], ["note", "Cora led"],
+    ]);
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe(`/samples/${s.sample}?collectors=saved`);
     expect(await list(s.conn, s.sample)).toEqual(["Cora Cole", "Alice Adams"]);
+    // The history entry was written, credited to the staff member with their reason.
+    const logged = (await readSampleChanges(s.base.sampleChangesPath)).filter((c) => c.source !== "observation_promotion");
+    expect(logged.length).toBeGreaterThan(0);
+    expect(logged.map((c) => [c.field, c.author, c.reason])).toContainEqual(["collector", "samstaff", "Cora led"]);
     const back = await (await s.staff.app.request(res.headers.get("location")!)).text();
     expect(back).toContain(t.saved);
     expect(back).toContain("Cora Cole");
     expect(await (await s.staff.app.request(`/samples/${s.sample}`)).text()).not.toContain(t.saved);
+  });
+
+  it("refuses a confirmation whose preview was of a different list, and saves nothing", async () => {
+    const s = await setup();
+    const href = `/samples/${s.sample}/collectors`;
+    // The preview showed Bob first; the sample has Alice, as the page said when it was asked.
+    const stale = await s.staff.post(href, [["collector", "Cora Cole"], ["was", String(s.people.bob)], ["confirm", "1"]]);
+    expect(stale.status).toBe(409);
+    expect(await stale.text()).toContain(esc(t.refused.changed));
+    // A confirmation naming no list at all is stale too, since the sample has a collector.
+    expect((await s.staff.post(href, [["collector", "Cora Cole"], ["confirm", "1"]])).status).toBe(409);
+    expect(await list(s.conn, s.sample)).toEqual(["Alice Adams"]);
+    // Someone else changes the collectors between the preview and the confirmation.
+    await s.conn.run(`UPDATE sample_collector SET person_id = ${s.people.bob} WHERE sample_id = ${s.sample}`);
+    const after = await s.staff.post(href, [["collector", "Cora Cole"], ["was", String(s.people.alice)], ["confirm", "1"]]);
+    expect(await after.text()).toContain(esc(t.refused.changed));
+    expect(await list(s.conn, s.sample)).toEqual(["Bob Brown"]);
+  });
+
+  it("says an observation is tied when one finds the sample through an account other than its observer's", async () => {
+    const s = await setup();
+    const [[start]] = (await rows(s.conn, `SELECT strftime(date_start, '%Y-%m-%d') FROM sample WHERE entity_id = ${s.sample}`)) as [[string]];
+    await s.conn.run(`UPDATE sample SET inat_observation_id = 500 WHERE entity_id = ${s.sample}`);
+    await s.conn.run(
+      `INSERT INTO observation_field (inat_id, user_id, user_login, sample_number_raw, specimen_count_raw, observed_on) VALUES
+         (500, 99, 'host', '7', '1', DATE '${start}'), (501, 1, 'alice', '7', '1', DATE '${start}')`,
+    );
+    const res = await s.staff.post(`/samples/${s.sample}/collectors`, [["collector", "Cora Cole"]]);
+    expect(res.status).toBe(409);
+    expect(await res.text()).toContain(esc(t.refused.observation_tied));
+    expect(await list(s.conn, s.sample)).toEqual(["Alice Adams"]);
   });
 
   it("says so when nothing would change", async () => {

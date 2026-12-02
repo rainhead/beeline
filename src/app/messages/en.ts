@@ -1065,7 +1065,6 @@ export const en = {
       busy: "Beeline is bringing its records up to date, which takes a few minutes. Nothing was saved. Try again shortly.",
       in_print_run: "This sample's labels are in a print run that has not printed yet, and the run holds the collector line. Nothing was saved. Wait for the run to print or cancel it, then try again.",
       changed: "The sample's collectors changed while this was being worked out. Nothing was saved. Read the list below and check the change again.",
-      write_conflict: "Beeline could not save the change because another write to the store got there first. Nothing was saved. Try again.",
       not_applied:
         "The change is recorded against the sample's old Beeline records, but Beeline could not finish applying it to the sample because another write got there first. Nothing applies it later on its own: check the change and save it again, which applies it now and does not record it twice.",
       number_taken: "The new first collector already has a sample with this number on this day, and a sample's number is its first collector's for the day. Nothing was saved. Correct one of the two samples' numbers first.",

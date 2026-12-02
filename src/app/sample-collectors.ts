@@ -72,6 +72,13 @@ export interface CollectorsInput {
   author: string;
   /** Work out the answer and write nothing. */
   dryRun: boolean;
+  /**
+   * The people who were the sample's collectors, in order, when the staff
+   * member was shown what the change would do. A save refuses with `changed`
+   * if the list is not that when it is made. Left out, the list as this
+   * request read it is the one that must still stand.
+   */
+  expectedBefore?: readonly number[];
 }
 
 export interface CollectorLine {
@@ -89,6 +96,8 @@ export type CollectorsResult =
       reprint_needed: number;
       /** What follows from the change, in sentences for staff. */
       warnings: string[];
+      /** The sample's collectors, as person ids in order, before the change: what a save of this answer expects to find. */
+      collectors_before: number[];
     }
   | { outcome: "unchanged"; collectors: CollectorLine[] }
   | { outcome: "not_found" }
@@ -186,7 +195,9 @@ const numberTaken = (conn: DuckDBConnection, sampleId: number, sample: SampleRow
  *   observer to keep them;
  * - an unlinked observation of the new first collector with the sample's
  *   number on its dates, which `sample_mint_match` cannot answer while they
- *   are not first yet, and which could be minted as a second sample.
+ *   are not first yet, and which could be minted as a second sample. One by
+ *   the cited observation's own observer is not counted: it matches the
+ *   sample before the change and after it.
  */
 async function observationTied(conn: DuckDBConnection, sampleId: number, sample: SampleRow, newFirst: number): Promise<boolean> {
   // coalesce on both sides so that an observation missing from observation_field, or a
@@ -212,8 +223,9 @@ async function observationTied(conn: DuckDBConnection, sampleId: number, sample:
   return exists(
     conn,
     `SELECT 1 FROM sample_mint_group g
-     WHERE g.person_id = $1 AND g.sample_number = $2 AND g.observed_on BETWEEN $3::DATE AND $4::DATE`,
-    [newFirst, sample.sample_number, sample.date_start, sample.date_end],
+     WHERE g.person_id = $1 AND g.sample_number = $2 AND g.observed_on BETWEEN $3::DATE AND $4::DATE
+       AND coalesce(g.user_id, -2) <> coalesce((SELECT o.user_id FROM observation_field o WHERE o.inat_id = $5), -1)`,
+    [newFirst, sample.sample_number, sample.date_start, sample.date_end, cited],
   );
 }
 
@@ -237,10 +249,14 @@ function warningsFor(before: readonly MatchedCollector[], after: readonly Matche
   const out: string[] = [];
   const names = (list: readonly MatchedCollector[]) => list.map((c) => c.display_name).join(", ");
   if (before[0]!.person_id !== after[0]!.person_id) {
+    const by = sample.inat_observation_id !== null && sample.inat_observation_id !== undefined
+      ? "by the observer of the observation the sample cites or by the new first collector"
+      : "by the new first collector";
+    const match = `An iNaturalist observation with this number on these dates, ${by}, would match it.`;
     out.push(
       dryRun
-        ? `${after[0]!.display_name} would be the first collector, in place of ${before[0]!.display_name}: sample ${sample.sample_number} of ${sample.date_start} would be numbered as theirs and its labels mailed to them. An iNaturalist observation with this number on these dates, by the observer of the observation the sample cites or by the new first collector, would be linked to it.`
-        : `${after[0]!.display_name} is now the first collector, in place of ${before[0]!.display_name}: sample ${sample.sample_number} of ${sample.date_start} is numbered as theirs and its labels are mailed to them. An iNaturalist observation with this number on these dates, by the observer of the observation the sample cites or by the new first collector, would be linked to it.`,
+        ? `${after[0]!.display_name} would be the first collector, in place of ${before[0]!.display_name}: sample ${sample.sample_number} of ${sample.date_start} would be numbered as theirs and its labels mailed to them. ${match}`
+        : `${after[0]!.display_name} is now the first collector, in place of ${before[0]!.display_name}: sample ${sample.sample_number} of ${sample.date_start} is numbered as theirs and its labels are mailed to them. ${match}`,
     );
   }
   const added = after.filter((c) => !before.some((b) => b.person_id === c.person_id));
@@ -252,7 +268,7 @@ function warningsFor(before: readonly MatchedCollector[], after: readonly Matche
   }
   if (removed.length > 0) {
     out.push(
-      `${names(removed)} ${dryRun ? "would no longer be" : removed.length === 1 ? "is no longer" : "are no longer"} among its collectors, so that ${dryRun ? "this would no longer let them" : "that no longer lets them"} see where it was collected where iNaturalist hides that, or correct it (whoever entered a sample may still edit it on the trap form until it prints).`,
+      `${names(removed)} ${dryRun ? "would no longer be" : removed.length === 1 ? "is no longer" : "are no longer"} among its collectors, so ${dryRun ? "they would no longer see" : "they no longer see"} where it was collected where iNaturalist hides that, nor correct it (whoever entered a sample may still edit it on the trap form until it prints).`,
     );
   }
   if (reprints > 0) {
@@ -306,6 +322,7 @@ export async function setStaffCollectors(deps: CollectorsDeps, sampleId: number,
     first_changed: firstChanged,
     reprint_needed: reprints,
     warnings: before.length === 0 ? [] : warningsFor(before, after, sample, reprints, input.dryRun),
+    collectors_before: before.map((c) => c.person_id),
   };
   if (input.dryRun) return { outcome: "planned", ...answer };
 
@@ -313,7 +330,11 @@ export async function setStaffCollectors(deps: CollectorsDeps, sampleId: number,
     // Asked again under the lock: a run may have been prepared, or the trap
     // form may have saved, since the answer was worked out.
     if (await heldByUnprintedRun(writer, sampleId)) return { outcome: "in_print_run" };
-    if (!sameIds(await currentList(writer, sampleId), before)) return { outcome: "changed" };
+    // The list must be what this request read and, where the staff member
+    // was shown a preview, what that preview was worked out from.
+    const current = await currentList(writer, sampleId);
+    const expected = input.expectedBefore?.map((person_id) => ({ person_id, display_name: "" }));
+    if (!sameIds(current, before) || (expected !== undefined && !sameIds(current, expected))) return { outcome: "changed" };
     // So were the number, the dates and the link the checks above read: the
     // trap form or the nightly's free link may have changed them (CodeRabbit).
     const now = await sampleRow(writer, sampleId);

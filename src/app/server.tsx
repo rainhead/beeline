@@ -1938,13 +1938,13 @@ export function createApp({
     const names = (Array.isArray(listed) ? listed : listed === undefined ? [] : [listed]).filter((n): n is string => typeof n === "string").slice(0, 20);
     const note = typeof body["note"] === "string" ? (body["note"] as string) : "";
     const confirmed = body["confirm"] === "1";
-    let result: Awaited<ReturnType<typeof setCollectors>>;
-    try {
-      result = await setCollectors(corrective, actorOf(c), id, { collectors: names, note, dryRun: !confirmed });
-    } catch (err) {
-      if (!isWriteConflict(err)) throw err;
-      return collectorsPage(c, id, names, note, { kind: "refused", reason: t.write_conflict }, 409);
-    }
+    // The collectors the preview was worked out from, in order. Blank when the
+    // sample had none, so a hidden field is sent only for the ones it had.
+    const wasListed = body["was"];
+    const was = (Array.isArray(wasListed) ? wasListed : wasListed === undefined ? [] : [wasListed]).filter((n): n is string => typeof n === "string");
+    const expectedBefore = confirmed ? was.map(Number) : undefined;
+    if (expectedBefore?.some((n) => !Number.isInteger(n))) return collectorsPage(c, id, names, note, { kind: "refused", reason: t.changed }, 409);
+    const result = await setCollectors(corrective, actorOf(c), id, { collectors: names, note, dryRun: !confirmed, expectedBefore });
     if (!result.ok) {
       const refusedWith = (reason: string, status: 400 | 409 = 409) => collectorsPage(c, id, names, note, { kind: "refused", reason }, status);
       switch (result.refusal) {
@@ -1984,6 +1984,7 @@ export function createApp({
       names: result.collectors.map((x) => x.name),
       warnings: result.warnings,
       nobodySignsIn: await nobodyCanSignIn(conn!, result.collectors.map((x) => x.person_id)),
+      before: result.collectors_before,
     });
   });
 

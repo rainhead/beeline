@@ -990,8 +990,9 @@ async function loadEdits(conn: DuckDBConnection, sampleChangesPath: string | nul
         { store, id: String(st.sample_id), collector: st.collector == null ? null : String(st.collector), sample_number: String(st.sample_number), date_start: String(st.date_start) },
         Number(st.stands) > 1,
       );
+      // The history is newest first, so the first entry seen for a field is its newest change.
       const newest = new Map<string, (typeof history)[number]>();
-      for (const c of history) if (fields.has(c.field) && c.old_value !== c.new_value) newest.set(c.field, c);
+      for (const c of history) if (fields.has(c.field) && c.old_value !== c.new_value && !newest.has(c.field)) newest.set(c.field, c);
       for (const [field, c] of newest) {
         if (!PERSON_SOURCES.includes(c.source)) continue;
         appender.appendInteger(Number(st.sample_id));

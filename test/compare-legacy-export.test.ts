@@ -842,4 +842,30 @@ describe("a place edited in new Beeline (beeline-rj2t)", () => {
   test("does not count a value a nightly pass set", async () => {
     expect(await kindOf(logPath, "25000005")).toEqual(["changed"]);
   });
+
+  // Two entries for one field of one sample: which is the newest decides who set what the file writes.
+  const twoEntries = async (first: SampleChangeSource, second: SampleChangeSource) => {
+    const store = String((await conn.runAndReadAll(STORE_IDENTITY_SQL)).getRowObjects()[0]!.identity);
+    const sampleId = String((await conn.runAndReadAll(`SELECT sample_id FROM specimen WHERE field_number = '25000009'`)).getRows()[0]![0]);
+    const st = (await conn.runAndReadAll(`SELECT t.* FROM (${SAMPLE_STATE_SQL}) t WHERE t.sample_id = '${sampleId}'`)).getRowObjects()[0]!;
+    await conn.run(`UPDATE legacy_occurrence SET locality = 'Steens Mtn. Wilderness' WHERE "fieldNumber" = '25000009'`);
+    const entry = (at: string, source: SampleChangeSource, from: string, to: string): SampleChange => ({
+      at, collector: String(st.collector ?? ""), sample_number: String(st.sample_number), date_start: String(st.date_start),
+      field: "locality", old_value: from, new_value: to, author: source === "app" ? "someone" : "", source, reason: "", store, sample_id: sampleId,
+    });
+    const path = join(dir, `two-${first}-${second}.csv`);
+    await appendSampleChanges(path, [
+      entry("2026-11-10T20:00:00.000Z", first, "Steens Mtn. Wilderness", "Steens Mtn. (middle)"),
+      entry("2026-11-18T20:00:00.000Z", second, "Steens Mtn. (middle)", String(st.locality)),
+    ]);
+    return path;
+  };
+
+  test("takes the newest entry for a field: a system change followed by a person's edit is the person's", async () => {
+    expect(await kindOf(await twoEntries("observation_promotion", "app"), "25000009")).toEqual(["edited_in_beeline"]);
+  });
+
+  test("takes the newest entry for a field: a person's edit followed by a system change is not the person's", async () => {
+    expect(await kindOf(await twoEntries("app", "observation_promotion"), "25000009")).toEqual(["changed"]);
+  });
 });

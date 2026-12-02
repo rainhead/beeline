@@ -2533,8 +2533,13 @@ export function createApp({
   // Where the nightly read keeps the archives it downloads from Ecdysis (BEELINE_ECDYSIS).
   const ecdysisDir = () => ecdysisPath ?? config.ecdysisDir ?? deploymentPath("data/ecdysis");
   const occurrencesPath = () => legacyExportPath(exportsDir());
-  /** A file sent by one handle, so its size and bytes are of the same file; not-found where it is not there. */
+  // Hono answers HEAD by running the GET handler and dropping the body, and says so only through the request's method.
+  const headRefused = (c: Context<AppEnv>) => c.req.method === "HEAD" && c.text("", 405, { allow: "GET", "cache-control": "no-store" });
+
+  /** A file sent by one handle, so its size and bytes are of the same file; not-found where it is not there. HEAD is refused before the file is opened, so no stream is left unread. */
   const sendFile = async (c: Context<AppEnv>, path: string, type: string, filename: string | ((written: Date) => string)): Promise<Response> => {
+    const head = headRefused(c);
+    if (head) return head;
     let handle;
     try {
       handle = await open(path, "r");
@@ -2634,6 +2639,8 @@ export function createApp({
   app.post("/programs/:code/data/check-ecdysis", async (c) => {
     const gate = await dataGate(c, { acts: true });
     if (gate instanceof Response) return gate;
+    // Admins only until Washington's upload is offered to leads (beeline-2pyt): the tab has no button for it any more.
+    if (!c.get("admin")) return c.text("Admins only.", 403, { "cache-control": "no-store" });
     const back = programDataHref(gate.program.code);
     if (collectionOf(gate.program.code) === undefined) return errorResponse(c, "notFound");
     const last = await ecdysisCheckOf(db, jobsDep.running?.() ?? null);
@@ -2733,9 +2740,6 @@ export function createApp({
       "cache-control": "no-store",
     });
   });
-
-  // Hono answers HEAD by running the GET handler and dropping the body, and says so only through the request's method.
-  const headRefused = (c: Context<AppEnv>) => c.req.method === "HEAD" && c.text("", 405, { allow: "GET", "cache-control": "no-store" });
 
   // The associations file of a completed archive download: exactly the specimens that archive held, so it takes no
   // filters or choices of its own, and it stays available for as long as the record does.
@@ -3348,6 +3352,8 @@ export function createApp({
             ? `${allYears.program}-all-years`
             : null;
     if (download === null) return errorResponse(c, "notFound");
+    const head = headRefused(c);
+    if (head) return head;
     const path = join(archiveDir(exportsDir()), name);
     let handle;
     try {
@@ -3398,6 +3404,8 @@ export function createApp({
   app.get("/exports/changes/:generation/:file{[a-z_]+(?:\\.unowned)?\\.csv}", async (c) => {
     if (!c.get("admin")) return c.text("Admins only.", 403);
     const generation = c.req.param("generation");
+    const head = headRefused(c);
+    if (head) return head;
     const name = c.req.param("file");
     const line = LINES.find((l) => l.download === undefined && (lineFile(l.id) === name || lineUnownedFile(l.id) === name));
     if (!GENERATION.test(generation) || line === undefined) return errorResponse(c, "notFound");
@@ -3486,6 +3494,8 @@ export function createApp({
     if (day === null || day < CHANGES_FROM_DAY) {
       return refusing(c, gate.program.code)(400, c.get("m").programData.changedSince.badDay(CHANGES_FROM_DAY));
     }
+    const head = headRefused(c);
+    if (head) return head;
     const path = legacyChangesPath(exportsDir(), gate.program.code);
     // One handle for the file's time and its rows, as the per-year route does: the nightly replaces the file by rename.
     let handle;
@@ -3535,6 +3545,8 @@ export function createApp({
 
   app.get("/exports/occurrences.csv", async (c) => {
     if (!c.get("admin")) return c.text("Admins only.", 403);
+    const head = headRefused(c);
+    if (head) return head;
     // One handle for the size and the bytes: the nightly job replaces the
     // file by rename, and a stat by name followed by an open by name could
     // describe one file and send another (CodeRabbit on #110).

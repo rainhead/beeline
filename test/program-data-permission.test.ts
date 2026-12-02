@@ -53,7 +53,7 @@ const EXPECTED: Record<Kind, Record<Route, number>> = {
   "signed in, no role": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "year associations file": 404, "check Ecdysis": 404, "changed-since file": 404, Exports: 403 },
   "member of the program, not a lead": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "year associations file": 404, "check Ecdysis": 404, "changed-since file": 404, Exports: 403 },
   "lead of a different program": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "year associations file": 404, "check Ecdysis": 404, "changed-since file": 404, Exports: 403 },
-  "lead of this program": { tab: 200, "archive download": 404, "specimens file": 200, "associations file": 200, "year associations file": 200, "check Ecdysis": 302, "changed-since file": 200, Exports: 403 },
+  "lead of this program": { tab: 200, "archive download": 404, "specimens file": 200, "associations file": 200, "year associations file": 200, "check Ecdysis": 403, "changed-since file": 200, Exports: 403 },
   admin: { tab: 200, "archive download": 200, "specimens file": 200, "associations file": 200, "year associations file": 200, "check Ecdysis": 302, "changed-since file": 200, Exports: 200 },
   // The tab is drawn as the impersonated lead would see it; nothing is downloaded or started meanwhile.
   "admin impersonating a lead of this program": { tab: 200, "archive download": 403, "specimens file": 403, "associations file": 403, "year associations file": 403, "check Ecdysis": 403, "changed-since file": 403, Exports: 403 },
@@ -159,6 +159,22 @@ const personOf = (s: Setup, kind: Kind): { id: number | null; cookie?: string } 
       return { id: s.who.admin, cookie: `${IMPERSONATING_COOKIE}=${encodeURIComponent("Vic Volunteer")}` };
   }
 };
+
+describe("HEAD on a route that sends a file", () => {
+  it("is refused with 405 for an admin, before any file is opened, where GET sends the file", async () => {
+    const s = await setup();
+    const app = await s.appFor(s.who.admin);
+    for (const route of ["archive download", "changed-since file", "associations file", "year associations file"] as const) {
+      const [path, init] = request(s, route);
+      const got = await app.request(path, init);
+      expect(got.status, `GET ${route}`).toBe(200);
+      await got.arrayBuffer(); // read it, so no file handle is left to the garbage collector
+      const head = await app.request(path, { ...init, method: "HEAD" });
+      expect(head.status, `HEAD ${route}`).toBe(405);
+      expect(head.headers.get("allow")).toBe("GET");
+    }
+  });
+});
 
 describe("who may open a program's Data tab", () => {
   for (const kind of KINDS) {

@@ -337,6 +337,8 @@ export const en = {
       detailsLabel: "Page details",
       copy: "Copy",
       copied: "Copied",
+      /** When the browser refuses the clipboard; the text is left selected to copy by hand. */
+      copyFailed: "Copy failed",
       body: (context: FeedbackContext) =>
         [
           "What happened, or what would you like to tell us?",

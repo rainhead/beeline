@@ -310,7 +310,7 @@ export function Layout(props: {
                   <label for="feedback-address">{m.layout.feedback.addressLabel}</label>
                   <input id="feedback-address" readonly value={env.feedback.address} />
                   {/* Shown by the islands bundle, which does the copying; without it the text is there to select. */}
-                  <button type="button" class="outlined" hidden data-copy="feedback-address" data-copied={m.layout.feedback.copied}>
+                  <button type="button" class="outlined" hidden data-copy="feedback-address" data-copied={m.layout.feedback.copied} data-failed={m.layout.feedback.copyFailed}>
                     {m.layout.feedback.copy}
                   </button>
                 </div>
@@ -319,7 +319,7 @@ export function Layout(props: {
                   <textarea id="feedback-details" readonly rows={env.feedback.details.split("\n").length}>
                     {env.feedback.details}
                   </textarea>
-                  <button type="button" class="outlined" hidden data-copy="feedback-details" data-copied={m.layout.feedback.copied}>
+                  <button type="button" class="outlined" hidden data-copy="feedback-details" data-copied={m.layout.feedback.copied} data-failed={m.layout.feedback.copyFailed}>
                     {m.layout.feedback.copy}
                   </button>
                 </div>

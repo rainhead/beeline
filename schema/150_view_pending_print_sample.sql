@@ -8,7 +8,7 @@ WHERE EXISTS (SELECT 1 FROM sample_location_override o WHERE o.sample_id = s.ent
         OR EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id))
        AND NOT EXISTS (SELECT 1 FROM printed_sample ps WHERE ps.sample_id = s.entity_id)
        AND NOT EXISTS (SELECT 1 FROM settled_unreleased_sample ss WHERE ss.sample_id = s.entity_id));
-COMMENT ON VIEW sample_follows_point IS 'Samples whose county, state and country follow their point, as the nightly''s county stamp writes them (src/derive-area.ts, stampCounties): one whose point staff set (sample_location_override), printed or not, or one with an observation or entered in Beeline that has no label on paper and is in an active season or released from a settled one. The one definition of "follows its point": the stamp, the staff correction of the place and sample_awaiting_place all read it.';
+COMMENT ON VIEW sample_follows_point IS 'Samples whose county, state and country follow their point, as the nightly''s county stamp writes them (src/derive-area.ts, stampCounties): one whose point staff set (sample_location_override), printed or not, or one with an observation or entered in Beeline that has no label on paper and is in an active season or released from a settled one. The one definition of "follows its point": the stamp, the staff correction of the place and sample_awaiting_place all read it. A BC sample''s county alone follows its regional district by a second rule, sample_county_follows_district (schema/173), which the stamp reads beside this one.';
 
 CREATE VIEW sample_awaiting_place AS
 SELECT s.entity_id AS sample_id

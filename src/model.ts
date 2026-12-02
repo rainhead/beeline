@@ -1534,6 +1534,11 @@ export interface SampleFollowsPointView {
   sample_id: number;
 }
 
+/** BC samples whose county follows the regional district their point lies in (schema/173). */
+export interface SampleCountyFollowsDistrictView {
+  sample_id: number;
+}
+
 /** Released settled samples waiting for the county stamp (schema/150). */
 export interface SampleAwaitingPlaceView {
   sample_id: number;
@@ -2290,6 +2295,7 @@ export interface Database {
   sample_place_stamped: SamplePlaceStampedTable;
   sample_print_release: SamplePrintReleaseView;
   sample_follows_point: SampleFollowsPointView;
+  sample_county_follows_district: SampleCountyFollowsDistrictView;
   sample_awaiting_place: SampleAwaitingPlaceView;
   qc_rule_unwaivable: QcRuleUnwaivableTable;
   sample_qc_waiver: SampleQcWaiverTable;

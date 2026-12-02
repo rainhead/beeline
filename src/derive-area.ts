@@ -506,6 +506,12 @@ ${places ? `    UNION ALL
  *   collector moved the pin to Lane County, Oregon, and before this nothing
  *   could change the state to match (GitHub #298).
  *
+ * A BC sample's county also follows its regional district by a second rule
+ * (beeline-glt4, the view `sample_county_follows_district`, schema/173): the
+ * county alone, on any such sample, printed, settled or from the old records,
+ * where its point is in one bc-abms district. It leaves the state, country
+ * and atlas alone, and keeps the two conditions below.
+ *
  * And only where both of these hold:
  *
  * - it is not frozen into a print run that has not printed. The run holds
@@ -613,7 +619,24 @@ async function stampCountiesUnlocked(conn: Conn, G: string, sampleIds?: readonly
       AND (inside OR c.state_province = point_state)
       AND (sample_county IS DISTINCT FROM county
            OR (inside AND (c.state_province IS DISTINCT FROM point_state
-                           OR c.country IS DISTINCT FROM point_country)))`);
+                           OR c.country IS DISTINCT FROM point_country)))
+    UNION ALL
+    -- The second rule, for a BC sample whose county follows its regional
+    -- district (beeline-glt4): the county only, on a sample the first rule
+    -- does not take. It carries the sample's own state and country, so the
+    -- update below changes neither, and state_changed is false, so the atlas
+    -- stays. Printed, settled and old-system samples are included; a sample
+    -- frozen into a run that has not printed is not, as above.
+    SELECT s.entity_id, point.county, s.country, s.state_province, FALSE
+    FROM sample s
+    JOIN county_point point ON point.sample_id = s.entity_id
+    JOIN sample_county_follows_district bc ON bc.sample_id = s.entity_id
+    WHERE point.county IS NOT NULL
+      AND s.county IS DISTINCT FROM point.county
+      AND NOT ${followsPointSql("s")}
+      AND NOT EXISTS (SELECT 1 FROM sample_label_in_progress lp
+                      WHERE lp.sample_id = s.entity_id AND lp.printing_count > 0)
+      ${only}`);
   await conn.run(`UPDATE sample SET county = t.county, state_province = t.state_province, country = t.country
                   FROM county_stamp t WHERE sample.entity_id = t.sample_id`);
   // The atlas, where the state moved and geography had placed it.

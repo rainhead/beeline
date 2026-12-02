@@ -28,9 +28,14 @@ const VIEWS = [
 ];
 const TABLES = ["sample_print_release_event", "sample_place_stamped"];
 
+// Migration 0133 (beeline-glt4) restates the comments of two of these views, so a store migrated by 0111 alone no
+// longer equals the schema: the two run together, as a deployed store ran them.
+const LATER = "0133-a-bc-samples-county-follows-its-regional-district.sql";
+
 async function onlyThisMigration(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "migration-0111-"));
-  await copyFile(join(MIGRATIONS_DIR, FILE), join(dir, "9999-under-test.sql"));
+  await copyFile(join(MIGRATIONS_DIR, FILE), join(dir, "9998-under-test.sql"));
+  await copyFile(join(MIGRATIONS_DIR, LATER), join(dir, "9999-under-test-later.sql"));
   return dir;
 }
 
@@ -63,6 +68,8 @@ async function asBefore(conn: DuckDBConnection): Promise<void> {
     .replace(/\n\s*AND NOT EXISTS \(SELECT 1 FROM sample_print_release r WHERE r\.sample_id = m\.sample_id\)/, "");
   await conn.run(views);
   await conn.run(`COMMENT ON VIEW settled_sample IS 'Samples from a settled season; nothing of theirs is printed.'`);
+  // 0133's view did not exist either.
+  await conn.run(`DROP VIEW sample_county_follows_district`);
   for (const view of ["sample_awaiting_place", "sample_follows_point", "settled_unreleased_sample", "sample_print_release"]) await conn.run(`DROP VIEW ${view}`);
   for (const table of ["sample_place_stamped", "sample_print_release_event"]) await conn.run(`DROP TABLE ${table}`);
 }
@@ -82,7 +89,7 @@ describe("migration 0111: a settled sample prints once staff have released it", 
     expect(await definitions(conn)).not.toEqual(built.views);
     expect(await rows(conn, "SELECT sample_id FROM pending_print_sample")).toEqual([]);
 
-    expect(await migrate(conn, { dir: await onlyThisMigration() })).toEqual(["9999-under-test.sql"]);
+    expect(await migrate(conn, { dir: await onlyThisMigration() })).toEqual(["9998-under-test.sql", "9999-under-test-later.sql"]);
     expect(await definitions(conn)).toEqual(built.views);
     expect(await columns(conn)).toEqual(built.columns);
     expect(await tableComments(conn)).toEqual(built.tables);

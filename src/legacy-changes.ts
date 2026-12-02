@@ -251,6 +251,13 @@ export const LINES: readonly ChangeLine[] = [
     match: [{ kinds: ["case"], columns: [...NAMES, "taxonRankPlant"] }],
   },
   {
+    id: "no_rank",
+    category: "names",
+    title: "A plant's rank left blank",
+    did: "Old Beeline gave the plant a rank and new Beeline gives none. For the host Grass cover crop, which is no taxon at any rank, old Beeline's rank was a dash.",
+    match: [{ kinds: ["blanked"], columns: ["taxonRankPlant"] }],
+  },
+  {
     id: "plant_form",
     category: "names",
     title: "A plant's name written in the standard form",

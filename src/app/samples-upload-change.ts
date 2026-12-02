@@ -253,7 +253,7 @@ export async function predictRefusals(env: PredictEnv, facts: SampleFacts, chang
         if (byUnit.has("coordinates") && chosen("coordinates") && out.get("coordinates")?.refusal === null) break;
         if (await inRun()) refusal = say("in_print_run", unit);
         else if (await followsItsPoint(db, facts.id)) refusal = say("follows_point", unit);
-        else if (change.values.county !== undefined && (await countyFollowsDistrict(db, facts.id))) refusal = say("county_follows_district", unit);
+        else if (change.values.county !== undefined && (await countyFollowsDistrict(db, facts.id, change.values.state_province?.trim().toUpperCase()))) refusal = say("county_follows_district", unit);
         break;
       }
       case "place": {

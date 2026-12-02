@@ -898,7 +898,8 @@ async function kindFromStore(conn: DuckDBConnection): Promise<void> {
                   JOIN sample_county_follows_district b ON b.sample_id = sp.sample_id
                   JOIN sample s ON s.entity_id = sp.sample_id
                   WHERE sp.field_number = d.field_number AND d.exported IS NOT DISTINCT FROM s.county
-                    AND (SELECT count(DISTINCT concat_ws(',', coalesce(q."l_decimalLatitude", ''), coalesce(q."l_decimalLongitude", '')))
+                    AND (SELECT count(DISTINCT concat_ws(',', coalesce(CAST(try_cast(q."l_decimalLatitude" AS DOUBLE) AS VARCHAR), coalesce(q."l_decimalLatitude", '')),
+                                                       coalesce(CAST(try_cast(q."l_decimalLongitude" AS DOUBLE) AS VARCHAR), coalesce(q."l_decimalLongitude", ''))))
                          FROM cmp_pairs q JOIN specimen sq ON sq.field_number = q."e_fieldNumber"
                          WHERE sq.sample_id = sp.sample_id) <= 1)`);
   await conn.run(`

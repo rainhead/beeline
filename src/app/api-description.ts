@@ -242,7 +242,7 @@ const ENDPOINTS: Endpoint[] = [
     method: "POST",
     route: "/samples/:id/country-state-county",
     summary:
-      "Correct the country, state and county a sample was collected in, printed or not; a new state moves the atlas geography gave it. Refused (409 follows_point) where Beeline writes them from the sample's coordinates each night: correct the coordinates there instead. A BC sample's county alone is refused (409 county_follows_district) where its point lies in a regional district, since the nightly writes the district's name; its state and country can still be corrected.",
+      "Correct the country, state and county a sample was collected in, printed or not; a new state moves the atlas geography gave it. Refused (409 follows_point) where Beeline writes them from the sample's coordinates each night: correct the coordinates there instead. A BC sample's county alone is refused (409 county_follows_district) where its point lies in a regional district, since the nightly writes the district's name. The request is refused whole, nothing in it is saved, so send a state or country change in a request of its own.",
     needs: "staff key",
     body: {
       country: "three-letter code such as USA or CAN; absent to leave it",

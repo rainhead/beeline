@@ -9,7 +9,8 @@ import type { Database } from "./model.js";
  * edit and the samples upload, which refuse a county change on such a sample
  * because the stamp would write it over.
  *
- * `province` is the province the sample will have once a save is written. A
+ * `province` is the province the sample will have once a save is written, as
+ * it would be stored (the view compares exactly BC, so "bc" does not follow). A
  * sample recorded as WA whose point is in a BC district follows its district
  * the moment its province becomes BC, so a save that sets the province to BC
  * with a county is refused too. The conditions but the province are the view
@@ -17,7 +18,8 @@ import type { Database } from "./model.js";
  * the sample's stored province is the one asked.
  */
 export async function countyFollowsDistrict(db: Kysely<Database>, sampleId: number, province?: string | null): Promise<boolean> {
-  if (province !== undefined && (province ?? "").trim().toUpperCase() !== "BC") return false;
+  // As the view compares the stored province: exactly BC. The callers pass the province as the save would write it.
+  if (province !== undefined && province !== "BC") return false;
   const found =
     province === undefined
       ? await sql<{ follows: boolean }>`

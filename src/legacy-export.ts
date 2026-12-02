@@ -286,7 +286,7 @@ disagreeing AS (
          ${ROW_FIELDS.map((f) => `count(DISTINCT coalesce(r."${f}", '')) > 1 AS "${f}"`).join(",\n         ")},
          -- Whether the rows name different points. A BC sample's county follows its district, but where its old records
          -- also disagree about where it was, each row keeps its own county (beeline-glt4).
-         count(DISTINCT concat_ws(',', coalesce(r."decimalLatitude", ''), coalesce(r."decimalLongitude", ''))) > 1 AS coordinates,
+         count(DISTINCT concat_ws(',', ${["decimalLatitude", "decimalLongitude"].map((c) => `coalesce(CAST(try_cast(r."${c}" AS DOUBLE) AS VARCHAR), coalesce(r."${c}", ''))`).join(", ")})) > 1 AS coordinates,
          count(DISTINCT concat_ws('-', coalesce(r."year2", ''), coalesce(r."month2", ''), coalesce(r."day2", ''))) > 1 AS end_date,
          -- The plant each old row names by its lowest rank, a row naming none
          -- counting as one more (beeline-qpys).
@@ -506,7 +506,11 @@ rows AS (
     -- with it (src/derive-area.ts): the sample's, whatever each row said.
     ${t(ownRow('"country" AND slc.sample_id IS NULL', "country", "CASE s.country WHEN 'CAN' THEN 'CA' WHEN 'NZL' THEN 'NZ' WHEN 'MEX' THEN 'MX' ELSE s.country END"))} AS "country",
     ${t(ownRow('"stateProvince" AND slc.sample_id IS NULL', "stateProvince", "s.state_province"))} AS "stateProvince",
-    ${t(ownRow('"county" AND slc.sample_id IS NULL AND (bcd.sample_id IS NULL OR dg."coordinates")', "county", "s.county"))} AS "county",
+    -- Where the county follows the district, a row keeps its own record's county only where the old records disagree
+    -- about the point (beeline-glt4); otherwise the sample's county, as for any sample the records agree on.
+    ${t(rowSource ? `CASE WHEN slc.sample_id IS NULL AND lr._id IS NOT NULL
+                          AND (CASE WHEN bcd.sample_id IS NULL THEN dg."county" ELSE dg."coordinates" END)
+                     THEN lr."county" ELSE s.county END` : "s.county")} AS "county",
     -- A locality staff set on the sample is the sample's, whatever its rows said.
     ${t(ownRow('"locality" AND slo.sample_id IS NULL', "locality", "s.locality"))} AS "locality",
     ${t(ofRowPoint("verbatimElevation", "loc.elevation_m", "loc.elevation_latitude", "loc.elevation_longitude"))} AS "verbatimElevation",

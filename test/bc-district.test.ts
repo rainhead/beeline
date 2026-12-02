@@ -382,6 +382,32 @@ describe("a save that makes a sample BC, and a collector's edit of the state alo
     expect(await rows(s.conn, `SELECT sample_id FROM sample_county_follows_district`)).toEqual([[id]]);
   });
 
+  test("a lower-case province is not BC to the view, so a county saved with it is not refused by this rule", async () => {
+    const s = await setup();
+    const wa = await s.place("W-3", "WA", "USA");
+    const toBc = (values: Record<string, string>) =>
+      editSample(s.deps, s.collector, wa, { values, bases: {}, note: undefined, dryRun: true, unlistedMethodProblem: (methods) => methods.join(",") });
+    expect(await toBc({ state_province: "bc", county: "Capital" })).toEqual({ ok: false, refusal: "no_staging" });
+    expect(await toBc({ state_province: "BC", county: "Capital" })).toEqual({ ok: false, refusal: "county_follows_district" });
+  });
+
+  test("the samples upload predicts what the correction will refuse, for the state the file sets", async () => {
+    const s = await setup();
+    const wa = await s.place("W-4", "WA", "USA");
+    const bc = await s.place("B-4", "BC", "CAN");
+    const predict = async (id: number, state: string) =>
+      (
+        await predictRefusals(
+          { db: s.deps.db, conn: s.conn, messages: en },
+          { id, number: "x", kind: "net", protocol: "net", hasObservation: false, entered: false, methodCode: "net" },
+          [{ unit: "area", values: { state_province: state, county: "Capital" }, file: { country: "CAN", state_province: state, county: "Capital" } }],
+          () => true,
+        )
+      ).get("area")?.refusal;
+    expect(await predict(wa, "BC")).toBe(en.record.sample.countyFollowsDistrict);
+    expect(await predict(bc, "WA")).toBeNull();
+  });
+
   test("a collector's edit of the state alone is not refused for the county", async () => {
     const s = await setup();
     const id = await s.place("B-1", "BC", "CAN");
@@ -423,6 +449,30 @@ describe("a save that makes a sample BC, and a collector's edit of the state alo
     const kinds = await kindsOf(conn, exportPath, out);
     const fields = (await rows(conn, `SELECT field_number FROM specimen WHERE sample_id = ${sample}`)).map((r) => String(r[0]));
     expect(kinds.filter(([f]) => fields.includes(String(f))).map(([, k]) => k)).not.toContain("bc_district");
+  });
+
+  const countiesExported = async (conn: DuckDBConnection, exportPath: string) =>
+    rows(
+      conn,
+      `SELECT DISTINCT county FROM read_csv('${exportPath}', header = true, all_varchar = true)
+       WHERE "fieldNumber" IN (SELECT "fieldNumber" FROM legacy_occurrence WHERE sampleId = '1') ORDER BY 1`,
+    );
+
+  test("rows that agree on the county and disagree about the point still keep their own county", async () => {
+    const { conn } = await bcExportStore();
+    await conn.run(`UPDATE legacy_occurrence SET county = 'Capital' WHERE sampleId = '1'`);
+    await conn.run(`UPDATE legacy_occurrence SET "decimalLatitude" = '45.5' WHERE _id = 'ffff6666'`);
+    const out = await mkdtemp(join(tmpdir(), "beeline-bc-export-"));
+    expect(await countiesExported(conn, await exportCounty(conn, out))).toEqual([["Capital"]]);
+  });
+
+  test("the same point written two ways is one point, so the sample's county is written", async () => {
+    const { conn } = await bcExportStore();
+    await conn.run(`UPDATE legacy_occurrence SET "decimalLatitude" = '44.5', "decimalLongitude" = '-123.2' WHERE sampleId = '1'`);
+    await conn.run(`UPDATE legacy_occurrence SET "decimalLatitude" = '44.5000', "decimalLongitude" = '-123.20' WHERE _id = 'ffff6666'`);
+    await conn.run(`UPDATE legacy_occurrence SET county = 'Capital' WHERE _id = 'ffff6666'`);
+    const out = await mkdtemp(join(tmpdir(), "beeline-bc-export-"));
+    expect(await countiesExported(conn, await exportCounty(conn, out))).toEqual([["Cowichan Valley"]]);
   });
 
   test("a county whose exported value is neither the old one nor the sample's is not bc_district", async () => {

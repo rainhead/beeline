@@ -360,7 +360,7 @@ COMMENT ON VIEW sample_match_account IS 'The iNaturalist accounts through which 
 -- imported sample's legacy records came from (sample_legacy_observation):
 -- those specimens are already on pins, under that sample.
 CREATE VIEW sample_mint_group AS
-SELECT a.person_id,
+SELECT coalesce(r.person_id, a.person_id) AS person_id,
        c.user_id,
        c.sample_number,
        c.observed_on,
@@ -369,9 +369,18 @@ SELECT a.person_id,
        c.specimen_count
 FROM observation_sample_candidate c
 JOIN inat_account a ON a.inat_user_id = c.user_id
+-- A household that shares a login divides its numbers (shared_login_number_range):
+-- a whole number inside a person's range makes that person the first collector.
+-- Only a number written wholly in digits counts, so "A5" and "05x" belong to
+-- no range and go to the observer. The ranges for one login do not overlap
+-- (the overlay refuses that), so the join adds at most one row.
+LEFT JOIN shared_login_number_range r
+  ON r.inat_user_id = c.user_id
+ AND regexp_full_match(c.sample_number, '[0-9]+')
+ AND try_cast(c.sample_number AS INTEGER) BETWEEN r.number_from AND coalesce(r.number_to, 2147483647)
 WHERE NOT EXISTS (SELECT 1 FROM sample s WHERE s.inat_observation_id = c.inat_id)
   AND NOT EXISTS (SELECT 1 FROM sample_legacy_observation lo WHERE lo.inat_observation_id = c.inat_id);
-COMMENT ON VIEW sample_mint_group IS 'Unlinked collection records, one per observation, each the sample it will become: one observation is one sample (beeline-0199). person_id is the observer''s person, who becomes the new sample''s first collector, and user_id is the observer''s iNaturalist account, by which an existing sample is matched (sample_match_account). lead_inat_id is the observation; an observation an imported sample''s legacy records came from is excluded, since those specimens are on pins already.';
+COMMENT ON VIEW sample_mint_group IS 'Unlinked collection records, one per observation, each the sample it will become: one observation is one sample (beeline-0199). person_id is the person who becomes the new sample''s first collector: the one whose range of a shared login''s numbers holds the sample number (shared_login_number_range), otherwise the observer''s person. user_id is the observer''s iNaturalist account, by which an existing sample is matched (sample_match_account). lead_inat_id is the observation; an observation an imported sample''s legacy records came from is excluded, since those specimens are on pins already.';
 
 -- Which existing sample, if any, a group is already recorded as.
 --

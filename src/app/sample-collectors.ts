@@ -237,7 +237,12 @@ async function observationTied(conn: DuckDBConnection, sampleId: number, sample:
   return exists(
     conn,
     `SELECT 1 FROM sample_mint_group g
-     WHERE g.person_id = $1 AND g.sample_number = $2 AND g.observed_on BETWEEN $3::DATE AND $4::DATE
+     WHERE (g.person_id = $1
+            -- Their own account's observation too: under a shared login's number
+            -- ranges (beeline-nfw2) it may be the partner's pending sample, yet the
+            -- sample's account would match it once they are first.
+            OR g.user_id IN (SELECT a.inat_user_id FROM inat_account a WHERE a.person_id = $1))
+       AND g.sample_number = $2 AND g.observed_on BETWEEN $3::DATE AND $4::DATE
        AND coalesce(g.user_id, -2) <> coalesce((SELECT o.user_id FROM observation_field o WHERE o.inat_id = $5), -1)`,
     [newFirst, sample.sample_number, sample.date_start, sample.date_end, cited],
   );

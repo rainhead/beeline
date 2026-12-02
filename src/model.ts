@@ -145,6 +145,15 @@ export interface PersonDelegateTable {
   granted_by: string | null;
 }
 
+/** schema/010: the numbers of a shared iNaturalist login that belong to one person (GitHub #472). */
+export interface SharedLoginNumberRangeTable {
+  person_id: number;
+  inat_user_id: BigIntCol;
+  number_from: number;
+  number_to: number | null;
+  granted_by: string | null;
+}
+
 /** schema/010: a program — each atlas, Master Melittology, the BLM surveys (beeline-7c1). */
 /** schema/010: a program people take part in. The ones atlas_region assigns states to are the atlases; nothing names that as a kind. */
 export interface ProgramTable {
@@ -2232,6 +2241,7 @@ export interface Database {
   person_membership: PersonMembershipTable;
   person_admin: PersonAdminTable;
   person_delegate: PersonDelegateTable;
+  shared_login_number_range: SharedLoginNumberRangeTable;
   ideal_logic_registrant: IdealLogicRegistrantTable;
   ideal_logic_email_fingerprint: IdealLogicEmailFingerprintTable;
   person_registration_event: PersonRegistrationEventTable;

@@ -260,6 +260,28 @@ describe("staff correcting a sample's collectors", { timeout: 120_000 }, () => {
       expect(await listOf(s.conn, s.linked)).toEqual(["Bea Trapper", "Ada Collector"]);
     });
 
+    it("treats a pending observation of a shared login as its number's person's: it ties the sample to that person, and to the login's holder", async () => {
+      const s = await setup();
+      await syncCitedObservation(s);
+      const [[start]] = (await rows(s.conn, `SELECT date_start FROM sample WHERE entity_id = ${s.linked}`)) as [[unknown]];
+      const dee = Number(((await rows(s.conn, `INSERT INTO person (display_name) VALUES ('Dee Sharer') RETURNING entity_id`)) as [[number]])[0][0]);
+      await s.conn.run(`INSERT INTO inat_account (person_id, inat_user_id, login) VALUES (${dee}, 777, 'deeshare')`);
+      // The household's login posted an observation numbered 1 on the sample's day, still unlinked.
+      await s.conn.run(
+        `INSERT INTO observation_field (inat_id, user_id, user_login, sample_number_raw, specimen_count_raw, observed_on)
+         VALUES (777020, 777, 'deeshare', '1', '4', DATE '${String(start).slice(0, 10)}')`,
+      );
+      // With no range the observation is Dee's, so Cy gaining the sample is not tied to it.
+      expect(await answer(s, s.linked, ["Cy Newcomer", "Ada Collector"])).toBe("saved");
+      expect(await answer(s, s.linked, ["Ada Collector", "Cy Newcomer"])).toBe("saved");
+      // Cy holds numbers 1 to 100 of the login, so the observation will mint as Cy's sample.
+      await s.conn.run(`INSERT INTO shared_login_number_range (person_id, inat_user_id, number_from, number_to) VALUES (${s.people.cy}, 777, 1, 100)`);
+      expect(await answer(s, s.linked, ["Cy Newcomer", "Ada Collector"])).toBe("observation_tied");
+      // Dee holds the login, so once first her account would match the observation too.
+      expect(await answer(s, s.linked, ["Dee Sharer", "Ada Collector"])).toBe("observation_tied");
+      expect(await listOf(s.conn, s.linked)).toEqual(["Ada Collector", "Cy Newcomer"]);
+    });
+
     it("refuses a change of first collector on a sample whose cited observation Beeline has not read, since its observer is unknown", async () => {
       const s = await setup();
       // No syncCitedObservation: the cited observation has no observation_field row.

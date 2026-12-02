@@ -2,7 +2,7 @@ import type { DuckDBConnection } from "@duckdb/node-api";
 import { refreshWaivers } from "./apply-sample-overlay.js";
 import { pathToFileURL } from "node:url";
 import { PROGRAM_MEMBERSHIP } from "./model.js";
-import { splitCodes, splitRefs, parseRef, type OverlayField, type PersonOverlayRow } from "./person-overlay.js";
+import { splitCodes, splitRefs, parseRef, parseNumberRange, type OverlayField, type PersonOverlayRow } from "./person-overlay.js";
 
 /**
  * Apply staff decisions about people to the store (ADR 0004 overlay, keyed as
@@ -312,6 +312,36 @@ async function applyField(
         [personId, target, author] as never,
       );
     }
+    return null;
+  }
+
+  if (field === "shared_login_numbers") {
+    // One row per person, replaced wholesale as acts_for is: the value is the
+    // person's whole claim on the login, and an empty value takes it back.
+    if (value === "") {
+      await conn.run(`DELETE FROM shared_login_number_range WHERE person_id = $1`, [personId] as never);
+      return null;
+    }
+    const range = parseNumberRange(value);
+    if (range === null) return `'${value}' is not a range of numbers on an iNat account`;
+    // Two people holding the same number on one login would leave minting
+    // guessing, so the later row is refused and the earlier one stays. No
+    // check that anyone holds the account: an unheld account mints nothing,
+    // and the same pass may bind it afterwards.
+    const clash = await scalar(
+      conn,
+      `SELECT p.display_name FROM shared_login_number_range r JOIN person p ON p.entity_id = r.person_id
+       WHERE r.inat_user_id = $1 AND r.person_id <> $2
+         AND r.number_from <= coalesce($4, 2147483647) AND $3 <= coalesce(r.number_to, 2147483647)`,
+      [range.userId, personId, range.from, range.to] as never,
+    );
+    if (clash !== null) return `numbers ${range.from}-${range.to ?? ""} on iNat account ${range.userId} overlap those of ${String(clash)}`;
+    await conn.run(`DELETE FROM shared_login_number_range WHERE person_id = $1`, [personId] as never);
+    await conn.run(
+      `INSERT INTO shared_login_number_range (person_id, inat_user_id, number_from, number_to, granted_by)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [personId, range.userId, range.from, range.to, author] as never,
+    );
     return null;
   }
 

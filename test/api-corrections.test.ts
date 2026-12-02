@@ -1322,14 +1322,21 @@ describe("a sample's collectors", () => {
     });
     expect((body.warnings as string[])[0]).toMatch(/^Alice Adams is now the first collector, in place of Bea Trapper/);
     expect(await json(await w.send(w.keys.sam, path, { collectors: ["Alice Adams", "Bea Trapper"] }))).toMatchObject({ outcome: "unchanged" });
-    // A sample an observation cites may change its first collector: the observer's observations keep matching it (beeline-v0j).
-    const cited = await w.send(w.keys.sam, `/samples/${w.linked}/collectors`, { collectors: ["Bob Barnes"], dry_run: true });
-    expect([cited.status, (await json(cited)).outcome]).toEqual([200, "would_save"]);
-    // Still refused where an observation finds the sample through an account other than its observer's: Alice's own, once the cited observation is another account's.
+    // A sample citing an observation Beeline has not read is refused: its observer is unknown.
+    const unread = await w.send(w.keys.sam, `/samples/${w.linked}/collectors`, { collectors: ["Bob Barnes"], dry_run: true });
+    expect([unread.status, (await json(unread)).error]).toEqual([409, "observation_tied"]);
+    // Once read, it may change its first collector: the observer's observations keep matching it (beeline-v0j).
     const [[start]] = (await rows(w.conn, `SELECT strftime(date_start, '%Y-%m-%d') FROM sample WHERE entity_id = ${w.linked}`)) as [[string]];
     await w.conn.run(
       `INSERT INTO observation_field (inat_id, user_id, user_login, sample_number_raw, specimen_count_raw, observed_on) VALUES
-         (998877, 555, 'someone_else', 'A-1', '1', DATE '${start}'), (998890, ${UID.alice}, 'alice', 'A-1', '1', DATE '${start}')`,
+         (998877, 555, 'someone_else', 'A-1', '1', DATE '${start}')`,
+    );
+    const cited = await w.send(w.keys.sam, `/samples/${w.linked}/collectors`, { collectors: ["Bob Barnes"], dry_run: true });
+    expect([cited.status, (await json(cited)).outcome]).toEqual([200, "would_save"]);
+    // Still refused where an observation finds the sample through an account other than its observer's: Alice's own, the cited observation being another account's.
+    await w.conn.run(
+      `INSERT INTO observation_field (inat_id, user_id, user_login, sample_number_raw, specimen_count_raw, observed_on) VALUES
+         (998890, ${UID.alice}, 'alice', 'A-1', '1', DATE '${start}')`,
     );
     const tied = await w.send(w.keys.sam, `/samples/${w.linked}/collectors`, { collectors: ["Bob Barnes"] });
     expect([tied.status, (await json(tied)).error]).toEqual([409, "observation_tied"]);

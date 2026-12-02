@@ -191,6 +191,8 @@ const numberTaken = (conn: DuckDBConnection, sampleId: number, sample: SampleRow
  * - an observation that claims or matches the sample through any other
  *   account, which is the old first collector's own login where it differs
  *   from the observer's, since that would stop matching;
+ * - a sample citing an observation Beeline has not read, whose observer is
+ *   therefore unknown;
  * - for a sample citing nothing, any claim or match at all, since there is no
  *   observer to keep them;
  * - an unlinked observation of the new first collector with the sample's
@@ -204,6 +206,11 @@ async function observationTied(conn: DuckDBConnection, sampleId: number, sample:
   // sample citing nothing, is never taken to share an observer.
   const otherObserver = `coalesce(f.user_id, -2) <> coalesce((SELECT o.user_id FROM observation_field o WHERE o.inat_id = $2), -1)`;
   const cited = sample.inat_observation_id;
+  // A cited observation Beeline has not read names no observer, so after the
+  // change nothing would find the sample through the old first collector's
+  // account, and their later observation with this number could be minted
+  // beside it (CodeRabbit).
+  if (cited !== null && !(await exists(conn, `SELECT 1 FROM observation_field WHERE inat_id = $1 AND user_id IS NOT NULL`, [cited]))) return true;
   if (
     await exists(
       conn,

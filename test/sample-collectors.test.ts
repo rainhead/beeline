@@ -260,6 +260,14 @@ describe("staff correcting a sample's collectors", { timeout: 120_000 }, () => {
       expect(await listOf(s.conn, s.linked)).toEqual(["Bea Trapper", "Ada Collector"]);
     });
 
+    it("refuses a change of first collector on a sample whose cited observation Beeline has not read, since its observer is unknown", async () => {
+      const s = await setup();
+      // No syncCitedObservation: the cited observation has no observation_field row.
+      expect(await answer(s, s.linked, ["Bea Trapper", "Ada Collector"])).toBe("observation_tied");
+      // Collectors after the first may still change.
+      expect(await answer(s, s.linked, ["Ada Collector", "Bea Trapper"])).not.toBe("observation_tied");
+    });
+
     it("refuses a change of first collector where an observation of the new first collector carries the sample's number and dates", async () => {
       const s = await setup();
       await syncCitedObservation(s);

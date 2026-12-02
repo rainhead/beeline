@@ -107,6 +107,21 @@ describe("the Change link and page for a sample's collectors", () => {
     expect(text).toContain(`name="was" value="${s.people.alice}"`);
   });
 
+  it("saves the people the preview showed, even if their name has since moved to someone else", async () => {
+    const s = await setup();
+    const preview = await (await s.staff.post(`/samples/${s.sample}/collectors`, [["collector", "Bob Brown"]])).text();
+    expect(preview).toContain(`name="collector" value="${s.people.bob}"`);
+    // Between the preview and the save, Bob is renamed and Cora takes his old name.
+    await s.conn.run(`UPDATE person SET display_name = 'Robert Brown' WHERE entity_id = ${s.people.bob}`);
+    await s.conn.run(`UPDATE person SET display_name = 'Bob Brown' WHERE entity_id = ${s.people.cora}`);
+    await s.staff.post(`/samples/${s.sample}/collectors`, [
+      ["confirm", "1"],
+      ["collector", String(s.people.bob)],
+      ["was", String(s.people.alice)],
+    ]);
+    expect(await list(s.conn, s.sample)).toEqual(["Robert Brown"]);
+  });
+
   it("saves the confirmed list with a history entry and returns to the sample with a saved message", async () => {
     const s = await setup();
     const res = await s.staff.post(`/samples/${s.sample}/collectors`, [

@@ -1982,6 +1982,7 @@ export function createApp({
     return collectorsPage(c, id, names, note, {
       kind: "plan",
       names: result.collectors.map((x) => x.name),
+      ids: result.collectors.map((x) => x.person_id),
       warnings: result.warnings,
       nobodySignsIn: await nobodyCanSignIn(conn!, result.collectors.map((x) => x.person_id)),
       before: result.collectors_before,

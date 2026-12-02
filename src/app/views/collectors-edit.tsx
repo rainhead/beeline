@@ -6,7 +6,7 @@ import { Combobox } from "./components/combobox.js";
 export type CollectorsAnswer =
   | { kind: "refused"; reason: string }
   | { kind: "unchanged" }
-  | { kind: "plan"; names: readonly string[]; warnings: readonly string[]; nobodySignsIn: boolean; before: readonly number[] };
+  | { kind: "plan"; names: readonly string[]; ids: readonly number[]; warnings: readonly string[]; nobodySignsIn: boolean; before: readonly number[] };
 
 /**
  * Staff changing who collected a sample (beeline-v0j). The list is the trap
@@ -76,8 +76,9 @@ export function CollectorsEditPage({
           {answer.nobodySignsIn && <Callout tone="warning">{t.nobodySignsIn}</Callout>}
           <form method="post" action={action} class="form-column">
             <input type="hidden" name="confirm" value="1" />
-            {names.filter((n) => n.trim() !== "").map((n) => (
-              <input type="hidden" name="collector" value={n} />
+            {/* The people the preview showed, by id, so the save writes them even if a name has moved to someone else since. */}
+            {answer.ids.map((id) => (
+              <input type="hidden" name="collector" value={String(id)} />
             ))}
             <input type="hidden" name="note" value={note} />
             {answer.before.map((id) => (

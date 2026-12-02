@@ -291,10 +291,7 @@ describe("the files by year, as each reader sees them", () => {
     const { f, who, appFor } = await setup();
     await f.cacheArchive(BC, ["BCBA_9999999"], { readHoursAgo: 1 });
     await f.specimen({ field: "2600003", sample: { inat_observation_id: "333", host_name_as_observed: "'Salvia officinalis'", host_rank: "'species'" } });
-    const governance = { licenses: join(f.dir, "l.csv"), policies: join(f.dir, "p.csv") };
-    await writeFile(governance.licenses, "program,from_year,license,decided_by,decided_on,source,reason\n");
-    await writeFile(governance.policies, "program,from_year,url,decided_by,decided_on,reason\n");
-    await writeProgramArchives(f.db, f.dir, { governance });
+    await writeProgramArchives(f.db, f.dir);
     const html = await (await (await appFor(who.admin)).request("/programs/BC/data")).text();
     const links = [...html.matchAll(/<a href="([^"]*)" aria-label="([^"]*)">([^<]*)<\/a>/g)];
     expect(links.length).toBeGreaterThan(3);

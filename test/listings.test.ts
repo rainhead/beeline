@@ -45,7 +45,6 @@ import * as XLSX from "xlsx";
 import { specimenWorkbook } from "../src/app/specimen-workbook.js";
 import { SPECIMEN_CHOICES, SPECIMENS_LAYOUT, columnRule } from "../src/app/upload-plan.js";
 import { writeProgramArchives } from "../src/app/program-archives.js";
-import type { GovernancePaths } from "../src/program-governance.js";
 import { refreshPlantCommonNames } from "../src/plant-common-names.js";
 import { GENUS_ORDINAL, SPECIES_ORDINAL, rankBand } from "../src/app/listings.js";
 import { oregonToday } from "../src/oregon-today.js";
@@ -82,8 +81,8 @@ const person = async (conn: Awaited<ReturnType<typeof createMemoryDb>>["conn"], 
  */
 async function listingApp(
   signedInAs: "alice" | "bob" | "staffer" = "alice",
-  /** Where the program archives live and which decisions govern them; nowhere real unless a test says. */
-  exports: { dir?: string; governance?: GovernancePaths } = {},
+  /** Where the program archives live; nowhere real unless a test says. */
+  exports: { dir?: string } = {},
 ) {
   const { instance, conn } = await createMemoryDb();
   const alice = await person(conn, "Alice Adams");
@@ -215,7 +214,6 @@ async function listingApp(
     config: { environment: "sandbox" as const, origin: "http://localhost:3054", exportsDir: exports.dir },
     inat: unusedInat,
     resolveSession: async () => ({ personId: people[signedInAs], login: signedInAs, iconUrl: null }),
-    programGovernance: exports.governance,
   });
   return { app, db, conn, ...people };
 }
@@ -1243,11 +1241,8 @@ describe("floral hosts by what iNaturalist calls them (beeline-rfkj.4)", () => {
 
   it("puts id, current name and family in the Darwin Core archive as Beeline's own columns, and never the common name", async () => {
     const dir = await mkdtemp(join(tmpdir(), "beeline-dwca-"));
-    const governance = { licenses: join(dir, "licenses.csv"), policies: join(dir, "policies.csv") };
-    await writeFile(governance.licenses, "program,from_year,license,decided_by,decided_on,source,reason\nOBA,2017,CC-BY-NC-4.0,Test,2026-10-10,https://example.org/oba,Published under it\n");
-    await writeFile(governance.policies, "program,from_year,url,decided_by,decided_on,reason\nOBA,2026,https://example.org/oba-privacy,Test,2026-10-10,Agreed\n");
-    const { app, db } = await hostApp({ dir, governance });
-    await writeProgramArchives(db, dir, { governance });
+    const { app, db } = await hostApp({ dir });
+    await writeProgramArchives(db, dir);
     const res = await app.request("/programs/OBA/data/dwca/OBA-2026.zip");
     expect(res.status).toBe(200);
     const files = Object.fromEntries(
@@ -1693,26 +1688,14 @@ describe("Darwin Core archives, by program and year", () => {
     Object.fromEntries(Object.entries(unzipSync(bytes)).map(([name, data]) => [name, strFromU8(data)]));
   const table = (text: string) => text.split("\n").filter((l) => l !== "").map((l) => l.split("\t"));
 
-  const LICENSES_HEADER = "program,from_year,license,decided_by,decided_on,source,reason";
-  const POLICIES_HEADER = "program,from_year,url,decided_by,decided_on,reason";
-
-  /** A scratch exports directory and decision files, written as a test says. */
-  async function exportsFixture(licenses: string[], policies: string[]) {
-    const dir = await mkdtemp(join(tmpdir(), "beeline-dwca-"));
-    const governance = { licenses: join(dir, "licenses.csv"), policies: join(dir, "policies.csv") };
-    const write = async (l: string[], p: string[]) => {
-      await writeFile(governance.licenses, [LICENSES_HEADER, ...l].join("\n") + "\n");
-      await writeFile(governance.policies, [POLICIES_HEADER, ...p].join("\n") + "\n");
-    };
-    await write(licenses, policies);
-    return { dir, governance, write };
+  /** A scratch exports directory. */
+  async function exportsFixture() {
+    return { dir: await mkdtemp(join(tmpdir(), "beeline-dwca-")) };
   }
-  const OBA_LICENSE = "OBA,2017,CC-BY-NC-4.0,Test,2026-10-10,https://example.org/oba,Published under it";
-  const OBA_POLICY = "OBA,2026,https://example.org/oba-privacy,Test,2026-10-10,Agreed";
 
-  it("writes a year with its licence, and every determination", async () => {
-    const fx = await exportsFixture([OBA_LICENSE], [OBA_POLICY]);
-    const { app, db, conn } = await listingApp("staffer", { dir: fx.dir, governance: fx.governance });
+  it("writes a year, and every determination", async () => {
+    const fx = await exportsFixture();
+    const { app, db, conn } = await listingApp("staffer", { dir: fx.dir });
     // A later volunteer determination of OBA00001, beside the expert one the
     // CSV shows; a tab in what they wrote must not split the row.
     await conn.run(
@@ -1722,11 +1705,12 @@ describe("Darwin Core archives, by program and year", () => {
        FROM specimen sp, animal an
        WHERE sp.field_number = 'OBA00001' AND an.scientific_name = 'Bombus'`,
     );
-    const manifest = await writeProgramArchives(db, fx.dir, { governance: fx.governance });
+    const manifest = await writeProgramArchives(db, fx.dir);
     const oba = manifest.entries.find((e) => e.program === "OBA" && e.year === 2026)!;
-    expect(oba).toMatchObject({ specimens: 2, license: "CC-BY-NC-4.0", policy: true, file: "OBA-2026.zip" });
-    // Washington has specimens and no licence: written all the same, for review.
-    expect(manifest.entries.find((e) => e.program === "WaBA")).toMatchObject({ license: null, file: `WaBA-${CURRENT_SEASON}.zip` });
+    expect(oba).toMatchObject({ specimens: 2, file: "OBA-2026.zip" });
+    expect(manifest.entries.find((e) => e.program === "WaBA")).toMatchObject({ file: `WaBA-${CURRENT_SEASON}.zip` });
+    // Beeline records neither a licence nor a privacy policy (beeline-e2om).
+    expect(Object.keys(oba).sort()).toEqual(["bytes", "file", "name", "program", "specimens", "year"]);
 
     const res = await app.request("/programs/OBA/data/dwca/OBA-2026.zip");
     expect(res.status).toBe(200);
@@ -1736,7 +1720,7 @@ describe("Darwin Core archives, by program and year", () => {
     expect(Object.keys(files)).toEqual(["meta.xml", "occurrence.tsv", "identification.tsv"]);
 
     // meta.xml declares a Darwin Core term for each Darwin Core column, at
-    // the index the file holds it, and the licence as a constant.
+    // the index the file holds it, and states no licence.
     const meta = files["meta.xml"]!;
     const [header, ...occurrences] = table(files["occurrence.tsv"]!);
     expect(meta).toContain(`rowType="http://rs.tdwg.org/dwc/terms/Occurrence"`);
@@ -1744,9 +1728,7 @@ describe("Darwin Core archives, by program and year", () => {
     for (const term of ["occurrenceID", "catalogNumber", "fieldNumber", "disposition", "occurrenceRemarks", "decimalLatitude", "scientificName", "dateIdentified"]) {
       expect(meta).toContain(`<field index="${header!.indexOf(term)}" term="http://rs.tdwg.org/dwc/terms/${term}"/>`);
     }
-    expect(meta).toContain(
-      `<field default="http://creativecommons.org/licenses/by-nc/4.0/legalcode" term="http://purl.org/dc/terms/license"/>`,
-    );
+    expect(meta).not.toContain("dc/terms/license");
     // Beeline's own columns are in the file and declared as nothing.
     expect(header).toContain("geoprivacy");
     expect(meta).not.toContain("terms/geoprivacy");
@@ -1791,15 +1773,15 @@ describe("Darwin Core archives, by program and year", () => {
   });
 
   it("numbers specimens by Darwin Core, and writes the caste and the classification from the store", async () => {
-    const fx = await exportsFixture([OBA_LICENSE], [OBA_POLICY]);
-    const { app, db, conn } = await listingApp("staffer", { dir: fx.dir, governance: fx.governance });
+    const fx = await exportsFixture();
+    const { app, db, conn } = await listingApp("staffer", { dir: fx.dir });
     await conn.run(`UPDATE determination SET caste = 'worker' WHERE verbatim_identification = 'Bombus cf. vosnesenskii'`);
     // Ecdysis has reported a number for one Oregon specimen, and for no other specimen.
     await conn.run(
       `INSERT INTO specimen_catalog_number (specimen_id, catalog_number)
        SELECT entity_id, 'MUSEUM_1' FROM specimen WHERE field_number = 'OBA00001'`,
     );
-    await writeProgramArchives(db, fx.dir, { governance: fx.governance });
+    await writeProgramArchives(db, fx.dir);
     const read = async (file: string) => {
       const files = unpack(new Uint8Array(await (await app.request(`/programs/${file.split("-")[0]}/data/dwca/${file}`)).arrayBuffer()));
       const [header, ...rows] = table(files["occurrence.tsv"]!);
@@ -1826,39 +1808,36 @@ describe("Darwin Core archives, by program and year", () => {
     expect(oba.meta).toContain(`<field index="${oba.header.indexOf("caste")}" term="http://rs.tdwg.org/dwc/terms/caste"/>`);
   });
 
-  it("writes a year with no licence or privacy policy for review, and says what publishing it lacks", async () => {
-    const fx = await exportsFixture([], []);
-    const { app, db } = await listingApp("staffer", { dir: fx.dir, governance: fx.governance });
-    const manifest = await writeProgramArchives(db, fx.dir, { governance: fx.governance });
-    expect(manifest.entries.find((e) => e.program === "OBA" && e.year === 2026)).toMatchObject({
-      license: null,
-      policy: false,
-      file: "OBA-2026.zip",
-    });
-    const res = await app.request("/programs/OBA/data/dwca/OBA-2026.zip");
-    expect(res.status).toBe(200);
-    // No licence is in force, so the archive states none.
-    expect(unpack(new Uint8Array(await res.arrayBuffer()))["meta.xml"]).not.toContain("dc/terms/license");
+  it("writes every year for review, and the Data tab shows no licence or privacy policy", async () => {
+    const fx = await exportsFixture();
+    const { app, db } = await listingApp("staffer", { dir: fx.dir });
+    await writeProgramArchives(db, fx.dir);
     const page = await get(app, "/programs/OBA/data");
-    expect(page).toContain("no licence");
-    expect(page).toContain("none yet");
     expect(page).toContain(`href="/programs/OBA/data/dwca/OBA-2026.zip"`);
     expect(await get(app, "/programs/WaBA/data")).toContain(`href="/programs/WaBA/data/dwca/WaBA-${CURRENT_SEASON}.zip"`);
-    expect(page).not.toContain(inPage(en.programData.archiveLicenseNone));
+    // The footer credits outside data and its licences, so only the page's own content is read.
+    expect(page.split("<main>")[1]!.split("</main>")[0]).not.toMatch(/licen[cs]e|privacy policy/i);
+  });
 
-    // A licence merged after the night's run shows at once, and the row says
-    // the file beside it does not carry it yet.
-    await fx.write([OBA_LICENSE], []);
-    const after = await get(app, "/programs/OBA/data");
-    expect(after).toContain("CC BY-NC 4.0");
-    expect(after).toContain(inPage(en.programData.archiveLicenseNone));
-    await writeProgramArchives(db, fx.dir, { governance: fx.governance });
-    expect(await get(app, "/programs/OBA/data")).not.toContain(inPage(en.programData.archiveLicenseNone));
+  it("still draws the Data tab from a manifest written before the licence and policy were dropped", async () => {
+    const fx = await exportsFixture();
+    const { app, db } = await listingApp("staffer", { dir: fx.dir });
+    const manifest = await writeProgramArchives(db, fx.dir);
+    const old = {
+      ...manifest,
+      entries: manifest.entries.map((e) => ({ ...e, license: "CC-BY-NC-4.0", policy: true, policyUrl: "https://example.org/oba-privacy" })),
+      allYears: manifest.allYears?.map((a) => ({ ...a, license: "CC-BY-NC-4.0" })),
+    };
+    await writeFile(join(fx.dir, "dwca", "manifest.json"), JSON.stringify(old));
+    const page = await get(app, "/programs/OBA/data");
+    expect(page).toContain(`href="/programs/OBA/data/dwca/OBA-2026.zip"`);
+    expect(page).toContain(`href="/programs/OBA/data/dwca/OBA-all.zip"`);
+    expect(page.split("<main>")[1]!.split("</main>")[0]).not.toMatch(/licen[cs]e|privacy policy|CC BY/i);
   });
 
   it("files a sample by the calendar year of its first day, which is its season", async () => {
-    const fx = await exportsFixture([OBA_LICENSE], [OBA_POLICY]);
-    const { app, db, conn, alice } = await listingApp("staffer", { dir: fx.dir, governance: fx.governance });
+    const fx = await exportsFixture();
+    const { app, db, conn, alice } = await listingApp("staffer", { dir: fx.dir });
     // Collected in February 2026: 2026 to a taxonomist, and so to Beeline.
     // Until beeline-rxn8 Beeline's season ran from 1 March and called it 2025.
     const feb = await insertCleanSample(conn, {
@@ -1872,7 +1851,7 @@ describe("Darwin Core archives, by program and year", () => {
     await conn.run(`INSERT INTO specimen (sample_id, specimen_number, field_number) VALUES (${feb}, 1, 'OBA00003')`);
     expect(await rows(conn, `SELECT season FROM sample_season WHERE sample_id = ${feb}`)).toEqual([[2026]]);
 
-    const manifest = await writeProgramArchives(db, fx.dir, { governance: fx.governance });
+    const manifest = await writeProgramArchives(db, fx.dir);
     expect(manifest.entries.filter((e) => e.program === "OBA").map((e) => [e.year, e.specimens])).toEqual([[2026, 3]]);
     const files = unpack(new Uint8Array(await (await app.request("/programs/OBA/data/dwca/OBA-2026.zip")).arrayBuffer()));
     const [header, ...occurrences] = table(files["occurrence.tsv"]!);
@@ -1880,26 +1859,25 @@ describe("Darwin Core archives, by program and year", () => {
   });
 
   it("removes an archive whose year no longer has specimens, and never serves a file the manifest does not name", async () => {
-    const fx = await exportsFixture([OBA_LICENSE], [OBA_POLICY]);
-    const { app, db } = await listingApp("staffer", { dir: fx.dir, governance: fx.governance });
-    await writeProgramArchives(db, fx.dir, { governance: fx.governance });
+    const fx = await exportsFixture();
+    const { app, db } = await listingApp("staffer", { dir: fx.dir });
+    await writeProgramArchives(db, fx.dir);
     // As a year whose specimens have all gone would leave it.
     await writeFile(join(fx.dir, "dwca", "OBA-2019.zip"), "stale");
     expect((await app.request("/programs/OBA/data/dwca/OBA-2019.zip")).status).toBe(404);
-    await writeProgramArchives(db, fx.dir, { governance: fx.governance });
+    await writeProgramArchives(db, fx.dir);
     expect(await readdir(join(fx.dir, "dwca"))).not.toContain("OBA-2019.zip");
   });
 
   it("lists every program by year on its own Data tab, Master Melittology's included, and none for the BLM surveys", async () => {
-    const fx = await exportsFixture([OBA_LICENSE], [OBA_POLICY]);
-    const { app, db } = await listingApp("staffer", { dir: fx.dir, governance: fx.governance });
+    const fx = await exportsFixture();
+    const { app, db } = await listingApp("staffer", { dir: fx.dir });
     // Before the first run the tab says when they appear.
     expect(await get(app, "/programs/OBA/data")).toContain("Not written yet");
-    await writeProgramArchives(db, fx.dir, { governance: fx.governance });
+    await writeProgramArchives(db, fx.dir);
     const page = await get(app, "/programs/OBA/data");
     expect(page).toContain(`href="/programs/OBA/data/dwca/OBA-2026.zip"`);
     expect(page).toMatch(/aria-label="Download \(\d+ KB\): Oregon Bee Atlas Darwin Core archive for 2026"/);
-    expect(page).toContain(`href="https://example.org/oba-privacy"`);
     // The tab is this program's alone: the others' files are not on it.
     expect(page).not.toContain("WaBA-");
     expect(await get(app, "/programs/BLM/data")).toContain(inPage(en.programData.archiveNone("BLM")));
@@ -1925,8 +1903,8 @@ describe("Darwin Core archives, by program and year", () => {
   });
 
   it("writes each program a checklist of the names its specimens are identified to (beeline-024a)", async () => {
-    const fx = await exportsFixture([OBA_LICENSE], [OBA_POLICY]);
-    const { app, db, conn } = await listingApp("staffer", { dir: fx.dir, governance: fx.governance });
+    const fx = await exportsFixture();
+    const { app, db, conn } = await listingApp("staffer", { dir: fx.dir });
     // OBA00002 had no identification; a volunteer names it Andrena, so the
     // Oregon list holds a name no expert has given there.
     await conn.run(
@@ -1935,7 +1913,7 @@ describe("Darwin Core archives, by program and year", () => {
        FROM specimen sp, animal an
        WHERE sp.field_number = 'OBA00002' AND an.scientific_name = 'Andrena'`,
     );
-    const manifest = await writeProgramArchives(db, fx.dir, { governance: fx.governance });
+    const manifest = await writeProgramArchives(db, fx.dir);
     expect(manifest.checklists).toContainEqual(expect.objectContaining({ program: "OBA", taxa: 4, file: "OBA-checklist.zip" }));
     // A program with no specimens — Master Melittology, here — has nothing to
     // list, and the surveys have no scope at all.
@@ -1989,9 +1967,9 @@ describe("Darwin Core archives, by program and year", () => {
     expect((await app.request("/programs/BLM/data/dwca/BLM-checklist.zip")).status).toBe(404);
   });
 
-  it("writes each program an archive of every year, with a licence only where its years share one (beeline-9bnm)", async () => {
-    const fx = await exportsFixture([OBA_LICENSE], [OBA_POLICY]);
-    const { app, db, conn, alice } = await listingApp("staffer", { dir: fx.dir, governance: fx.governance });
+  it("writes each program an archive of every year (beeline-9bnm)", async () => {
+    const fx = await exportsFixture();
+    const { app, db, conn, alice } = await listingApp("staffer", { dir: fx.dir });
     // A specimen from 2024 beside the fixture's two of 2026. Fixed years, as
     // the fixture's are, since this test asks about years and not seasons.
     const old = await insertCleanSample(conn, {
@@ -2004,9 +1982,9 @@ describe("Darwin Core archives, by program and year", () => {
     });
     await conn.run(`INSERT INTO specimen (sample_id, specimen_number, field_number) VALUES (${old}, 1, 'OBA00009')`);
 
-    const manifest = await writeProgramArchives(db, fx.dir, { governance: fx.governance });
+    const manifest = await writeProgramArchives(db, fx.dir);
     expect(manifest.allYears).toContainEqual(
-      expect.objectContaining({ program: "OBA", specimens: 3, firstYear: 2024, lastYear: 2026, license: "CC-BY-NC-4.0", file: "OBA-all.zip" }),
+      expect.objectContaining({ program: "OBA", specimens: 3, firstYear: 2024, lastYear: 2026, file: "OBA-all.zip" }),
     );
     // Beside the years, which are still written one by one.
     expect(manifest.entries.filter((e) => e.program === "OBA").map((e) => e.year).sort()).toEqual([2024, 2026]);
@@ -2017,37 +1995,27 @@ describe("Darwin Core archives, by program and year", () => {
     const files = unpack(new Uint8Array(await res.arrayBuffer()));
     const [header, ...occurrences] = table(files["occurrence.tsv"]!);
     expect(occurrences.map((r) => r[header!.indexOf("recordNumber")]).sort()).toEqual(["A-1.1", "A-1.2", "A-9.1"]);
-    expect(files["meta.xml"]).toContain("http://creativecommons.org/licenses/by-nc/4.0/legalcode");
+    expect(files["meta.xml"]).not.toContain("dc/terms/license");
     // Every identification of every year's specimens.
     expect(table(files["identification.tsv"]!).length).toBeGreaterThan(1);
 
     const page = await get(app, "/programs/OBA/data");
     expect(page).toContain(inPage(en.programData.allYears(3, 2024, 2026)));
-    expect(page).toContain(en.programData.allYearsLicense("CC BY-NC 4.0"));
     expect(page).toContain(`${en.programData.allYearsDownload("Oregon Bee Atlas")}"`);
 
-    // A licence that changes in 2026 leaves the years without a shared
-    // one: the page says so at once, and the next night's file states none.
-    await fx.write([OBA_LICENSE, "OBA,2026,CC-BY-4.0,Test,2026-10-10,https://example.org/oba,Changed"], [OBA_POLICY]);
-    const changed = await get(app, "/programs/OBA/data");
-    expect(changed).toContain(inPage(en.programData.allYearsNoLicense));
-    expect(changed).toContain(inPage(en.programData.allYearsLicenseDropped("CC BY-NC 4.0")));
-    const after = await writeProgramArchives(db, fx.dir, { governance: fx.governance });
-    expect(after.allYears!.find((a) => a.program === "OBA")!.license).toBeNull();
-    const rewritten = unpack(new Uint8Array(await (await app.request("/programs/OBA/data/dwca/OBA-all.zip")).arrayBuffer()));
-    expect(rewritten["meta.xml"]).not.toContain("dc/terms/license");
+    const after = manifest;
     // A program with no specimens has none, and only a file the manifest names is served.
     expect(after.allYears!.map((a) => a.program).sort()).toEqual(["OBA", "WaBA"]);
     expect((await app.request("/programs/MM/data/dwca/MM-all.zip")).status).toBe(404);
   });
 
   it("is refused to a volunteer, and an archive nobody wrote is not found", async () => {
-    const fx = await exportsFixture([OBA_LICENSE], [OBA_POLICY]);
-    const { app: volunteer, db } = await listingApp("alice", { dir: fx.dir, governance: fx.governance });
-    await writeProgramArchives(db, fx.dir, { governance: fx.governance });
+    const fx = await exportsFixture();
+    const { app: volunteer, db } = await listingApp("alice", { dir: fx.dir });
+    await writeProgramArchives(db, fx.dir);
     // Not found rather than forbidden: a person who may not open the tab is not told it exists.
     expect((await volunteer.request("/programs/OBA/data/dwca/OBA-2026.zip")).status).toBe(404);
-    const { app: staff } = await listingApp("staffer", { dir: fx.dir, governance: fx.governance });
+    const { app: staff } = await listingApp("staffer", { dir: fx.dir });
     expect((await staff.request("/programs/OBA/data/dwca/OBA-2025.zip")).status).toBe(404);
     expect((await staff.request("/programs/WaBA/data/dwca/WaBA-2019.zip")).status).toBe(404);
     expect((await staff.request("/programs/OBA/data/dwca/manifest.json")).status).toBe(404);

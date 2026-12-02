@@ -15,7 +15,7 @@ export interface ExportFile {
  * beeline-xazg), so what belongs to one program is on that program's Data tab
  * (beeline-q8di), open to its leads as well as to admins: its occurrences
  * file in the legacy system's format (beeline-6q8), its old Beeline records
- * held back and changed, its licence and privacy policy, its nightly Darwin
+ * held back and changed, its nightly Darwin
  * Core archives and its files for Ecdysis. This page lists each program with
  * the link to its tab, keeps the one file that spans every program, and links
  * the pages for old Beeline records that belong to no program.

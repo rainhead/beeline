@@ -5,6 +5,8 @@ import { pathToFileURL } from "node:url";
 import { openDuckDb } from "./db.js";
 import { LEGACY_EXPORT_COLUMNS, writeLegacyExport } from "./legacy-export.js";
 import { OUTCOMES, readRulings, RECORD_COLUMN, type Ruling } from "./legacy-export-rulings.js";
+import { duckdbReader } from "./person-change.js";
+import { readSampleLog, sampleHistory, sampleLogFor, SAMPLE_STATE_SQL, STORE_IDENTITY_SQL, type SampleChangeSource } from "./sample-change.js";
 import { PROGRAM_CTES, regionProgramSql, SPECIMEN_PROGRAM_SELECT } from "./legacy-program.js";
 
 /**
@@ -271,6 +273,8 @@ export async function compareLegacyExport(
   conn: DuckDBConnection,
   exportPath: string,
   rulings: readonly Ruling[] = [],
+  /** The sample change log, where the edits people made in Beeline are read from; none, and none are recognised. */
+  sampleChangesPath: string | null = null,
 ): Promise<ExportComparison> {
   await conn.run(`
     CREATE OR REPLACE TEMP TABLE cmp_export AS
@@ -327,6 +331,7 @@ export async function compareLegacyExport(
     `SELECT coalesce(md5(string_agg(md5(CAST(l AS VARCHAR)), '' ORDER BY l._id)), '') FROM legacy_occurrence l`,
   )).getRows()) as [[string]];
 
+  await loadEdits(conn, sampleChangesPath);
   await buildDifferences(conn);
   await attribute(conn, rulings);
 
@@ -480,6 +485,9 @@ const PLACE_FINDING_FIELD: Record<string, string> = {
  *                        sample's, not each old record's (beeline-glt4); only where the
  *                        file wrote the sample's county and the old records agree about
  *                        the point
+ *   edited_in_beeline    a person set the sample's locality, state or county in new
+ *                        Beeline, and the sample's history says so: the file writes the
+ *                        value they set (beeline-rj2t)
  *   login_renamed        both sides carry the same iNaturalist user id
  *   sample_disagreement  promotion found the legacy rows of this specimen's sample
  *                        disagreeing about this field, and the sample keeps one value
@@ -926,6 +934,75 @@ async function kindFromStore(conn: DuckDBConnection): Promise<void> {
         WHERE sp.field_number = d.field_number AND f.rule_name = 'within_sample_disagreement'
           AND starts_with(f.details, concat(${field}, ': '))
           AND list_contains(string_split(substr(f.details, length(${field}) + 3), ' | '), d.exported))`);
+  // A place a person set in new Beeline: the sample's history says its newest change to the field was theirs, and the
+  // file writes that value, which is the sample's now. Last, and only for a difference nothing above explained, so
+  // a staff correction, a staff point or a disagreement between the old rows keeps its own reason.
+  const historyField = `CASE d."column" ${Object.entries(EDITABLE_COLUMNS).map(([c, e]) => `WHEN ${sqlString(c)} THEN ${sqlString(e.field)}`).join(" ")} END`;
+  const sampleValue = `CASE d."column" ${Object.entries(EDITABLE_COLUMNS).map(([c, e]) => `WHEN ${sqlString(c)} THEN coalesce(s.${e.sample}, '')`).join(" ")} END`;
+  await conn.run(`
+    UPDATE cmp_value_difference d SET kind = 'edited_in_beeline'
+    WHERE d.kind IN ('changed', 'filled', 'blanked')
+      AND d."column" IN (${Object.keys(EDITABLE_COLUMNS).map(sqlString).join(", ")})
+      AND EXISTS (SELECT 1 FROM specimen sp
+                  JOIN sample s ON s.entity_id = sp.sample_id
+                  JOIN cmp_edit h ON h.sample_id = sp.sample_id AND h.field = ${historyField}
+                  WHERE sp.field_number = d.field_number AND h.new_value = d.exported AND ${sampleValue} = d.exported)`);
+}
+
+/**
+ * The sources of a sample's history that mean a person decided the value: an edit in the app, a correction made
+ * through the API, and a samples file staff applied. The others are a pass of the system itself (promotion of the
+ * old records or of observations, the reconcile, the coordinates job), whose values nobody chose.
+ */
+const PERSON_SOURCES: readonly SampleChangeSource[] = ["app", "api", "upload"];
+
+/** The export columns whose value is the sample's own, by the history field that records a change to it. */
+const EDITABLE_COLUMNS: Readonly<Record<string, { field: string; sample: string }>> = {
+  locality: { field: "locality", sample: "locality" },
+  stateProvince: { field: "state_province", sample: "state_province" },
+  county: { field: "county", sample: "county" },
+};
+
+/**
+ * cmp_edit: for each sample and each field above, the value its newest history entry set, where a person set it.
+ * A field whose newest entry came from the system is not listed, so a person's edit that a later nightly pass
+ * replaced explains nothing. Empty where there is no log.
+ */
+async function loadEdits(conn: DuckDBConnection, sampleChangesPath: string | null): Promise<void> {
+  await conn.run(`CREATE OR REPLACE TEMP TABLE cmp_edit (sample_id INTEGER, field VARCHAR, new_value VARCHAR)`);
+  if (sampleChangesPath === null) return;
+  const log = await readSampleLog(sampleChangesPath);
+  if (log.changes.length === 0) return;
+  const read = duckdbReader(conn);
+  const store = String((await read(STORE_IDENTITY_SQL))[0]?.identity ?? "");
+  // As the export reads the history (src/legacy-export-history.ts): a sample is shown the entries filed under its id,
+  // and, for older ones, under its reference, unless another sample stands on that reference.
+  const states = await read(`
+    SELECT sample_id, collector, sample_number, date_start,
+           CASE WHEN collector IS NULL THEN 1 ELSE count(*) OVER (PARTITION BY collector, sample_number, date_start) END AS stands
+    FROM (${SAMPLE_STATE_SQL}) t`);
+  const fields = new Set(Object.values(EDITABLE_COLUMNS).map((c) => c.field));
+  const appender = await conn.createAppender("cmp_edit", "main", "temp");
+  try {
+    for (const st of states) {
+      const history = sampleHistory(
+        log,
+        { store, id: String(st.sample_id), collector: st.collector == null ? null : String(st.collector), sample_number: String(st.sample_number), date_start: String(st.date_start) },
+        Number(st.stands) > 1,
+      );
+      const newest = new Map<string, (typeof history)[number]>();
+      for (const c of history) if (fields.has(c.field) && c.old_value !== c.new_value) newest.set(c.field, c);
+      for (const [field, c] of newest) {
+        if (!PERSON_SOURCES.includes(c.source)) continue;
+        appender.appendInteger(Number(st.sample_id));
+        appender.appendVarchar(field);
+        appender.appendVarchar(c.new_value);
+        appender.endRow();
+      }
+    }
+  } finally {
+    appender.closeSync();
+  }
 }
 
 /**
@@ -1202,7 +1279,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     const { rows } = await writeLegacyExport(conn, exportPath);
     console.error(`wrote ${rows} rows to ${exportPath}`);
   }
-  const r = await compareLegacyExport(conn, exportPath, rulings);
+  const r = await compareLegacyExport(conn, exportPath, rulings, sampleLogFor(dbPath, process.env)?.log ?? null);
   const written = await writeDifferences(conn, rulings, differencesPath);
   conn.closeSync();
   const pair = (o: number, s: number) => `${String(o).padStart(7)} / ${String(s).padStart(7)}`;

@@ -26,6 +26,11 @@ export default defineConfig({
     // Points TMPDIR at one folder per run and removes it afterwards, so
     // the stores and files tests write under /tmp do not outlive the run.
     globalSetup: ["test/global-setup.ts"],
+    // Each worker holds its stores' memory and threads, so a dozen workers on
+    // a 12-core machine used 8 GB and thousands of threads (beeline-hv18).
+    maxWorkers: 6,
+    // Closes the DuckDB stores each test file opens (beeline-hv18).
+    setupFiles: ["test/close-stores-setup.ts"],
     server: {
       deps: {
         // Ships ESM with extensionless internal imports (bundler-only

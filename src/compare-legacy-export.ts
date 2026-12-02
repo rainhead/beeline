@@ -901,7 +901,9 @@ async function kindFromStore(conn: DuckDBConnection): Promise<void> {
                     AND (SELECT count(DISTINCT concat_ws(',', coalesce(CAST(try_cast(q."l_decimalLatitude" AS DOUBLE) AS VARCHAR), coalesce(q."l_decimalLatitude", '')),
                                                        coalesce(CAST(try_cast(q."l_decimalLongitude" AS DOUBLE) AS VARCHAR), coalesce(q."l_decimalLongitude", ''))))
                          FROM cmp_pairs q JOIN specimen sq ON sq.field_number = q."e_fieldNumber"
-                         WHERE sq.sample_id = sp.sample_id) <= 1)`);
+                         WHERE sq.sample_id = sp.sample_id) <= 1
+                         -- The rows keep their own point only where the sample's point is an imported old one.
+                         OR NOT EXISTS (SELECT 1 FROM sample_location l WHERE l.sample_id = sp.sample_id AND l.source = 'legacy_import'))`);
   await conn.run(`
     UPDATE cmp_value_difference d SET kind = 'login_renamed'
     WHERE d."column" = 'userLogin' AND d.kind = 'changed'

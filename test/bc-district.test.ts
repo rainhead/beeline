@@ -466,6 +466,15 @@ describe("a save that makes a sample BC, and a collector's edit of the state alo
     expect(await countiesExported(conn, await exportCounty(conn, out))).toEqual([["Capital"]]);
   });
 
+  test("rows that disagree about the point on a sample whose point is iNaturalist's write the sample's county", async () => {
+    const { conn, sample } = await bcExportStore();
+    await conn.run(`UPDATE sample_location SET source = 'inat_public' WHERE sample_id = ${sample}`);
+    await conn.run(`UPDATE legacy_occurrence SET county = 'Capital' WHERE sampleId = '1'`);
+    await conn.run(`UPDATE legacy_occurrence SET "decimalLatitude" = '45.5' WHERE _id = 'ffff6666'`);
+    const out = await mkdtemp(join(tmpdir(), "beeline-bc-export-"));
+    expect(await countiesExported(conn, await exportCounty(conn, out))).toEqual([["Cowichan Valley"]]);
+  });
+
   test("the same point written two ways is one point, so the sample's county is written", async () => {
     const { conn } = await bcExportStore();
     await conn.run(`UPDATE legacy_occurrence SET "decimalLatitude" = '44.5', "decimalLongitude" = '-123.2' WHERE sampleId = '1'`);

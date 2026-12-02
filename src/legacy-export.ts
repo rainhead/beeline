@@ -507,9 +507,10 @@ rows AS (
     ${t(ownRow('"country" AND slc.sample_id IS NULL', "country", "CASE s.country WHEN 'CAN' THEN 'CA' WHEN 'NZL' THEN 'NZ' WHEN 'MEX' THEN 'MX' ELSE s.country END"))} AS "country",
     ${t(ownRow('"stateProvince" AND slc.sample_id IS NULL', "stateProvince", "s.state_province"))} AS "stateProvince",
     -- Where the county follows the district, a row keeps its own record's county only where the old records disagree
-    -- about the point (beeline-glt4); otherwise the sample's county, as for any sample the records agree on.
+    -- about the point and the row also carries its own point, which is where the sample's point is an imported old
+    -- one (as the coordinates below); otherwise the sample's county, as for any sample the records agree on.
     ${t(rowSource ? `CASE WHEN slc.sample_id IS NULL AND lr._id IS NOT NULL
-                          AND (CASE WHEN bcd.sample_id IS NULL THEN dg."county" ELSE dg."coordinates" END)
+                          AND (CASE WHEN bcd.sample_id IS NULL THEN dg."county" ELSE (dg."coordinates" AND ${rowPoint}) END)
                      THEN lr."county" ELSE s.county END` : "s.county")} AS "county",
     -- A locality staff set on the sample is the sample's, whatever its rows said.
     ${t(ownRow('"locality" AND slo.sample_id IS NULL', "locality", "s.locality"))} AS "locality",

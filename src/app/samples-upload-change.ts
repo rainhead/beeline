@@ -20,6 +20,7 @@ import {
 } from "./sample-corrections.js";
 import { setStaffCollectors } from "./sample-collectors.js";
 import { followsItsPoint, heldByUnprintedRun } from "./sample-place.js";
+import { countyFollowsDistrict } from "../county-follows-district.js";
 
 /**
  * Changing an existing sample from a row of an uploaded samples file (beeline-kgyd.4.11): what each kind of change is
@@ -252,6 +253,7 @@ export async function predictRefusals(env: PredictEnv, facts: SampleFacts, chang
         if (byUnit.has("coordinates") && chosen("coordinates") && out.get("coordinates")?.refusal === null) break;
         if (await inRun()) refusal = say("in_print_run", unit);
         else if (await followsItsPoint(db, facts.id)) refusal = say("follows_point", unit);
+        else if (change.values.county !== undefined && (await countyFollowsDistrict(db, facts.id, change.values.state_province?.trim().toUpperCase()))) refusal = say("county_follows_district", unit);
         break;
       }
       case "place": {

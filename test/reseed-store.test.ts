@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { openForFile } from "./close-stores.js";
 import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
 import { mkdtemp, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -339,8 +340,9 @@ describe("reseeding a store that cannot be blown away", () => {
     instance.closeSync();
     const again = join(dir, "again.duckdb");
     const second = await reseedStore(target, again);
-    instance = await DuckDBInstance.create(target);
-    conn = await instance.connect();
+    // Reopened inside a test but used by the tests after it, so kept open until the file ends.
+    instance = await openForFile(() => DuckDBInstance.create(target));
+    conn = await openForFile(() => instance.connect());
     expect(second.carried).toEqual(counts.carried);
     expect(second.sequenceAt).toBe(counts.sequenceAt);
   });

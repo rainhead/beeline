@@ -643,7 +643,12 @@ export function createApp({
     });
   // The description answers at /api/v1/ too, which the router takes for another
   // address. Ahead of the mount, whose catch-all would answer it first.
-  app.on(["GET", "HEAD"], "/api/v1/", (c) => apiApp.fetch(new Request(new URL("/", c.req.url), c.req.raw)));
+  app.on(["GET", "HEAD"], "/api/v1/", (c) =>
+    // Not `new Request(url, c.req.raw)`: on the server the raw request is
+    // @hono/node-server's own object, which undici refuses as init. GET and
+    // HEAD carry no body, so the method and headers are all the API reads.
+    apiApp.fetch(new Request(new URL("/", c.req.url), { method: c.req.method, headers: c.req.raw.headers, signal: c.req.raw.signal })),
+  );
   app.route("/api/v1", apiApp);
 
   // The old Beeline's addresses, until it closes (src/app/old-beeline.ts).

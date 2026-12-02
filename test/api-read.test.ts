@@ -1,3 +1,5 @@
+import { serve } from "@hono/node-server";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import { type KyselyPlugin } from "kysely";
 import type { DuckDBConnection } from "@duckdb/node-api";
@@ -966,6 +968,24 @@ describe("what the API refuses and answers at the edges", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual(bare);
     expect((await w.app.request("/api/v1/")).status).toBe(401);
+  });
+
+  it("answers the description at /api/v1/ over a real socket, as production serves it", async () => {
+    const w = await world();
+    const server = serve({ fetch: w.app.fetch, port: 0, hostname: "127.0.0.1" });
+    await new Promise<void>((resolve) => server.once("listening", () => resolve()));
+    try {
+      const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      const headers = { authorization: `Bearer ${w.keys.alice}` };
+      const bare = await (await fetch(`${base}/api/v1`, { headers })).json();
+      const slash = await fetch(`${base}/api/v1/`, { headers });
+      expect(slash.status).toBe(200);
+      expect(await slash.json()).toEqual(bare);
+      expect((await fetch(`${base}/api/v1/`)).status).toBe(401);
+      expect((await fetch(`${base}/api/v1/`, { method: "HEAD", headers })).status).toBe(200);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 
   it("counts grouped by one query whose groups add up, for every status filter", async () => {

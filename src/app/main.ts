@@ -136,6 +136,15 @@ try {
   } else if (samples.appended > 0) {
     console.log(`recorded ${samples.appended} sample change(s) made while the app was down`);
   }
+  // The number that shows the release that records colliding samples did its
+  // work: each took its current state as its starting point, and nothing was
+  // logged for it. A log that grew by thousands in its place means it failed.
+  if (samples.seeded > 0) {
+    console.log(
+      `${samples.seeded} samples that share a collector, number and date with another were given a row in ` +
+        `${config.sampleStatePath} from their state as it stands; nothing was recorded for them`,
+    );
+  }
   if (samples.contested > 0) {
     console.warn(
       `${samples.contested} samples could not be told apart from a history the log already holds — ` +

@@ -13,7 +13,7 @@ import type { DeterminedOnPrecision,
 import { labelName } from "../person-name.js";
 import type { LocalityBasis } from "../locality-rule.js";
 import { observationGone, ownSamplesSql, placeColumns, withheld, type ListedCollector, type Reader } from "./listings.js";
-import { readSampleLog, sampleHistory, SAMPLE_STATE_SQL, STORE_IDENTITY_SQL, type SampleChange } from "../sample-change.js";
+import { readSampleLog, sampleHistory, SAMPLE_STATE_SQL, STORE_IDENTITY_SQL, tripleCountSql, type SampleChange } from "../sample-change.js";
 import { fromOldRecords } from "./sample-method.js";
 import { personHandle } from "./roster.js";
 import { specimenLabels, specimenReprint, type SpecimenLabelRow, type SpecimenReprint } from "./print-runs.js";
@@ -1041,20 +1041,24 @@ export async function sampleChangeHistory(
     if (row === undefined) return [];
     const origin = await sql<{ identity: string }>`${sql.raw(STORE_IDENTITY_SQL)}`.execute(db);
     // During a live duplicate_sample_number two samples derive this same
-    // triple, and the recorder correctly refuses to write for either — but a
-    // reader that answers anyway shows both pages what was filed under the
-    // reference, one of them somebody else's provenance. That part is
-    // nobody's to show until the duplicate is resolved. What was filed with
-    // this sample's own id still is.
-    const siblings = await sql<{ n: number }>`
-      SELECT count(*) AS n
-      FROM sample s
-      JOIN sample_primary_collector pc ON pc.sample_id = s.entity_id
-      JOIN sample other ON other.sample_number = s.sample_number
-                       AND other.date_start = s.date_start
-      JOIN sample_primary_collector opc ON opc.sample_id = other.entity_id
-                                        AND opc.person_id = pc.person_id
-      WHERE s.entity_id = ${sql.lit(Math.trunc(sampleId))}`.execute(db);
+    // triple. Each is recorded by its own id (beeline-vdd3), so what was filed
+    // with this sample's id is its own; but what was filed under the
+    // reference before ids cannot be told to be either's, and a reader that
+    // showed it to both pages would give one of them somebody else's
+    // provenance. So the reader is told that another sample stands on the
+    // reference, counted as the recorder counts: by the reference the state
+    // query derives (tripleCountSql), the one definition. A sample with no
+    // reference shares none.
+    const siblings =
+      row.collector === null
+        ? 1
+        : Number(
+            (
+              await sql<{ n: number }>`${sql.raw(
+                tripleCountSql({ collector: row.collector, sample_number: row.sample_number, date_start: String(row.date_start) }),
+              )}`.execute(db)
+            ).rows[0]?.n ?? 1,
+          );
     return sampleHistory(
       await readSampleLog(changesPath),
       {
@@ -1064,7 +1068,7 @@ export async function sampleChangeHistory(
         sample_number: row.sample_number,
         date_start: String(row.date_start),
       },
-      Number(siblings.rows[0]?.n ?? 1) > 1,
+      siblings > 1,
     );
   } catch (err) {
     console.warn(`could not read the sample change log: ${(err as Error).message}`);

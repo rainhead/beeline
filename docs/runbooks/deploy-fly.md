@@ -461,6 +461,20 @@ difference once, as `reconcile`. Read the boot log for `recorded N sample
 change(s) made while the app was down`: a large N is either the promotion
 change that was the point of the rebuild, or a derivation that went wrong.
 
+**The first boot after the release of beeline-vdd3 (2026-12)** gives about 1,900
+samples that share a collector, number and date with another a row in
+`data/sample-state.csv`, which grows by about 1.3 MB, and appends nothing for
+them. Read the boot log for `N samples that share a collector, number and date
+with another were given a row`: N should be about 1,900 on the first boot and
+the line should not appear again. A sample change log that grows by thousands
+of lines at that boot means the seeding failed (the first line of the snapshot
+should end in `,colliding_by_id`). Rolling back to a release older than this
+one makes the next boot re-baseline the snapshot and lose the changes made
+since. The 198 counties of 2 December that the log lacks are filed afterwards
+by the administrator's jobs `county-stamp-backfill-dry-run` and
+`county-stamp-backfill-apply`, started only when Peter asks
+(`src/county-stamp-backfill.ts`).
+
 Once the counts look right, swap, keeping the old store until the app has been
 checked against the new one:
 

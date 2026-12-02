@@ -34,6 +34,11 @@ import { DEFAULT_DB } from "./person-change.js";
  * reference is still filed on every entry: it joins a sample to the entries
  * from before they carried ids, and the file stays legible.
  *
+ * Two samples one reference names (a live duplicate_sample_number) are
+ * recorded by their ids alone (beeline-vdd3, ADR 0007's addendum of
+ * 2026-12-02): each has a row in the snapshot and is compared with it, and
+ * neither is ever matched to a row by reference.
+ *
  * Every writer is covered the ADR's way: entries are produced by comparing
  * the store against the snapshot, through one function reading one query, so
  * a writer that forgets is caught by the next pass and attributed to that
@@ -308,8 +313,9 @@ export const SAMPLE_STATE_SQL = `
 /**
  * How many samples the store derives one triple for. A pass narrowed to one
  * sample sees one row and cannot tell a live duplicate_sample_number from an
- * ordinary sample, so it asks this of the whole store before matching; two
- * samples one reference names are recorded as nothing (SampleStates.colliding).
+ * ordinary sample, so it asks this of the whole store before matching; a
+ * sample on a triple another sample stands on is recorded by its id alone
+ * (SampleStates.collidingStates).
  */
 export const tripleCountSql = (t: { collector: string; sample_number: string; date_start: string }): string => {
   const quoted = (v: string) => `'${v.replaceAll("'", "''")}'`;
@@ -320,16 +326,36 @@ export const tripleCountSql = (t: { collector: string; sample_number: string; da
 };
 
 export interface SampleStates {
-  /** Keyed by triple. */
+  /** Keyed by triple: the samples that are alone on theirs. */
   states: Map<string, SampleState>;
   /**
-   * What the pass cannot speak for, so the snapshot must keep saying what it
-   * last said: the triples of colliding samples, and the observation links
-   * of every suppressed sample. Without the carry-forward, a full
-   * restatement drops the rows — and the pass after the duplicate or the
-   * namesake is RESOLVED then records every field as a spurious arrival,
-   * permanently (CodeRabbit and the adversarial review of PR #32). A sample
-   * that truly vanished is in neither set and still loses its row.
+   * The samples that share a triple with another (a live
+   * duplicate_sample_number), keyed by sample id. A reference cannot tell
+   * them apart, so they are never matched to a row by it: each is compared
+   * with the snapshot row that carries its id, and with no other (beeline-vdd3).
+   */
+  collidingStates: Map<string, SampleState>;
+  /**
+   * The triples of the colliding samples. No row is carried for them any
+   * more: each colliding sample has a row of its own, by id. The set serves
+   * the refusal count, which must still see a snapshot row under such a
+   * triple as one this store holds.
+   */
+  suppressedKeys: Set<string>;
+  /**
+   * The observation link of every sample the weak matching tiers must treat as
+   * somebody else's: the colliding samples' and those with no collector
+   * reference. It is evidence that a sample is not the row its link was
+   * recorded under, and keeps the row from being granted to another claimant.
+   */
+  suppressedObservations: Set<string>;
+  /**
+   * The observation links of the samples with no collector reference only:
+   * what the pass cannot speak for, so the snapshot keeps saying what it last
+   * said about the rows that carry them. Without it a full restatement drops
+   * the row, and the pass after the sample gains a collector enters it as a
+   * spurious arrival. A colliding sample's link is not in this set: its row
+   * is restated by id.
    *
    * Deliberately NOT carried: rows reached only by a (number, date) pair.
    * An earlier revision kept them for unlinked unreferenceable samples, and
@@ -341,8 +367,7 @@ export interface SampleStates {
    * unreferenceable sample is resolved: noise, filed under the right
    * sample, against a fabricated inheritance filed under the wrong one.
    */
-  suppressedKeys: Set<string>;
-  suppressedObservations: Set<string>;
+  carriedObservations: Set<string>;
   /**
    * Every collector reference the store answers to — the colliding samples'
    * included, which `states` leaves out. A collector on a shared triple is
@@ -359,37 +384,50 @@ export interface SampleStates {
    */
   liveIds: Set<string>;
   /**
-   * Samples sharing one triple — a live duplicate_sample_number. The
-   * reference was measured unique across the corpus, but nothing stops a
-   * correction creating a collision, and two samples one reference names are
-   * indistinguishable from here: recording either under it would hand one
-   * sample the other's history. Both are recorded as nothing and counted,
-   * until the duplicate is resolved (ADR 0007: what cannot be attributed is
-   * recorded as nothing).
+   * How many samples share a triple with another: the size of
+   * `collidingStates`. Before beeline-vdd3 these were recorded as nothing;
+   * now each is recorded by its id, and the count says how many the pass
+   * could not have told apart by reference.
    */
   colliding: number;
 }
 
 export async function readSampleStates(read: StateReader, where = ""): Promise<SampleStates> {
   const rows = await read(where === "" ? SAMPLE_STATE_SQL : `${SAMPLE_STATE_SQL}\n  WHERE ${where}`);
-  const states = new Map<string, SampleState>();
+  const byTriple = new Map<string, SampleState[]>();
+  const collidingStates = new Map<string, SampleState>();
   const suppressedKeys = new Set<string>();
   const suppressedObservations = new Set<string>();
+  const carriedObservations = new Set<string>();
   const liveCollectors = new Set<string>();
   const liveIds = new Set<string>();
+  const seen = new Set<string>();
   let unreferenceable = 0;
   for (const row of rows) {
     const text = (k: string) => String(row[k] ?? "");
-    if (text("sample_id") !== "") liveIds.add(text("sample_id"));
+    const id = text("sample_id");
+    if (id !== "") {
+      // One row per sample is the query's own promise; two with one id would
+      // be recorded as one sample, so say so and take the first.
+      if (seen.has(id)) {
+        console.warn(`the store's state query returned sample ${id} twice; the second row is ignored`);
+        continue;
+      }
+      seen.add(id);
+      liveIds.add(id);
+    }
     const collector = row.collector == null ? "" : String(row.collector);
     if (collector === "") {
       unreferenceable++;
-      if (text("observation") !== "") suppressedObservations.add(text("observation"));
+      if (text("observation") !== "") {
+        suppressedObservations.add(text("observation"));
+        carriedObservations.add(text("observation"));
+      }
       continue;
     }
     liveCollectors.add(collector);
     const state: SampleState = {
-      id: text("sample_id"),
+      id,
       collector,
       sample_number: text("sample_number"),
       date_start: text("date_start"),
@@ -397,20 +435,24 @@ export async function readSampleStates(read: StateReader, where = ""): Promise<S
     };
     state.fields.collector = collector;
     const key = stateKey(state);
-    if (states.has(key) || suppressedKeys.has(key)) {
-      // Both colliding samples are suppressed: their observations mark the
-      // snapshot rows each may have moved OFF of, which the carry-forward
-      // must also keep for the day the duplicate is resolved.
-      const other = states.get(key);
-      if (other !== undefined && other.fields.observation !== "") {
-        suppressedObservations.add(other.fields.observation);
-      }
-      if (state.fields.observation !== "") suppressedObservations.add(state.fields.observation);
-      suppressedKeys.add(key);
-      states.delete(key);
+    const group = byTriple.get(key);
+    if (group === undefined) byTriple.set(key, [state]);
+    else group.push(state);
+  }
+  const states = new Map<string, SampleState>();
+  for (const [key, group] of byTriple) {
+    if (group.length === 1) {
+      states.set(key, group[0]!);
       continue;
     }
-    states.set(key, state);
+    suppressedKeys.add(key);
+    for (const state of group) {
+      // The observations of colliding samples mark the rows each may have
+      // moved OFF of: evidence for the weak tiers, which must not grant one
+      // of those rows to a stranger.
+      if (state.fields.observation !== "") suppressedObservations.add(state.fields.observation);
+      collidingStates.set(state.id, state);
+    }
   }
   // A sample with no primary collector is not in the query above at all,
   // and is still in the store: its row stays until the sample is gone
@@ -420,14 +462,17 @@ export async function readSampleStates(read: StateReader, where = ""): Promise<S
       liveIds.add(String(row.sample_id));
     }
   }
-  // Count the samples, not the keys: a collision is at least two of them.
-  let colliding = 0;
-  for (const row of rows) {
-    const collector = row.collector == null ? "" : String(row.collector);
-    if (collector === "") continue;
-    if (suppressedKeys.has(keyOf(collector, String(row.sample_number ?? ""), String(row.date_start ?? "")))) colliding++;
-  }
-  return { states, suppressedKeys, suppressedObservations, liveCollectors, liveIds, unreferenceable, colliding };
+  return {
+    states,
+    collidingStates,
+    suppressedKeys,
+    suppressedObservations,
+    carriedObservations,
+    liveCollectors,
+    liveIds,
+    unreferenceable,
+    colliding: collidingStates.size,
+  };
 }
 
 // ── The snapshot ─────────────────────────────────────────────────────────
@@ -469,9 +514,22 @@ export interface SnapshotOrigin {
   /** Empty where the store has none, or the snapshot does not say. Never believed when empty. */
   identity: string;
   highestId: number;
+  /**
+   * Whether the pass that wrote the snapshot also wrote a row for every
+   * colliding sample (beeline-vdd3): a fourth cell of the first line, `colliding_by_id`.
+   * Where it is set, a colliding sample with no row is new and arrives. Where
+   * it is not, the snapshot is older than the rule: the missing rows are
+   * seeded from the store as it stands, and nothing is logged, since an arrival
+   * would say that samples created years ago had just been made. It is a
+   * statement about the file, so a pass writes it as it finds it, except the
+   * two that wrote the colliding rows: a full pass, and a baseline.
+   */
+  collidingById: boolean;
 }
 
-const NO_ORIGIN: SnapshotOrigin = { identity: "", highestId: 0 };
+const NO_ORIGIN: SnapshotOrigin = { identity: "", highestId: 0, collidingById: false };
+/** The fourth cell of the snapshot's first line, where the file holds a row for every colliding sample. */
+const COLLIDING_MARK = "colliding_by_id";
 
 /**
  * The same two facts about the store a pass is reading. The identity is the
@@ -496,7 +554,7 @@ export const STORE_ORIGIN_SQL = `
 
 export async function readStoreOrigin(read: StateReader): Promise<SnapshotOrigin> {
   const [row] = await read(STORE_ORIGIN_SQL);
-  return { identity: String(row?.identity ?? ""), highestId: Number(row?.highest_id ?? 0) };
+  return { identity: String(row?.identity ?? ""), highestId: Number(row?.highest_id ?? 0), collidingById: false };
 }
 
 /** Whether a pass over the store may believe the ids in a snapshot. */
@@ -530,7 +588,9 @@ export async function readSnapshotFile(path: string): Promise<SnapshotFile | nul
   // and writes the ids, where re-baselining would have lost the differences.
   const records = parseCsv(text);
   const first = records[0] ?? [];
-  const withIds = first[0] === ORIGIN_MARK && first.length === 3;
+  // Three cells, or four where the fourth is the mark; any other fourth cell
+  // is a header from a release this code does not know, and re-baselines.
+  const withIds = first[0] === ORIGIN_MARK && (first.length === 3 || (first.length === 4 && first[3] === COLLIDING_MARK));
   const header = (withIds ? records[1] ?? [] : first).join(",");
   if (header !== (withIds ? STATE_HEADER : STATE_HEADER_WITHOUT_IDS)) {
     console.warn(
@@ -540,7 +600,7 @@ export async function readSnapshotFile(path: string): Promise<SnapshotFile | nul
     return null;
   }
   const origin: SnapshotOrigin = withIds
-    ? { identity: first[1]!, highestId: Number(first[2]) || 0 }
+    ? { identity: first[1]!, highestId: Number(first[2]) || 0, collidingById: first.length === 4 }
     : NO_ORIGIN;
   const columns: readonly string[] = withIds ? ["sample_id", ...STATE_COLUMNS] : STATE_COLUMNS;
   const states: SampleState[] = [];
@@ -597,7 +657,7 @@ export async function writeSnapshot(
   origin: SnapshotOrigin = NO_ORIGIN,
 ): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
-  const head = `${ORIGIN_MARK},${cell(origin.identity)},${origin.highestId}\n${STATE_HEADER}`;
+  const head = `${ORIGIN_MARK},${cell(origin.identity)},${origin.highestId}${origin.collidingById ? `,${COLLIDING_MARK}` : ""}\n${STATE_HEADER}`;
   // Unique per write: passes are serialized within this process, but a CLI
   // and the app pointed at one store (against ADR 0005) can still race. The
   // unique name means they can never splice two restatements into one file;
@@ -1065,8 +1125,16 @@ export interface SampleRecordOptions {
 
 export interface SampleRecordResult {
   appended: number;
-  /** Samples sharing one reference this pass — see SampleStates.colliding. */
+  /** Samples sharing one reference with another this pass — see SampleStates.colliding. */
   colliding: number;
+  /**
+   * Colliding samples that had no row in the snapshot, and were given one from
+   * the store as it stands, with nothing recorded (the first full pass after a
+   * snapshot that predates recording them). The number that shows the pass
+   * that followed the deploy did its work; a log that grew by thousands in
+   * its place means the seeding failed.
+   */
+  seeded: number;
   /**
    * True on the pass that found no snapshot and wrote one: the whole corpus
    * as it stands, recorded as zero entries. The person log writes its
@@ -1096,6 +1164,10 @@ export interface SampleRecordResult {
  * deleted sample, a reference that moved beyond the evidence above, and a
  * store promoted from a smaller corpus. Its history simply stops, and the
  * snapshot restatement drops the row.
+ *
+ * A sample that shares its triple with another is not that: it is recorded
+ * by its id alone (beeline-vdd3). Its row is found by id and by nothing
+ * else, since the reference cannot say which of the two it is.
  */
 export async function recordSampleChanges(
   read: StateReader,
@@ -1128,28 +1200,35 @@ async function recordPass(
   opts: SampleRecordOptions,
 ): Promise<SampleRecordResult> {
   const found = await readSampleStates(read, opts.where ?? "");
-  const { states, suppressedKeys, suppressedObservations, liveCollectors, liveIds, unreferenceable } = found;
+  const { states, collidingStates, suppressedKeys, suppressedObservations, carriedObservations, liveCollectors, liveIds, unreferenceable } = found;
   const store = await readStoreOrigin(read);
   const at = opts.at ?? new Date().toISOString();
   let { colliding } = found;
+  // The samples this pass was narrowed to, by id, with the triple each stands
+  // on (never the key a colliding sample is kept under below: the check on a
+  // row that carries a made sample's id compares triples).
+  const narrowedTo = new Map<string, string>();
+  for (const [key, state] of states) narrowedTo.set(state.id, key);
+  for (const state of collidingStates.values()) narrowedTo.set(state.id, stateKey(state));
   // A narrowed pass holds one sample and cannot see a second one on the same
-  // triple. A full pass records neither of two samples one reference names,
-  // so ask the store, and suppress the sample as a full pass would.
-  // The samples this pass was narrowed to, by id, before any is set aside
-  // for sharing its number: a sample just made is new whether or not the
-  // pass can record it.
-  const narrowedTo = new Map([...states].map(([key, state]) => [state.id, key]));
+  // triple, so ask the store, and treat the sample as a full pass would:
+  // recorded by its id alone.
   if (opts.where != null) {
     for (const [key, state] of [...states]) {
       const [row] = await read(tripleCountSql(state));
       const n = Number(row?.n ?? 1);
       if (n <= 1) continue;
       states.delete(key);
+      collidingStates.set(state.id, state);
       suppressedKeys.add(key);
       if (state.fields.observation !== "") suppressedObservations.add(state.fields.observation);
       colliding += n;
     }
   }
+  // The colliding samples go through the diff and the restatement beside the
+  // others, under a key that cannot be a triple's (a triple's begins `name:`
+  // or `inat:`).
+  const collidingKey = (state: SampleState) => `#${state.id}`;
   // The lowest id among samples the caller has just made, less one: the last
   // id that was handed out before them. Taken from every sample the narrowed
   // query returned (`liveIds`), not from `states`, which has just lost a new
@@ -1209,7 +1288,11 @@ async function recordPass(
   // would write the whole corpus into the log as arrivals — the baseline's
   // business, which is why the baseline lives beside the log and not in it.
   if (snapshot === null || snapshot.length === 0) {
-    const all = opts.where == null ? states : (await readSampleStates(read)).states;
+    // A narrowed first pass reads the whole store for it, the colliding samples
+    // included: the file says it holds a row for each, and a narrowed read
+    // has only the one sample's.
+    const everything = opts.where == null ? found : await readSampleStates(read);
+    const all = [...everything.states.values(), ...everything.collidingStates.values()];
     // A baseline over a log that already has entries does not know what the
     // store was when they were filed. If it was put back to an earlier copy
     // and its snapshot deleted, the ids above its last one will be drawn
@@ -1217,8 +1300,8 @@ async function recordPass(
     if ((await readSampleLog(paths.log)).changes.length > 0) {
       await appendLines(paths.log, formatRestart(at, store.identity, beforeMade(), opts.source));
     }
-    await writeSnapshot(paths.state, all.values(), store);
-    return { appended: 0, baselined: true, unreferenceable, colliding, contested: 0, refused: null };
+    await writeSnapshot(paths.state, all, { ...store, collidingById: true });
+    return { appended: 0, baselined: true, unreferenceable, colliding, seeded: 0, contested: 0, refused: null };
   }
 
   const { matched, contested, contestedRows } = matchSamples(snapshot, states, {
@@ -1227,6 +1310,17 @@ async function recordPass(
     liveCollectors,
     liveIds,
   });
+  // A colliding sample is matched by its id and by nothing else. Where the
+  // ids are not believed there is no row to find: snapshot ids are blanked.
+  const byId = new Map<string, SampleState>();
+  for (const row of snapshot) if (row.id !== "") byId.set(row.id, row);
+  for (const state of collidingStates.values()) {
+    const own = byId.get(state.id);
+    if (own !== undefined) matched.set(collidingKey(state), own);
+  }
+  // Every sample the pass records, the colliding ones beside the others.
+  const recordable = new Map<string, SampleState>(states);
+  for (const state of collidingStates.values()) recordable.set(collidingKey(state), state);
   // A sample the caller says it just made (SampleRecordOptions.created). It
   // is nobody's row but one that carries its id, and no row does by now:
   // where one did under another reference, the ids were not believed. Over
@@ -1236,7 +1330,7 @@ async function recordPass(
   // (Fable's review of this branch).
   const arrivals = new Set<string>();
   if (opts.where != null && opts.created === true) {
-    for (const [key, state] of states) {
+    for (const [key, state] of recordable) {
       const row = matched.get(key);
       if (row !== undefined && row.id !== "" && row.id === state.id) continue;
       matched.delete(key);
@@ -1267,7 +1361,7 @@ async function recordPass(
       if (
         suppressedKeys.has(stateKey(row)) ||
         (row.id !== "" && liveIds.has(row.id)) ||
-        (row.fields.observation !== "" && suppressedObservations.has(row.fields.observation))
+        (row.fields.observation !== "" && carriedObservations.has(row.fields.observation))
       ) {
         claimed.add(row);
       }
@@ -1279,6 +1373,7 @@ async function recordPass(
         baselined: false,
         unreferenceable,
         colliding,
+        seeded: 0,
         contested: contested.size,
         refused:
           `${paths.state} is another store's snapshot: ${unclaimed} of its ${snapshot.length} rows name samples ` +
@@ -1289,10 +1384,23 @@ async function recordPass(
     }
     if (wentBack) await appendLines(paths.log, formatRestart(at, store.identity, store.highestId, opts.source));
   }
+  // A full pass over a snapshot written before colliding samples had rows:
+  // the ones with no row take the store as it stands, and nothing is said,
+  // since an arrival would say that samples created years ago had just been
+  // made (the failure of beeline-hrw, in miniature). So too where the ids are
+  // not believed, which leaves no row to find for any sample. Decided only
+  // here, after the refusal: a refused pass seeds nothing. Not on a narrowed
+  // pass, which defers a sample it cannot match.
+  const seeding = opts.where == null && (!file!.origin.collidingById || !believed);
+  let seeded = 0;
   const rows: SampleChange[] = [];
-  for (const [key, state] of states) {
+  for (const [key, state] of recordable) {
     if (contested.has(key)) continue;
     const before = matched.get(key);
+    if (seeding && before === undefined && key.startsWith("#")) {
+      seeded++;
+      continue;
+    }
     // A narrowed pass that cannot match its sample defers whole: recording
     // it as an arrival would enter a sample the next full pass will
     // recognise through the weak tiers as arriving a second time. The full
@@ -1333,11 +1441,14 @@ async function recordPass(
   await appendSampleChanges(paths.log, rows);
 
   // Restate the snapshot. The rule is: **a pass may only restate what it
-  // recorded.** A full pass writes the state of every sample it recorded and
-  // carries forward, unchanged, the rows of everything it could not speak
-  // for — colliding triples, suppressed observation links, the rows
-  // contested claimants were reaching for, and the row of any sample still
-  // in the store. Restating a contested sample's current state would bury
+  // recorded.** A full pass writes the state of every sample it recorded, the
+  // colliding ones included (each by its id), and carries forward, unchanged,
+  // the rows of everything it could not speak for — the observation links of
+  // samples with no collector reference, the rows contested claimants were
+  // reaching for, and the row of any sample still in the store. A row with no
+  // id under a colliding triple is not carried: the colliding samples have
+  // rows of their own, and carrying it duplicated the rows each time a pass
+  // did not believe the ids. Restating a contested sample's current state would bury
   // the contest: the next pass direct-matches the fresh row, finds no
   // difference, and the transition is never recorded by any pass. A truly
   // vanished sample is in none of those sets and loses its row. A carried
@@ -1348,7 +1459,7 @@ async function recordPass(
   if (opts.where == null) {
     const next: SampleState[] = [];
     const recorded = new Set<SampleState>();
-    for (const [key, state] of states) {
+    for (const [key, state] of recordable) {
       if (contested.has(key)) continue;
       next.push(state);
       const before = matched.get(key);
@@ -1358,9 +1469,8 @@ async function recordPass(
       if (recorded.has(row)) continue;
       if (
         (row.id !== "" && liveIds.has(row.id)) ||
-        suppressedKeys.has(stateKey(row)) ||
         contestedRows.has(row) ||
-        (row.fields.observation !== "" && suppressedObservations.has(row.fields.observation))
+        (row.fields.observation !== "" && carriedObservations.has(row.fields.observation))
       ) {
         next.push(row);
       }
@@ -1371,8 +1481,10 @@ async function recordPass(
     // review of PR #32). A file whose first line is not this store's is
     // rewritten even so: it has no ids, or another store's.
     const body = snapshotBody(next);
-    if ((store.identity !== "" && !believed) || body !== file!.body) {
-      await writeSnapshot(paths.state, next, store);
+    // And one that does not say it holds the colliding rows, which this pass
+    // has now written.
+    if ((store.identity !== "" && !believed) || body !== file!.body || !file!.origin.collidingById) {
+      await writeSnapshot(paths.state, next, { ...store, collidingById: true });
     }
   } else {
     let next = snapshot;
@@ -1380,7 +1492,7 @@ async function recordPass(
     // its ids even where this pass records nothing, or a later pass would
     // believe them and follow that id to the other sample's row.
     let touched = staleId;
-    for (const [key, state] of states) {
+    for (const [key, state] of recordable) {
       if (contested.has(key)) continue;
       const before = matched.get(key);
       // The same deferral as the entries above: an unmatched sample is the
@@ -1397,8 +1509,10 @@ async function recordPass(
       // history it would otherwise begin again (CodeRabbit on this branch).
       const anothers = (row: SampleState) =>
         row.fields.observation !== "" && row.fields.observation !== state.fields.observation;
+      // A colliding sample stands on a reference another sample stands on, so it
+      // never takes a row there that is not its own.
       const replaced = (row: SampleState) =>
-        row === before || (!believed && stateKey(row) === key && !anothers(row));
+        row === before || (!believed && !key.startsWith("#") && stateKey(row) === key && !anothers(row));
       next = [...next.filter((row) => !replaced(row)), believed ? state : { ...state, id: "" }];
       touched = true;
     }
@@ -1414,7 +1528,7 @@ async function recordPass(
       );
     }
   }
-  return { appended: rows.length, baselined: false, unreferenceable, colliding, contested: contested.size, refused: null };
+  return { appended: rows.length, baselined: false, unreferenceable, colliding, seeded, contested: contested.size, refused: null };
 }
 
 // ── Reading one sample's history ─────────────────────────────────────────
@@ -1539,11 +1653,19 @@ function historyIndex(log: SampleLog): HistoryIndex {
  * shown nothing older, since it is one history and cannot be both theirs. A
  * sample with no entries of its own is shown nothing older where another
  * sample's first entry names its reference, which proves that sample was
- * there, or where the caller says another sample stands on its reference
- * (`shared`): during a live duplicate_sample_number the writer records
- * neither, and showing both pages the carried history would show one sample
- * the other's provenance on the very screen staff would use to untangle
- * them (adversarial review of PR #32).
+ * there. And a sample is shown nothing older at all where the caller says
+ * another sample stands on its reference (`shared`), whether or not it has
+ * entries of its own: what was filed by reference under a reference two
+ * samples stand on cannot be told to be either's, and showing both pages the
+ * older history would show one sample the other's provenance on the very
+ * screen staff would use to untangle them (adversarial review of PR #32).
+ * Its entries filed with its id are shown whatever it stands on. Since
+ * beeline-vdd3 a sample sharing its reference is recorded by its id, so it
+ * has entries of its own; the older ones come back when the other leaves.
+ * One case is left that this does not see: of a group of two that were
+ * seeded together, with no entries, one is deleted (deleting a trap sample
+ * files none), and the survivor, alone on the reference, is joined to the
+ * older entries under it, which may have been the deleted sample's.
  *
  * A sample entered as arriving is shown nothing from before that
  * (sinceArrival), and entries under ids another store filed are not shown
@@ -1564,13 +1686,15 @@ export function sampleHistory(
   const index = historyIndex(log);
   const { entries: own, arrived } = sinceArrival(index.byId.get(sample.store)?.get(sample.id) ?? []);
   let older: readonly SampleChange[] = [];
-  if (!arrived) {
+  // A sample on a reference another sample stands on is shown nothing from
+  // before ids, whether or not it has entries of its own (beeline-vdd3).
+  if (!arrived && !shared) {
     const first = own[0];
     const joining = (key: string) => index.joining.get(sample.store)?.get(key) ?? 0;
     if (first !== undefined) {
       const key = stateKey(first);
       if (joining(key) === 1) older = index.older.get(key) ?? [];
-    } else if (sample.collector !== null && !shared) {
+    } else if (sample.collector !== null) {
       const key = keyOf(sample.collector, sample.sample_number, sample.date_start);
       if (joining(key) === 0) older = index.older.get(key) ?? [];
     }

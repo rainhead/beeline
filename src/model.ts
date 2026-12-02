@@ -1716,11 +1716,18 @@ export interface UnclaimedRecordView extends ObservationSampleUnresolvedView {
 /** Unlinked collection records grouped into the sample each belongs to. */
 export interface SampleMintGroupView {
   person_id: number;
+  user_id: BigIntCol;
   sample_number: string;
   observed_on: ColumnType<Date, Date | string, Date | string>;
   observations: number;
   lead_inat_id: BigIntCol;
   specimen_count: number;
+}
+
+/** The iNaturalist accounts through which a sample's observations are found. */
+export interface SampleMatchAccountView {
+  sample_id: number;
+  user_id: BigIntCol;
 }
 
 /** A group against the existing sample it is already recorded as. */
@@ -1756,6 +1763,7 @@ export interface SampleMintFreeLinkView {
 /** What the next mint will create. */
 export interface SampleMintPendingView {
   person_id: number;
+  user_id: BigIntCol;
   sample_number: string;
   observed_on: ColumnType<Date, Date | string, Date | string>;
   observations: number;
@@ -2322,6 +2330,7 @@ export interface Database {
   observation_sample_unusable: ObservationSampleUnusableView;
   observation_sample_unresolved: ObservationSampleUnresolvedView;
   unclaimed_record: UnclaimedRecordView;
+  sample_match_account: SampleMatchAccountView;
   sample_mint_group: SampleMintGroupView;
   sample_mint_match: SampleMintMatchView;
   sample_mint_ambiguous: SampleMintAmbiguousView;

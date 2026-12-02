@@ -130,7 +130,7 @@ const REFUSALS = {
     status: 409,
     error: "observation_tied",
     message:
-      "An iNaturalist observation is tied to this sample through its first collector, so Beeline cannot change who that is yet: another observation of theirs could be made into a second sample and its bees labelled twice. Nothing was done. Collectors after the first can still be added, removed and reordered.",
+      "An iNaturalist observation is tied to this sample through its old first collector's own account, or one of the new first collector's would match it, so changing the first collector could let that observation be made into a second sample and its bees labelled twice. Nothing was done. Collectors after the first can still be added, removed and reordered.",
   },
   conflict: {
     status: 409,

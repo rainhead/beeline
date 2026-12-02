@@ -1040,6 +1040,42 @@ export const en = {
     },
   },
 
+  /** Staff changing who collected a sample, from the Change link on its page (beeline-v0j). */
+  collectorsEdit: {
+    link: "Change",
+    /** The link's name for a screen reader, since "Change" alone does not say what. */
+    linkLabel: (sampleNumber: string) => `Change who collected sample ${sampleNumber}`,
+    title: (sampleNumber: string) => `Change the collectors of sample ${sampleNumber}`,
+    saved: "The collectors were changed.",
+    intro: "The first collector comes first on the label, and the sample's number is theirs for the day.",
+    firstField: "First collector",
+    otherField: (n: number) => `Collector ${n} (optional)`,
+    hint: "Choose a name from the list. Leave a box empty to take that collector away.",
+    noteField: "Reason (optional)",
+    check: "Preview",
+    cancel: "Cancel",
+    resultHeading: "If you save",
+    listLabel: "The collectors would be:",
+    nobodySignsIn:
+      "Nobody left on this sample can sign in to Beeline: none has an iNaturalist account, and nobody acts for them. Give one of them an account, or let someone act for them, so that someone can see and correct this sample.",
+    confirm: "Save these collectors",
+    unchanged: "These are the collectors the sample has now, so there is nothing to change.",
+    /** What each way of being refused says. Nothing was saved in any of them. */
+    refused: {
+      busy: "Beeline is bringing its records up to date, which takes a few minutes. Nothing was saved. Try again shortly.",
+      in_print_run: "This sample's labels are in a print run that has not printed yet, and the run holds the collector line. Nothing was saved. Wait for the run to print or cancel it, then try again.",
+      changed: "The sample's collectors changed while this was being worked out. Nothing was saved. Read the list below and check the change again.",
+      not_applied:
+        "The change is recorded against the sample's old Beeline records, but Beeline could not finish applying it to the sample because another write got there first. Nothing applies it later on its own: check the change and save it again, which applies it now and does not record it twice.",
+      number_taken: "The new first collector already has a sample with this number on this day, and a sample's number is its first collector's for the day. Nothing was saved. Correct one of the two samples' numbers first.",
+      observation_tied:
+        "An iNaturalist observation is tied to this sample through an account other than its observer's, or the new first collector has an observation that would match it, so changing the first collector could let that observation be made into a second sample and its bees labelled twice. Nothing was saved. Collectors after the first can still be added, removed and reordered.",
+      invalid: (problem: string) => `${problem} Nothing was saved.`,
+      not_found: "There is no sample with this number.",
+      unavailable: "This Beeline cannot change collectors.",
+    },
+  },
+
   sampleEdit: {
     title: "Edit sample",
     heading: (sampleNumber: string) => `Edit sample ${sampleNumber}`,

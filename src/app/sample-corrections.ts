@@ -877,6 +877,8 @@ export interface CollectorsCorrectionInput {
   note: string;
   /** Answer as a save would, and write nothing. */
   dryRun?: boolean;
+  /** The collectors (person ids, in order) a preview was worked out from; a save refuses if the list has changed since. */
+  expectedBefore?: readonly number[];
 }
 
 export type CollectorsCorrectionResult =
@@ -890,6 +892,8 @@ export type CollectorsCorrectionResult =
       /** Labels on paper that print the old list; 0 when nothing changed. */
       reprint_needed: number;
       warnings: string[];
+      /** The collectors (person ids, in order) before the change, for a save to check against. */
+      collectors_before: number[];
     }
   | Common
   | StaffOnly
@@ -924,7 +928,7 @@ export function setCollectors(
     const result = await setStaffCollectors(
       { conn: deps.conn, printWriter: deps.printWriter, correctionsPath: deps.correctionsPath },
       sampleId,
-      { collectors: form.collectors, note, author: actor.login, dryRun },
+      { collectors: form.collectors, note, author: actor.login, dryRun, expectedBefore: form.expectedBefore },
     );
     switch (result.outcome) {
       case "not_found":
@@ -942,7 +946,7 @@ export function setCollectors(
       case "invalid":
         return { ok: false, refusal: "invalid", problem: result.problem };
       case "unchanged":
-        return { ok: true, outcome: "unchanged", dry_run: dryRun, collectors: result.collectors, first_changed: false, reprint_needed: 0, warnings: [] };
+        return { ok: true, outcome: "unchanged", dry_run: dryRun, collectors: result.collectors, first_changed: false, reprint_needed: 0, warnings: [], collectors_before: result.collectors.map((c) => c.person_id) };
       case "planned":
       case "saved": {
         if (result.outcome === "saved") await recordChange(deps, sampleId, actor, note || undefined, "collector change");

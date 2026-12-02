@@ -176,9 +176,12 @@ export function SampleFacts({
   trapCountEdit = false,
   hostEdit = false,
   personLinks = false,
+  collectorsEdit = false,
 }: {
   m: Messages;
   sample: SampleDetail;
+  /** Whether the reader may change the collectors: staff, from a page of its own (beeline-v0j). */
+  collectorsEdit?: boolean;
   /**
    * Whether each collector's name links to their person page: for staff,
    * who are the only readers that page lets in (beeline-3ugg).
@@ -205,7 +208,20 @@ export function SampleFacts({
 }) {
   const s = m.record.sample;
   const items: Array<Detail | null> = [
-    { term: <Term m={m} slug="collector">{s.collectors}</Term>, value: <Collectors m={m} sample={sample} links={personLinks} /> },
+    { term: <Term m={m} slug="collector">{s.collectors}</Term>, value: (
+        <>
+          <Collectors m={m} sample={sample} links={personLinks} />
+          {collectorsEdit && (
+            <>
+              {" "}
+              <a href={`/samples/${sample.sample_id}/collectors`} aria-label={m.collectorsEdit.linkLabel(sample.sample_number)}>
+                {m.collectorsEdit.link}
+              </a>
+            </>
+          )}
+        </>
+      ),
+    },
     { term: s.collected, value: m.format.dateRange(sample.date_start, sample.date_end) },
     // One row, not two: the kind and the protocol are the same fact, and on
     // every sample minted from an observation the protocol is the constant
@@ -1205,9 +1221,12 @@ export function SamplePage({
   enteredPastItsForm = false,
   methodChoices = [],
   placePending = false,
+  collectorsSaved = false,
 }: {
   m: Messages;
   sample: SampleDetail;
+  /** The collectors were just changed from the page for it: say so once (beeline-v0j). */
+  collectorsSaved?: boolean;
   findings: readonly RecordFinding[];
   waivers?: readonly RecordWaiver[];
   hold?: RecordHold | null;
@@ -1249,6 +1268,7 @@ export function SamplePage({
         mark={<ProgramMark sample={sample} />}
       />
       <RecordScopeNote m={m} mine={sample.mine} />
+      {admin && collectorsSaved && <Callout tone="success">{m.collectorsEdit.saved}</Callout>}
       <Card>
         <SampleFacts
           m={m}
@@ -1259,6 +1279,7 @@ export function SamplePage({
           trapCountEdit={admin}
           hostEdit={admin && (sample.inat_observation_id !== null || (sample.from_old_records && !entered))}
           personLinks={admin}
+          collectorsEdit={admin}
         />
         <SampleActions m={m} sample={sample} trapEditHref={trapEditHref} deleteHref={deleteHref} />
         {admin && <PrintRelease m={m} sample={sample} />}

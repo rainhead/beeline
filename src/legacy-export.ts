@@ -466,10 +466,17 @@ rows AS (
     -- The first collector's account, and the old record's own where they
     -- have none, except on a record staff put another first collector on:
     -- its own login was the old first collector's, so it says nothing of the
-    -- new one (beeline-kgyd.4.5).
-    ${t(`CASE WHEN ${collectorsCorrected} THEN CAST(ia.inat_user_id AS VARCHAR)
+    -- new one (beeline-kgyd.4.5). Where that leaves no account, or the
+    -- sample has no old record, the account of whoever posted the
+    -- observation the sample cites stands in, as the old Beeline's own
+    -- records do for a member of a household sharing one login
+    -- (beeline-v0j). An untouched old record is left as it was.
+    ${t(`CASE WHEN ${collectorsCorrected} THEN coalesce(CAST(ia.inat_user_id AS VARCHAR), CAST(obs.user_id AS VARCHAR))
+               WHEN lo._id IS NULL THEN coalesce(CAST(ia.inat_user_id AS VARCHAR), CAST(obs.user_id AS VARCHAR))
                ELSE coalesce(CAST(ia.inat_user_id AS VARCHAR), nullif(lo."userId", '')) END`)} AS "userId",
-    ${t(`CASE WHEN ${collectorsCorrected} THEN ia.login ELSE coalesce(ia.login, nullif(lo."userLogin", '')) END`)} AS "userLogin",
+    ${t(`CASE WHEN ${collectorsCorrected} THEN coalesce(ia.login, obs.user_login)
+               WHEN lo._id IS NULL THEN coalesce(ia.login, obs.user_login)
+               ELSE coalesce(ia.login, nullif(lo."userLogin", '')) END`)} AS "userLogin",
     ${t("CASE WHEN c.n > 1 THEN c.given_names ELSE p.given_name END")} AS "firstName",
     ${t(`CASE WHEN c.n > 1 THEN c.initials
                WHEN ${labelInitials("p")} IS NOT NULL THEN ${labelInitials("p")}
@@ -608,6 +615,7 @@ rows AS (
   LEFT JOIN sample_primary_collector pc ON pc.sample_id = s.entity_id
   LEFT JOIN person p ON p.entity_id = pc.person_id
   LEFT JOIN inat_account ia ON ia.person_id = pc.person_id
+  LEFT JOIN observation_field obs ON obs.inat_id = s.inat_observation_id
   LEFT JOIN collectors c ON c.sample_id = s.entity_id
   LEFT JOIN sample_location loc ON loc.sample_id = s.entity_id
   LEFT JOIN expert e ON e.specimen_id = sp.entity_id

@@ -1107,3 +1107,111 @@ describe("the locality a minted sample carries", () => {
     expect(await one("SELECT locality FROM sample")).toEqual([expected]);
   });
 });
+
+/**
+ * Two members of a household share one iNaturalist login (beeline-v0j): the
+ * login is Gretchen's, and Robert, who has no account, may be named the
+ * sample's first collector. A sample is found through its first collector's
+ * account and through the account that posted the observation it cites, so
+ * the household's other observations keep matching it after the change.
+ */
+describe("a sample found through the observer of the observation it cites", () => {
+  const PANDG = 200;
+  let gretchen: number;
+  let robert: number;
+
+  const newPerson = async (name: string) =>
+    Number(((await rows(conn, `INSERT INTO person (display_name) VALUES ('${name}') RETURNING entity_id`)) as [[number]])[0][0]);
+  const household = (id: number) => obs(id, { user: { id: PANDG, login: "pandg", name: "Gretchen" } });
+  const setFirstCollector = (sampleId: number, personId: number) =>
+    conn.run(`UPDATE sample_collector SET person_id = ${personId} WHERE sample_id = ${sampleId} AND position = 1`);
+
+  /** A printed sample citing observation 7 of the household login, first collector Gretchen. */
+  async function printedSample(): Promise<number> {
+    gretchen = await newPerson("Gretchen Household");
+    robert = await newPerson("Robert Household");
+    await conn.run(`INSERT INTO inat_account (person_id, inat_user_id, login) VALUES (${gretchen}, ${PANDG}, 'pandg')`);
+    const sampleId = await insertCleanSample(conn, { sample_number: "'7'", inat_observation_id: "7", collector_id: String(gretchen) });
+    await conn.run(`INSERT INTO specimen (sample_id, specimen_number, field_number) VALUES (${sampleId}, 1, '26000001')`);
+    await stage(household(7));
+    await refreshObservationFields(conn);
+    return sampleId;
+  }
+
+  test("the accounts of a sample are its first collector's and its cited observation's observer, one row each", async () => {
+    const sampleId = await printedSample();
+    const accounts = async () => await rows(conn, `SELECT sample_id, user_id FROM sample_match_account WHERE sample_id = ${sampleId} ORDER BY user_id`);
+    // The observer is the first collector, so one row.
+    expect(await accounts()).toEqual([[sampleId, BigInt(PANDG)]]);
+    await setFirstCollector(sampleId, robert);
+    // Robert has no account, and the cited observation's observer is still found.
+    expect(await accounts()).toEqual([[sampleId, BigInt(PANDG)]]);
+    // Both accounts when the first collector holds another login.
+    await conn.run(`INSERT INTO inat_account (person_id, inat_user_id, login) VALUES (${robert}, 300, 'robert')`);
+    expect(await accounts()).toEqual([[sampleId, BigInt(PANDG)], [sampleId, 300n]]);
+  });
+
+  test("a second observation of one number and day is still matched to a reassigned printed sample, and minted beside nothing", async () => {
+    const sampleId = await printedSample();
+    await setFirstCollector(sampleId, robert);
+    await stage(household(8));
+    await refreshObservationFields(conn);
+    expect(await rows(conn, `SELECT sample_id, lead_inat_id, person_id FROM sample_mint_match`)).toEqual([[sampleId, 8n, gretchen]]);
+    expect(await count("SELECT count(*) FROM sample_mint_pending")).toBe(0);
+    const counts = await promoteObservations(conn);
+    expect(counts).toMatchObject({ samplesMinted: 0 });
+    expect(await count("SELECT count(*) FROM sample")).toBe(1);
+    // It claims the sample beside the cited one, and is named as another observation of it.
+    expect(await rows(conn, `SELECT inat_id FROM sample_claiming_observation WHERE sample_id = ${sampleId} ORDER BY inat_id`)).toEqual([[7n], [8n]]);
+    expect(await rows(conn, `SELECT sample_id, cited_inat_id, other_observations FROM sample_multi_observation`)).toEqual([[sampleId, 7n, 1]]);
+    // Promotion binds no account to anybody: the login stays Gretchen's.
+    expect(await rows(conn, `SELECT person_id, inat_user_id, login FROM inat_account WHERE inat_user_id = ${PANDG}`)).toEqual([[gretchen, BigInt(PANDG), "pandg"]]);
+    expect(await count(`SELECT count(*) FROM inat_account WHERE person_id = ${robert}`)).toBe(0);
+    expect(counts.accountConflicts).toBe(1);
+  });
+
+  test("two samples of a household with one number on one day stay two, each citing its own observation", async () => {
+    const first = await printedSample();
+    const second = await insertCleanSample(conn, { sample_number: "'7'", inat_observation_id: "8", collector_id: String(robert) });
+    await stage(household(8));
+    await refreshObservationFields(conn);
+    expect(await count("SELECT count(*) FROM sample_mint_match")).toBe(0);
+    expect(await rows(conn, `SELECT sample_id, inat_id FROM sample_claiming_observation ORDER BY sample_id`)).toEqual([[first, 7n], [second, 8n]]);
+  });
+
+  test("a login nobody holds is bound to the one person whose samples cite it, and an unheld one reassigned to an accountless first collector is bound to them", async () => {
+    // Recorded as it is, not endorsed (beeline-v0j): when every sample citing
+    // an unheld login has the same accountless first collector, the harvest
+    // cannot tell whose login it is and binds it to them. Where another
+    // person's sample cites it too, the pairs are ambiguous and nothing is bound.
+    const robertOnly = await newPerson("Robert Only");
+    const lone = await insertCleanSample(conn, { sample_number: "'9'", inat_observation_id: "9", collector_id: String(robertOnly) });
+    await stage(household(9));
+    expect(await promoteObservations(conn)).toMatchObject({ accountsLinked: 1, accountConflicts: 0 });
+    expect(await rows(conn, `SELECT person_id, login FROM inat_account WHERE inat_user_id = ${PANDG}`)).toEqual([[robertOnly, "pandg"]]);
+    // The reverse: a second person's sample citing the same login makes it ambiguous.
+    await conn.run(`DELETE FROM inat_account WHERE inat_user_id = ${PANDG}`);
+    const other = await newPerson("Gretchen Other");
+    await insertCleanSample(conn, { sample_number: "'10'", inat_observation_id: "10", collector_id: String(other) });
+    await stage(household(10));
+    expect(lone).toBeGreaterThan(0);
+    expect(await promoteObservations(conn)).toMatchObject({ accountsLinked: 0, accountConflicts: 2 });
+    expect(await count(`SELECT count(*) FROM inat_account WHERE inat_user_id = ${PANDG}`)).toBe(0);
+  });
+
+  test("a sample citing nothing, and one whose first collector is the observer, are found as before", async () => {
+    const free = await insertCleanSample(conn, { sample_number: "'7'", collector_id: String(ada) });
+    const nobody = await newPerson("No Account");
+    const unlinked = await insertCleanSample(conn, { sample_number: "'8'", collector_id: String(nobody) });
+    const citing = await insertCleanSample(conn, { sample_number: "'9'", inat_observation_id: "9", collector_id: String(ada) });
+    await stage(obs(7));
+    await stage(obs(9, { ofvs: ofvs("9", "3") }));
+    await refreshObservationFields(conn);
+    // Only Ada's account, where a sample has one at all.
+    expect(await rows(conn, `SELECT sample_id, user_id FROM sample_match_account ORDER BY sample_id`)).toEqual([[free, 100n], [citing, 100n]]);
+    expect(unlinked).toBeGreaterThan(0);
+    expect(await rows(conn, `SELECT sample_id, lead_inat_id FROM sample_mint_free_link`)).toEqual([[free, 7n]]);
+    expect(await count("SELECT count(*) FROM sample_mint_ambiguous")).toBe(0);
+    expect(await count("SELECT count(*) FROM sample_mint_pending")).toBe(0);
+  });
+});

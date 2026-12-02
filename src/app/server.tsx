@@ -268,7 +268,6 @@ import { programArchives } from "./dwc-archive.js";
 import { archiveDir, readArchiveManifest } from "./program-archives.js";
 import { ArchiveTooLarge, ECDYSIS_CHECK_JOB, ECDYSIS_CHECK_MIN_INTERVAL_MS, ecdysisCheckOf, associationYears, associationsCsv, yearAssociationsFile, beingWritten, buildArchive, collectionOf, completeDownload, readsWholeCollection, downloadById, downloadSpecimens, idsOf, ReadSuperseded, startDownload, uploadFileName, uploadStateOf, type DownloadRecord } from "./ecdysis-upload.js";
 import { describeScope, ECDYSIS_COLLECTIONS, readMarkerOf } from "../fetch-ecdysis.js";
-import { readProgramGovernance, type GovernancePaths } from "../program-governance.js";
 import { SampleListing, SpecimenListing } from "./views/listings.js";
 import {
   gatherSample,
@@ -381,8 +380,6 @@ export interface AppDeps {
   uploadToday?: () => string;
   /** The registry mark each print run raises (config.registryMarkPath, src/registry-mark.ts). */
   registryMarkPath?: string;
-  /** The programs' licence and privacy-policy decisions; the curated files in ingest/ unless a test says otherwise. */
-  programGovernance?: GovernancePaths;
   /** App-written log of each program's contact address, as staff set it on the program's page (beeline-rrit). */
   programContactsPath?: string;
   /** Where each sign-in's outcome goes (src/app/auth.ts); the metric and the console unless a test listens. */
@@ -426,7 +423,6 @@ export function createApp({
   uploadApplyPause,
   uploadToday,
   registryMarkPath,
-  programGovernance,
   programContactsPath,
   reportSignIn,
   inatProfiles: lookUpProfile = inatProfiles(),
@@ -2576,7 +2572,7 @@ export function createApp({
     return c.html(await page(c, m.exports.title, <Exports m={m} occurrences={await occurrencesFile()} programs={await programArchives(db)} />));
   });
 
-  // --- A program's Data tab (beeline-q8di): its licence and privacy policy, the files for uploading to Ecdysis and its
+  // --- A program's Data tab (beeline-q8di): the files for uploading to Ecdysis and its
   // nightly Darwin Core archives. Every route under /programs/:code/data answers to `programDataAccess`
   // (src/app/programs.ts): the program's leads and admins, and nobody else, who get the not-found answer so the tab's
   // existence is not revealed. The tab is drawn as the person being impersonated would see it; a download or an action is
@@ -2621,7 +2617,6 @@ export function createApp({
           program={program}
           tabs={<ProgramTabs m={m} code={program.code} current="data" />}
           archives={{ scope, manifest: await readArchiveManifest(exportsDir()) }}
-          governance={await readProgramGovernance(programGovernance)}
           ecdysis={ecdysis}
           occurrences={occurrences}
           changedSince={await fileInfo(legacyChangesPath(exportsDir(), program.code))}
@@ -3327,9 +3322,7 @@ export function createApp({
   });
 
   // One program-year's Darwin Core archive, as the dwc-archives job wrote
-  // it (src/app/program-archives.ts), whether or not its program has the
-  // licence and privacy policy publishing it would need: these are for staff
-  // to review (Peter, 2026-10-23). Only a file the manifest names for this program is served: the name starts with the
+  // it (src/app/program-archives.ts), for staff to review (Peter, 2026-10-23). Only a file the manifest names for this program is served: the name starts with the
   // program's code, so that one program's lead cannot fetch another's by its name.
   // A program's checklist (beeline-024a) and its archive of every year
   // (beeline-9bnm) are served the same way, each by its own name.

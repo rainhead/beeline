@@ -86,10 +86,7 @@ async function setup() {
   await completeDownload(f.db, started.id, [{ id: ((await rows(f.conn, `SELECT entity_id FROM specimen WHERE field_number = '2500001'`)) as [[number]])[0][0], catalogNumber: "BCBA_2500001" }]);
   await f.conn.run(`UPDATE ecdysis_upload_download SET started_at = now() - INTERVAL '2 hours'`);
   const dir = await mkdtemp(join(tmpdir(), "beeline-data-tab-"));
-  const governance = { licenses: join(dir, "licenses.csv"), policies: join(dir, "policies.csv") };
-  await writeFile(governance.licenses, "program,from_year,license,decided_by,decided_on,source,reason\n");
-  await writeFile(governance.policies, "program,from_year,url,decided_by,decided_on,reason\n");
-  await writeProgramArchives(f.db, f.dir, { governance });
+  await writeProgramArchives(f.db, f.dir);
   // The night's files of changed rows, which the changed-since download is cut from.
   await writeLegacyExport(f.conn, legacyExportPath(f.dir), { byProgramYear: true });
   const started_jobs: string[] = [];
@@ -100,7 +97,6 @@ async function setup() {
       db: f.db,
       config: { environment: "sandbox" as const, origin: "http://localhost:3054", exportsDir: f.dir },
       inat: unusedInat,
-      programGovernance: governance,
       jobs: { list: [], start: async (name) => (started_jobs.push(name), true) },
       resolveSession: async () => (personId === null ? null : { personId, login: "someone", iconUrl: null }),
     });

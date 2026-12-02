@@ -2912,9 +2912,10 @@ export const en = {
     } as Record<string, string>,
   },
   /**
-   * A program's Data tab (/programs/:code/data, beeline-q8di): its licence and
-   * privacy policy, the files made for uploading to Ecdysis, and the nightly
-   * Darwin Core archives. For the program's leads and admins.
+   * A program's Data tab (/programs/:code/data, beeline-q8di): its old Beeline
+   * records, the files by year (host plant associations, occurrences and the
+   * nightly Darwin Core archives) and the instructions for
+   * loading into Ecdysis. For the program's leads and admins.
    */
   programData: {
     tab: "Data",
@@ -2945,8 +2946,6 @@ export const en = {
     legacyChangesLink: "What new Beeline changed in this program's old Beeline records",
     legacyHeldBackLink: "This program's old Beeline records held back, and why",
     written: (when: string) => `Written ${when}`,
-    licencesHeading: "Licence and privacy policy",
-    licencesNone: "No specimens as of the last nightly run, so there is nothing to license yet.",
     filesHeading: "Files by year",
     /** Built from the columns this reader sees: `has` says which files are listed for each year. */
     filesIntro: (has: { associations: boolean; archives: boolean; occurrences: boolean }) =>
@@ -2980,15 +2979,7 @@ export const en = {
     noSpecimens: "No specimens as of the last nightly run.",
     colYear: "Year",
     colSpecimens: "Specimens",
-    colLicense: "Licence",
-    colPolicy: "Privacy policy",
     colArchive: "Darwin Core archive",
-    noLicense: "no licence",
-    noPolicy: "none yet",
-    policyNoPage: "Agreed, not yet published",
-    policyLink: "Read it",
-    archiveLicenseNone: "This file does not state a licence yet. Tonight's copy will.",
-    archiveLicenseWas: (license: string) => `This file still says ${license}. Tonight's copy will say the licence shown here.`,
     downloadSized: (size: string) => `Download (${size})`,
     archiveDownload: (program: string, year: number) => `${program} Darwin Core archive for ${year}`,
     /** A program's checklist, above its years. */
@@ -2999,11 +2990,7 @@ export const en = {
       first === last
         ? `Every year together: ${n(specimens)} ${specimens === 1 ? "specimen" : "specimens"}, all from ${first}.`
         : `Every year together: ${n(specimens)} ${specimens === 1 ? "specimen" : "specimens"}, ${first} to ${last}.`,
-    allYearsLicense: (license: string) => `Every year is under ${license}.`,
-    allYearsNoLicense: "The years have different licences, so this file states none.",
     allYearsDownload: (program: string) => `${program} Darwin Core archive, every year`,
-    /** The file states a licence its years no longer share. */
-    allYearsLicenseDropped: (license: string) => `This file still says ${license}. Tonight's copy will state no licence.`,
     /** The files a person uploads to Ecdysis (beeline-8dx9.12). */
     ecdysis: {
       instructionsHeading: "Instructions",

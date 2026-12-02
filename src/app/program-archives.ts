@@ -6,14 +6,6 @@ import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { sql, type Kysely } from "kysely";
 import type { Database } from "../model.js";
-import {
-  governanceFor,
-  LICENSES,
-  readProgramGovernance,
-  type GovernancePaths,
-  type LicenseId,
-  type ProgramGovernance,
-} from "../program-governance.js";
 import { classificationsByAnimal, identificationsOf, programArchives, specimenArchiveStream } from "./dwc-archive.js";
 import { ECDYSIS_COLLECTIONS } from "../fetch-ecdysis.js";
 import { checklistArchive, programChecklist } from "./dwc-checklist.js";
@@ -29,20 +21,16 @@ import { EMPTY_QUERY, hostNamesOnce, listSpecimens, OUTSIDE, STAFF_READER } from
  * (Peter, 2026-10-23). That is also what a season is (sample_season,
  * schema/102, since beeline-rxn8), so an archive holds one season.
  *
- * Every program-year with specimens is written, whatever its program has
- * decided, so staff can download and review them (Peter, 2026-10-23). The
- * licence and the privacy policy (src/program-governance.ts) are what a year
- * needs before it is *published*, not before it is written: the licence in
- * force goes into `meta.xml`, and the manifest records what the year still
- * lacks. An archive for a program-year that no longer has specimens is
- * removed at the next run.
+ * Every program-year with specimens is written, so staff can download and
+ * review them (Peter, 2026-10-23). The archives state no licence and the
+ * manifest records no privacy policy: a program's lead applies both after
+ * exporting (Peter, 2026-11-30, beeline-e2om). An archive for a program-year
+ * that no longer has specimens is removed at the next run.
  *
  * Beside them, each program with specimens gets one checklist covering every
  * year (src/app/dwc-checklist.ts, beeline-024a), and one archive of every year
  * together (beeline-9bnm), for whoever wants the whole record in one download
- * (Lincoln Best, 2026-11-13). Licences are decided a year at a time, so the
- * archive of every year states one only where every year it holds has the
- * same licence in force, and none where they differ or any year has none.
+ * (Lincoln Best, 2026-11-13).
  */
 
 export interface ArchiveEntry {
@@ -52,11 +40,6 @@ export interface ArchiveEntry {
   year: number;
   /** Specimens the program holds for the year. */
   specimens: number;
-  /** The licence in force when the archive was written, which is the one its `meta.xml` states. */
-  license: LicenseId | null;
-  /** The privacy policy's page; null where there is no policy, or a policy with no page yet. */
-  policyUrl: string | null;
-  policy: boolean;
   /** The archive's file name in the directory. */
   file: string;
   bytes: number;
@@ -79,8 +62,6 @@ export interface AllYearsEntry {
   /** The first and last calendar years it holds. */
   firstYear: number;
   lastYear: number;
-  /** The licence its `meta.xml` states: the one every year shares, or null where they differ or one has none. */
-  license: LicenseId | null;
   file: string;
   bytes: number;
 }
@@ -99,17 +80,6 @@ export const archiveFileName = (program: string, year: number) => `${program}-${
 export const checklistFileName = (program: string) => `${program}-checklist.zip`;
 export const allYearsFileName = (program: string) => `${program}-all.zip`;
 
-/**
- * The licence an archive of these years states: the one in force for every
- * one of them, or null where they differ or any has none. A program's
- * licence is decided from a year on (src/program-governance.ts), so a
- * program that changed its licence has no single one for every year.
- */
-export function sharedLicense(governance: ProgramGovernance, program: string, years: number[]): LicenseId | null {
-  const licenses = new Set(years.map((y) => governanceFor(governance, program, y).license?.license ?? null));
-  const [only] = licenses;
-  return licenses.size === 1 && only !== undefined ? only : null;
-}
 const MANIFEST = "manifest.json";
 
 /** Specimens per program and year, by the same scopes and the same year the archives read. */
@@ -147,13 +117,12 @@ async function writeStream(path: string, stream: ReadableStream<Uint8Array>): Pr
 }
 
 export interface WriteArchivesOptions {
-  governance?: GovernancePaths;
   now?: Date;
   /** Run before each archive, so a job can time it as a step and stop between them. */
   step?: <T>(label: string, fn: () => Promise<T>) => Promise<T>;
 }
 
-/** Write every program-year with specimens, list each with what publishing it still lacks, and remove the rest. */
+/** Write every program-year with specimens, and remove the rest. */
 export async function writeProgramArchives(
   db: Kysely<Database>,
   exportsDir: string,
@@ -161,7 +130,6 @@ export async function writeProgramArchives(
 ): Promise<ArchiveManifest> {
   const dir = archiveDir(exportsDir);
   await mkdir(dir, { recursive: true });
-  const governance = await readProgramGovernance(opts.governance);
   const counts = await countsByYear(db);
   const step = opts.step ?? ((_label, fn) => fn());
   // Once for the run: a classification belongs to the animal, and every archive reads the same tree.
@@ -170,7 +138,7 @@ export async function writeProgramArchives(
   const checklists: ChecklistEntry[] = [];
   const allYears: AllYearsEntry[] = [];
   /** One archive of the program's specimens, a year of them or (with no year) every one. */
-  const writeArchive = (scope: string, catalogPrefix: string | null, file: string, license: LicenseId | null, year?: number) => {
+  const writeArchive = (scope: string, catalogPrefix: string | null, file: string, year?: number) => {
     const hostNames = hostNamesOnce(db);
     return writeStream(
       join(dir, file),
@@ -181,7 +149,7 @@ export async function writeProgramArchives(
           });
           return { ...page, identifications: await identificationsOf(db, page.rows.map((r) => r.specimen_id)) };
         },
-        { license: license === null ? null : LICENSES[license].url, catalogPrefix, classifications },
+        { catalogPrefix, classifications },
       ),
     );
   };
@@ -208,31 +176,25 @@ export async function writeProgramArchives(
       checklists.push({ program: program.code, taxa, file, bytes: (await stat(join(dir, file))).size });
     }
     for (const [year, specimens] of years) {
-      const { license, policy } = governanceFor(governance, program.code, year);
       const file = archiveFileName(program.code, year);
-      const bytes = await step(`${program.code} ${year}`, () => writeArchive(scope, catalogPrefix, file, license?.license ?? null, year));
+      const bytes = await step(`${program.code} ${year}`, () => writeArchive(scope, catalogPrefix, file, year));
       entries.push({
         program: program.code,
         name: program.name,
         year,
         specimens,
-        license: license?.license ?? null,
-        policyUrl: policy === null || policy.url === "" ? null : policy.url,
-        policy: policy !== null,
         file,
         bytes,
       });
     }
     if (years.length > 0) {
       const file = allYearsFileName(program.code);
-      const license = sharedLicense(governance, program.code, years.map(([y]) => y));
-      const bytes = await step(`${program.code} every year`, () => writeArchive(scope, catalogPrefix, file, license));
+      const bytes = await step(`${program.code} every year`, () => writeArchive(scope, catalogPrefix, file));
       allYears.push({
         program: program.code,
         specimens: years.reduce((n, [, count]) => n + count, 0),
         firstYear: years[0]![0],
         lastYear: years.at(-1)![0],
-        license,
         file,
         bytes,
       });
@@ -265,9 +227,7 @@ export async function readArchiveManifest(exportsDir: string): Promise<ArchiveMa
   }
 }
 
-/** One line for the job's detail: what was written, and how much of it is not yet publishable, and why. */
+/** One line for the job's detail: what was written. */
 export function describeManifest(m: ArchiveManifest): string {
-  const noLicense = m.entries.filter((e) => e.license === null).length;
-  const noPolicy = m.entries.filter((e) => !e.policy).length;
-  return `${m.entries.length} program-years written (${m.entries.reduce((n, e) => n + e.specimens, 0)} specimens), ${(m.allYears ?? []).length} archives of every year and ${(m.checklists ?? []).length} checklists; ${noLicense} program-years without a licence, ${noPolicy} without a privacy policy`;
+  return `${m.entries.length} program-years written (${m.entries.reduce((n, e) => n + e.specimens, 0)} specimens), ${(m.allYears ?? []).length} archives of every year and ${(m.checklists ?? []).length} checklists`;
 }

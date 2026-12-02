@@ -356,26 +356,22 @@ export const tabLine = (row: readonly unknown[]) => `${row.map(tabCell).join("\t
 export const fields = (terms: readonly string[]) =>
   terms.map((term, i) => `    <field index="${i + 1}" term="${term}"/>`).join("\n");
 
-const xmlAttr = (v: string) => v.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
-
 /**
  * The descriptor: which file is which, and which column holds which term.
  * `coreTerms` and `identificationTerms` are the terms of the columns after
- * the id, in order; the comments say what follows them undeclared. The
- * licence, where there is one, is a constant every record carries
- * (`dcterms:license`, a field with a default and no column).
+ * the id, in order; the comments say what follows them undeclared.
  */
 export const archiveDescriptor = (
   coreTerms: readonly string[],
   identificationTerms: readonly string[],
-  opts: { license?: string | null; coreComment?: string; identificationComment?: string } = {},
+  opts: { coreComment?: string; identificationComment?: string } = {},
 ) => `<?xml version="1.0" encoding="UTF-8"?>
 <archive xmlns="http://rs.tdwg.org/dwc/text/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://rs.tdwg.org/dwc/text/ http://rs.tdwg.org/dwc/text/tdwg_dwc_text.xsd">
   <core encoding="UTF-8" fieldsTerminatedBy="\\t" linesTerminatedBy="\\n" fieldsEnclosedBy="" ignoreHeaderLines="1" rowType="${DWC}Occurrence">
     <files><location>occurrence.tsv</location></files>
     <id index="0"/>
 ${fields(coreTerms)}
-${opts.license == null ? "" : `    <field default="${xmlAttr(opts.license)}" term="http://purl.org/dc/terms/license"/>\n`}${opts.coreComment === undefined ? "" : `    <!-- ${opts.coreComment} -->\n`}  </core>
+${opts.coreComment === undefined ? "" : `    <!-- ${opts.coreComment} -->\n`}  </core>
   <extension encoding="UTF-8" fieldsTerminatedBy="\\t" linesTerminatedBy="\\n" fieldsEnclosedBy="" ignoreHeaderLines="1" rowType="${DWC}Identification">
     <files><location>identification.tsv</location></files>
     <coreid index="0"/>
@@ -385,12 +381,11 @@ ${opts.identificationComment === undefined ? "" : `    <!-- ${opts.identificatio
 `;
 
 /** The program archives' descriptor. */
-export const metaXml = (license: string | null = null) =>
+export const metaXml = () =>
   archiveDescriptor(
     ARCHIVE_DWC_COLUMNS.map((t) => `${DWC}${t}`),
     IDENTIFICATION_TERMS.map(([, term]) => term),
     {
-      license,
       coreComment: `Columns ${ARCHIVE_DWC_COLUMNS.length + 1} onwards are Beeline's own and have no Darwin Core term: ${ARCHIVE_OWN_COLUMNS.join(", ")}.`,
       identificationComment: `Columns ${IDENTIFICATION_TERMS.length + 1} onwards are Beeline's own and have no term: ${IDENTIFICATION_OWN_COLUMNS.join(", ")}.`,
     },
@@ -422,12 +417,11 @@ export interface ArchiveLayout {
 
 /** The program archives' layout: every column of `ARCHIVE_DWC_COLUMNS`, then Beeline's own, undeclared. */
 export function programArchiveLayout(opts: {
-  license: string | null;
   catalogPrefix: string | null;
   classifications: Map<number, Classification>;
 }): ArchiveLayout {
   return {
-    meta: metaXml(opts.license),
+    meta: metaXml(),
     occurrenceHeader: ["id", ...ARCHIVE_DWC_COLUMNS, ...ARCHIVE_OWN_COLUMNS],
     occurrenceRows: (page) =>
       page.rows.map((r) => [
@@ -454,7 +448,6 @@ export function programArchiveLayout(opts: {
 export function specimenArchiveStream(
   fetch: (limit: number, offset: number) => Promise<ArchivePage>,
   opts: {
-    license?: string | null;
     timing?: CsvTiming;
     catalogPrefix?: string | null;
     classifications?: Map<number, Classification>;
@@ -466,7 +459,6 @@ export function specimenArchiveStream(
   const layout =
     opts.layout ??
     programArchiveLayout({
-      license: opts.license ?? null,
       catalogPrefix: opts.catalogPrefix ?? null,
       classifications: opts.classifications ?? new Map<number, Classification>(),
     });

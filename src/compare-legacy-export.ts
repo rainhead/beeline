@@ -477,7 +477,9 @@ const PLACE_FINDING_FIELD: Record<string, string> = {
  *                        the sample's, not each old record's (beeline-kgyd.4.2)
  *   bc_district          a BC sample's county follows the regional district its point lies
  *                        in (sample_county_follows_district), so the export writes the
- *                        sample's, not each old record's (beeline-glt4)
+ *                        sample's, not each old record's (beeline-glt4); only where the
+ *                        file wrote the sample's county and the old records agree about
+ *                        the point
  *   login_renamed        both sides carry the same iNaturalist user id
  *   sample_disagreement  promotion found the legacy rows of this specimen's sample
  *                        disagreeing about this field, and the sample keeps one value
@@ -890,8 +892,15 @@ async function kindFromStore(conn: DuckDBConnection): Promise<void> {
     UPDATE cmp_value_difference d SET kind = 'bc_district'
     WHERE d.kind IN ('changed', 'filled', 'blanked')
       AND d."column" = 'county'
-      AND EXISTS (SELECT 1 FROM specimen sp JOIN sample_county_follows_district b ON b.sample_id = sp.sample_id
-                  WHERE sp.field_number = d.field_number)`);
+      -- Only where the file wrote the sample's county: not an old record's own, where the sample's old records
+      -- disagree about the point, and not some third value.
+      AND EXISTS (SELECT 1 FROM specimen sp
+                  JOIN sample_county_follows_district b ON b.sample_id = sp.sample_id
+                  JOIN sample s ON s.entity_id = sp.sample_id
+                  WHERE sp.field_number = d.field_number AND d.exported IS NOT DISTINCT FROM s.county
+                    AND (SELECT count(DISTINCT concat_ws(',', coalesce(q."l_decimalLatitude", ''), coalesce(q."l_decimalLongitude", '')))
+                         FROM cmp_pairs q JOIN specimen sq ON sq.field_number = q."e_fieldNumber"
+                         WHERE sq.sample_id = sp.sample_id) <= 1)`);
   await conn.run(`
     UPDATE cmp_value_difference d SET kind = 'login_renamed'
     WHERE d."column" = 'userLogin' AND d.kind = 'changed'

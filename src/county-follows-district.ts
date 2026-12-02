@@ -8,9 +8,21 @@ import type { Database } from "./model.js";
  * (src/derive-area.ts), the staff correction of the place, the collector's own
  * edit and the samples upload, which refuse a county change on such a sample
  * because the stamp would write it over.
+ *
+ * `province` is the province the sample will have once a save is written. A
+ * sample recorded as WA whose point is in a BC district follows its district
+ * the moment its province becomes BC, so a save that sets the province to BC
+ * with a county is refused too. The conditions but the province are the view
+ * `sample_district_point`, which the view above reads; without `province`,
+ * the sample's stored province is the one asked.
  */
-export async function countyFollowsDistrict(db: Kysely<Database>, sampleId: number): Promise<boolean> {
-  const found = await sql<{ follows: boolean }>`
-    SELECT EXISTS (SELECT 1 FROM sample_county_follows_district d WHERE d.sample_id = ${sampleId}) AS follows`.execute(db);
+export async function countyFollowsDistrict(db: Kysely<Database>, sampleId: number, province?: string | null): Promise<boolean> {
+  if (province !== undefined && (province ?? "").trim().toUpperCase() !== "BC") return false;
+  const found =
+    province === undefined
+      ? await sql<{ follows: boolean }>`
+          SELECT EXISTS (SELECT 1 FROM sample_county_follows_district d WHERE d.sample_id = ${sampleId}) AS follows`.execute(db)
+      : await sql<{ follows: boolean }>`
+          SELECT EXISTS (SELECT 1 FROM sample_district_point d WHERE d.sample_id = ${sampleId}) AS follows`.execute(db);
   return Boolean(found.rows[0]?.follows);
 }

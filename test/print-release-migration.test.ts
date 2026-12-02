@@ -70,6 +70,7 @@ async function asBefore(conn: DuckDBConnection): Promise<void> {
   await conn.run(`COMMENT ON VIEW settled_sample IS 'Samples from a settled season; nothing of theirs is printed.'`);
   // 0133's view did not exist either.
   await conn.run(`DROP VIEW sample_county_follows_district`);
+  await conn.run(`DROP VIEW sample_district_point`);
   for (const view of ["sample_awaiting_place", "sample_follows_point", "settled_unreleased_sample", "sample_print_release"]) await conn.run(`DROP VIEW ${view}`);
   for (const table of ["sample_place_stamped", "sample_print_release_event"]) await conn.run(`DROP TABLE ${table}`);
 }

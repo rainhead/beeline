@@ -212,8 +212,8 @@ export function setStaffPlace(db: Kysely<Database>, correctionsPath: string, sam
     if (problem !== null) return { outcome: "invalid", problem };
     if (await heldByUnprintedRun(db, sampleId)) return { outcome: "in_print_run" };
     if (await followsItsPoint(db, sampleId)) return { outcome: "follows_point" };
-    // Only the county: a BC sample's state and country stay editable (beeline-glt4).
-    if (changed.includes("county") && (await countyFollowsDistrict(db, sampleId))) return { outcome: "county_follows_district" };
+    // Only the county: a BC sample's state and country stay editable (beeline-glt4). Asked for the state the save writes.
+    if (changed.includes("county") && (await countyFollowsDistrict(db, sampleId, next.state_province))) return { outcome: "county_follows_district" };
 
     const atlasBefore = await atlasOf(db, sampleId);
     const regionChanged = changed.includes("state_province") || changed.includes("country");

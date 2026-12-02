@@ -185,7 +185,10 @@ export async function planSampleEdit(
 
   // The nightly writes the county of a BC sample from its regional district, so an edit would be undone by morning
   // (beeline-glt4). Only the county: the state and country stay editable.
-  if (changed.some((f) => f.name === "county") && (await countyFollowsDistrict(db, sample.entity_id))) return { outcome: "county_follows_district" };
+  // Asked for the province the save would write, so a save that makes the sample BC with a county is refused too.
+  const stateChanged = changed.some((f) => f.name === "state_province");
+  const willBe = stateChanged ? (input.values.state_province ?? "").trim() : sample.state_province;
+  if (changed.some((f) => f.name === "county") && (await countyFollowsDistrict(db, sample.entity_id, willBe))) return { outcome: "county_follows_district" };
 
   // A method that is changed is chosen from the list. A method the form was opened with, sent back as it was, is not
   // a change and is not checked.

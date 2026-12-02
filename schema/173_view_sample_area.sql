@@ -27,23 +27,45 @@ WHERE abs(d.latitude - l.latitude) <= 5e-5
 -- point may be the random stand-in that iNaturalist publishes for an obscured
 -- observation (schema/106) is left out, unless the true point is known: that
 -- stand-in can lie in another district, and promotion replaces it with the
--- true point when the observation is trusted.
-CREATE VIEW sample_county_follows_district AS
+-- true point when the observation is trusted. So is one whose observation has
+-- not been read, or whose imported point is 100 m or more from the
+-- observation's own point (schema/106's distance): whichever of the two is
+-- true, the stored county stays. A point the 1 km shore allowance gave its
+-- district (county_inside FALSE) is left out too. The conditions but the
+-- province are sample_district_point, so that a save that sets the province
+-- to BC can be asked the same question before it is written.
+CREATE VIEW sample_district_point AS
 SELECT s.entity_id AS sample_id
 FROM sample s
-WHERE s.state_province = 'BC'
+JOIN sample_location l ON l.sample_id = s.entity_id
+JOIN sample_area_derivation d ON d.sample_id = s.entity_id
+WHERE abs(d.latitude - l.latitude) <= 5e-5
+  AND abs(d.longitude - l.longitude) <= 5e-5
+  AND d.county_inside
   AND (SELECT count(*) FROM sample_area_current c WHERE c.sample_id = s.entity_id AND c.kind = 'county') = 1
   AND EXISTS (SELECT 1 FROM sample_area_current c
               WHERE c.sample_id = s.entity_id AND c.kind = 'county' AND c.source = 'bc-abms')
-  AND NOT EXISTS (
-    SELECT 1
-    FROM sample_location l
-    JOIN observation_field f ON f.inat_id = s.inat_observation_id
-    WHERE l.sample_id = s.entity_id
-      AND l.source = 'legacy_import'
-      AND (nullif(f.geoprivacy, 'open') IS NOT NULL OR nullif(f.taxon_geoprivacy, 'open') IS NOT NULL)
-      AND NOT EXISTS (SELECT 1 FROM observation_location ol WHERE ol.inat_id = f.inat_id AND ol.source = 'inat_trusted'));
-COMMENT ON VIEW sample_county_follows_district IS 'BC samples whose county follows the regional district their point lies in (beeline-glt4): recorded province BC, and a point in exactly one county area, from bc-abms. The nightly''s county stamp writes the gazetteer''s short name of the district into county, and only the county, on printed and settled samples and old-system records too. Left out: a point in Washington or in no district, and a sample whose imported point may be the stand-in iNaturalist publishes for an obscured observation with no trusted point. The staff correction, the collector''s own edit and the samples upload refuse a county change on these samples.';
+  AND NOT (
+    l.source = 'legacy_import'
+    AND s.inat_observation_id IS NOT NULL
+    AND (
+      NOT EXISTS (SELECT 1 FROM observation_field f WHERE f.inat_id = s.inat_observation_id)
+      OR EXISTS (SELECT 1 FROM observation_field f
+                 WHERE f.inat_id = s.inat_observation_id
+                   AND (nullif(f.geoprivacy, 'open') IS NOT NULL OR nullif(f.taxon_geoprivacy, 'open') IS NOT NULL)
+                   AND NOT EXISTS (SELECT 1 FROM observation_location ol WHERE ol.inat_id = f.inat_id AND ol.source = 'inat_trusted'))
+      OR EXISTS (SELECT 1 FROM observation_location ol
+                 WHERE ol.inat_id = s.inat_observation_id
+                   AND 111195 * sqrt(power(l.latitude - ol.latitude, 2)
+                       + power((l.longitude - ol.longitude) * cos(radians(ol.latitude)), 2)) >= 100)));
+COMMENT ON VIEW sample_district_point IS 'Samples whose point, as tested now, lies inside exactly one county area that is a bc-abms regional district, with every condition of sample_county_follows_district except the recorded province (beeline-glt4). Left out: a point the 1 km shore allowance gave its district (county_inside is FALSE), and an imported point that may be iNaturalist''s random stand-in for the observation''s true one, whichever point is true: the observation has not been read, or is obscured with no trusted point, or the observation''s own point is 100 m or more away (schema/106''s distance). A sample so left out keeps its stored county. Points within 100 m of a district line stay in. Read through sample_county_follows_district, and by the refusals of a county change for a sample about to be recorded as BC.';
+
+CREATE VIEW sample_county_follows_district AS
+SELECT s.entity_id AS sample_id
+FROM sample s
+JOIN sample_district_point p ON p.sample_id = s.entity_id
+WHERE s.state_province = 'BC';
+COMMENT ON VIEW sample_county_follows_district IS 'BC samples whose county follows the regional district their point lies in (beeline-glt4): recorded province BC, and a point inside exactly one bc-abms district that is not a possible stand-in (sample_district_point). The nightly''s county stamp writes the gazetteer''s short name of the district into county, and only the county, on printed and settled samples and old-system records too. A point in Washington or in no district, taken by the shore allowance, or a possible stand-in keeps the stored county. The staff correction, the collector''s own edit and the samples upload refuse a county change on these samples.';
 
 -- Located samples that no ecoregion was found for (beeline-l5so): the file
 -- covers the land, so a point in the sea off the coast, or in a country the

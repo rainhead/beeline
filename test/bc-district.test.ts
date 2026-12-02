@@ -171,8 +171,8 @@ describe("the writers of a place refuse a county change on such a sample, and th
     );
     await conn.run(`INSERT INTO sample_area (sample_id, area_source, area_source_id) VALUES (${id}, 'bc-abms', '2')`);
     await conn.run(
-      `INSERT INTO sample_area_derivation (sample_id, latitude, longitude, gazetteer_build, rule_version, country, state_province, derived_at)
-       SELECT sample_id, latitude, longitude, 'test', 1, 'CAN', 'BC', now() FROM sample_location WHERE sample_id = ${id}`,
+      `INSERT INTO sample_area_derivation (sample_id, latitude, longitude, gazetteer_build, rule_version, country, state_province, county_inside, derived_at)
+       SELECT sample_id, latitude, longitude, 'test', 1, 'CAN', 'BC', TRUE, now() FROM sample_location WHERE sample_id = ${id}`,
     );
     const paths = await scratchPaths();
     const deps: CorrectionDeps = {
@@ -218,11 +218,8 @@ describe("the writers of a place refuse a county change on such a sample, and th
   });
 });
 
-describe("the legacy-format export of a BC sample whose county follows its district", { timeout: 120_000 }, () => {
-  // Sample 1 of the old-record fixture, whose records aaaa1111, dddd4444 and ffff6666 disagree about the county
-  // ('BentonCo' on two, none on the third), so each row would otherwise write its own record's.
-  test("writes the sample's county on every row, and the comparison explains the difference with its own kind", async () => {
-    const { conn } = await promotedStore("occurrences");
+async function bcExportStore() {
+  const { conn } = await promotedStore("occurrences");
     const [[sample]] = (await rows(conn, `SELECT entity_id FROM sample WHERE sample_number = '1'`)) as [[number]];
     await loadSpatial(conn);
     await conn.run(`UPDATE sample SET state_province = 'BC', country = 'CAN', county = 'Cowichan Valley' WHERE entity_id = ${sample}`);
@@ -231,11 +228,26 @@ describe("the legacy-format export of a BC sample whose county follows its distr
        VALUES ('bc-abms', '2', 'county', 'Cowichan Valley Regional District', ST_MakeEnvelope(-124, 48.5, -123.5, 49), 'test')`,
     );
     await conn.run(`INSERT INTO sample_area (sample_id, area_source, area_source_id) VALUES (${sample}, 'bc-abms', '2')`);
+    // Its observation says it was where the imported point is, so that point is not taken for a stand-in.
     await conn.run(
-      `INSERT INTO sample_area_derivation (sample_id, latitude, longitude, gazetteer_build, rule_version, country, state_province, derived_at)
-       SELECT sample_id, latitude, longitude, 'test', 1, 'CAN', 'BC', now() FROM sample_location WHERE sample_id = ${sample}`,
+      `INSERT INTO observation_field (inat_id, user_id, user_login, sample_number_raw, specimen_count_raw, observed_on, latitude, longitude)
+       SELECT s.inat_observation_id, 1, 'someone', '1', '1', DATE '${SETTLED_SEASON}-07-14', l.latitude, l.longitude
+       FROM sample s JOIN sample_location l ON l.sample_id = s.entity_id WHERE s.entity_id = ${sample}
+       ON CONFLICT DO NOTHING`,
+    );
+    await conn.run(
+      `INSERT INTO sample_area_derivation (sample_id, latitude, longitude, gazetteer_build, rule_version, country, state_province, county_inside, derived_at)
+       SELECT sample_id, latitude, longitude, 'test', 1, 'CAN', 'BC', TRUE, now() FROM sample_location WHERE sample_id = ${sample}`,
     );
     expect(await rows(conn, `SELECT sample_id FROM sample_county_follows_district`)).toEqual([[sample]]);
+  return { conn, sample };
+}
+
+describe("the legacy-format export of a BC sample whose county follows its district", { timeout: 120_000 }, () => {
+  // Sample 1 of the old-record fixture, whose records aaaa1111, dddd4444 and ffff6666 disagree about the county
+  // ('BentonCo' on two, none on the third), so each row would otherwise write its own record's.
+  test("writes the sample's county on every row, and the comparison explains the difference with its own kind", async () => {
+    const { conn, sample } = await bcExportStore();
 
     const out = await mkdtemp(join(tmpdir(), "beeline-bc-export-"));
     const exportPath = join(out, "occurrences.csv");
@@ -257,5 +269,171 @@ describe("the legacy-format export of a BC sample whose county follows its distr
     expect(await rows(conn, `SELECT DISTINCT kind, outcome FROM ${read} WHERE kind = 'bc_district'`)).toEqual([["bc_district", "expected"]]);
     // Nothing else about the county is explained by it: a county of another sample keeps its own kind.
     expect(await rows(conn, `SELECT count(*) FROM ${read} WHERE "column" = 'county' AND kind = 'bc_district' AND field_number NOT IN (SELECT field_number FROM specimen WHERE sample_id = ${sample})`)).toEqual([[0n]]);
+  });
+});
+
+describe("the edges of the rule", () => {
+  const standInOf = async (conn: DuckDBConnection, number: string, county = "RDN") => {
+    const id = await insertCleanSample(conn, { sample_number: `'${number}'`, ...BC, county: `'${county}'`, inat_observation_id: `900${number}`, ...settled }, COWICHAN);
+    await conn.run(`UPDATE sample_location SET source = 'legacy_import' WHERE sample_id = ${id}`);
+    return id;
+  };
+  const observation = (inatId: number, extra: string) =>
+    `INSERT INTO observation_field (inat_id, user_id, user_login, sample_number_raw, specimen_count_raw, observed_on, ${extra.split("|")[0]})
+     VALUES (${inatId}, 1, 'someone', '1', '1', DATE '${SETTLED_SEASON}-07-14', ${extra.split("|")[1]})`;
+
+  test("a sample that follows its point as well is stamped once and counted once", async () => {
+    const path = await gazetteerWithBc("bc-both");
+    const conn = await store();
+    // Unprinted, in an active season, with an observation: the first rule takes it, and the second must not take it again.
+    const id = await insertCleanSample(conn, { sample_number: "'1'", ...BC, county: "'RDN'", inat_observation_id: "9101" }, COWICHAN);
+    expect((await deriveAreas(conn, path, { stampCounties: true })).countiesStamped).toBe(1);
+    expect(await placeOf(conn, id)).toEqual(["CAN", "BC", "Cowichan Valley", null]);
+  });
+
+  test("an imported point is trusted only where the observation's own point agrees with it", async () => {
+    const path = await gazetteerWithBc("bc-standin");
+    const conn = await store();
+    // Obscured, but the observation's true point is known and is this one: stamped.
+    const trusted = await standInOf(conn, "1");
+    await conn.run(observation(9001, "geoprivacy, private_latitude, private_longitude, viewer_trusted|'obscured', 48.75, -123.70, TRUE"));
+    // The observation has not been read at all.
+    const unread = await standInOf(conn, "2");
+    // The observation's own point is 1.1 km away: whichever is true, the stored county stays.
+    const moved = await standInOf(conn, "3");
+    await conn.run(observation(9003, "latitude, longitude|48.76, -123.70"));
+    const before = new Map<number, unknown>();
+    for (const id of [unread, moved]) before.set(id, await placeOf(conn, id));
+    expect((await deriveAreas(conn, path, { stampCounties: true })).countiesStamped).toBe(1);
+    expect((await placeOf(conn, trusted))?.[2]).toBe("Cowichan Valley");
+    for (const id of [unread, moved]) expect(await placeOf(conn, id), String(id)).toEqual(before.get(id));
+  });
+
+  test("a point the shore allowance gave its district keeps its stored county", async () => {
+    const path = await gazetteerWithBc("bc-shore");
+    const conn = await store();
+    // About 330 m north of the district's edge, in no outline.
+    const id = await insertCleanSample(conn, { sample_number: "'1'", ...BC, county: "'RDN'", ...settled }, { latitude: "49.003", longitude: "-123.70" });
+    await deriveAreas(conn, path);
+    expect(await rows(conn, `SELECT county_inside FROM sample_area_derivation WHERE sample_id = ${id}`)).toEqual([[false]]);
+    expect((await deriveAreas(conn, path, { stampCounties: true })).countiesStamped).toBe(0);
+    expect((await placeOf(conn, id))?.[2]).toBe("RDN");
+  });
+
+  test("asked about some samples only, the second rule writes those and no others", async () => {
+    const path = await gazetteerWithBc("bc-ids");
+    const conn = await store();
+    const a = await insertCleanSample(conn, { sample_number: "'1'", ...BC, county: "'RDN'", ...settled }, COWICHAN);
+    const b = await insertCleanSample(conn, { sample_number: "'2'", ...BC, county: "'RDN'", ...settled }, COWICHAN);
+    expect((await deriveAreas(conn, path, { stampSampleIds: [a] })).countiesStamped).toBe(1);
+    expect((await placeOf(conn, a))?.[2]).toBe("Cowichan Valley");
+    expect((await placeOf(conn, b))?.[2]).toBe("RDN");
+  });
+});
+
+describe("a save that makes a sample BC, and a collector's edit of the state alone", () => {
+  async function setup() {
+    const { instance, conn } = await createMemoryDb();
+    const [[ada]] = (await (await conn.run(`INSERT INTO person (display_name) VALUES ('Ada Adams') RETURNING entity_id`)).getRows()) as [[number]];
+    const [[sam]] = (await (await conn.run(`INSERT INTO person (display_name) VALUES ('Sam Staff') RETURNING entity_id`)).getRows()) as [[number]];
+    await conn.run(`INSERT INTO inat_account (person_id, inat_user_id, login) VALUES (${ada}, 1, 'ada'), (${sam}, 3, 'samstaff')`);
+    await loadSpatial(conn);
+    await conn.run(
+      `INSERT INTO area (source, source_id, kind, name, geom, gazetteer_build)
+       VALUES ('bc-abms', '2', 'county', 'Cowichan Valley Regional District', ST_MakeEnvelope(-124, 48.5, -123.5, 49), 'test')`,
+    );
+    const place = async (number: string, state: string, country: string) => {
+      const id = await insertCleanSample(conn, { collector_id: String(ada), sample_number: `'${number}'`, country: `'${country}'`, state_province: `'${state}'`, county: "'Walla Walla'", ...settled }, COWICHAN);
+      await conn.run(`INSERT INTO sample_area (sample_id, area_source, area_source_id) VALUES (${id}, 'bc-abms', '2')`);
+      await conn.run(
+        `INSERT INTO sample_area_derivation (sample_id, latitude, longitude, gazetteer_build, rule_version, country, state_province, county_inside, derived_at)
+         SELECT sample_id, latitude, longitude, 'test', 1, 'CAN', 'BC', TRUE, now() FROM sample_location WHERE sample_id = ${id}`,
+      );
+      return id;
+    };
+    // The table promotion would have made, empty: the edit finds no old records behind the sample.
+    await conn.run(`CREATE TABLE IF NOT EXISTS legacy_specimen_number (_id TEXT, sample_id INTEGER)`);
+    await conn.run(
+      `CREATE TABLE IF NOT EXISTS legacy_occurrence (_id TEXT, locality TEXT, country TEXT, "stateProvince" TEXT, county TEXT, "samplingProtocol" TEXT)`,
+    );
+    const paths = await scratchPaths();
+    const deps: CorrectionDeps = {
+      db: createKysely(instance),
+      conn,
+      correctionsPath: paths.correctionsPath,
+      sampleOverlayPath: paths.sampleOverlayPath,
+      samplePaths: { log: paths.sampleChangesPath, state: paths.sampleStatePath },
+      syncJobRunning: () => false,
+    };
+    const actor = (personId: number, login: string, staff: boolean): Actor => ({ personId, signedInPersonId: personId, login, staff, impersonating: false, via: "api" });
+    return { conn, deps, place, collector: actor(ada, "ada", false), staff: actor(sam, "samstaff", true) };
+  }
+
+  test("the staff save of BC with a county is refused for the county, on a sample recorded WA", async () => {
+    const s = await setup();
+    const id = await s.place("W-1", "WA", "USA");
+    expect(await rows(s.conn, `SELECT sample_id FROM sample_county_follows_district`)).toEqual([]);
+    expect(await setSamplePlace(s.deps, s.staff, id, { values: { state_province: "BC", country: "CAN", county: "Capital" }, note: "" })).toEqual({
+      ok: false,
+      refusal: "county_follows_district",
+    });
+    // The state alone is accepted, and the sample then follows its district.
+    expect(await setSamplePlace(s.deps, s.staff, id, { values: { state_province: "BC", country: "CAN" }, note: "" })).toMatchObject({ ok: true, outcome: "saved" });
+    expect(await rows(s.conn, `SELECT sample_id FROM sample_county_follows_district`)).toEqual([[id]]);
+  });
+
+  test("a collector's edit of the state alone is not refused for the county", async () => {
+    const s = await setup();
+    const id = await s.place("B-1", "BC", "CAN");
+    const edit = (values: Record<string, string>) =>
+      editSample(s.deps, s.collector, id, { values, bases: {}, note: undefined, dryRun: true, unlistedMethodProblem: (methods) => methods.join(",") });
+    expect(await edit({ county: "Capital" })).toEqual({ ok: false, refusal: "county_follows_district" });
+    // No old records stand behind the fixture, so a state change reaches that check, which a county would not have.
+    expect(await edit({ state_province: "WA" })).toEqual({ ok: false, refusal: "no_staging" });
+    // The state set to BC with a county, on a sample recorded WA.
+    const wa = await s.place("W-2", "WA", "USA");
+    const toBc = (values: Record<string, string>) =>
+      editSample(s.deps, s.collector, wa, { values, bases: {}, note: undefined, dryRun: true, unlistedMethodProblem: (methods) => methods.join(",") });
+    expect(await toBc({ state_province: "BC", county: "Capital" })).toEqual({ ok: false, refusal: "county_follows_district" });
+  });
+  const exportCounty = async (conn: DuckDBConnection, out: string) => {
+    const exportPath = join(out, "occurrences.csv");
+    await writeLegacyExport(conn, exportPath);
+    return exportPath;
+  };
+  const kindsOf = async (conn: DuckDBConnection, exportPath: string, out: string) => {
+    const rulings = await readRulings(DEFAULT_RULINGS);
+    await compareLegacyExport(conn, exportPath, rulings);
+    const ruled = join(out, "ruled.csv");
+    await writeDifferences(conn, rulings, ruled);
+    return rows(conn, `SELECT field_number, kind FROM read_csv('${ruled}', header = true, all_varchar = true) WHERE "column" = 'county'`);
+  };
+
+  test("keeps each record's own county where the old records also disagree about the point, and does not call it bc_district", async () => {
+    const { conn, sample } = await bcExportStore();
+    await conn.run(`UPDATE legacy_occurrence SET "decimalLatitude" = '45.5' WHERE _id = 'ffff6666'`);
+    const out = await mkdtemp(join(tmpdir(), "beeline-bc-export-"));
+    const exportPath = await exportCounty(conn, out);
+    const exported = await rows(
+      conn,
+      `SELECT DISTINCT county FROM read_csv('${exportPath}', header = true, all_varchar = true)
+       WHERE "fieldNumber" IN (SELECT "fieldNumber" FROM legacy_occurrence WHERE sampleId = '1')`,
+    );
+    expect(exported).not.toContainEqual(["Cowichan Valley"]);
+    const kinds = await kindsOf(conn, exportPath, out);
+    const fields = (await rows(conn, `SELECT field_number FROM specimen WHERE sample_id = ${sample}`)).map((r) => String(r[0]));
+    expect(kinds.filter(([f]) => fields.includes(String(f))).map(([, k]) => k)).not.toContain("bc_district");
+  });
+
+  test("a county whose exported value is neither the old one nor the sample's is not bc_district", async () => {
+    const { conn, sample } = await bcExportStore();
+    const out = await mkdtemp(join(tmpdir(), "beeline-bc-export-"));
+    const exportPath = await exportCounty(conn, out);
+    // The sample's county changes after the file was written, so the file's value is no longer the sample's.
+    await conn.run(`UPDATE sample SET county = 'Capital' WHERE entity_id = ${sample}`);
+    const fields = (await rows(conn, `SELECT field_number FROM specimen WHERE sample_id = ${sample}`)).map((r) => String(r[0]));
+    const kinds = (await kindsOf(conn, exportPath, out)).filter(([f]) => fields.includes(String(f))).map(([, k]) => k);
+    expect(kinds.length).toBeGreaterThan(0);
+    expect(kinds).not.toContain("bc_district");
   });
 });

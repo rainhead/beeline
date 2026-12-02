@@ -246,6 +246,12 @@ describe("a collector changing who collected their sample", () => {
     expect(logged.map((c) => [c.author, c.source, c.reason])).toContainEqual(["alice", "app", "Cora helped"]);
     // The saved message shows to the collector who made the change.
     expect(await (await s.alice.app.request(`/samples/${s.sample}?collectors=saved`)).text()).toContain(t.saved);
+    // Giving the first place away ends her access to the form, but she still sees that it saved.
+    await s.alice.post(href, [["collector", "Cora Cole"], ["collector", "Alice Adams"], ["was", String(s.people.alice)], ["was", String(s.people.cora)], ["confirm", "1"]]);
+    expect(await list(s.conn, s.sample)).toEqual(["Cora Cole", "Alice Adams"]);
+    const after = await (await s.alice.app.request(`/samples/${s.sample}?collectors=saved`)).text();
+    expect(after).toContain(t.saved);
+    expect(after).not.toContain(href);
   });
 
   it("lets someone acting for the first collector make herself first, on the partner's sample", async () => {

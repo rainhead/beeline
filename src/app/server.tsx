@@ -1446,7 +1446,7 @@ export function createApp({
           methodChoices={c.get("admin") ? await readMethodCodes(db, { trapOnly: entered !== null }) : []}
           placePending={c.get("admin") && c.req.query("place") === "pending"}
           mayChangeCollectors={mayChangeCollectorsHere}
-          collectorsSaved={mayChangeCollectorsHere && c.req.query("collectors") === "saved"}
+          collectorsSaved={c.req.query("collectors") === "saved"}
         />,
       ),
     );

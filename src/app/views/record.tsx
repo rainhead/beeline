@@ -1271,7 +1271,7 @@ export function SamplePage({
         mark={<ProgramMark sample={sample} />}
       />
       <RecordScopeNote m={m} mine={sample.mine} />
-      {mayChangeCollectors && collectorsSaved && <Callout tone="success">{m.collectorsEdit.saved}</Callout>}
+      {collectorsSaved && <Callout tone="success">{m.collectorsEdit.saved}</Callout>}
       <Card>
         <SampleFacts
           m={m}

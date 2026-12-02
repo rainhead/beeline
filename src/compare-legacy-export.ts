@@ -475,6 +475,9 @@ const PLACE_FINDING_FIELD: Record<string, string> = {
  *   staff_point          staff set the sample's own point (sample_location_override), and
  *                        its place, accuracy and elevation went with it: the export writes
  *                        the sample's, not each old record's (beeline-kgyd.4.2)
+ *   bc_district          a BC sample's county follows the regional district its point lies
+ *                        in (sample_county_follows_district), so the export writes the
+ *                        sample's, not each old record's (beeline-glt4)
  *   login_renamed        both sides carry the same iNaturalist user id
  *   sample_disagreement  promotion found the legacy rows of this specimen's sample
  *                        disagreeing about this field, and the sample keeps one value
@@ -879,6 +882,15 @@ async function kindFromStore(conn: DuckDBConnection): Promise<void> {
       AND d."column" IN ('decimalLatitude', 'decimalLongitude', 'coordinateUncertaintyInMeters', 'coordinateSource',
                          'verbatimElevation', 'country', 'stateProvince', 'county')
       AND EXISTS (SELECT 1 FROM specimen sp JOIN sample_location_override o ON o.sample_id = sp.sample_id
+                  WHERE sp.field_number = d.field_number)`);
+  // A BC sample's county, which follows the regional district its point lies
+  // in: only a difference still unexplained, and only the county, so a US
+  // county difference is never taken for it.
+  await conn.run(`
+    UPDATE cmp_value_difference d SET kind = 'bc_district'
+    WHERE d.kind IN ('changed', 'filled', 'blanked')
+      AND d."column" = 'county'
+      AND EXISTS (SELECT 1 FROM specimen sp JOIN sample_county_follows_district b ON b.sample_id = sp.sample_id
                   WHERE sp.field_number = d.field_number)`);
   await conn.run(`
     UPDATE cmp_value_difference d SET kind = 'login_renamed'

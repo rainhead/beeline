@@ -439,6 +439,13 @@ export const LINES: readonly ChangeLine[] = [
     match: [{ kinds: ["staff_point"] }],
   },
   {
+    id: "bc_district",
+    category: "places",
+    title: "A BC county that follows its regional district",
+    did: "Beeline writes a BC sample's county from the regional district its point lies in, as the province draws the districts now. The old record spelled the district another way, named one the province has since split (Comox-Strathcona), or named the wrong one.",
+    match: [{ kinds: ["bc_district"] }],
+  },
+  {
     id: "sample_disagreement",
     category: "places",
     title: "One value for a sample whose records disagreed",

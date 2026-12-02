@@ -1711,6 +1711,8 @@ export function createApp({
         return errorResponse(c, "notFound", { heading: m.sampleEdit.notEditableHeading, message: m.sampleEdit.notEditable });
       case "no_staging":
         return c.text(m.sampleEdit.noStagingRows, 409);
+      case "county_follows_district":
+        return c.text(m.record.sample.countyFollowsDistrict, 409);
       case "not_applied":
         return c.text(m.sampleEdit.notApplied, 409);
       default:

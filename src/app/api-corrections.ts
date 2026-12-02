@@ -4,6 +4,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { isWriteConflict } from "../write-conflict.js";
 import { apiError, type ApiEnv } from "./api.js";
 import { hostProblemFor, localityReasonFor, unlistedMethodFor, specimenCountProblemFor, takeLocationDefaultReason, trapCountProblemFor } from "./correction-reasons.js";
+import { en } from "./messages/en.js";
 import type { Messages } from "./messages/index.js";
 import { EDITABLE_FIELDS, type EditableFieldName } from "./sample-edit.js";
 import { PLACE_FIELDS, type PlaceField } from "./sample-place.js";
@@ -114,6 +115,7 @@ const REFUSALS = {
     message:
       "This sample's country, state and county follow its coordinates: Beeline writes them from the point each night, so a correction here would not last. Correct the coordinates instead.",
   },
+  county_follows_district: { status: 409, error: "county_follows_district", message: en.record.sample.countyFollowsDistrict },
   not_applied: {
     status: 409,
     error: "recorded_not_applied",
@@ -206,6 +208,7 @@ function refusalResponse(c: Context<ApiEnv>, failure: AnyFailure) {
     case "no_observation":
     case "in_print_run":
     case "follows_point":
+    case "county_follows_district":
     case "not_applied":
     case "number_taken":
     case "observation_tied":

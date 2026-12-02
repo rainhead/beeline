@@ -5,6 +5,7 @@ import { withPrintRunLock } from "../print-run.js";
 import { isWriteConflict } from "../write-conflict.js";
 import { applySampleEdit } from "./sample-edit.js";
 import { fromOldRecords } from "./sample-method.js";
+import { countyFollowsDistrict } from "../county-follows-district.js";
 
 /**
  * Staff correcting the country, state and county a sample was collected in
@@ -32,6 +33,9 @@ import { fromOldRecords } from "./sample-method.js";
  *   point, so a correction would be undone by morning; staff correct the
  *   point instead. A sample whose point the areas step found in no county,
  *   or in two, is not refused, since the nightly then writes nothing.
+ * - A county change on a BC sample whose county follows its regional district
+ *   (`countyFollowsDistrict`, beeline-glt4): the nightly writes it, printed or
+ *   not. Its state and country can still be corrected.
  * - A sample whose labels are in a print run that has not printed: the run
  *   froze the place its labels carry, as it froze the point.
  * - A blank county on a sample with an observation: minting fills an empty
@@ -74,6 +78,7 @@ export type PlaceResult =
   | { outcome: "not_found" }
   | { outcome: "invalid"; problem: string }
   | { outcome: "follows_point" }
+  | { outcome: "county_follows_district" }
   | { outcome: "in_print_run" }
   /** The store write lost a write conflict and nothing was recorded anywhere. */
   | { outcome: "conflict" }
@@ -207,6 +212,8 @@ export function setStaffPlace(db: Kysely<Database>, correctionsPath: string, sam
     if (problem !== null) return { outcome: "invalid", problem };
     if (await heldByUnprintedRun(db, sampleId)) return { outcome: "in_print_run" };
     if (await followsItsPoint(db, sampleId)) return { outcome: "follows_point" };
+    // Only the county: a BC sample's state and country stay editable (beeline-glt4).
+    if (changed.includes("county") && (await countyFollowsDistrict(db, sampleId))) return { outcome: "county_follows_district" };
 
     const atlasBefore = await atlasOf(db, sampleId);
     const regionChanged = changed.includes("state_province") || changed.includes("country");

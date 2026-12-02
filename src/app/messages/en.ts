@@ -1172,6 +1172,8 @@ export const en = {
     notYours: "Someone else collected this sample.",
 
     sample: {
+      /** Said when a county change is refused on a BC sample whose county follows its regional district (beeline-glt4). One sentence. */
+      countyFollowsDistrict: "This sample's county follows the regional district its point lies in, so correct the coordinates instead.",
       title: (sampleNumber: string) => `Sample ${sampleNumber}`,
       back: "← All samples",
       collectors: "Collected by",

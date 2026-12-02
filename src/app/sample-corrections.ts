@@ -288,7 +288,7 @@ export type EditSampleResult =
       /** The fields changed, or that a dry run would change. */
       changes: FieldChange[];
     }
-  | Refused<"impersonating" | "not_editable" | "no_staging" | "not_applied">
+  | Refused<"impersonating" | "not_editable" | "no_staging" | "county_follows_district" | "not_applied">
   | Invalid;
 
 /** The changes an edit makes to these fields, as the plan and the writer both trim them. */
@@ -319,6 +319,7 @@ export function editSample(deps: CorrectionDeps, actor: Actor, sampleId: number,
     if (form.dryRun === true) {
       const plan = await planSampleEdit(deps.db, sample, edit);
       if (plan.outcome === "no_staging") return refused("no_staging");
+      if (plan.outcome === "county_follows_district") return refused("county_follows_district");
       if (plan.outcome === "unlisted_method") return { ok: false, refusal: "invalid", problem: form.unlistedMethodProblem(plan.methods) };
       if (plan.outcome === "unchanged") return { ok: true, outcome: "unchanged", changes: [] };
       return { ok: true, outcome: "would_save", changes: fieldChanges(sample, plan.changed, form.values) };
@@ -332,6 +333,7 @@ export function editSample(deps: CorrectionDeps, actor: Actor, sampleId: number,
       throw err;
     }
     if (result.outcome === "no_staging") return refused("no_staging");
+    if (result.outcome === "county_follows_district") return refused("county_follows_district");
     if (result.outcome === "unlisted_method") return { ok: false, refusal: "invalid", problem: form.unlistedMethodProblem(result.methods) };
     // Record what just changed, credited to whoever typed it. Narrowed to
     // this sample, so the author is charged with this sample's pending
@@ -825,13 +827,14 @@ export type SamplePlaceResult =
   | { ok: true; outcome: Outcome; /** What changed, the atlas included where a new state moved it. */ changes: PlaceChange[] }
   | Common
   | StaffOnly
-  | Refused<"follows_point" | "in_print_run" | "busy" | "not_applied">
+  | Refused<"follows_point" | "county_follows_district" | "in_print_run" | "busy" | "not_applied">
   | Invalid;
 
 /**
  * Staff correct the country, state and county a sample was collected in
  * (beeline-kgyd.4.3): any sample, printed or not, except one whose place
- * follows its point, which the nightly would write over, and one whose labels
+ * follows its point, which the nightly would write over (a BC sample's county
+ * follows its regional district, whatever its state, beeline-glt4), and one whose labels
  * a print run that has not printed holds. Staff only, refused while
  * impersonating. The rules and where the change is kept are in
  * src/app/sample-place.ts.
@@ -852,6 +855,7 @@ export function setSamplePlace(deps: CorrectionDeps, actor: Actor, sampleId: num
     switch (result.outcome) {
       case "not_found":
       case "follows_point":
+      case "county_follows_district":
       case "in_print_run":
       case "not_applied":
         return refused(result.outcome);

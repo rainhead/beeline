@@ -3,8 +3,9 @@ import { DuckDBInstance } from "@duckdb/node-api";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { appendSampleChanges, SAMPLE_STATE_SQL, STORE_IDENTITY_SQL, type SampleChange, type SampleChangeSource } from "../src/sample-change.js";
 import { beforeAll, describe, expect, test } from "vitest";
-import { compareLegacyExport, DIFFERENCE_KIND_SQL, namesSpecies, seasonDate, writeDifferences } from "../src/compare-legacy-export.js";
+import { compareLegacyExport, DEFAULT_RULINGS, DIFFERENCE_KIND_SQL, namesSpecies, seasonDate, writeDifferences } from "../src/compare-legacy-export.js";
 import { parseRulings, readRulings, RULING_COLUMNS, rulingProblem, type Ruling } from "../src/legacy-export-rulings.js";
 import { writeLegacyExport } from "../src/legacy-export.js";
 import { promotedStore } from "./promoted-store.js";
@@ -778,5 +779,93 @@ describe("why the plant differs from the old record's (beeline-qpys)", () => {
     expect(rel("25000001")).toEqual(["relationshipOfResource claim_without_plant"]);
     expect(rel("25000009")).toEqual(["relationshipOfResource claim_without_plant"]);
     expect(rel("25000003")).toEqual([]);
+  });
+});
+
+describe("a place edited in new Beeline (beeline-rj2t)", () => {
+  let conn: DuckDBConnection;
+  let dir: string;
+  let exportPath: string;
+  let logPath: string;
+
+  // Three samples whose old record has a locality the sample no longer has. A person changed the first through the
+  // app, so its history says so; nobody recorded a change to the second; a nightly pass set the third.
+  beforeAll(async () => {
+    ({ conn } = await promotedStore("occurrences"));
+    // A store that has been built has an identity, which the entries filed by id carry.
+    await conn.run("INSERT INTO schema_migration (name) VALUES ('0001-a-store-that-was-built.sql')");
+    dir = await mkdtemp(join(tmpdir(), "compare-edited-"));
+    exportPath = join(dir, "occurrences.csv");
+    logPath = join(dir, "sample-change.csv");
+    await writeLegacyExport(conn, exportPath);
+    // The fixture's promotion found some of these samples' rows disagreeing about the place; not what is under test.
+    await conn.run(`DELETE FROM sample_promotion_finding WHERE rule_name = 'within_sample_disagreement'`);
+    for (const n of ["25000001", "25000002", "25000005"]) {
+      await conn.run(`UPDATE legacy_occurrence SET locality = 'Steens Mtn. Wilderness' WHERE "fieldNumber" = '${n}'`);
+    }
+    const store = String((await conn.runAndReadAll(STORE_IDENTITY_SQL)).getRowObjects()[0]!.identity);
+    const states = (await conn.runAndReadAll(`
+      SELECT t.* FROM (${SAMPLE_STATE_SQL}) t JOIN specimen sp ON CAST(sp.sample_id AS VARCHAR) = t.sample_id
+      WHERE sp.field_number IN ('25000001', '25000005')`)).getRowObjects();
+    const entry = (sampleId: string, source: SampleChangeSource): SampleChange => {
+      const st = states.find((r) => r.sample_id === sampleId)!;
+      return {
+        at: "2026-11-18T20:00:00.000Z", collector: String(st.collector ?? ""), sample_number: String(st.sample_number), date_start: String(st.date_start),
+        field: "locality", old_value: "Steens Mtn. Wilderness", new_value: String(st.locality), author: source === "app" ? "someone" : "", source, reason: "", store, sample_id: sampleId,
+      };
+    };
+    const ids = async (n: string) => String((await conn.runAndReadAll(`SELECT sample_id FROM specimen WHERE field_number = '${n}'`)).getRows()[0]![0]);
+    await appendSampleChanges(logPath, [entry(await ids("25000001"), "app"), entry(await ids("25000005"), "observation_promotion")]);
+  });
+
+  const kindOf = async (log: string | null, fieldNumber: string) => {
+    await compareLegacyExport(conn, exportPath, [], log);
+    const rows = (await conn.runAndReadAll(
+      `SELECT kind FROM cmp_value_difference WHERE field_number = '${fieldNumber}' AND "column" = 'locality'`,
+    )).getRows();
+    return rows.map(([k]) => k);
+  };
+
+  test("is its own kind where the history records a person setting what the file writes, and is explained", async () => {
+    expect(await kindOf(logPath, "25000001")).toEqual(["edited_in_beeline"]);
+    const rulings = await readRulings(DEFAULT_RULINGS);
+    const r = await compareLegacyExport(conn, exportPath, rulings, logPath);
+    const group = r.kinds.find((k) => k.kind === "edited_in_beeline");
+    expect(group?.outcome).toBe("expected");
+  });
+
+  test("leaves the same difference unexplained where the history has no entry for it, or there is no log", async () => {
+    expect(await kindOf(logPath, "25000002")).toEqual(["changed"]);
+    expect(await kindOf(null, "25000001")).toEqual(["changed"]);
+  });
+
+  test("does not count a value a nightly pass set", async () => {
+    expect(await kindOf(logPath, "25000005")).toEqual(["changed"]);
+  });
+
+  // Two entries for one field of one sample: which is the newest decides who set what the file writes.
+  const twoEntries = async (first: SampleChangeSource, second: SampleChangeSource) => {
+    const store = String((await conn.runAndReadAll(STORE_IDENTITY_SQL)).getRowObjects()[0]!.identity);
+    const sampleId = String((await conn.runAndReadAll(`SELECT sample_id FROM specimen WHERE field_number = '25000009'`)).getRows()[0]![0]);
+    const st = (await conn.runAndReadAll(`SELECT t.* FROM (${SAMPLE_STATE_SQL}) t WHERE t.sample_id = '${sampleId}'`)).getRowObjects()[0]!;
+    await conn.run(`UPDATE legacy_occurrence SET locality = 'Steens Mtn. Wilderness' WHERE "fieldNumber" = '25000009'`);
+    const entry = (at: string, source: SampleChangeSource, from: string, to: string): SampleChange => ({
+      at, collector: String(st.collector ?? ""), sample_number: String(st.sample_number), date_start: String(st.date_start),
+      field: "locality", old_value: from, new_value: to, author: source === "app" ? "someone" : "", source, reason: "", store, sample_id: sampleId,
+    });
+    const path = join(dir, `two-${first}-${second}.csv`);
+    await appendSampleChanges(path, [
+      entry("2026-11-10T20:00:00.000Z", first, "Steens Mtn. Wilderness", "Steens Mtn. (middle)"),
+      entry("2026-11-18T20:00:00.000Z", second, "Steens Mtn. (middle)", String(st.locality)),
+    ]);
+    return path;
+  };
+
+  test("takes the newest entry for a field: a system change followed by a person's edit is the person's", async () => {
+    expect(await kindOf(await twoEntries("observation_promotion", "app"), "25000009")).toEqual(["edited_in_beeline"]);
+  });
+
+  test("takes the newest entry for a field: a person's edit followed by a system change is not the person's", async () => {
+    expect(await kindOf(await twoEntries("app", "observation_promotion"), "25000009")).toEqual(["changed"]);
   });
 });

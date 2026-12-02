@@ -1026,7 +1026,7 @@ export function buildJobs(
         }
         const rulings = await readRulings(DEFAULT_RULINGS);
         const summary = await ctx.step("compare and sort the differences", () =>
-          writeChanges(ctx.conn, path, rulings, changesDir(dir)),
+          writeChanges(ctx.conn, path, rulings, changesDir(dir), config.sampleChangesPath),
         );
         return describeChanges(summary);
       },

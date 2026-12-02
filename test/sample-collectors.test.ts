@@ -260,7 +260,7 @@ describe("staff correcting a sample's collectors", { timeout: 120_000 }, () => {
       expect(await listOf(s.conn, s.linked)).toEqual(["Bea Trapper", "Ada Collector"]);
     });
 
-    it("treats a pending observation of a shared login as its number's person's: it ties the sample to that person, and to nobody else", async () => {
+    it("treats a pending observation of a shared login as its number's person's: it ties the sample to that person, and to the login's holder", async () => {
       const s = await setup();
       await syncCitedObservation(s);
       const [[start]] = (await rows(s.conn, `SELECT date_start FROM sample WHERE entity_id = ${s.linked}`)) as [[unknown]];
@@ -277,6 +277,8 @@ describe("staff correcting a sample's collectors", { timeout: 120_000 }, () => {
       // Cy holds numbers 1 to 100 of the login, so the observation will mint as Cy's sample.
       await s.conn.run(`INSERT INTO shared_login_number_range (person_id, inat_user_id, number_from, number_to) VALUES (${s.people.cy}, 777, 1, 100)`);
       expect(await answer(s, s.linked, ["Cy Newcomer", "Ada Collector"])).toBe("observation_tied");
+      // Dee holds the login, so once first her account would match the observation too.
+      expect(await answer(s, s.linked, ["Dee Sharer", "Ada Collector"])).toBe("observation_tied");
       expect(await listOf(s.conn, s.linked)).toEqual(["Ada Collector", "Cy Newcomer"]);
     });
 

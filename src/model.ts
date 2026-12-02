@@ -148,7 +148,7 @@ export interface PersonDelegateTable {
 /** schema/010: the numbers of a shared iNaturalist login that belong to one person (GitHub #472). */
 export interface SharedLoginNumberRangeTable {
   person_id: number;
-  inat_user_id: number;
+  inat_user_id: BigIntCol;
   number_from: number;
   number_to: number | null;
   granted_by: string | null;

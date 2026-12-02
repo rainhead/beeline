@@ -24,7 +24,7 @@ import { withPromotionLock } from "./promotion-lock.js";
 import { setHold, setWaiver, type QcDecisionResult } from "./qc-decisions.js";
 import { loadSample, type LocalitySuggestion } from "./record.js";
 import { applySampleEdit, loadEditableSample, planSampleEdit, type EditableFieldName, type EditableSample } from "./sample-edit.js";
-import { setStaffCollectors, type CollectorLine } from "./sample-collectors.js";
+import { mayChangeCollectors, setStaffCollectors, type CollectorLine } from "./sample-collectors.js";
 import { heldByUnprintedRun, setStaffPlace, type PlaceChange, type PlaceField } from "./sample-place.js";
 import { setSampleMethod, type MethodInput, type MethodResult } from "./sample-method.js";
 import { onSample } from "./sample-queue.js";
@@ -902,8 +902,9 @@ export type CollectorsCorrectionResult =
 
 /**
  * Staff correct who collected a sample (beeline-kgyd.4.5): add, remove and
- * reorder its collectors, the first included. Staff only, refused while
- * impersonating. The rules, what the first collector carries and where the
+ * reorder its collectors, the first included. So may the sample's first
+ * collector, or whoever acts for them (`mayChangeCollectors`, beeline-phiy);
+ * nobody else. Refused while impersonating. The rules, what the first collector carries and where the
  * change is kept are in src/app/sample-collectors.ts. Nothing is reprinted
  * here: the answer says how many labels on paper print the old list.
  */
@@ -915,7 +916,9 @@ export function setCollectors(
 ): Promise<CollectorsCorrectionResult> {
   const gates = async () => {
     if (actor.impersonating) return refused("impersonating");
-    if (!actor.staff) return refused("not_admin");
+    // Staff, or the sample's first collector or someone acting for them (beeline-phiy).
+    const reader = deps.conn ?? deps.printWriter;
+    if (!actor.staff && !(reader !== undefined && (await mayChangeCollectors(reader, sampleId, actor.signedInPersonId)))) return refused("not_admin");
     const found = await deps.db.selectFrom("sample").where("entity_id", "=", sampleId).select("entity_id").executeTakeFirst();
     if (found === undefined) return refused("not_found");
     // Asked again in the queue turn: a job may have started while this waited for it.
@@ -928,7 +931,7 @@ export function setCollectors(
     const result = await setStaffCollectors(
       { conn: deps.conn, printWriter: deps.printWriter, correctionsPath: deps.correctionsPath },
       sampleId,
-      { collectors: form.collectors, note, author: actor.login, dryRun, expectedBefore: form.expectedBefore },
+      { collectors: form.collectors, note, author: actor.login, dryRun, expectedBefore: form.expectedBefore, staff: actor.staff },
     );
     switch (result.outcome) {
       case "not_found":

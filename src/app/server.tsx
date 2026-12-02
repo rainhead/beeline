@@ -279,7 +279,7 @@ import {
 } from "./record.js";
 import { SamplePage, SpecimenPage } from "./views/record.js";
 import { CollectorsEditPage, type CollectorsAnswer } from "./views/collectors-edit.js";
-import { nobodyCanSignIn } from "./sample-collectors.js";
+import { mayChangeCollectors, nobodyCanSignIn } from "./sample-collectors.js";
 import { readMethodCodes } from "./sample-method.js";
 import { AtlasMark } from "./views/components/atlas-mark.js";
 import { ATLAS_IDENTITY } from "./theme/atlas.js";
@@ -1415,6 +1415,7 @@ export function createApp({
     // A sample entered in Beeline, still unprinted, is edited from its own
     // form by whoever may enter trap samples (beeline-3vs.2).
     const entered = conn === undefined ? null : await loadTrapSample(conn, sample.sample_id);
+    const mayChangeCollectorsHere = await mayChangeCollectorsOf(c, sample.sample_id);
     const trapEditHref =
       entered?.editable && !c.get("acting").impersonating && (await mayEditTrapSample(conn!, sample.sample_id, c.get("acting").personId, c.get("admin")))
         ? `/samples/${sample.sample_id}/trap`
@@ -1444,7 +1445,8 @@ export function createApp({
           enteredPastItsForm={entered !== null && !entered.editable}
           methodChoices={c.get("admin") ? await readMethodCodes(db, { trapOnly: entered !== null }) : []}
           placePending={c.get("admin") && c.req.query("place") === "pending"}
-          collectorsSaved={c.get("admin") && c.req.query("collectors") === "saved"}
+          mayChangeCollectors={mayChangeCollectorsHere}
+          collectorsSaved={c.req.query("collectors") === "saved"}
         />,
       ),
     );
@@ -1910,17 +1912,25 @@ export function createApp({
       status,
     );
   };
-  const collectorsGate = (c: Context<AppEnv>, writing: boolean): Response | Promise<Response> | null => {
+  // Whether the signed-in person may change this sample's collectors: staff, the sample's first
+  // collector, or whoever acts for them (beeline-phiy). Never while viewing as someone else.
+  // The one check for the page, its save and the Change link on the sample page.
+  const mayChangeCollectorsOf = async (c: Context<AppEnv>, sampleId: number): Promise<boolean> => {
+    if (c.get("acting").impersonating) return false;
+    if (c.get("admin")) return true;
+    return conn !== undefined && (await mayChangeCollectors(conn, sampleId, c.get("session").personId));
+  };
+  const collectorsGate = async (c: Context<AppEnv>, writing: boolean, sampleId: number): Promise<Response | null> => {
     const m = c.get("m");
     if (writing && c.get("acting").impersonating) return c.text(m.errors.readOnlyImpersonating, 403);
-    if (!c.get("admin") || c.get("acting").impersonating) return errorResponse(c, "notFound");
+    if (!(await mayChangeCollectorsOf(c, sampleId))) return errorResponse(c, "notFound");
     if (conn === undefined) return c.text("This instance cannot change collectors.", 503);
     return null;
   };
   app.get("/samples/:id{[0-9]+}/collectors", async (c) => {
-    const refused = collectorsGate(c, false);
-    if (refused !== null) return refused;
     const id = Number(c.req.param("id"));
+    const refused = await collectorsGate(c, false, id);
+    if (refused !== null) return refused;
     const found = await conn!.runAndReadAll(
       `SELECT p.display_name FROM sample_collector sc JOIN person p ON p.entity_id = sc.person_id WHERE sc.sample_id = $1 ORDER BY sc.position`,
       [id] as never,
@@ -1928,11 +1938,11 @@ export function createApp({
     return collectorsPage(c, id, found.getRowObjectsJS().map((r) => String(r.display_name)), "", null);
   });
   app.post("/samples/:id{[0-9]+}/collectors", async (c) => {
-    const refused = collectorsGate(c, true);
+    const id = Number(c.req.param("id"));
+    const refused = await collectorsGate(c, true, id);
     if (refused !== null) return refused;
     const m = c.get("m");
     const t = m.collectorsEdit.refused;
-    const id = Number(c.req.param("id"));
     const body = await c.req.parseBody({ all: true });
     const listed = body["collector"];
     const names = (Array.isArray(listed) ? listed : listed === undefined ? [] : [listed]).filter((n): n is string => typeof n === "string").slice(0, 20);

@@ -79,6 +79,13 @@ export interface CollectorsInput {
    * request read it is the one that must still stand.
    */
   expectedBefore?: readonly number[];
+  /**
+   * Whether the person changing the list is staff. Staff may name people by id
+   * and add them on /unclaimed or /people; a collector may not, so their
+   * refusals say to ask staff, and a reprint is for staff to request. Left out,
+   * staff.
+   */
+  staff?: boolean;
 }
 
 export interface CollectorLine {
@@ -252,7 +259,7 @@ async function oldRecords(conn: DuckDBConnection, sampleId: number): Promise<{ _
  * The sentences for staff about what a change does. A dry run has saved
  * nothing, so it says what would happen; a save says what has.
  */
-function warningsFor(before: readonly MatchedCollector[], after: readonly MatchedCollector[], sample: SampleRow, reprints: number, dryRun: boolean): string[] {
+function warningsFor(before: readonly MatchedCollector[], after: readonly MatchedCollector[], sample: SampleRow, reprints: number, dryRun: boolean, staff: boolean): string[] {
   const out: string[] = [];
   const names = (list: readonly MatchedCollector[]) => list.map((c) => c.display_name).join(", ");
   if (before[0]!.person_id !== after[0]!.person_id) {
@@ -279,9 +286,28 @@ function warningsFor(before: readonly MatchedCollector[], after: readonly Matche
     );
   }
   if (reprints > 0) {
-    out.push(`${reprints} label${reprints === 1 ? "" : "s"} on paper print the old collectors: ask for a reprint ${dryRun ? "once the change is saved" : "now the change is made"}.`);
+    out.push(`${reprints} label${reprints === 1 ? "" : "s"} on paper print the old collectors: ${staff ? "ask for a reprint" : "ask staff for a reprint"} ${dryRun ? "once the change is saved" : "now the change is made"}.`);
   }
   return out;
+}
+
+/**
+ * Whether a signed-in person who is not staff may change a sample's
+ * collectors (beeline-phiy): when they are its first collector, or act for its
+ * first collector through `person_delegate`. Gretchen holds a login and acts
+ * for Robert, who has none: on Robert's sample she may make herself first, and
+ * on her own she may make Robert first. A collector after the first, and
+ * whoever acts for one, may not: giving credit away is safe, claiming it is
+ * not. Staff are checked by the caller, and so is viewing as someone else.
+ */
+export async function mayChangeCollectors(conn: DuckDBConnection, sampleId: number, signedInPersonId: number): Promise<boolean> {
+  return exists(
+    conn,
+    `SELECT 1 FROM sample_collector c
+     WHERE c.sample_id = $1 AND c.position = 1
+       AND (c.person_id = $2 OR EXISTS (SELECT 1 FROM person_delegate d WHERE d.person_id = $2 AND d.acts_for_id = c.person_id))`,
+    [sampleId, signedInPersonId],
+  );
 }
 
 export async function setStaffCollectors(deps: CollectorsDeps, sampleId: number, input: CollectorsInput): Promise<CollectorsResult> {
@@ -301,7 +327,7 @@ export async function setStaffCollectors(deps: CollectorsDeps, sampleId: number,
   if (given.length === before.length && given.every((n, i) => n === before[i]!.display_name)) {
     return { outcome: "unchanged", collectors: lines(before) };
   }
-  const matched = await matchCollectors(conn, given, { staff: true });
+  const matched = await matchCollectors(conn, given, { staff: input.staff !== false });
   if ("problem" in matched) return { outcome: "invalid", problem: matched.problem };
   const after = matched.collectors;
   if (sameIds(before, after)) return { outcome: "unchanged", collectors: lines(before) };
@@ -328,7 +354,7 @@ export async function setStaffCollectors(deps: CollectorsDeps, sampleId: number,
     collectors: lines(after),
     first_changed: firstChanged,
     reprint_needed: reprints,
-    warnings: before.length === 0 ? [] : warningsFor(before, after, sample, reprints, input.dryRun),
+    warnings: before.length === 0 ? [] : warningsFor(before, after, sample, reprints, input.dryRun, input.staff !== false),
     collectors_before: before.map((c) => c.person_id),
   };
   if (input.dryRun) return { outcome: "planned", ...answer };

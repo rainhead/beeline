@@ -9,7 +9,7 @@ export type CollectorsAnswer =
   | { kind: "plan"; names: readonly string[]; ids: readonly number[]; warnings: readonly string[]; nobodySignsIn: boolean; before: readonly number[] };
 
 /**
- * Staff changing who collected a sample (beeline-v0j). The list is the trap
+ * Changing who collected a sample: staff (beeline-v0j), the first collector, or whoever acts for them (beeline-phiy). The list is the trap
  * form's collector boxes, with its combobox. Checking the change shows what
  * saving would do, and a second button saves exactly that list.
  */

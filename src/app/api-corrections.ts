@@ -546,7 +546,7 @@ export function registerCorrectionRoutes(api: Hono<ApiEnv>, corrections: { deps:
     (r) => ({ outcome: r.outcome, changes: r.changes }),
   );
 
-  // Who collected the sample, in order: staff only, the first collector included.
+  // Who collected the sample, in order, the first collector included: staff, the sample's first collector, or whoever acts for them (beeline-phiy).
   endpoint(
     "collectors",
     (b): CollectorsCorrectionInput => ({

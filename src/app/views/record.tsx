@@ -180,7 +180,7 @@ export function SampleFacts({
 }: {
   m: Messages;
   sample: SampleDetail;
-  /** Whether the reader may change the collectors: staff, from a page of its own (beeline-v0j). */
+  /** Whether the reader may change the collectors, from a page of its own: staff (beeline-v0j), or the first collector or whoever acts for them (beeline-phiy). */
   collectorsEdit?: boolean;
   /**
    * Whether each collector's name links to their person page: for staff,
@@ -1222,11 +1222,14 @@ export function SamplePage({
   methodChoices = [],
   placePending = false,
   collectorsSaved = false,
+  mayChangeCollectors = false,
 }: {
   m: Messages;
   sample: SampleDetail;
   /** The collectors were just changed from the page for it: say so once (beeline-v0j). */
   collectorsSaved?: boolean;
+  /** The reader is staff, or the sample's first collector, or acts for them: they get the Change link (beeline-phiy). */
+  mayChangeCollectors?: boolean;
   findings: readonly RecordFinding[];
   waivers?: readonly RecordWaiver[];
   hold?: RecordHold | null;
@@ -1268,7 +1271,7 @@ export function SamplePage({
         mark={<ProgramMark sample={sample} />}
       />
       <RecordScopeNote m={m} mine={sample.mine} />
-      {admin && collectorsSaved && <Callout tone="success">{m.collectorsEdit.saved}</Callout>}
+      {collectorsSaved && <Callout tone="success">{m.collectorsEdit.saved}</Callout>}
       <Card>
         <SampleFacts
           m={m}
@@ -1279,7 +1282,7 @@ export function SamplePage({
           trapCountEdit={admin}
           hostEdit={admin && (sample.inat_observation_id !== null || (sample.from_old_records && !entered))}
           personLinks={admin}
-          collectorsEdit={admin}
+          collectorsEdit={mayChangeCollectors}
         />
         <SampleActions m={m} sample={sample} trapEditHref={trapEditHref} deleteHref={deleteHref} />
         {admin && <PrintRelease m={m} sample={sample} />}

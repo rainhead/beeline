@@ -110,9 +110,9 @@ COMMENT ON VIEW plant_expected_rank IS 'The iNaturalist ranks that satisfy each 
 -- written beside a name is read. The list's Rank column files families and
 -- tribes as genera and genera as species (measured 2026-11-13, 1,368 of 1,405
 -- rows match a current iNaturalist name exactly at the shape's rank); a
--- sample's host_rank agrees with the shape on every id-less host but one
+-- sample's host_rank agreed with the shape on every id-less host but one
 -- (production, 2026-11-15: 'Grass cover crop', filed as an order, which is
--- no name at any rank). One word is a taxon above species, told apart by its
+-- no name at any rank; migrations/0134 cleared that rank). One word is a taxon above species, told apart by its
 -- ending (-aceae a family, -oideae a subfamily, -eae a tribe, -inae a
 -- subtribe, -ales an order, anything else a genus); two words are a species or
 -- hybrid; more are below species. A name that normalises to nothing has no

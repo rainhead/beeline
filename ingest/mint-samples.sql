@@ -106,13 +106,21 @@ JOIN observation_place pl ON pl.inat_id = m.lead_inat_id
 JOIN atlas_region reg ON reg.state_province = pl.state_province
 WHERE reg.atlas_id IS NOT NULL;
 
--- The observer becomes the primary collector, at position 1, so
+-- The first collector, at position 1, is minted_sample.person_id, so
 -- sample_primary_collector_mismatch (schema/116) stays empty. That view's
 -- comment named the arrival of a second writer as what it was waiting for:
 -- this is that writer.
 --
--- Taking the observer as collector is settled (Peter, 2026-08-29) and the
--- household-login risk it carries is 94% historical — split at
+-- Usually that is the observer, which is settled (Peter, 2026-08-29). The one
+-- exception is a household that shares a login and divides its sample numbers
+-- (GitHub #472): sample_mint_group names the person whose range of the login's
+-- numbers holds the sample number (shared_login_number_range), so an
+-- observation of the shared pandg login numbered 5 becomes Robert's sample and
+-- one numbered 105 stays Gretchen's. The rule applies here only, when a sample
+-- is created. A sample that exists keeps its collector, and so does an
+-- unprinted one that is renumbered on iNaturalist afterwards, since following
+-- the number could undo a reassignment staff made with Change.
+-- Elsewhere the household-login risk is 94% historical — split at
 -- the 1 March line schema/102 drew at the time, 150 of the 903 minted samples from settled
 -- seasons land under a shared login against 9 of the 518 from the open one,
 -- and collectors are being moved to individual iNaturalist accounts. Where that is wrong it is staff's to override, not the model's to

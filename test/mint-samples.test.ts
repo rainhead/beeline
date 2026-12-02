@@ -1215,3 +1215,109 @@ describe("a sample found through the observer of the observation it cites", () =
     expect(await count("SELECT count(*) FROM sample_mint_pending")).toBe(0);
   });
 });
+
+/**
+ * A household that shares one login divides its sample numbers (GitHub #472,
+ * beeline-nfw2): the person whose range holds an observation's number becomes
+ * the first collector of the sample minted from it. Production's pandg login is
+ * Gretchen's, with Robert holding numbers 1 to 100; tom_julie is Tom's, with
+ * Julie holding 101 and up.
+ */
+describe("a sample minted from a shared login goes to the person whose numbers hold its number", () => {
+  const PANDG = 200;
+  const TOM_JULIE = 300;
+  let gretchen: number;
+  let robert: number;
+  let tom: number;
+  let julie: number;
+
+  const newPerson = async (name: string) =>
+    Number(((await rows(conn, `INSERT INTO person (display_name) VALUES ('${name}') RETURNING entity_id`)) as [[number]])[0][0]);
+  const posted = (id: number, user: number, login: string, sampleNumber: string) =>
+    obs(id, { user: { id: user, login, name: login }, ofvs: ofvs(sampleNumber, "3") });
+  const firstCollector = async (inatId: number) =>
+    (
+      await one(`SELECT pc.person_id FROM sample s JOIN sample_primary_collector pc ON pc.sample_id = s.entity_id WHERE s.inat_observation_id = ${inatId}`)
+    )?.[0];
+
+  beforeEach(async () => {
+    gretchen = await newPerson("Gretchen Household");
+    robert = await newPerson("Robert Household");
+    tom = await newPerson("Tom Household");
+    julie = await newPerson("Julie Household");
+    await conn.run(`INSERT INTO inat_account (person_id, inat_user_id, login) VALUES (${gretchen}, ${PANDG}, 'pandg')`);
+    await conn.run(`INSERT INTO inat_account (person_id, inat_user_id, login) VALUES (${tom}, ${TOM_JULIE}, 'tom_julie')`);
+    await conn.run(
+      `INSERT INTO shared_login_number_range (person_id, inat_user_id, number_from, number_to) VALUES (${robert}, ${PANDG}, 1, 100), (${julie}, ${TOM_JULIE}, 101, NULL)`,
+    );
+  });
+
+  test("a number inside the range mints with that person first, and one outside with the account's holder", async () => {
+    await stage(posted(41, PANDG, "pandg", "5"));
+    await stage(posted(42, PANDG, "pandg", "105"));
+    await stage(posted(43, TOM_JULIE, "tom_julie", "102"));
+    await stage(posted(44, TOM_JULIE, "tom_julie", "3"));
+    await stage(posted(45, PANDG, "pandg", "100"));
+    await stage(posted(46, PANDG, "pandg", "101"));
+    expect(await promoteObservations(conn)).toMatchObject({ samplesMinted: 6 });
+    expect(await firstCollector(41)).toBe(robert);
+    expect(await firstCollector(42)).toBe(gretchen);
+    expect(await firstCollector(43)).toBe(julie);
+    expect(await firstCollector(44)).toBe(tom);
+    // The ends of the range belong to it.
+    expect(await firstCollector(45)).toBe(robert);
+    expect(await firstCollector(46)).toBe(gretchen);
+  });
+
+  test("a number that is not wholly digits goes to the account's holder", async () => {
+    await stage(posted(51, PANDG, "pandg", "A5"));
+    await stage(posted(52, PANDG, "pandg", "05x"));
+    await stage(posted(53, PANDG, "pandg", "05"));
+    await promoteObservations(conn);
+    expect(await firstCollector(51)).toBe(gretchen);
+    expect(await firstCollector(52)).toBe(gretchen);
+    // "05" is a whole number written with a leading zero.
+    expect(await firstCollector(53)).toBe(robert);
+  });
+
+  test("an observer outside any range, and a login with no range at all, are unchanged", async () => {
+    await stage(obs(61));
+    await promoteObservations(conn);
+    expect(await firstCollector(61)).toBe(ada);
+  });
+
+  test("the pending view names the person the sample will go to, and the observer's account stays the one it is matched by", async () => {
+    await stage(posted(71, PANDG, "pandg", "5"));
+    await refreshObservationFields(conn);
+    expect(await rows(conn, `SELECT person_id, user_id FROM sample_mint_pending`)).toEqual([[robert, BigInt(PANDG)]]);
+  });
+
+  test("an existing sample is not changed, and the household's later observation is matched to it", async () => {
+    const existing = await insertCleanSample(conn, { sample_number: "'5'", collector_id: String(gretchen) });
+    await stage(posted(81, PANDG, "pandg", "5"));
+    const counts = await promoteObservations(conn);
+    expect(counts).toMatchObject({ samplesMinted: 0 });
+    expect(await rows(conn, `SELECT person_id FROM sample_collector WHERE sample_id = ${existing}`)).toEqual([[gretchen]]);
+    expect(await count("SELECT count(*) FROM sample")).toBe(1);
+  });
+
+  test("a minted sample renumbered on iNaturalist afterwards keeps its collector", async () => {
+    await stage(posted(91, PANDG, "pandg", "5"));
+    await promoteObservations(conn);
+    expect(await firstCollector(91)).toBe(robert);
+    await stage(posted(91, PANDG, "pandg", "105"));
+    await promoteObservations(conn);
+    expect(await firstCollector(91)).toBe(robert);
+  });
+
+  test("minting changes no account: Robert and Julie gain none, and Gretchen and Tom keep theirs", async () => {
+    await stage(posted(101, PANDG, "pandg", "5"));
+    await stage(posted(102, TOM_JULIE, "tom_julie", "102"));
+    expect(await promoteObservations(conn)).toMatchObject({ samplesMinted: 2 });
+    expect(await rows(conn, `SELECT person_id, inat_user_id, login FROM inat_account WHERE inat_user_id IN (${PANDG}, ${TOM_JULIE}) ORDER BY inat_user_id`)).toEqual([
+      [gretchen, BigInt(PANDG), "pandg"],
+      [tom, BigInt(TOM_JULIE), "tom_julie"],
+    ]);
+    expect(await count(`SELECT count(*) FROM inat_account WHERE person_id IN (${robert}, ${julie})`)).toBe(0);
+  });
+});

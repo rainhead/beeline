@@ -53,6 +53,7 @@ export const OVERLAY_FIELDS = [
   "admin",
   "acts_for",
   "leads",
+  "shared_login_numbers",
   "home_atlas",
   "display_name",
   "given_name",
@@ -93,6 +94,25 @@ export const splitRefs = (value: string): string[] =>
 
 /** The program codes in a `leads` value: `WaBA;MM` → ['WaBA', 'MM']. The same separator as acts_for. */
 export const splitCodes = splitRefs;
+
+/**
+ * The value of a `shared_login_numbers` row: `843723 1-100` or `271351 101-`,
+ * optionally followed by the login for whoever reads the file. The user id is
+ * the account, as in `inat_user_id`; an open end means no upper limit.
+ */
+export function parseNumberRange(
+  value: string,
+): { userId: number; from: number; to: number | null } | null {
+  const m = /^(\d+) (\d+)-(\d*)( \S+)?$/.exec(value);
+  if (m === null) return null;
+  const from = Number(m[2]);
+  const to = m[3] === "" ? null : Number(m[3]);
+  const userId = Number(m[1]);
+  if (![userId, from, to ?? 0].every(Number.isSafeInteger) || from > 2147483647 || (to !== null && (to < from || to > 2147483647))) {
+    return null;
+  }
+  return { userId, from, to };
+}
 
 /** `name:Ada Collector` → {kind: 'name', key: 'Ada Collector'}; null if malformed. */
 export function parseRef(ref: string): { kind: "name" | "inat"; key: string } | null {
@@ -177,6 +197,15 @@ export function valueProblem(field: OverlayField, value: string): string | null 
       if (!/^[A-Za-z][A-Za-z0-9]*$/.test(code)) return `'${code}' is not a program code`;
     }
     return null;
+  }
+  if (field === "shared_login_numbers") {
+    // The numbers of a shared login that belong to this person, so minting
+    // credits an observation numbered in the range to them rather than to
+    // the account's holder. The id is the account, as inat_user_id's is, and
+    // the login after it is a note for readers of the file. Empty clears.
+    return value === "" || parseNumberRange(value) !== null
+      ? null
+      : `'${value}' is not a range of numbers on an iNat account ('<user id> <from>-<to>', or '<user id> <from>-' with no upper limit)`;
   }
   if (field === "orcid") {
     // The bare iD, exactly: the file is read in diffs, and one spelling per

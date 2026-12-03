@@ -295,6 +295,46 @@ leaving it with no addresses. `fly ips allocate-v6 --app beeline-production`
 and `fly ips allocate-v4 --shared --app beeline-production` fix it; check
 `fly ips list --app beeline-production` if the hostname does not resolve.
 
+**The first boot after the release of beeline-vdd3 (2026-12)** gives about 1,900
+samples that share a collector, number and date with another a row in
+`data/sample-state.csv`, which grows by about 1.3 MB, and appends nothing for
+them. Read the boot log for `N samples that share a collector, number and date
+with another were given a row`: N should be about 1,900 on the first boot and
+the line should not appear again. A sample change log that grows by thousands
+of lines at that boot means the seeding failed (the first line of the snapshot
+should end in `,colliding_by_id`). Rolling back to a release older than this
+one makes the next boot re-baseline the snapshot and lose the changes made
+since.
+
+The 198 counties of 2 December that the log lacks are filed afterwards, by
+two jobs that run only when someone starts them (no schedule, no deploy hook):
+`county-stamp-backfill-dry-run` and `county-stamp-backfill-apply`. Start them
+when Peter asks, through `POST /api/v1/jobs/<name>` (see "Beeline API key" in
+the agent notes), so that they run in the app, the log's one writer. Their
+input is a CSV, `sample_id,old_county`, made from the backup of 2 December
+11:00 UTC, with optional `# reason=...` and `# expect rows=N active=N settled=N`
+lines above the header. Store it first with `pnpm received:store` (its
+provenance), then put it on the machine at `data/county-stamp-backfill/input.csv`
+with `fly ssh sftp put`; it names no one but is not for git. The dry run writes
+`data/county-stamp-backfill/dry-run.csv` for Peter to read (each sample's old
+county, county now, the gazetteer's county for its point, and any problem) and
+fails the run if anything is wrong. The apply plans again, refuses unless the
+dry run's file lists exactly what it is about to file, copies the log to
+`data/county-stamp-backfill/sample-change.before-apply.csv`, appends one entry
+for each, at the instant the stamp's own entries carry, credited to the
+`coordinates` source, with a reason that says it was filed afterwards, and
+prints the log's line count before and after. Running it again files nothing.
+What the jobs cannot check is a county staff edited between the backup and the
+stamp; after migration 0133 such an edit is refused, so the window is the hours
+between the backup and that deploy. Whoever makes the input file checks against
+the backup that nothing but the county changed on those samples between the
+backup and the stamp, since the stamp wrote the state and country of a sample
+that follows its point too (the dry run refuses such a sample). The input names
+the stamp's instant (`# expect at=<instant>`), read from the log, and the job
+refuses an instant the log has no county entry from the coordinates at. After the
+apply, the changed-since download dates these entries at 2 December: a download
+asked for a later day does not list them.
+
 ## Running a CLI against the store
 
 The store is reachable only from inside the single machine that also runs the
@@ -460,39 +500,6 @@ recording, and the app's first boot on the new store records the net
 difference once, as `reconcile`. Read the boot log for `recorded N sample
 change(s) made while the app was down`: a large N is either the promotion
 change that was the point of the rebuild, or a derivation that went wrong.
-
-**The first boot after the release of beeline-vdd3 (2026-12)** gives about 1,900
-samples that share a collector, number and date with another a row in
-`data/sample-state.csv`, which grows by about 1.3 MB, and appends nothing for
-them. Read the boot log for `N samples that share a collector, number and date
-with another were given a row`: N should be about 1,900 on the first boot and
-the line should not appear again. A sample change log that grows by thousands
-of lines at that boot means the seeding failed (the first line of the snapshot
-should end in `,colliding_by_id`). Rolling back to a release older than this
-one makes the next boot re-baseline the snapshot and lose the changes made
-since.
-
-The 198 counties of 2 December that the log lacks are filed afterwards, by
-two jobs that run only when someone starts them (no schedule, no deploy hook):
-`county-stamp-backfill-dry-run` and `county-stamp-backfill-apply`. Start them
-when Peter asks, through `POST /api/v1/jobs/<name>` (see "Beeline API key" in
-the agent notes), so that they run in the app, the log's one writer. Their
-input is a CSV, `sample_id,old_county`, made from the backup of 2 December
-11:00 UTC, with optional `# reason=...` and `# expect rows=N active=N settled=N`
-lines above the header. Store it first with `pnpm received:store` (its
-provenance), then put it on the machine at `data/county-stamp-backfill/input.csv`
-with `fly ssh sftp put`; it names no one but is not for git. The dry run writes
-`data/county-stamp-backfill/dry-run.csv` for Peter to read (each sample's old
-county, county now, the gazetteer's county for its point, and any problem) and
-fails the run if anything is wrong. The apply plans again, refuses unless the
-dry run's file lists exactly what it is about to file, copies the log to
-`data/county-stamp-backfill/sample-change.before-apply.csv`, appends one entry
-for each, at the instant the stamp's own entries carry, credited to the
-`coordinates` source, with a reason that says it was filed afterwards, and
-prints the log's line count before and after. Running it again files nothing.
-What the jobs cannot check is a county staff edited between the backup and the
-stamp; after migration 0133 such an edit is refused, so the window is the hours
-between the backup and that deploy.
 
 Once the counts look right, swap, keeping the old store until the app has been
 checked against the new one:

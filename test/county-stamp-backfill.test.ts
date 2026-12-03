@@ -45,7 +45,7 @@ async function gazetteerWithBc(path: string): Promise<void> {
 
 /** The input for the four colliding samples, as it would be made from a backup taken before the stamp. */
 const input = (more = "", rows = [...ids.active, ...ids.settled]) =>
-  `${more}sample_id,old_county\n${rows.map((id) => `${id},RDN`).join("\n")}\n`;
+  `# expect at=${STAMPED_AT}\n${more}sample_id,old_county\n${rows.map((id) => `${id},RDN`).join("\n")}\n`;
 
 beforeEach(async () => {
   ({ conn } = await createMemoryDb());
@@ -86,12 +86,14 @@ describe("filing the county changes the log lacks", () => {
     expect(said).toContain("4 to file");
     expect(await readFile(logPath(), "utf8")).toBe(before);
     const csv = (await readFile(join(dir, "backfill", "dry-run.csv"), "utf8")).trimEnd().split("\n");
-    expect(csv[0]).toBe("sample_id,program,season,reference,colliding_now,old_county,new_county,gazetteer_county,point,location_source,at,status,problem");
+    expect(csv[0]).toBe("sample_id,program,season,reference,colliding_now,old_county,new_county,gazetteer_county,point,location_source,at,store,reason,status,problem");
     expect(csv).toHaveLength(5);
     expect(csv[1]).toContain(`${ids.active[0]},`);
     expect(csv[1]).toContain(",active,");
     expect(csv[1]).toContain(",RDN,Cowichan Valley,Cowichan Valley,");
-    expect(csv[1]).toContain(`,${STAMPED_AT},to_file,`);
+    expect(csv[1]).toContain(`,${STAMPED_AT},`);
+    expect(csv[1]).toContain(",to_file,");
+    expect(csv[1]).toContain("Filed afterwards: the county stamp of");
     expect(csv[3]).toContain(",settled,");
   });
 
@@ -131,6 +133,12 @@ describe("filing the county changes the log lacks", () => {
     expect(await applyBackfill(conn, paths())).toContain("0 county entries filed");
     expect(await readFile(logPath(), "utf8")).toBe(after);
     expect(await dryRunBackfill(conn, paths())).toContain("4 already filed");
+    // Already filed whatever the instant the input names: a rerun against another stamp's instant files nothing either.
+    const store2 = (await readStoreOrigin(duckdbReader(conn))).identity;
+    await writeFile(logPath(), `${(await readFile(logPath(), "utf8")).trimEnd()}\n2026-12-03T05:00:00.000Z,name:Ada Adams,2,2026-07-14,county,A,B,,coordinates,,${store2},${ids.alone}\n`);
+    await writeFile(inputPath(), input().replace(STAMPED_AT, "2026-12-03T05:00:00.000Z"));
+    expect(await dryRunBackfill(conn, paths())).toContain("4 already filed");
+    expect(await applyBackfill(conn, paths())).toContain("0 county entries filed");
   });
 
   it("refuses to apply without a dry run, or one that does not say what would be filed", async () => {
@@ -152,7 +160,7 @@ describe("filing the county changes the log lacks", () => {
     await writeFile(inputPath(), input("# expect rows=4 active=3 settled=1\n"));
     await expect(dryRunBackfill(conn, paths())).rejects.toThrow(/expects 3 active and the store gives 2/);
     // An old county that is the county now, so there is no change to file.
-    await writeFile(inputPath(), `sample_id,old_county\n${ids.active[0]},Cowichan Valley\n`);
+    await writeFile(inputPath(), `# expect at=${STAMPED_AT}\nsample_id,old_county\n${ids.active[0]},Cowichan Valley\n`);
     await expect(dryRunBackfill(conn, paths())).rejects.toThrow(/1 with a problem/);
     expect(await readFile(join(dir, "backfill", "dry-run.csv"), "utf8")).toContain("the old county equals the county now");
     // A sample that does not follow its district: its county is not the gazetteer's.
@@ -165,11 +173,12 @@ describe("filing the county changes the log lacks", () => {
     await conn.run(`UPDATE sample SET county = 'Cowichan Valley' WHERE entity_id = ${ids.active[1]}`);
     const store = (await readStoreOrigin(duckdbReader(conn))).identity;
     const entry = (at: string, id: number) => `${at},name:Ada Adams,1,x,county,A,B,,coordinates,,${store},${id}`;
-    // Two instants with as many entries each: which is the stamp is not clear, and the job says so.
     await writeFile(logPath(), `${(await readFile(logPath(), "utf8")).trimEnd()}\n${entry("2026-12-03T05:00:00.000Z", ids.active[1])}\n`);
-    await expect(dryRunBackfill(conn, paths())).rejects.toThrow(/which is the stamp is not clear/);
-    // More at the stamp's instant than at the later one: the later entry for this sample is a problem.
-    await writeFile(logPath(), `${(await readFile(logPath(), "utf8")).trimEnd()}\n${entry(STAMPED_AT, 1)}\n${entry(STAMPED_AT, 2)}\n`);
+    // An instant the log has no county entry at is refused, not guessed.
+    await writeFile(inputPath(), input().replace(STAMPED_AT, "2026-12-09T00:00:00.000Z"));
+    await expect(dryRunBackfill(conn, paths())).rejects.toThrow(/not the stamp's/);
+    await writeFile(inputPath(), input("", [ids.active[1]]));
+    // The later entry for this sample is a problem.
     await expect(dryRunBackfill(conn, paths())).rejects.toThrow(/a later county entry/);
     expect((await readFile(logPath(), "utf8")).startsWith(before.trimEnd())).toBe(true);
   });
@@ -181,9 +190,25 @@ describe("filing the county changes the log lacks", () => {
     expect(plan).toMatchObject({ at: STAMPED_AT, stamped: 1, reason: "x", problems: [] });
     expect(plan.rows.map((r) => r.colliding_now)).toEqual([true, true, true, true]);
     expect(() => parseBackfillInput("sample_id\n1\n")).toThrow(/header/);
+    expect(() => parseBackfillInput("sample_id,old_county\n1,A\n")).toThrow(/at=/);
     expect(() => parseBackfillInput("sample_id,old_county\n1,A\n1,B\n")).toThrow(/twice/);
     expect(() => parseBackfillInput("# nonsense\nsample_id,old_county\n1,A\n")).toThrow(/reason=/);
     expect(() => parseBackfillInput("sample_id,old_county\n")).toThrow(/no rows/);
+  });
+
+  it("refuses a sample that also follows its point, and an apply on a dry run written for another store", async () => {
+    await mkdirp();
+    await conn.run(`UPDATE sample SET inat_observation_id = 4242 WHERE entity_id = ${ids.active[0]}`);
+    await writeFile(inputPath(), input("", [ids.active[0]]));
+    await expect(dryRunBackfill(conn, paths())).rejects.toThrow(/also follows its point/);
+    await writeFile(inputPath(), input("", [ids.settled[0]]));
+    await dryRunBackfill(conn, paths());
+    const file = join(dir, "backfill", "dry-run.csv");
+    const store = (await readStoreOrigin(duckdbReader(conn))).identity;
+    await writeFile(file, (await readFile(file, "utf8")).replace(store, "1"));
+    const before = await readFile(logPath(), "utf8");
+    await expect(applyBackfill(conn, paths())).rejects.toThrow(/another store/);
+    expect(await readFile(logPath(), "utf8")).toBe(before);
   });
 
   it("is two jobs that only a person starts: no schedule, no waiting work", () => {

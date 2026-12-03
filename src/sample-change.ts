@@ -99,6 +99,15 @@ export const MOVERS: readonly SampleField[] = ["collector", "sample_number", "da
 
 const NON_MOVERS: readonly SampleField[] = SAMPLE_FIELDS.filter((f) => !MOVERS.includes(f));
 
+/**
+ * Put before the collector cell of an entry filed while its sample's row shared
+ * its reference with another's. The reference joins a sample to what was filed
+ * by reference before ids, and a first entry filed on a shared reference proves
+ * nothing about which of the two samples those older entries were (beeline-vdd3).
+ * Real references begin `name:` or `inat:`, so the prefix cannot be one.
+ */
+export const SHARED_REF = "shared|";
+
 /** The value a field has when there is nothing to say. */
 const ABSENT = "";
 
@@ -253,8 +262,14 @@ const stateKey = (s: { collector: string; sample_number: string; date_start: str
  * otherwise, nothing where neither serves — an `entity_id` is a per-store
  * sequence draw a rebuild redraws (beeline-ten).
  */
-export const SAMPLE_STATE_SQL = `
-  WITH person_ref AS (
+/**
+ * The CTE that names each person the way the person overlay does: the one
+ * definition of a collector reference, for the state query and for the page's
+ * count of samples on a reference. `only` narrows it to the persons a
+ * sub-select names, so a caller that needs a few references does not name
+ * every person; the name's uniqueness is still counted over everyone.
+ */
+export const personRefSql = (only?: string): string => `person_ref AS (
     SELECT p.entity_id,
            CASE WHEN (SELECT count(*) FROM person q WHERE q.display_name = p.display_name) = 1
                 THEN concat('name:', p.display_name)
@@ -262,8 +277,12 @@ export const SAMPLE_STATE_SQL = `
                 THEN concat('inat:', CAST(a.inat_user_id AS VARCHAR))
                 ELSE NULL END AS ref
     FROM person p
-    LEFT JOIN inat_account a ON a.person_id = p.entity_id
-  )
+    LEFT JOIN inat_account a ON a.person_id = p.entity_id${only === undefined ? "" : `\n    WHERE p.entity_id IN (${only})`}
+  )`;
+export const PERSON_REF_SQL = personRefSql();
+
+export const SAMPLE_STATE_SQL = `
+  WITH ${PERSON_REF_SQL}
   SELECT CAST(s.entity_id AS VARCHAR) AS sample_id,
          pr.ref AS collector,
          s.sample_number,
@@ -563,9 +582,10 @@ export const idsBelong = (snapshot: SnapshotOrigin, store: SnapshotOrigin): bool
 
 export interface SnapshotFile {
   /**
-   * One row per sample last recorded. Two rows may be under one reference:
-   * a sample the last pass recorded there, and the row of another sample
-   * that had moved off it and that the pass could not record.
+   * One row per sample last recorded, the colliding samples' included, each
+   * with its id. Two rows may be under one reference: two colliding samples,
+   * or a sample the last pass recorded there and the row of another that had
+   * moved off it and that the pass could not record.
    */
   rows: SampleState[];
   origin: SnapshotOrigin;
@@ -1361,7 +1381,10 @@ async function recordPass(
       if (
         suppressedKeys.has(stateKey(row)) ||
         (row.id !== "" && liveIds.has(row.id)) ||
-        (row.fields.observation !== "" && carriedObservations.has(row.fields.observation))
+        // Every colliding sample's link, not only the carried ones: on a snapshot with no ids a row may be
+        // reached only through the link of a sample the matching cannot grant it to, and it names a sample this
+        // store holds all the same. Only the restatement below is limited to the carried links.
+        (row.fields.observation !== "" && suppressedObservations.has(row.fields.observation))
       ) {
         claimed.add(row);
       }
@@ -1393,6 +1416,8 @@ async function recordPass(
   // pass, which defers a sample it cannot match.
   const seeding = opts.where == null && (!file!.origin.collidingById || !believed);
   let seeded = 0;
+  const rowsAt = new Map<string, number>();
+  for (const row of snapshot) rowsAt.set(stateKey(row), (rowsAt.get(stateKey(row)) ?? 0) + 1);
   const rows: SampleChange[] = [];
   for (const [key, state] of recordable) {
     if (contested.has(key)) continue;
@@ -1414,6 +1439,10 @@ async function recordPass(
     // what was filed by reference before entries carried ids (sampleHistory),
     // and keeps the file legible.
     const ref = before ?? state;
+    // Filed while the sample's row shares its reference with another's: the reference is marked, so that the reader
+    // does not take the entry as proof that the older entries under it are this sample's.
+    const sharing = key.startsWith("#") || (before !== undefined && (rowsAt.get(stateKey(before)) ?? 0) > 1);
+    const filedUnder = sharing ? `${SHARED_REF}${ref.collector}` : ref.collector;
     for (const field of SAMPLE_FIELDS) {
       // The kind is the method's, which is logged, and a change of kind is no act of anyone's (beeline-ni5m.15,
       // stage three): the snapshot still holds it, so it is restated and nothing re-baselines, and the old Kind lines
@@ -1423,7 +1452,7 @@ async function recordPass(
       if (was === state.fields[field]) continue;
       rows.push({
         at,
-        collector: ref.collector,
+        collector: filedUnder,
         sample_number: ref.sample_number,
         date_start: ref.date_start,
         field,
@@ -1499,6 +1528,10 @@ async function recordPass(
       // next full pass's to place, and patching it in here would pre-empt
       // that.
       if (before === undefined && !arrivals.has(key)) continue;
+      // A colliding sample's row on a file whose ids are not believed would be a second row with no id under a
+      // reference another sample's row is under, which makes the full pass's indexes ambiguous. The entry is
+      // filed; the full pass, which does not believe the ids either, gives the sample its row (beeline-vdd3).
+      if (key.startsWith("#") && !believed) continue;
       // Where the file's ids are not this store's, a one-sample pass adds
       // none of its own under the other store's name.
       // Nor does it leave a second row with no id under its sample's
@@ -1595,6 +1628,8 @@ interface HistoryIndex {
    * reference before then is its own, unless a second sample says the same.
    */
   joining: Map<string, Map<string, number>>;
+  /** store → the references some sample's first entry was filed under while it was shared (SHARED_REF). */
+  sharedRefs: Map<string, Set<string>>;
 }
 
 // One index per parse of the log. The parse is cached and extended across
@@ -1627,16 +1662,24 @@ function historyIndex(log: SampleLog): HistoryIndex {
   });
   while (next < log.restarts.length) restart(log.restarts[next++]!);
   const joining = new Map<string, Map<string, number>>();
+  const sharedRefs = new Map<string, Set<string>>();
   for (const [store, ids] of byId) {
     const refs = new Map<string, number>();
+    const shared = new Set<string>();
     for (const entries of ids.values()) {
       if (sinceArrival(entries).arrived) continue;
-      const key = stateKey(entries[0]!);
+      const first = entries[0]!;
+      if (first.collector.startsWith(SHARED_REF)) {
+        shared.add(keyOf(first.collector.slice(SHARED_REF.length), first.sample_number, first.date_start));
+        continue;
+      }
+      const key = stateKey(first);
       refs.set(key, (refs.get(key) ?? 0) + 1);
     }
     joining.set(store, refs);
+    sharedRefs.set(store, shared);
   }
-  const index = { older: foldSampleChanges(withoutIds), byId, joining };
+  const index = { older: foldSampleChanges(withoutIds), byId, joining, sharedRefs };
   indexes.set(log, index);
   return index;
 }
@@ -1660,12 +1703,18 @@ function historyIndex(log: SampleLog): HistoryIndex {
  * older history would show one sample the other's provenance on the very
  * screen staff would use to untangle them (adversarial review of PR #32).
  * Its entries filed with its id are shown whatever it stands on. Since
- * beeline-vdd3 a sample sharing its reference is recorded by its id, so it
- * has entries of its own; the older ones come back when the other leaves.
- * One case is left that this does not see: of a group of two that were
- * seeded together, with no entries, one is deleted (deleting a trap sample
- * files none), and the survivor, alone on the reference, is joined to the
- * older entries under it, which may have been the deleted sample's.
+ * beeline-vdd3 a sample sharing its reference is recorded by its id, and an
+ * entry filed while its row shared its reference is marked (SHARED_REF).
+ * No sample is shown the older entries under a reference that such an entry
+ * names, even after the other sample has left: the entry says the reference
+ * was shared, not whose the older entries were. The older entries come back
+ * to a sample on a reference when the sample that stood on it left without
+ * filing an entry, or arrived after ids began, since the reader can then not
+ * be told that they may be its own. One case is left that this does not
+ * see: of a group of two seeded together, with no entries, one is deleted
+ * (deleting a trap sample files none), and the survivor, alone on the
+ * reference, is joined to the older entries under it, which may have been
+ * the deleted sample's.
  *
  * A sample entered as arriving is shown nothing from before that
  * (sinceArrival), and entries under ids another store filed are not shown
@@ -1691,12 +1740,14 @@ export function sampleHistory(
   if (!arrived && !shared) {
     const first = own[0];
     const joining = (key: string) => index.joining.get(sample.store)?.get(key) ?? 0;
+    const sharedRef = (key: string) => index.sharedRefs.get(sample.store)?.has(key) ?? false;
     if (first !== undefined) {
+      // A first entry filed on a shared reference names no sample's older entries (SHARED_REF).
       const key = stateKey(first);
-      if (joining(key) === 1) older = index.older.get(key) ?? [];
+      if (!first.collector.startsWith(SHARED_REF) && joining(key) === 1 && !sharedRef(key)) older = index.older.get(key) ?? [];
     } else if (sample.collector !== null) {
       const key = keyOf(sample.collector, sample.sample_number, sample.date_start);
-      if (joining(key) === 0) older = index.older.get(key) ?? [];
+      if (joining(key) === 0 && !sharedRef(key)) older = index.older.get(key) ?? [];
     }
   }
   // Stable, so entries of one instant keep the order they were filed in.

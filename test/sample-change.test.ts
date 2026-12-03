@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { createMemoryDb, insertCleanSample, currentSeasonDate, rows } from "./helpers.js";
 import { duckdbReader } from "../src/person-change.js";
 import { createKysely } from "../src/db.js";
-import { sampleChangeHistory } from "../src/app/record.js";
+import { sampleChangeHistory, sampleReference } from "../src/app/record.js";
 import { loadSampleHistory, SAMPLE_HISTORY_TABLE } from "../src/legacy-export-history.js";
 import {
   foldSampleChanges,
@@ -19,6 +19,7 @@ import {
   recordSampleChanges,
   sampleHistory,
   SAMPLE_STATE_SQL,
+  tripleCountSql,
   type SampleLogPaths,
 } from "../src/sample-change.js";
 
@@ -226,12 +227,12 @@ describe("a corrected reference moves, and the history follows", () => {
     await conn.run(`UPDATE sample SET locality = 'Alsea' WHERE entity_id = ${a}`);
     await conn.run(`UPDATE sample SET locality = 'Adair' WHERE entity_id = ${b}`);
     expect(await record()).toMatchObject({ appended: 2, colliding: 2 });
+    // Per sample: the order the store lists the samples of one pass in is not fixed, the order across passes is.
     const entries = await readSampleChanges(paths.log);
-    expect(entries.map((e) => [e.sample_id, e.field, e.old_value, e.new_value])).toEqual([
-      [String(a), "sample_number", "1", "2"],
-      [String(a), "locality", "Corvallis", "Alsea"],
-      [String(b), "locality", "Corvallis", "Adair"],
-    ]);
+    const of = (id: number) => entries.filter((e) => e.sample_id === String(id)).map((e) => [e.field, e.old_value, e.new_value]);
+    expect(of(a)).toEqual([["sample_number", "1", "2"], ["locality", "Corvallis", "Alsea"]]);
+    expect(of(b)).toEqual([["locality", "Corvallis", "Adair"]]);
+    expect(entries).toHaveLength(3);
     // Each page is shown its own entries and not the other's.
     const log = await readSampleLog(paths.log);
     const store = (await readStoreOrigin(read())).identity;
@@ -1289,7 +1290,7 @@ describe("a number-and-date coincidence is not an identity", () => {
     expect(entries.filter((e) => e.field === "observation" && e.old_value === "77")).toEqual([]);
     // The moved sample's own change is recorded by its id, under the reference it had.
     expect(entries.map((e) => [e.sample_id, e.collector, e.field, e.old_value, e.new_value])).toEqual([
-      [String(moved), "name:Bo Collector", "collector", "name:Bo Collector", "name:Ada Collector"],
+      [String(moved), "shared|name:Bo Collector", "collector", "name:Bo Collector", "name:Ada Collector"],
     ]);
     expect((await record()).appended).toBe(0);
   });
@@ -1997,6 +1998,71 @@ describe("a sample that shares its reference is recorded by its id", () => {
     });
   });
 
+  describe("older entries and a reference that was shared", () => {
+    const oldEntry = (day_: string) =>
+      appendFile(
+        paths.log,
+        `at,collector,sample_number,date_start,field,old_value,new_value,author,source,reason\n` +
+          `2026-09-01T00:00:00Z,${ada},1,${day_},locality,Alsea,Corvallis,,reconcile,\n`,
+      );
+
+    it("a first entry filed while its reference was shared does not make that sample the sole claimant of what was filed under it", async () => {
+      await oldEntry(day);
+      const [a, b] = [await unlinked("1"), await unlinked("1")] as [number, number];
+      await record();
+      await asBeforeThisRelease([a, b]);
+      await record(); // seeded together
+      await renumber(b, "2");
+      await record();
+      // B's first entry names the reference it left, which A still stands on: A's older entries are not B's.
+      expect((await readSampleChanges(paths.log)).find((e) => e.sample_id === String(b))?.collector).toBe(`shared|${ada}`);
+      expect(await page(b, "2", false)).toEqual([["sample_number", "1", "2"]]);
+      expect(await page(a, "1", false)).toEqual([]);
+    });
+
+    it("a first entry filed on a reference that was not shared still joins the older entries", async () => {
+      await oldEntry(day);
+      const only = await unlinked("1");
+      await record();
+      await renumber(only, "2");
+      await record();
+      expect(await page(only, "2", false)).toEqual([["sample_number", "1", "2"], ["locality", "Alsea", "Corvallis"]]);
+    });
+  });
+
+  describe("a snapshot with no ids", () => {
+    it("two linked samples that move from 1 and 2 onto 4 are not refused as another store's", async () => {
+      const a = await unlinked("1", { inat_observation_id: "71" });
+      const b = await unlinked("2", { inat_observation_id: "72" });
+      await unlinked("9");
+      await record();
+      // The file as the release before ids wrote it: no first line, no id column.
+      const withoutIds = (await readFile(paths.state, "utf8")).split("\n").slice(1).map((l) => l.slice(l.indexOf(",") + 1)).join("\n");
+      await writeFile(paths.state, withoutIds);
+      await renumber(a, "4");
+      await renumber(b, "4");
+      const pass = await record();
+      expect(pass.refused).toBeNull();
+      expect(pass.colliding).toBe(2);
+    });
+
+    it("a narrowed creation of a colliding sample files its arrival and adds no second row with no id", async () => {
+      const first = await unlinked("1");
+      await unlinked("5");
+      await unlinked("6");
+      await record();
+      const withoutIds = (await readFile(paths.state, "utf8")).split("\n").slice(1).map((l) => l.slice(l.indexOf(",") + 1)).join("\n");
+      await writeFile(paths.state, withoutIds);
+      const made = await unlinked("1", { locality: "'Alsea'" });
+      const rowsBefore = (await readSnapshot(paths.state))!.length;
+      const pass = await narrowed(made, { created: true });
+      expect(pass.appended).toBeGreaterThan(0);
+      expect((await readSnapshot(paths.state))!.length).toBe(rowsBefore);
+      expect((await record()).refused).toBeNull();
+      expect(await ids()).toEqual(sorted(first, made, first + 1, first + 2).sort());
+    });
+  });
+
   describe("what a page and the export show", () => {
     it("the record page of each of a pair shows only that sample's entries", async () => {
       const made = await createMemoryDb();
@@ -2015,6 +2081,37 @@ describe("a sample that shares its reference is recorded by its id", () => {
       expect(await shown(b)).toEqual([["locality", "Adair"]]);
     });
 
+    it("the page's count of samples on a reference agrees with the recorder's, for colliding and ordinary samples and two people of one name", async () => {
+      const made = await createMemoryDb();
+      await made.conn.run("INSERT INTO person (display_name) VALUES ('Ada Collector'), ('Bo Twin'), ('Bo Twin')");
+      await made.conn.run("INSERT INTO inat_account (person_id, inat_user_id, login) SELECT min(entity_id), 55, 'bo55' FROM person WHERE display_name = 'Bo Twin'");
+      const first = "(SELECT min(entity_id) FROM person WHERE display_name = 'Ada Collector')";
+      const twin = "(SELECT min(entity_id) FROM person WHERE display_name = 'Bo Twin')";
+      const other = "(SELECT max(entity_id) FROM person WHERE display_name = 'Bo Twin')";
+      const sampleIds = [
+        await insertCleanSample(made.conn, { sample_number: "'1'", collector_id: first }, null),
+        await insertCleanSample(made.conn, { sample_number: "'1'", collector_id: first }, null),
+        await insertCleanSample(made.conn, { sample_number: "'2'", collector_id: first }, null),
+        await insertCleanSample(made.conn, { sample_number: "'1'", collector_id: twin }, null),
+        await insertCleanSample(made.conn, { sample_number: "'1'", collector_id: other }, null),
+      ];
+      const db = createKysely(made.instance);
+      const counts: number[] = [];
+      for (const id of sampleIds) {
+        const found = await sampleReference(db, id);
+        expect(found).toBeDefined();
+        if (found!.collector === null) {
+          counts.push(1);
+          continue;
+        }
+        const [row] = await duckdbReader(made.conn)(tripleCountSql({ collector: found!.collector, sample_number: found!.sample_number, date_start: String(found!.date_start) }));
+        expect(Number(found!.n), String(id)).toBe(Number(row!.n));
+        counts.push(Number(found!.n));
+      }
+      // The pair of Ada's, her single, and the twin with an account against the twin with none.
+      expect(counts).toEqual([2, 2, 1, 1, 1]);
+    });
+
     it("the occurrences file's history holds a colliding sample's change", async () => {
       const pair = [await unlinked("1"), await unlinked("1")] as [number, number];
       await record();
@@ -2026,7 +2123,7 @@ describe("a sample that shares its reference is recorded by its id", () => {
       expect(history).toEqual([[pair[0], "locality"]]);
     });
 
-    it("a colliding sample whose older entries sit under its reference is shown none of them; alone on it, it is", async () => {
+    it("a colliding sample whose older entries sit under its reference is shown none of them, even after the other has gone", async () => {
       await appendFile(
         paths.log,
         `at,collector,sample_number,date_start,field,old_value,new_value,author,source,reason\n` +
@@ -2038,13 +2135,14 @@ describe("a sample that shares its reference is recorded by its id", () => {
       await record();
       // Its own entry, and none of what was filed by reference before ids.
       expect(await page(a, "1")).toEqual([["locality", "Corvallis", "Adair"]]);
-      // The other is gone: the older entries come back to the one that has entries of its own.
+      // The other is gone, but the entry says the reference was shared when it was filed: the older entries are not
+      // shown to it either, since nothing says whose they were.
       await remove(b);
       await record();
-      expect(await page(a, "1", false)).toEqual([["locality", "Corvallis", "Adair"], ["locality", "Alsea", "Corvallis"]]);
+      expect(await page(a, "1", false)).toEqual([["locality", "Corvallis", "Adair"]]);
     });
 
-    it("of a pair seeded together with no entries, the survivor of a deletion is shown the older entries under the reference (a known gap)", async () => {
+    it("of a pair seeded together with no entries, the survivor of a deletion is shown the older entries under the reference (the known gap)", async () => {
       // Deleting a trap sample files no entry, so nothing says that the older
       // entries may have been the deleted sample's. Left as it is, and written
       // down in sampleHistory's comment.

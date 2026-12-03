@@ -7,6 +7,7 @@ import {
   appendSampleChanges,
   readSampleLog,
   SAMPLE_STATE_SQL,
+  SHARED_REF,
   STORE_IDENTITY_SQL,
   type SampleChange,
   type SampleLog,
@@ -34,16 +35,22 @@ import {
  *
  * The input is a CSV, `sample_id,old_county`, from the backup the stamp ran
  * after, with `#` lines before the header that say what the file must hold,
- * so that a file made for one run cannot be applied as another:
+ * so that the run is the one the file was made for:
  *
  *   # reason=Filed afterwards for the county stamp of 2 December 2026 (beeline-vdd3)
- *   # expect rows=198 active=32 settled=166
+ *   # expect at=2026-12-02T22:58:03.412Z rows=198 active=32 settled=166
  *
- * Both lines are optional. Without a reason the entry says the stamp of the
- * instant did not record the sample. Each entry is credited to the stamp's own
- * pass: the instant is the one most county entries from the `coordinates`
- * source carry in the log, so that the history sorts where the change
- * happened, and the reason says that it was filed afterwards.
+ * `at` is required: the instant the stamp's own entries carry in the log,
+ * which the file's maker reads from the log. Each entry is credited to that
+ * pass and filed at that instant, so the history sorts where the change
+ * happened; the job refuses if the log holds no county entry from the
+ * `coordinates` at that instant. The reason is optional; without one the
+ * entry says the stamp of the instant did not record the sample. The other
+ * `expect` numbers are checked against the store.
+ *
+ * Whoever makes the file checks, against the backup it is made from, that
+ * nothing but the county changed on these samples between the backup and the
+ * stamp: the jobs cannot see a staff edit in that window.
  */
 
 /** Where the files of the backfill are kept, beside the app's other data. */
@@ -73,7 +80,7 @@ export const backfillPaths = (log: string, gazetteer: string, input: string = BA
 export interface BackfillInput {
   rows: { sample_id: string; old_county: string }[];
   reason: string | null;
-  expect: { rows?: number; active?: number; settled?: number };
+  expect: { at?: string; rows?: number; active?: number; settled?: number };
 }
 
 /** Read the input file. Anything that is not exactly what it says it is throws. */
@@ -92,8 +99,13 @@ export function parseBackfillInput(text: string): BackfillInput {
       continue;
     }
     const expected = /^#\s*expect\s+(.*)$/.exec(line);
-    if (expected === null) throw new Error(`input: a line that starts with # must say reason=... or expect rows=N active=N settled=N: ${line}`);
+    if (expected === null) throw new Error(`input: a line that starts with # must say reason=... or expect at=<instant> rows=N active=N settled=N: ${line}`);
     for (const part of expected[1]!.trim().split(/\s+/)) {
+      const when = /^at=(\d{4}-\d\d-\d\dT[\d:.]+Z)$/.exec(part);
+      if (when !== null) {
+        expect.at = when[1]!;
+        continue;
+      }
       const m = /^(rows|active|settled)=(\d+)$/.exec(part);
       if (m === null) throw new Error(`input: cannot read "${part}" in ${line}`);
       expect[m[1] as "rows" | "active" | "settled"] = Number(m[2]);
@@ -110,6 +122,7 @@ export function parseBackfillInput(text: string): BackfillInput {
     rows.push({ sample_id: r[0]!, old_county: r[1]! });
   }
   if (rows.length === 0) throw new Error("input: no rows");
+  if (expect.at === undefined) throw new Error("input: a line `# expect at=<instant of the stamp's entries in the log>` is required");
   return { rows, reason, expect };
 }
 
@@ -150,22 +163,6 @@ export interface BackfillPlan {
   problems: string[];
 }
 
-/** The instant most entries of one field and source carry, with how many. */
-function stampInstant(log: SampleLog): { at: string; stamped: number } {
-  const counts = new Map<string, number>();
-  for (const c of log.changes) {
-    if (c.field === "county" && c.source === "coordinates") counts.set(c.at, (counts.get(c.at) ?? 0) + 1);
-  }
-  let best: { at: string; stamped: number } | null = null;
-  for (const [at, stamped] of counts) {
-    // Two instants with as many entries each is not an answer to "the stamp": say so rather than choose.
-    if (best !== null && stamped === best.stamped) throw new Error(`the log has ${stamped} county entries from the coordinates at ${best.at} and as many at ${at}: which is the stamp is not clear`);
-    if (best === null || stamped > best.stamped) best = { at, stamped };
-  }
-  if (best === null) throw new Error("the log holds no county entry from the coordinates: there is no stamp to file the changes under");
-  return best;
-}
-
 let attachments = 0;
 
 const text = (v: unknown) => (v == null ? "" : String(v));
@@ -177,7 +174,9 @@ const text = (v: unknown) => (v == null ? "" : String(v));
 export async function planBackfill(conn: DuckDBConnection, paths: BackfillPaths): Promise<BackfillPlan> {
   const input = parseBackfillInput(await readFile(paths.input, "utf8"));
   const log = await readSampleLog(paths.log);
-  const { at, stamped } = stampInstant(log);
+  const at = input.expect.at!;
+  const stamped = log.changes.filter((c) => c.field === "county" && c.source === "coordinates" && c.at === at).length;
+  if (stamped === 0) throw new Error(`the log holds no county entry from the coordinates at ${at}: the input names an instant that is not the stamp's`);
   const rows = async (sql: string) => (await conn.runAndReadAll(sql)).getRowObjectsJS() as Record<string, unknown>[];
   const store = text((await rows(STORE_IDENTITY_SQL))[0]?.identity);
   if (store === "") throw new Error("this store has no identity, so the entries could not be read as its own");
@@ -198,7 +197,8 @@ export async function planBackfill(conn: DuckDBConnection, paths: BackfillPaths)
     SELECT s.entity_id AS sample_id,
            coalesce((SELECT p.code FROM sample_atlas sa JOIN program p ON p.entity_id = sa.atlas_id WHERE sa.sample_id = s.entity_id), 'none') AS program,
            EXISTS (SELECT 1 FROM settled_sample st WHERE st.sample_id = s.entity_id) AS settled,
-           EXISTS (SELECT 1 FROM sample_county_follows_district d WHERE d.sample_id = s.entity_id) AS follows
+           EXISTS (SELECT 1 FROM sample_county_follows_district d WHERE d.sample_id = s.entity_id) AS follows,
+           EXISTS (SELECT 1 FROM sample_follows_point fp WHERE fp.sample_id = s.entity_id) AS follows_point
     FROM sample s WHERE s.entity_id IN (${list})`)) {
     extra.set(text(r.sample_id), r);
   }
@@ -254,11 +254,13 @@ export async function planBackfill(conn: DuckDBConnection, paths: BackfillPaths)
     const problems: string[] = [];
     if (s === undefined) problems.push("the store has no such sample with a collector reference");
     if (x?.follows !== true) problems.push("not in sample_county_follows_district");
+    if (x?.follows_point === true) problems.push("also follows its point (sample_follows_point): the stamp wrote its state and country too");
     if (row.gazetteer_county === "") problems.push("the gazetteer gives no single county for its point");
     else if (row.gazetteer_county !== row.new_county) problems.push(`the store's county is not the gazetteer's (${row.gazetteer_county})`);
     if (old_county === row.new_county) problems.push("the old county equals the county now");
     const entries = countyEntries.get(sample_id) ?? [];
-    const filed = entries.some((c) => c.at === at && c.new_value === row.new_county);
+    // Filed already, whatever instant it was filed at: a rerun can never file twice.
+    const filed = entries.some((c) => c.source === "coordinates" && c.old_value === old_county && c.new_value === row.new_county);
     const later = entries.filter((c) => c.at > at);
     if (later.length > 0) problems.push(`the log has a later county entry (${later[0]!.at})`);
     if (problems.length > 0) {
@@ -301,6 +303,8 @@ const DRY_RUN_COLUMNS = [
   "point",
   "location_source",
   "at",
+  "store",
+  "reason",
   "status",
   "problem",
 ] as const;
@@ -321,6 +325,8 @@ export function formatDryRun(plan: BackfillPlan): string {
       point: r.point,
       location_source: r.location_source,
       at: plan.at,
+      store: plan.store,
+      reason: plan.reason,
       status: r.status,
       problem: r.problem,
     };
@@ -383,6 +389,11 @@ export async function applyBackfill(conn: DuckDBConnection, paths: BackfillPaths
   const asked = (r: BackfillRow) => key([r.sample_id, r.old_county, r.new_county, plan.at]);
   const [head, ...records] = parseCsv(reviewed);
   const column = (name: string) => head!.indexOf(name);
+  // The file was made for this store and says this reason: what was read is what is filed.
+  for (const r of records) {
+    if (r[column("store")] !== plan.store) throw new Error(`nothing was filed: ${DRY_RUN_FILE} was written for another store. Run the dry run again.`);
+    if (r[column("reason")] !== plan.reason) throw new Error(`nothing was filed: ${DRY_RUN_FILE} states another reason than the input now does. Run the dry run again.`);
+  }
   const listed = new Set(
     records
       .filter((r) => r[column("status")] === "to_file")
@@ -397,7 +408,8 @@ export async function applyBackfill(conn: DuckDBConnection, paths: BackfillPaths
   await copyFile(paths.log, join(paths.dir, LOG_COPY_FILE));
   const entries: SampleChange[] = toFile.map((r) => ({
     at: plan.at,
-    collector: r.collector,
+    // A sample that shares its reference is filed under the marked one, as every pass files it (SHARED_REF).
+    collector: r.colliding_now ? `${SHARED_REF}${r.collector}` : r.collector,
     sample_number: r.sample_number,
     date_start: r.date_start,
     field: "county",

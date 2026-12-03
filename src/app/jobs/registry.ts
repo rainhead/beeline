@@ -517,6 +517,8 @@ export async function pipelineTail(
   );
   if (samples.baselined) parts.push("sample change log baselined");
   else if (samples.appended > 0) parts.push(`${samples.appended} sample changes recorded`);
+  // The number that shows the release that records colliding samples did its work (beeline-vdd3).
+  if (samples.seeded > 0) parts.push(`${samples.seeded} colliding samples given a row, none recorded`);
   const demDir = tiles.demDir ?? deploymentPath(DEM_DIR);
   const fetched = await tolerantStep(ctx, "fetch elevation tiles", (onFailure) =>
     refreshTiles(ctx.conn, demDir, { signal: ctx.signal, ...tiles, onFailure }),
@@ -542,6 +544,7 @@ export async function pipelineTail(
       recordSampleChanges(duckdbReader(ctx.conn), samplePaths, { source: "coordinates" }),
     );
     if (stamped.appended > 0) parts.push(`${stamped.appended} county change(s) recorded`);
+    if (stamped.seeded > 0) parts.push(`${stamped.seeded} colliding samples given a row, none recorded`);
     refused = stamped.refused;
   }
   const localities = await tolerantStep(ctx, "name localities", (onFailure) =>

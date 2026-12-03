@@ -248,7 +248,9 @@ export class BeelineCombobox extends LitElement {
       return;
     }
     this.#place();
-    this.#listen(true);
+    // Only while connected: an update queued before the element was removed
+    // still runs, and would leave these listeners on the page for good.
+    this.#listen(this.isConnected);
     // The options can be more than fit: keep the highlighted one in sight as
     // the arrow keys move it, and only then, since other redraws (an Ecdysis
     // answer arriving) must not undo the person's own scrolling.

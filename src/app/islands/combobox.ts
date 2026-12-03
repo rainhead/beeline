@@ -30,7 +30,7 @@
  * GitHub #316). Events, all bubbling: `pick` (detail: the
  * option) and `cancel` (Escape).
  */
-import { html, LitElement, nothing, type TemplateResult } from "lit";
+import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { filterOptions, keyAction, type ComboboxOption } from "./combobox-model.js";
 import { messagesFor } from "../messages/index.js";
 
@@ -39,6 +39,8 @@ let lists = 0;
 /** The gap between the box and its list, and the least kept between the list and the window's edge, in pixels. */
 const GAP = 2;
 const EDGE = 16;
+/** Room below the box, in pixels, that keeps the list below even when it needs more: about seven options. */
+const FAIR_ROOM = 192;
 
 export class BeelineCombobox extends LitElement {
   static properties = {
@@ -143,41 +145,54 @@ export class BeelineCombobox extends LitElement {
       this.query = this.value;
     }
     super.connectedCallback();
+    // Moved while its list was open: disconnecting took the listeners that
+    // keep the list placed, and Lit does not draw again on its own.
+    if (this.hasUpdated) this.requestUpdate();
   }
 
   override disconnectedCallback() {
     clearTimeout(this.#closeTimer);
-    document.removeEventListener("scroll", this.#onScroll, true);
-    window.removeEventListener("resize", this.#place);
-    this.#placing = false;
+    this.#listen(false);
     super.disconnectedCallback();
   }
 
   /**
-   * Place the list against the window, under the box, or above it when it
-   * does not fit below and there is more room above (GitHub #495). Left to
-   * the stylesheet, the list hangs under the box inside whatever holds it,
-   * and a table that scrolls sideways cuts off whatever reaches past its
-   * bottom: on Identify specimens the last row's list was searched and drawn
-   * but never seen. As the flag menus are placed (menus.ts), and again on
-   * scroll and resize while open, since a fixed box does not move with the page.
+   * Place the list against the window (GitHub #495). Left to the stylesheet,
+   * the list hangs under the box inside whatever holds it, and a table that
+   * scrolls sideways cuts off whatever reaches past its bottom: on Identify
+   * specimens the last row's list was searched and drawn but never seen. As
+   * the flag menus are placed (menus.ts), and again on scroll and resize
+   * while open, since a fixed box does not move with the page.
+   *
+   * The side is chosen once, when the list opens, and kept until it closes:
+   * a search list changes length with every letter, and choosing again each
+   * time made it jump from one side of the box to the other. Below unless it
+   * neither fits there nor has a fair amount of room, and there is more room
+   * above. Only the options scroll; what is under them (the taxon picker's
+   * bycatch box and Ecdysis status) stays in sight. The room is what the
+   * visual viewport shows, so on a phone the keyboard does not count as room.
    */
   #place = () => {
     const input = this.querySelector<HTMLInputElement>("input[role=combobox]");
     const panel = this.querySelector<HTMLElement>(":scope .combobox-panel");
     if (input === null || panel === null) return;
     const style = panel.style;
-    // Measured at its natural height, which loses the list's own scroll
+    // Measured at its natural height, which loses the options' scroll
     // offset, so it is put back afterwards.
-    const scrolled = panel.scrollTop;
+    const list = panel.querySelector<HTMLElement>(":scope > ul");
+    const scrolled = list?.scrollTop ?? 0;
     style.top = style.bottom = style.left = style.maxHeight = "";
     const box = input.getBoundingClientRect();
     const { clientWidth: width, clientHeight: height } = document.documentElement;
+    const view = window.visualViewport;
+    const viewTop = view?.offsetTop ?? 0;
+    const viewBottom = view !== null && view !== undefined ? view.offsetTop + view.height : height;
     style.minWidth = `${box.width}px`;
-    const below = height - box.bottom - GAP - EDGE;
-    const above = box.top - GAP - EDGE;
+    const below = viewBottom - box.bottom - GAP - EDGE;
+    const above = box.top - viewTop - GAP - EDGE;
     const own = panel.getBoundingClientRect();
-    if (own.height <= below || below >= above) {
+    this.#side ??= own.height <= below || below >= FAIR_ROOM || below >= above ? "below" : "above";
+    if (this.#side === "below") {
       style.top = `${box.bottom + GAP}px`;
       style.maxHeight = `${Math.max(below, 0)}px`;
     } else {
@@ -185,8 +200,10 @@ export class BeelineCombobox extends LitElement {
       style.maxHeight = `${Math.max(above, 0)}px`;
     }
     style.left = `${Math.max(EDGE, Math.min(box.left, width - own.width - EDGE))}px`;
-    panel.scrollTop = scrolled;
+    if (list !== null) list.scrollTop = scrolled;
   };
+  /** The side of the box the open list was placed on; null while it is closed. */
+  #side: "below" | "above" | null = null;
 
   /**
    * A scroll anywhere but in the list itself moves the box, so the list
@@ -198,26 +215,39 @@ export class BeelineCombobox extends LitElement {
     this.#place();
   };
 
-  override updated() {
-    const panel = this.querySelector<HTMLElement>(":scope .combobox-panel");
-    const shown = panel !== null;
-    if (shown) {
-      this.#place();
-      // The list can now be shorter than its options: keep the highlighted one in sight.
-      panel.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
-    }
-    if (shown === this.#placing) return;
-    this.#placing = shown;
-    if (shown) {
+  /** Turn on or off the listeners that keep the open list placed. */
+  #listen(on: boolean) {
+    if (on === this.#placing) return;
+    this.#placing = on;
+    const view = window.visualViewport;
+    if (on) {
       document.addEventListener("scroll", this.#onScroll, { capture: true, passive: true });
       window.addEventListener("resize", this.#place);
+      // A phone's keyboard opening or closing resizes the visual viewport alone.
+      view?.addEventListener("resize", this.#place);
     } else {
       document.removeEventListener("scroll", this.#onScroll, true);
       window.removeEventListener("resize", this.#place);
+      view?.removeEventListener("resize", this.#place);
     }
   }
-  /** Whether the scroll and resize listeners that keep the list placed are on. */
+  /** Whether the listeners that keep the list placed are on. */
   #placing = false;
+
+  override updated(changed: PropertyValues<this>) {
+    const panel = this.querySelector<HTMLElement>(":scope .combobox-panel");
+    if (panel === null) {
+      this.#side = null;
+      this.#listen(false);
+      return;
+    }
+    this.#place();
+    this.#listen(true);
+    // The options can be more than fit: keep the highlighted one in sight as
+    // the arrow keys move it, and only then, since other redraws (an Ecdysis
+    // answer arriving) must not undo the person's own scrolling.
+    if (changed.has("active")) panel.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  }
 
   override firstUpdated() {
     if (this.autofocus) this.querySelector("input")?.focus();

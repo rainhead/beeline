@@ -810,12 +810,21 @@ dd > .inline-edit[open] { max-width: 24rem; }
 }
 .combobox-toggle:hover { color: var(--md-sys-color-on-surface); }
 /* Fixed, and placed against the window by the island (combobox.ts), since a
-   table that scrolls sideways cuts off a list hanging below it (GitHub #495). */
+   table that scrolls sideways cuts off a list hanging below it (GitHub #495).
+   The island caps its height to the room there is; then only the options
+   scroll, so what is under them (the taxon picker's bycatch box and Ecdysis
+   status) stays in sight, and the whole panel scrolls only in a window too
+   short for even that. */
 .combobox-panel {
   position: fixed; z-index: var(--layer-menu); overflow-y: auto; width: max-content; max-width: min(32rem, calc(100vw - 2rem));
+  display: flex; flex-direction: column;
   background: var(--md-sys-color-surface); border: 1px solid var(--md-sys-color-outline);
   border-radius: var(--radius-sm); box-shadow: 0 6px 18px rgb(0 0 0 / 0.15); padding: var(--space-1) 0;
 }
+.combobox-panel > * { flex-shrink: 0; }
+/* The scrollbar takes its room inside the width measured without it, so the
+   options never scroll sideways; scrolling past their end stays in the list. */
+.combobox-panel > ul { flex-shrink: 1; min-height: 3rem; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
 .combobox-panel ul { list-style: none; margin: 0; padding: 0; }
 .combobox-panel li { padding: var(--space-1-5) var(--space-3); cursor: pointer; display: flex; gap: var(--space-2); align-items: baseline; }
 .combobox-panel li[aria-selected="true"], .combobox-panel li:hover { background: var(--md-sys-color-secondary-container); }

@@ -61,12 +61,16 @@ const browserTimers: Timers = {
  * Decides when to try the waiting saves again. The grid tells it each time a
  * save fails because Beeline was unavailable, and each time one succeeds;
  * it calls `retry` when the wait is over. There is only ever one wait: a
- * failure while one is set leaves it as it is.
+ * failure while one is set leaves it as it is, unless Beeline asked that
+ * failure to wait longer (Retry-After), when the wait is moved to the later
+ * time, so no row is sent before Beeline said it could take it.
  */
 export class Retrier {
   #retry: () => void;
   #timers: Timers;
   #handle: unknown = null;
+  /** When the wait set ends, in Date.now() milliseconds. */
+  #due = 0;
   /** How many tries have failed since Beeline last answered. */
   #attempt = 0;
 
@@ -82,10 +86,21 @@ export class Retrier {
 
   /** A save failed because Beeline was unavailable: wait as long as it asked, or as the schedule says, then try. */
   failed(retryAfter: number | null = null) {
-    if (this.#handle !== null) return;
+    if (this.#handle !== null) {
+      if (retryAfter !== null && Date.now() + retryAfter > this.#due) {
+        this.#cancel();
+        this.#wait(retryAfter);
+      }
+      return;
+    }
     const step = RETRY_SCHEDULE_MS[Math.min(this.#attempt, RETRY_SCHEDULE_MS.length - 1)]!;
     this.#attempt++;
-    this.#handle = this.#timers.set(() => this.#fire(), retryAfter ?? step);
+    this.#wait(retryAfter ?? step);
+  }
+
+  #wait(ms: number) {
+    this.#due = Date.now() + ms;
+    this.#handle = this.#timers.set(() => this.#fire(), ms);
   }
 
   /** A save landed, so Beeline is back: the schedule starts over, and anything waiting is tried at once. */

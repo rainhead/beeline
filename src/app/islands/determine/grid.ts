@@ -964,10 +964,15 @@ class DetermineGrid extends LitElement {
       ${list.length > shown.length
         ? html`<p><button type="button" class="tonal" @click=${() => (this.limit += CHUNK)}>${t.showMore(Math.min(CHUNK, list.length - shown.length), list.length - shown.length)}</button></p>`
         : nothing}
-      <dialog id="determine-unavailable" aria-labelledby="determine-unavailable-heading" @close=${() => this.#unavailableClosed()}>
+      <dialog
+        id="determine-unavailable"
+        aria-labelledby="determine-unavailable-heading"
+        @cancel=${() => this.#unavailableDismissed()}
+        @close=${() => this.#unavailableClosed()}
+      >
         <h2 id="determine-unavailable-heading">${d.unavailable.heading}</h2>
         <p>${d.unavailable.body(this.#waiting.size)}</p>
-        <form method="dialog"><button autofocus>${d.unavailable.ok}</button></form>
+        <form method="dialog" @submit=${() => this.#unavailableDismissed()}><button autofocus>${d.unavailable.ok}</button></form>
       </dialog>
     `;
   }
@@ -1003,9 +1008,18 @@ class DetermineGrid extends LitElement {
     }
   }
 
+  /**
+   * The person closed it, with OK or Escape. Recorded as they do, not when
+   * the close event arrives: that event comes as a later task, and a redraw
+   * in between found the dialog closed but not yet dismissed, and opened it
+   * again.
+   */
+  #unavailableDismissed() {
+    if (this.#waiting.size > 0) this.#dismissed = true;
+  }
+
   /** Closed by the person, or by itself: focus goes back where it was. */
   #unavailableClosed() {
-    if (this.#waiting.size > 0) this.#dismissed = true;
     const back = this.#focusBefore;
     this.#focusBefore = null;
     if (back?.isConnected) back.focus({ preventScroll: true });

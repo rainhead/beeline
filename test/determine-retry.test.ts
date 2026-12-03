@@ -72,6 +72,17 @@ describe("when the waiting saves are sent again (beeline-ipu5)", () => {
     expect(tries.length).toBe(1);
   });
 
+  it("moves the wait later when another save fails and Beeline asks it to wait longer", () => {
+    const { retrier, tries, start } = setup();
+    retrier.failed();
+    vi.advanceTimersByTime(1_000);
+    retrier.failed(600_000);
+    vi.advanceTimersByTime(600_000 - 1);
+    expect(tries).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(tries).toEqual([start + 601_000]);
+  });
+
   it("tries at once when the browser is online again, or a save lands, and starts the schedule over", () => {
     const { retrier, tries, start } = setup();
     retrier.failed();

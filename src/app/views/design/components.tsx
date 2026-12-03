@@ -332,7 +332,7 @@ export function DesignComponents({ m }: { m: Messages }) {
           <h2 id="design-dialog-heading">{m.determine.unavailable.heading}</h2>
           <p>{m.determine.unavailable.body(2)}</p>
           <form method="dialog">
-            <Button type="button">{m.determine.unavailable.ok}</Button>
+            <Button>{m.determine.unavailable.ok}</Button>
           </form>
         </dialog>
       </Specimen>

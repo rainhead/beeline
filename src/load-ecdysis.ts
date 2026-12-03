@@ -561,7 +561,8 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
       SELECT 1 FROM ecd_candidate r
       WHERE r.kind = 'record' AND NOT r.placeholder AND r.animal_id IS NOT NULL AND r.occ_id = ${h}.occ_id
         AND r.scientific_name IS NOT DISTINCT FROM ${h}.scientific_name AND r.identified_by IS NOT DISTINCT FROM ${h}.identified_by
-        AND r.date_identified IS NOT DISTINCT FROM ${h}.date_identified AND r.qualifier_text IS NOT DISTINCT FROM ${h}.qualifier_text)`;
+        AND r.date_identified IS NOT DISTINCT FROM ${h}.date_identified AND r.qualifier_text IS NOT DISTINCT FROM ${h}.qualifier_text
+        AND coalesce(r.remarks, '') = coalesce(${h}.remarks, ''))`;
     await conn.run(
       `CREATE OR REPLACE TEMP TABLE ecd_insert AS
        SELECT c.*,
@@ -651,6 +652,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                 WHERE h.kind = 'history' AND h.occ_id = c.occ_id
                   AND h.scientific_name IS NOT DISTINCT FROM c.scientific_name AND h.identified_by IS NOT DISTINCT FROM c.identified_by
                   AND h.date_identified IS NOT DISTINCT FROM c.date_identified AND h.qualifier_text IS NOT DISTINCT FROM c.qualifier_text
+                  AND coalesce(h.remarks, '') = coalesce(c.remarks, '')
                   AND (n.entity_id IS NULL OR h.entered_at IS NULL OR h.entered_at::TIMESTAMPTZ > n.evidence_at)
                   AND NOT EXISTS (SELECT 1 FROM ecdysis_identification e WHERE e.record_id = h.record_id)) AS history_key
        FROM ecd_candidate c
@@ -713,6 +715,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                 WHERE h.kind = 'history' AND h.occ_id = r.occ_id
                   AND h.scientific_name IS NOT DISTINCT FROM r.scientific_name AND h.identified_by IS NOT DISTINCT FROM r.identified_by
                   AND h.date_identified IS NOT DISTINCT FROM r.date_identified AND h.qualifier_text IS NOT DISTINCT FROM r.qualifier_text
+                  AND coalesce(h.remarks, '') = coalesce(r.remarks, '')
                   AND ((e.record_id IS NULL AND (r.newest_id IS NULL OR h.entered_at IS NULL OR h.entered_at::TIMESTAMPTZ > r.newest_evidence_at))
                        OR e.determination_id = r.newest_id)) AS history_entered_at,
               -- Never before the event it replaces, whatever clock a test sets.
@@ -739,6 +742,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
        JOIN ecd_record r ON r.occ_id = h.occ_id
         AND h.scientific_name IS NOT DISTINCT FROM r.scientific_name AND h.identified_by IS NOT DISTINCT FROM r.identified_by
         AND h.date_identified IS NOT DISTINCT FROM r.date_identified AND h.qualifier_text IS NOT DISTINCT FROM r.qualifier_text
+        AND coalesce(h.remarks, '') = coalesce(r.remarks, '')
        JOIN (SELECT specimen_id, entity_id FROM determination WHERE channel = 'ecdysis_import'
              QUALIFY row_number() OVER (PARTITION BY specimen_id ORDER BY recorded_at DESC, entity_id DESC) = 1) n ON n.specimen_id = r.specimen_id
        WHERE h.kind = 'history' AND NOT h.placeholder AND NOT r.blocked

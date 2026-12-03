@@ -450,13 +450,13 @@ describe("a flat occurrence export", () => {
       expect((await recorded()).map((r) => r[0])).toEqual(["id-2"]);
     });
 
-    test("a history row with remarks the occurrence lacks is still the record's event, recorded once (beeline-uhx1: the record's own remarks are what the event carries)", async () => {
+    test("a history row with remarks the occurrence lacks keeps its own event, so the remarks are not lost", async () => {
       const dir = await archive("Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,dissected specimen,id-2,2025-10-27 12:24:55\n");
       await load(dir);
-      expect(await events()).toEqual([1n]);
-      expect((await recorded()).map((r) => r[0])).toEqual(["id-2"]);
-      // The history row's remarks are not carried: the event is the record's, and the record has none (see the report on this merge).
-      expect(await one(`SELECT notes FROM determination WHERE specimen_id = ${a} AND channel='ecdysis_import'`)).toEqual(["cf. cooleyi"]);
+      expect(await events()).toEqual([2n]);
+      const pointers = await recorded();
+      expect(pointers[0]![1]).not.toBe(pointers[1]![1]);
+      expect(await one(`SELECT count(*) FROM determination WHERE specimen_id = ${a} AND contains(notes, 'dissected specimen')`)).toEqual([1n]);
     });
 
     test("several history rows that state the record are recorded once, every recordID pointing at the one event", async () => {

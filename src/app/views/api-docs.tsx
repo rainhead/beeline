@@ -26,17 +26,16 @@ function NameTable({
 }) {
   const d = m.keys.docs.endpoints;
   return (
-    <DataTable columns={withValues ? [d.name, second, d.values] : [d.name, second]}>
-      {rows.map(([name, meaning, values]) => (
-        <tr>
-          <td>
-            <code>{name}</code>
-          </td>
-          <td>{meaning}</td>
-          {withValues && <td>{values === undefined ? "" : values.join(", ")}</td>}
-        </tr>
-      ))}
-    </DataTable>
+    <DataTable
+      rows={rows}
+      columns={[
+        { label: d.name, cell: ([name]) => <code>{name}</code> },
+        { label: second, cell: ([, meaning]) => meaning },
+        ...(withValues
+          ? [{ label: d.values, cell: ([, , values]: (typeof rows)[number]) => (values === undefined ? "" : values.join(", ")) }]
+          : []),
+      ]}
+    />
   );
 }
 
@@ -66,16 +65,13 @@ export function ApiDocs({ m, description, scopes }: { m: Messages; description: 
 
       <h3>{d.scopes.heading}</h3>
       <p>{d.scopes.body}</p>
-      <DataTable columns={[m.keys.col.scope, m.keys.docs.endpoints.meaning]}>
-        {Object.entries(description.authentication.scopes).map(([scope, means]) => (
-          <tr>
-            <td>
-              <code>{scope}</code>
-            </td>
-            <td>{means}</td>
-          </tr>
-        ))}
-      </DataTable>
+      <DataTable
+        rows={Object.entries(description.authentication.scopes)}
+        columns={[
+          { label: m.keys.col.scope, cell: ([scope]) => <code>{scope}</code> },
+          { label: m.keys.docs.endpoints.meaning, cell: ([, means]) => means },
+        ]}
+      />
 
       <h3>{d.limits.heading}</h3>
       <ul>
@@ -91,16 +87,13 @@ export function ApiDocs({ m, description, scopes }: { m: Messages; description: 
 
       <h3>{d.errors.heading}</h3>
       <p>{d.errors.body}</p>
-      <DataTable columns={[d.errors.status, d.errors.meaning]}>
-        {Object.entries(description.statuses).map(([status, means]) => (
-          <tr>
-            <td>
-              <code>{status}</code>
-            </td>
-            <td>{means}</td>
-          </tr>
-        ))}
-      </DataTable>
+      <DataTable
+        rows={Object.entries(description.statuses)}
+        columns={[
+          { label: d.errors.status, cell: ([status]) => <code>{status}</code> },
+          { label: d.errors.meaning, cell: ([, means]) => means },
+        ]}
+      />
       <p>{d.people}</p>
 
       <h2>{d.endpoints.heading}</h2>

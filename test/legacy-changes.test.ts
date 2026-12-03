@@ -58,6 +58,7 @@ describe("the line each difference is on", () => {
       "startDayofYear", "taxon_geoprivacy", "family", "geoprivacy", "coordinateUncertaintyInMeters", "decimalLongitude", "county",
       "locality", "url", "endDayofYear", "order", "userLogin", "scientificName", "occurrenceRemarks",
     ]],
+    ["edited_in_beeline", ["locality", "stateProvince", "county"]],
     ["initial_form", ["firstNameInitial"]],
     ["initial_from_surname", ["firstNameInitial"]],
     ["label_name", ["firstNameInitial"]],

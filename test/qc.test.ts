@@ -200,7 +200,7 @@ describe("QC findings and printability", () => {
   // would be flaky, so what is pinned is the spelling that makes it fast
   // (ADR 0001, beeline-5bm).
   test("minting reaches the predicate through the macro, not a subquery", async () => {
-    const [[sql]] = (await rows(conn, `SELECT sql FROM duckdb_views() WHERE view_name = 'observation_locality'`)) as [[string]];
+    const [[sql]] = (await rows(conn, `SELECT sql FROM duckdb_views() WHERE view_name = 'observation_current_locality'`)) as [[string]];
     expect(sql).toContain("locality_street_suffix_pattern()");
     expect(sql).not.toContain("FROM locality_street_suffix_pattern");
   });

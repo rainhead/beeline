@@ -11,6 +11,8 @@ import { UPLOAD_CONSTANTS } from "../src/app/ecdysis-upload.js";
 import { EMPTY_QUERY, listingHref } from "../src/app/listings.js";
 import { programDataAccess } from "../src/app/programs.js";
 import { createApp } from "../src/app/server.js";
+import { legacyExportPath, writeLegacyExport } from "../src/legacy-export.js";
+import { CHANGES_FROM_DAY } from "../src/legacy-export-history.js";
 import { CURRENT_SEASON, rows, scratchPaths } from "./helpers.js";
 import { BC, fixture, refusalSaid } from "./ecdysis-upload-fixture.js";
 
@@ -42,20 +44,20 @@ const KINDS = [
 ] as const;
 type Kind = (typeof KINDS)[number];
 
-const ROUTES = ["tab", "archive download", "specimens file", "associations file", "year associations file", "check Ecdysis", "Exports"] as const;
+const ROUTES = ["tab", "archive download", "specimens file", "associations file", "year associations file", "check Ecdysis", "changed-since file", "Exports"] as const;
 type Route = (typeof ROUTES)[number];
 
 /** The status each kind of person gets from each route of the British Columbia program (Ecdysis collection 196). */
 const EXPECTED: Record<Kind, Record<Route, number>> = {
-  "signed out": { tab: 401, "archive download": 401, "specimens file": 401, "associations file": 401, "year associations file": 401, "check Ecdysis": 401, Exports: 401 },
-  "signed in, no role": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "year associations file": 404, "check Ecdysis": 404, Exports: 403 },
-  "member of the program, not a lead": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "year associations file": 404, "check Ecdysis": 404, Exports: 403 },
-  "lead of a different program": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "year associations file": 404, "check Ecdysis": 404, Exports: 403 },
-  "lead of this program": { tab: 200, "archive download": 404, "specimens file": 200, "associations file": 200, "year associations file": 200, "check Ecdysis": 302, Exports: 403 },
-  admin: { tab: 200, "archive download": 200, "specimens file": 200, "associations file": 200, "year associations file": 200, "check Ecdysis": 302, Exports: 200 },
+  "signed out": { tab: 401, "archive download": 401, "specimens file": 401, "associations file": 401, "year associations file": 401, "check Ecdysis": 401, "changed-since file": 401, Exports: 401 },
+  "signed in, no role": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "year associations file": 404, "check Ecdysis": 404, "changed-since file": 404, Exports: 403 },
+  "member of the program, not a lead": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "year associations file": 404, "check Ecdysis": 404, "changed-since file": 404, Exports: 403 },
+  "lead of a different program": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "year associations file": 404, "check Ecdysis": 404, "changed-since file": 404, Exports: 403 },
+  "lead of this program": { tab: 200, "archive download": 404, "specimens file": 200, "associations file": 200, "year associations file": 200, "check Ecdysis": 403, "changed-since file": 200, Exports: 403 },
+  admin: { tab: 200, "archive download": 200, "specimens file": 200, "associations file": 200, "year associations file": 200, "check Ecdysis": 302, "changed-since file": 200, Exports: 200 },
   // The tab is drawn as the impersonated lead would see it; nothing is downloaded or started meanwhile.
-  "admin impersonating a lead of this program": { tab: 200, "archive download": 403, "specimens file": 403, "associations file": 403, "year associations file": 403, "check Ecdysis": 403, Exports: 403 },
-  "admin impersonating someone who is not a lead": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "year associations file": 404, "check Ecdysis": 404, Exports: 403 },
+  "admin impersonating a lead of this program": { tab: 200, "archive download": 403, "specimens file": 403, "associations file": 403, "year associations file": 403, "check Ecdysis": 403, "changed-since file": 403, Exports: 403 },
+  "admin impersonating someone who is not a lead": { tab: 404, "archive download": 404, "specimens file": 404, "associations file": 404, "year associations file": 404, "check Ecdysis": 404, "changed-since file": 404, Exports: 403 },
 };
 
 const readNames = (res: Response) => res.headers.get("content-type") ?? "";
@@ -84,10 +86,9 @@ async function setup() {
   await completeDownload(f.db, started.id, [{ id: ((await rows(f.conn, `SELECT entity_id FROM specimen WHERE field_number = '2500001'`)) as [[number]])[0][0], catalogNumber: "BCBA_2500001" }]);
   await f.conn.run(`UPDATE ecdysis_upload_download SET started_at = now() - INTERVAL '2 hours'`);
   const dir = await mkdtemp(join(tmpdir(), "beeline-data-tab-"));
-  const governance = { licenses: join(dir, "licenses.csv"), policies: join(dir, "policies.csv") };
-  await writeFile(governance.licenses, "program,from_year,license,decided_by,decided_on,source,reason\n");
-  await writeFile(governance.policies, "program,from_year,url,decided_by,decided_on,reason\n");
-  await writeProgramArchives(f.db, f.dir, { governance });
+  await writeProgramArchives(f.db, f.dir);
+  // The night's files of changed rows, which the changed-since download is cut from.
+  await writeLegacyExport(f.conn, legacyExportPath(f.dir), { byProgramYear: true });
   const started_jobs: string[] = [];
   const appFor = async (personId: number | null) =>
     createApp({
@@ -96,7 +97,6 @@ async function setup() {
       db: f.db,
       config: { environment: "sandbox" as const, origin: "http://localhost:3054", exportsDir: f.dir },
       inat: unusedInat,
-      programGovernance: governance,
       jobs: { list: [], start: async (name) => (started_jobs.push(name), true) },
       resolveSession: async () => (personId === null ? null : { personId, login: "someone", iconUrl: null }),
     });
@@ -128,6 +128,8 @@ const request = (s: Setup, route: Route, init: { cookie?: string } = {}): [strin
       return [`/programs/BC/data/ecdysis/${CURRENT_SEASON}-hosts.csv`, { headers }];
     case "check Ecdysis":
       return ["/programs/BC/data/check-ecdysis", { method: "POST", headers: form, body: "" }];
+    case "changed-since file":
+      return [`/programs/BC/data/occurrences/changed-since.csv?since=${CHANGES_FROM_DAY}`, { headers }];
     case "Exports":
       return ["/exports", { headers }];
   }
@@ -153,6 +155,22 @@ const personOf = (s: Setup, kind: Kind): { id: number | null; cookie?: string } 
       return { id: s.who.admin, cookie: `${IMPERSONATING_COOKIE}=${encodeURIComponent("Vic Volunteer")}` };
   }
 };
+
+describe("HEAD on a route that sends a file", () => {
+  it("is refused with 405 for an admin, before any file is opened, where GET sends the file", async () => {
+    const s = await setup();
+    const app = await s.appFor(s.who.admin);
+    for (const route of ["archive download", "changed-since file", "associations file", "year associations file"] as const) {
+      const [path, init] = request(s, route);
+      const got = await app.request(path, init);
+      expect(got.status, `GET ${route}`).toBe(200);
+      await got.arrayBuffer(); // read it, so no file handle is left to the garbage collector
+      const head = await app.request(path, { ...init, method: "HEAD" });
+      expect(head.status, `HEAD ${route}`).toBe(405);
+      expect(head.headers.get("allow")).toBe("GET");
+    }
+  });
+});
 
 describe("who may open a program's Data tab", () => {
   for (const kind of KINDS) {

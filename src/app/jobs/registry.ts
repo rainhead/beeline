@@ -28,8 +28,9 @@ import type { Database } from "../../model.js";
 import { duckdbReader, recordPersonChanges } from "../../person-change.js";
 import { recordSampleChanges, type SampleLogPaths } from "../../sample-change.js";
 import { promoteObservations } from "../../promote-observations.js";
-import { checkObservationFields } from "../../refresh-observation-fields.js";
+import { checkObservationFields, checkObservationLocalities, checkObservationPlaces } from "../../refresh-observation-fields.js";
 import { checkSampleMethods } from "../../check-sample-methods.js";
+import { applyBackfill, backfillPaths, BACKFILL_INPUT, dryRunBackfill } from "../../county-stamp-backfill.js";
 import { fetchObservationsById, pruneSightings, syncINat, type FetchByIdOptions } from "../../sync-inat.js";
 import { DEFAULT_QUERY_COPY_PATH, type AppConfig } from "../config.js";
 import { deploymentPath } from "../../deployment-path.js";
@@ -480,6 +481,39 @@ export async function pipelineTail(
   });
   if (forgotten !== null) parts.push(forgotten);
   parts.push(await tolerantStep(ctx, "fetch places", (onFailure) => refreshPlaces(ctx.conn, { signal: ctx.signal, onFailure })));
+  // Before promotion, which refreshes all three stored copies (fields,
+  // places and localities): a check run after it could never see a copy that
+  // a writer forgot to refresh. So these look at what the day's writers (the
+  // sync, the places fetch and any daytime promotion) left. The stale views
+  // are read by nothing else, and promotion writes believed-true coordinates
+  // from the fields table (beeline-pw1q.2). Each check costs one derivation
+  // of every observation. A failure is held and the run fails at the end,
+  // after the refusal below has been looked at, so one does not hide another.
+  let staleFields: Error | null = null;
+  try {
+    await ctx.step("check stored observation fields", () => checkObservationFields(ctx.conn));
+  } catch (err) {
+    if (ctx.signal?.aborted) throw err;
+    staleFields = err instanceof Error ? err : new Error(String(err));
+  }
+  // The same for the place and the locality stored from the loads and the
+  // places cache (observation_place_stale, observation_locality_stale;
+  // beeline-amdt.8): four writers refresh them, and a row a view names is one
+  // that a writer did not.
+  let stalePlaces: Error | null = null;
+  try {
+    await ctx.step("check stored observation places", () => checkObservationPlaces(ctx.conn));
+  } catch (err) {
+    if (ctx.signal?.aborted) throw err;
+    stalePlaces = err instanceof Error ? err : new Error(String(err));
+  }
+  let staleLocalities: Error | null = null;
+  try {
+    await ctx.step("check stored observation localities", () => checkObservationLocalities(ctx.conn));
+  } catch (err) {
+    if (ctx.signal?.aborted) throw err;
+    staleLocalities = err instanceof Error ? err : new Error(String(err));
+  }
   const promoted = await ctx.step("promote observations", () =>
     promoteObservations(ctx.conn, { sampleOverlayPath, retry: { signal: ctx.signal } }),
   );
@@ -516,6 +550,8 @@ export async function pipelineTail(
   );
   if (samples.baselined) parts.push("sample change log baselined");
   else if (samples.appended > 0) parts.push(`${samples.appended} sample changes recorded`);
+  // The number that shows the release that records colliding samples did its work (beeline-vdd3).
+  if (samples.seeded > 0) parts.push(`${samples.seeded} colliding samples given a row, none recorded`);
   const demDir = tiles.demDir ?? deploymentPath(DEM_DIR);
   const fetched = await tolerantStep(ctx, "fetch elevation tiles", (onFailure) =>
     refreshTiles(ctx.conn, demDir, { signal: ctx.signal, ...tiles, onFailure }),
@@ -541,6 +577,7 @@ export async function pipelineTail(
       recordSampleChanges(duckdbReader(ctx.conn), samplePaths, { source: "coordinates" }),
     );
     if (stamped.appended > 0) parts.push(`${stamped.appended} county change(s) recorded`);
+    if (stamped.seeded > 0) parts.push(`${stamped.seeded} colliding samples given a row, none recorded`);
     refused = stamped.refused;
   }
   const localities = await tolerantStep(ctx, "name localities", (onFailure) =>
@@ -551,20 +588,7 @@ export async function pipelineTail(
   // does not stop the cache filling and the cache cannot make the check
   // late; never fails the run (refreshInatTaxa).
   parts.push(await tolerantStep(ctx, "fetch taxa", (onFailure) => refreshInatTaxa(ctx.conn, { signal: ctx.signal, onFailure })));
-  // Last of all, so a stored copy that disagrees with the loads fails the run
-  // without stopping a step above. Nothing else reads the view that says so
-  // (observation_field_stale), and promotion writes believed-true coordinates
-  // from the table (beeline-pw1q.2). It costs one shred of every load. A
-  // failure is held until the refusal below has been looked at, so one does
-  // not hide the other.
-  let staleFields: Error | null = null;
-  try {
-    await ctx.step("check stored observation fields", () => checkObservationFields(ctx.conn));
-  } catch (err) {
-    if (ctx.signal?.aborted) throw err;
-    staleFields = err instanceof Error ? err : new Error(String(err));
-  }
-  // The same for the methods: every writer of a sample's method as written
+  // The same for the methods, which promotion does not refresh and so stay last: every writer of a sample's method as written
   // writes its method with it, and a row the view names is one that did not
   // (beeline-ni5m.15). Counted, never named.
   let staleMethods: Error | null = null;
@@ -574,7 +598,7 @@ export async function pipelineTail(
     if (ctx.signal?.aborted) throw err;
     staleMethods = err instanceof Error ? err : new Error(String(err));
   }
-  const stale = [staleFields, staleMethods].filter((e): e is Error => e !== null).map((e) => e.message).join("; ");
+  const stale = [staleFields, stalePlaces, staleLocalities, staleMethods].filter((e): e is Error => e !== null).map((e) => e.message).join("; ");
   // A refused snapshot (beeline-hrw) fails the run — after every store step
   // has done its work, so nothing the nightly is for waits on it — because a
   // refusal is a standing condition that needs a person, and a run marked
@@ -984,8 +1008,12 @@ export function buildJobs(
       async run(ctx) {
         const path = legacyExportPath(config.exportsDir ?? deploymentPath("data/exports"));
         // On one thread, as writeLegacyExport always runs, for its memory.
-        const { rows, staged, programs, files } = await ctx.step("write the export", () => writeLegacyExport(ctx.conn, path, { byProgramYear: true }));
-        return `${rows} rows written to ${path}, and ${files} files of one program's rows for one year (${Object.keys(programs).join(", ")}) beside it${staged ? "" : " (no legacy staging: legacy-only columns blank)"}`;
+        const { rows, staged, programs, files, unreadable, failure } = await ctx.step("write the export", () => writeLegacyExport(ctx.conn, path, { byProgramYear: true, sampleChangesPath: config.sampleChangesPath }));
+        const said = `${rows} rows written to ${path}, and ${files} files of one program's rows for one year (${Object.keys(programs).join(", ")}) beside it${staged ? "" : " (no legacy staging: legacy-only columns blank)"}${unreadable > 0 ? `; ${unreadable} sample history entries had a time that could not be read and were left out` : ""}`;
+        // The files other people load are written; a failure of the sample history is reported now, with the cause, and
+        // the previous night's files of changed rows stand.
+        if (failure !== null) throw new Error(`${said}; but ${failure}, so no files of changed rows were written and the times in the file come from the store alone`);
+        return said;
       },
     },
     {
@@ -1022,9 +1050,34 @@ export function buildJobs(
         }
         const rulings = await readRulings(DEFAULT_RULINGS);
         const summary = await ctx.step("compare and sort the differences", () =>
-          writeChanges(ctx.conn, path, rulings, changesDir(dir)),
+          writeChanges(ctx.conn, path, rulings, changesDir(dir), config.sampleChangesPath),
         );
         return describeChanges(summary);
+      },
+    },
+    {
+      // The county changes of the 2 December 2026 stamp that the sample change log did not record, because the samples
+      // shared a collector, number and date (beeline-vdd3). A dry run that writes a file for review beside its input,
+      // and an apply that files the entries the file listed, in two jobs started by an administrator and never by
+      // anything else: no schedule, no waiting work (so the scheduler's tick does not start them), no deploy hook.
+      // Both run here, since the app is the log's one writer. The input is a file put on the machine
+      // (src/county-stamp-backfill.ts says what it holds). Night window: a long read of the log and the gazetteer is
+      // exempt from the write budget, and the jobs write only the log.
+      name: "county-stamp-backfill-dry-run",
+      schedule: { kind: "onDemand" },
+      window: "night",
+      async run(ctx) {
+        const paths = backfillPaths(config.sampleChangesPath, deploymentPath(GAZETTEER_PATH), deploymentPath(BACKFILL_INPUT));
+        return ctx.step("plan the backfill", () => dryRunBackfill(ctx.conn, paths));
+      },
+    },
+    {
+      name: "county-stamp-backfill-apply",
+      schedule: { kind: "onDemand" },
+      window: "night",
+      async run(ctx) {
+        const paths = backfillPaths(config.sampleChangesPath, deploymentPath(GAZETTEER_PATH), deploymentPath(BACKFILL_INPUT));
+        return ctx.step("file the entries", () => applyBackfill(ctx.conn, paths));
       },
     },
     {

@@ -3,7 +3,12 @@ import type { DuckDBConnection } from "@duckdb/node-api";
 import { createMemoryDb, rows } from "./helpers.js";
 import { canonicalJson } from "../src/sync-inat.js";
 import { fetchPlaces } from "../src/fetch-places.js";
-import { refreshObservationFields } from "../src/refresh-observation-fields.js";
+import {
+  checkObservationLocalities,
+  checkObservationPlaces,
+  refreshObservationDerivations,
+  refreshObservationFields,
+} from "../src/refresh-observation-fields.js";
 
 /**
  * Reading an observation's geography, and the two observation fields nothing
@@ -60,13 +65,13 @@ async function stageLoad(o: Record<string, unknown>): Promise<void> {
   );
 }
 
-describe("observation_place", () => {
+describe("observation_current_place, the definition observation_place stores", () => {
   test("resolves country, state and county, and the two-letter code with them", async () => {
     await seedPlaces([1, 10, 484, 117097]);
     await stageLoad({ id: 1, place_ids: [1, 10, 484, 117097] });
 
     expect(await rows(conn, `SELECT country_name, state_name, state_province, country_code, county_name
-                             FROM observation_place`)).toEqual([
+                             FROM observation_current_place`)).toEqual([
       ["United States", "Oregon", "OR", "USA", "Benton"],
     ]);
   });
@@ -74,14 +79,14 @@ describe("observation_place", () => {
   test("ignores places with no admin_level — most of what an observation carries", async () => {
     await seedPlaces([117097]);
     await stageLoad({ id: 1, place_ids: [117097] });
-    expect(await rows(conn, "SELECT state_place_id, county_place_id FROM observation_place")).toEqual([
+    expect(await rows(conn, "SELECT state_place_id, county_place_id FROM observation_current_place")).toEqual([
       [null, null],
     ]);
   });
 
   test("an observation with no place ids is still a row — 'we cannot say where' is an answer", async () => {
     await stageLoad({ id: 1, place_guess: "somewhere" });
-    expect(await rows(conn, "SELECT inat_id, state_province FROM observation_place")).toEqual([[1n, null]]);
+    expect(await rows(conn, "SELECT inat_id, state_province FROM observation_current_place")).toEqual([[1n, null]]);
   });
 
   test("private_place_ids win over place_ids, as private coordinates do", async () => {
@@ -90,7 +95,7 @@ describe("observation_place", () => {
     // reader. Unexercised by the dev corpus, which was synced without trust.
     await seedPlaces([1, 10, 46]);
     await stageLoad({ id: 1, geoprivacy: "private", place_ids: [1, 46], private_place_ids: [1, 10] });
-    expect(await rows(conn, "SELECT state_province FROM observation_place")).toEqual([["OR"]]);
+    expect(await rows(conn, "SELECT state_province FROM observation_current_place")).toEqual([["OR"]]);
   });
 
   test("a state iNat knows and atlas_region does not leaves the code null, not the row missing", async () => {
@@ -98,7 +103,7 @@ describe("observation_place", () => {
     await conn.run("UPDATE atlas_region SET inat_place_id = NULL WHERE state_province = 'OR'");
     await seedPlaces([1, 10]);
     await stageLoad({ id: 1, place_ids: [1, 10] });
-    expect(await rows(conn, "SELECT state_name, state_province FROM observation_place")).toEqual([
+    expect(await rows(conn, "SELECT state_name, state_province FROM observation_current_place")).toEqual([
       ["Oregon", null],
     ]);
   });
@@ -106,7 +111,7 @@ describe("observation_place", () => {
   test("British Columbia resolves to CAN, so the code is not US-only", async () => {
     await seedPlaces([6712, 7085]);
     await stageLoad({ id: 1, place_ids: [6712, 7085] });
-    expect(await rows(conn, "SELECT state_province, country_code FROM observation_place")).toEqual([
+    expect(await rows(conn, "SELECT state_province, country_code FROM observation_current_place")).toEqual([
       ["BC", "CAN"],
     ]);
   });
@@ -128,7 +133,7 @@ describe("observation_place_ambiguous", () => {
     ]);
     // Arbitrary but stable: a tie broken differently between runs would move
     // a sample between atlases with nothing to show for it.
-    expect(await rows(conn, "SELECT county_place_id FROM observation_place")).toEqual([[484n]]);
+    expect(await rows(conn, "SELECT county_place_id FROM observation_current_place")).toEqual([[484n]]);
   });
 });
 
@@ -202,8 +207,8 @@ describe("inat_place_uncached", () => {
     const second = await fetchPlaces(conn, { requestDelayMs: 0, fetchImpl });
     expect(second).toMatchObject({ missing: 0, requested: 0, cached: 0, unresolved: [] });
     expect(asked).toHaveLength(1);
-    // The observation still resolves through the place ids it does have.
-    await refreshObservationFields(conn);
+    // The observation still resolves through the place ids it does have, and
+    // the batch that cached Oregon refreshed the stored copy (beeline-amdt.8).
     expect(await rows(conn, "SELECT state_province FROM observation_place WHERE inat_id = 1")).toEqual([["OR"]]);
   });
 
@@ -371,5 +376,93 @@ describe("the two observation fields nothing was reading", () => {
     expect(await count("SELECT count(*) FROM observation_field_stale")).toBe(0);
     expect(await rows(conn, `SELECT sample_number_raw, specimen_count_raw, collection_method_raw
                              FROM observation_field`)).toEqual([["5", "2", "net"]]);
+  });
+});
+
+describe("the stored place and locality (beeline-amdt.8)", () => {
+  const okPlaces = (ids: number[]) =>
+    (async () => ({
+      ok: true,
+      json: async () => ({ results: ids.map((id) => ({ id, ...PLACES[id] })) }),
+    })) as unknown as typeof fetch;
+
+  test("the tables have the columns and types of the definitions, so a reader receives what it did", async () => {
+    const types = async (name: string) =>
+      rows(conn, `SELECT column_name, data_type FROM information_schema.columns WHERE table_name = '${name}' ORDER BY ordinal_position`);
+    expect(await types("observation_place")).toEqual(await types("observation_current_place"));
+    expect(await types("observation_locality")).toEqual(await types("observation_current_locality"));
+  });
+
+  test("a refresh stores what the definitions give, and the stale views are empty after it", async () => {
+    await seedPlaces([1, 10, 484]);
+    await stageLoad({ id: 1, place_ids: [1, 10, 484], place_guess: "Corvallis, Benton County, OR, USA" });
+    // Nothing stored yet: both alarms name the observation.
+    expect(await rows(conn, "SELECT inat_id FROM observation_place_stale")).toEqual([[1n]]);
+    await refreshObservationDerivations(conn);
+    expect(await rows(conn, "SELECT county_name, state_province FROM observation_place")).toEqual([["Benton", "OR"]]);
+    expect(await rows(conn, "SELECT locality, component FROM observation_locality")).toEqual([["Corvallis", 1n]]);
+    expect(await count("SELECT count(*) FROM observation_place_stale")).toBe(0);
+    expect(await count("SELECT count(*) FROM observation_locality_stale")).toBe(0);
+    await checkObservationPlaces(conn);
+    await checkObservationLocalities(conn);
+  });
+
+  test("a second refresh with nothing changed leaves the rows as they were", async () => {
+    await seedPlaces([1, 10, 484]);
+    await stageLoad({ id: 1, place_ids: [1, 10, 484], place_guess: "Corvallis, OR, USA" });
+    await refreshObservationDerivations(conn);
+    const before = await rows(conn, "SELECT rowid, inat_id, county_name FROM observation_place");
+    expect(before).toHaveLength(1);
+    await refreshObservationDerivations(conn);
+    expect(await rows(conn, "SELECT rowid, inat_id, county_name FROM observation_place")).toEqual(before);
+  });
+
+  test("the stale views catch a row edited by hand, a row added and a row removed", async () => {
+    await seedPlaces([1, 10, 484]);
+    await stageLoad({ id: 1, place_ids: [1, 10, 484], place_guess: "Corvallis, OR, USA" });
+    await refreshObservationDerivations(conn);
+
+    await conn.run("UPDATE observation_place SET county_name = 'Linn' WHERE inat_id = 1");
+    await conn.run("UPDATE observation_locality SET locality = 'Albany' WHERE inat_id = 1");
+    expect(await rows(conn, "SELECT inat_id FROM observation_place_stale")).toEqual([[1n]]);
+    expect(await rows(conn, "SELECT inat_id FROM observation_locality_stale")).toEqual([[1n]]);
+    await expect(checkObservationPlaces(conn)).rejects.toThrow(/1 observation\(s\).*stored place/);
+    await expect(checkObservationLocalities(conn)).rejects.toThrow(/stored locality/);
+
+    // An extra row for an observation that has no load, and a missing one.
+    await refreshObservationDerivations(conn);
+    await conn.run("INSERT INTO observation_place (inat_id) VALUES (99)");
+    expect(await rows(conn, "SELECT inat_id FROM observation_place_stale")).toEqual([[99n]]);
+    await refreshObservationDerivations(conn);
+    expect(await count("SELECT count(*) FROM observation_place WHERE inat_id = 99")).toBe(0);
+    await conn.run("DELETE FROM observation_place WHERE inat_id = 1");
+    expect(await rows(conn, "SELECT inat_id FROM observation_place_stale")).toEqual([[1n]]);
+  });
+
+  test("a places fetch that caches a new state changes the stored place and locality inside its batch", async () => {
+    await seedPlaces([1]);
+    await stageLoad({ id: 1, place_ids: [1, 46], place_guess: "Washington, Seattle, USA" });
+    await refreshObservationDerivations(conn);
+    expect(await rows(conn, "SELECT state_name FROM observation_place")).toEqual([[null]]);
+    // The state is not cached, so "Washington" is a usable locality.
+    expect(await rows(conn, "SELECT locality FROM observation_locality")).toEqual([["Washington"]]);
+
+    const result = await fetchPlaces(conn, { requestDelayMs: 0, fetchImpl: okPlaces([46]) });
+    expect(result.cached).toBe(1);
+    expect(await rows(conn, "SELECT state_place_id, state_province FROM observation_place")).toEqual([[46n, "WA"]]);
+    // Now the first component names the state, so the next one is the locality.
+    expect(await rows(conn, "SELECT locality FROM observation_locality")).toEqual([["Seattle"]]);
+    expect(await count("SELECT count(*) FROM observation_place_stale")).toBe(0);
+    expect(await count("SELECT count(*) FROM observation_locality_stale")).toBe(0);
+  });
+
+  test("a batch that cached only a place with no admin level leaves the stored place alone", async () => {
+    await seedPlaces([1, 10]);
+    await stageLoad({ id: 1, place_ids: [1, 10, 117097] });
+    await refreshObservationDerivations(conn);
+    // Corrupt the stored row; a refresh would repair it, so a repaired row would show one ran.
+    await conn.run("UPDATE observation_place SET county_name = 'Hand edited' WHERE inat_id = 1");
+    await fetchPlaces(conn, { requestDelayMs: 0, fetchImpl: okPlaces([117097]) });
+    expect(await rows(conn, "SELECT county_name FROM observation_place")).toEqual([["Hand edited"]]);
   });
 });

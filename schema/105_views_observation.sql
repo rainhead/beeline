@@ -197,8 +197,8 @@ WHERE nullif(trim(modern.value), '') IS NOT NULL
 
 -- Whether the stored projection still says what shredding the loads would.
 --
--- observation_field (schema/060) is the one place a view's output is kept,
--- and the whole of its correctness is that a refresh ran. Nothing in the
+-- observation_field (schema/060) keeps a view's output (as do observation_place
+-- and observation_locality, schema/065), and the whole of its correctness is that a refresh ran. Nothing in the
 -- engine enforces that: a sync that wrote loads and skipped the refresh, or
 -- a store whose loads were inserted by hand, leaves three QC rules reading
 -- an older answer with no way to tell. So the disagreement gets a name, the

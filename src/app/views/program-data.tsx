@@ -3,10 +3,10 @@ import type { Messages } from "../messages/index.js";
 import type { EcdysisCollection } from "../../fetch-ecdysis.js";
 import { readsWholeCollection, yearAssociationsHref } from "../ecdysis-upload.js";
 import { programDataHref, type ProgramDataAccess } from "../programs.js";
-import { sharedLicense, type AllYearsEntry, type ArchiveEntry, type ArchiveManifest, type ChecklistEntry } from "../program-archives.js";
-import { governanceFor, LICENSES, type LicenseId, type ProgramGovernance } from "../../program-governance.js";
+import { type AllYearsEntry, type ArchiveEntry, type ArchiveManifest, type ChecklistEntry } from "../program-archives.js";
 import type { ExportFile } from "./exports.js";
-import { Absent, Callout, DataTable, EmptyState, Meta, PageHeader, Step, Steps } from "./components/index.js";
+import { CHANGES_FROM_DAY } from "../../legacy-export-history.js";
+import { Button, Callout, DataTable, EmptyState, Field, FilterBar, Meta, PageHeader, Step, Steps } from "./components/index.js";
 
 /**
  * The program's collection in Ecdysis, as far as the tab shows it: its host plant associations file for each year.
@@ -33,34 +33,29 @@ export interface ProgramArchives {
  * A program's Data tab (beeline-q8di): the files that leave Beeline for it.
  * For the program's leads and for admins, since the files hold collectors'
  * names and true coordinates (`programDataAccess` states who and why). In
- * order: the licence and privacy policy the program has settled; its old
- * Beeline records; the files by year; and the instructions for loading them
- * into Ecdysis.
- *
- * The licence and policy read the decisions as they stand now, not as the
- * night's run found them, so a decision merged today shows at once. The file
- * beside them states the licence of the night it was written, so where the
- * two differ the row says which licence the file carries until it is
- * rewritten.
+ * order: its old Beeline records; the files by year; and the instructions for
+ * loading them into Ecdysis. Beeline records no licence or privacy policy: a
+ * program's lead applies both after exporting (Peter, 2026-11-30, beeline-e2om).
  */
 export function ProgramData({
   m,
   program,
   tabs,
   archives,
-  governance,
   ecdysis,
   occurrences,
+  changedSince,
 }: {
   m: Messages;
   program: ProgramDataAccess;
   /** The program page's tab bar, drawn above the heading's content. */
   tabs: Child;
   archives: ProgramArchives;
-  governance: ProgramGovernance;
   ecdysis: EcdysisUploadSection | null;
   /** This program's occurrences files in the legacy system's format, by year; empty before a night has written them. */
   occurrences: Map<number, ExportFile>;
+  /** The file the night wrote of this program's rows changed since cutover, which the "changed since" download is cut from; null before the first night. */
+  changedSince: ExportFile | null;
 }) {
   const d = m.programData;
   const entries = archives.manifest?.entries.filter((a) => a.program === program.code) ?? [];
@@ -68,9 +63,9 @@ export function ProgramData({
     <>
       <PageHeader title={d.title(program.name)} lede={d.intro} />
       {tabs}
-      <Licences m={m} code={program.code} entries={entries} governance={governance} />
       <OldBeelineFiles m={m} program={program} />
-      <FilesByYear m={m} program={program} ecdysis={ecdysis} archives={archives} entries={entries} governance={governance} occurrences={occurrences} />
+      <FilesByYear m={m} program={program} ecdysis={ecdysis} archives={archives} entries={entries} occurrences={occurrences} />
+      {changedSince !== null && <ChangedSince m={m} program={program} file={changedSince} />}
       {ecdysis !== null && readsWholeCollection(ecdysis.collection) && <Instructions m={m} />}
     </>
   );
@@ -91,44 +86,6 @@ export function ProgramDataRefusal({ m, code, text }: { m: Messages; code: strin
 
 /** Where a program's archive file is downloaded from. */
 const dwcaHref = (code: string, file: string) => `${programDataHref(code)}/dwca/${file}`;
-
-/** The licence and privacy policy of each year that has an archive, as the program has settled them so far. */
-function Licences({ m, code, entries, governance }: { m: Messages; code: string; entries: ArchiveEntry[]; governance: ProgramGovernance }) {
-  const d = m.programData;
-  return (
-    <>
-      <h2>{d.licencesHeading}</h2>
-      {entries.length === 0 ? (
-        <EmptyState>{d.licencesNone}</EmptyState>
-      ) : (
-        <DataTable columns={[d.colYear, d.colLicense, d.colPolicy]}>
-          {[...entries]
-            .sort((a, b) => b.year - a.year)
-            .map((entry) => {
-              const { license, policy } = governanceFor(governance, code, entry.year);
-              return (
-                <tr>
-                  <td>{entry.year}</td>
-                  <td>
-                    {license === null ? <Absent label={d.noLicense} spelled /> : <a href={LICENSES[license.license].url}>{LICENSES[license.license].name}</a>}
-                  </td>
-                  <td>
-                    {policy === null ? (
-                      <Absent label={d.noPolicy} spelled />
-                    ) : policy.url === "" ? (
-                      d.policyNoPage
-                    ) : (
-                      <a href={policy.url}>{d.policyLink}</a>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-        </DataTable>
-      )}
-    </>
-  );
-}
 
 /**
  * The program's pages about its old Beeline records (beeline-xazg). Its occurrences files, in the legacy system's
@@ -163,7 +120,6 @@ function FilesByYear({
   ecdysis,
   archives,
   entries,
-  governance,
   occurrences,
 }: {
   m: Messages;
@@ -171,7 +127,6 @@ function FilesByYear({
   ecdysis: EcdysisUploadSection | null;
   archives: ProgramArchives;
   entries: ArchiveEntry[];
-  governance: ProgramGovernance;
   occurrences: Map<number, ExportFile>;
 }) {
   const d = m.programData;
@@ -184,7 +139,6 @@ function FilesByYear({
   const archiveByYear = new Map(entries.map((a) => [a.year, a] as const));
   const archivesHere = showArchives && archives.manifest !== null && archives.scope !== null;
   const years = [...new Set([...associations.keys(), ...occurrences.keys(), ...(archivesHere ? archiveByYear.keys() : [])])].sort((a, b) => b - a);
-  const columns = [d.colYear, ...(withAssociations ? [e.colAssociationsFile] : []), d.colOccurrences, ...(showArchives ? [d.colArchive] : [])];
   const allYears = archivesHere ? archives.manifest!.allYears?.find((a) => a.program === program.code) ?? null : null;
   const checklist = archivesHere ? archives.manifest!.checklists?.find((c) => c.program === program.code) ?? null : null;
   return (
@@ -196,57 +150,72 @@ function FilesByYear({
           {showArchives ? (archives.scope === null ? d.archiveNone(program.code) : archives.manifest === null ? d.archivesMissing : d.noSpecimens) : d.noFiles}
         </EmptyState>
       ) : (
-        <DataTable columns={columns}>
-          {years.map((year) => {
-            const entry = archiveByYear.get(year);
-            const holds = associations.get(year);
-            const own = occurrences.get(year);
-            return (
-              <tr>
-                <td>{year}</td>
-                {withAssociations && ecdysis !== null && (
-                  <td>
-                    {holds !== undefined && (
-                      <>
-                        <a href={yearAssociationsHref(ecdysis.collection, year)} aria-label={d.linkName(e.yearAssociations.download, e.yearAssociations.downloadLabel(year))}>
-                          {e.yearAssociations.download}
-                        </a>
-                        <Meta block>{e.yearAssociations.count(holds)}</Meta>
-                      </>
+        <DataTable
+          rows={years}
+          columns={[
+            { label: d.colYear, align: "date", cell: (year) => year },
+            ...(withAssociations && ecdysis !== null
+              ? [
+                  {
+                    label: e.colAssociationsFile,
+                    cell: (year: number) => {
+                      const holds = associations.get(year);
+                      return (
+                        holds !== undefined && (
+                          <>
+                            <a href={yearAssociationsHref(ecdysis.collection, year)} aria-label={d.linkName(e.yearAssociations.download, e.yearAssociations.downloadLabel(year))}>
+                              {e.yearAssociations.download}
+                            </a>
+                            <Meta block>{e.yearAssociations.count(holds)}</Meta>
+                          </>
+                        )
+                      );
+                    },
+                  },
+                ]
+              : []),
+            {
+              label: d.colOccurrences,
+              cell: (year) => {
+                const own = occurrences.get(year);
+                return (
+                  <>
+                    {own !== undefined && (
+                      <a
+                        href={`${programDataHref(program.code)}/occurrences/${year}.csv`}
+                        aria-label={d.linkName(d.downloadSized(fileSize(own.bytes)), d.occurrencesLabel(program.name, year))}
+                      >
+                        {d.downloadSized(fileSize(own.bytes))}
+                      </a>
                     )}
-                  </td>
-                )}
-                <td>
-                  {own !== undefined && (
-                    <a
-                      href={`${programDataHref(program.code)}/occurrences/${year}.csv`}
-                      aria-label={d.linkName(d.downloadSized(fileSize(own.bytes)), d.occurrencesLabel(program.name, year))}
-                    >
-                      {d.downloadSized(fileSize(own.bytes))}
-                    </a>
-                  )}
-                  {own !== undefined && <Meta block>{d.written(m.format.dateTime(own.writtenAt))}</Meta>}
-                </td>
-                {showArchives && (
-                  <td>
-                    {archivesHere && entry !== undefined && (
-                      <>
-                        <a href={dwcaHref(program.code, entry.file)} aria-label={d.linkName(d.downloadSized(fileSize(entry.bytes)), d.archiveDownload(program.name, year))}>
-                          {d.downloadSized(fileSize(entry.bytes))}
-                        </a>
-                        <Meta block>{d.specimenCount(entry.specimens)}</Meta>
-                        {/* The licence column reads the decisions as they stand; the file states the licence of the night it was written. */}
-                        {entry.license !== (governanceFor(governance, entry.program, entry.year).license?.license ?? null) && (
-                          <Meta block>{entry.license === null ? d.archiveLicenseNone : d.archiveLicenseWas(LICENSES[entry.license].name)}</Meta>
-                        )}
-                      </>
-                    )}
-                  </td>
-                )}
-              </tr>
-            );
-          })}
-        </DataTable>
+                    {own !== undefined && <Meta block>{d.written(m.format.dateTime(own.writtenAt))}</Meta>}
+                  </>
+                );
+              },
+            },
+            ...(showArchives
+              ? [
+                  {
+                    label: d.colArchive,
+                    cell: (year: number) => {
+                      const entry = archiveByYear.get(year);
+                      return (
+                        archivesHere &&
+                        entry !== undefined && (
+                          <>
+                            <a href={dwcaHref(program.code, entry.file)} aria-label={d.linkName(d.downloadSized(fileSize(entry.bytes)), d.archiveDownload(program.name, year))}>
+                              {d.downloadSized(fileSize(entry.bytes))}
+                            </a>
+                            <Meta block>{d.specimenCount(entry.specimens)}</Meta>
+                          </>
+                        )
+                      );
+                    },
+                  },
+                ]
+              : []),
+          ]}
+        />
       )}
       {checklist !== null && (
         <p>
@@ -257,9 +226,36 @@ function FilesByYear({
         </p>
       )}
       {allYears !== null && (
-        <AllYears m={m} code={program.code} entry={allYears} name={program.name} license={sharedLicense(governance, program.code, entries.map((a) => a.year))} />
+        <AllYears m={m} code={program.code} entry={allYears} name={program.name} />
       )}
       {showArchives && <Callout tone="warning">{d.archivesCaution}</Callout>}
+    </>
+  );
+}
+
+/**
+ * The occurrences file's "changed since" download (GitHub #478): one file for every year of the program, holding the
+ * rows that changed on or after a day, with what changed in a last column. A form that asks for the day, since a
+ * link cannot; the answer is a download. It says the earliest day it can answer for, when the file it is cut from
+ * was written, and what it does not report.
+ */
+function ChangedSince({ m, program, file }: { m: Messages; program: ProgramDataAccess; file: ExportFile }) {
+  const d = m.programData.changedSince;
+  return (
+    <>
+      <h2>{d.heading}</h2>
+      <p>{d.intro}</p>
+      <FilterBar
+        action={`${programDataHref(program.code)}/occurrences/changed-since.csv`}
+        actions={<Button variant="outlined">{d.download}</Button>}
+      >
+        <Field id="changed-since" label={d.label}>
+          <input id="changed-since" name="since" type="date" min={CHANGES_FROM_DAY} required />
+        </Field>
+      </FilterBar>
+      <Meta block>{d.earliest(m.format.date(new Date(`${CHANGES_FROM_DAY}T12:00:00Z`)))}</Meta>
+      <Meta block>{d.written(m.format.dateTime(file.writtenAt))}</Meta>
+      <p>{d.notReported}</p>
     </>
   );
 }
@@ -287,30 +283,18 @@ const fileSize = (bytes: number) =>
   bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`;
 
 /**
- * A program's archive of every year (beeline-9bnm), above its years. The
- * licence is read from the decisions as they stand, as the years' column is,
- * and the file's own is said where the two differ.
+ * A program's archive of every year (beeline-9bnm), above its years.
  */
-function AllYears({ m, code, entry, name, license }: { m: Messages; code: string; entry: AllYearsEntry; name: string; license: LicenseId | null }) {
+function AllYears({ m, code, entry, name }: { m: Messages; code: string; entry: AllYearsEntry; name: string }) {
   const d = m.programData;
-  // The notice is a paragraph of its own, so it follows the download's paragraph and is not inside it.
   return (
     <>
       <p>
-        {d.allYears(entry.specimens, entry.firstYear, entry.lastYear)} {license === null ? d.allYearsNoLicense : d.allYearsLicense(LICENSES[license].name)}{" "}
+        {d.allYears(entry.specimens, entry.firstYear, entry.lastYear)}{" "}
         <a href={dwcaHref(code, entry.file)} aria-label={d.linkName(d.downloadSized(fileSize(entry.bytes)), d.allYearsDownload(name))}>
           {d.downloadSized(fileSize(entry.bytes))}
         </a>
       </p>
-      {entry.license !== license && (
-        <Meta block>
-          {entry.license === null
-            ? d.archiveLicenseNone
-            : license === null
-              ? d.allYearsLicenseDropped(LICENSES[entry.license].name)
-              : d.archiveLicenseWas(LICENSES[entry.license].name)}
-        </Meta>
-      )}
     </>
   );
 }

@@ -24,7 +24,7 @@ import { describeApi } from "./api-description.js";
 import { KeysPage } from "./views/keys.js";
 import { resolveActing, startActing, stopActing, startImpersonating, stopImpersonating } from "./acting.js";
 import { normalizeSeed, SEED_COLOR, tokensCss } from "./theme/tokens.js";
-import { Layout, PublicPage } from "./views/layout.js";
+import { type Feedback, Layout, PublicPage } from "./views/layout.js";
 import { jobHealth, type Job, type LastOutcome } from "./jobs/framework.js";
 import { reportAppError } from "./error-reporting.js";
 import { currentCatalog, raiseRegistryMark } from "../registry-mark.js";
@@ -75,7 +75,9 @@ import { HeldBackPage } from "./views/held-back.js";
 import { LegacyChangesPage } from "./views/legacy-changes.js";
 import { changesDir, GENERATION, LINES, lineFile, lineProgramFile, lineUnownedFile, readChangesSummary, summaryFor } from "../legacy-changes.js";
 import { heldBackCsvRows, heldBackRecords, UNOWNED_PROGRAMS } from "./held-back.js";
-import { legacyExportPath, legacyProgramExportDir, legacyProgramExportName, legacyProgramExportPath } from "../legacy-export.js";
+import { legacyChangesPath, legacyExportPath, legacyProgramExportDir, legacyProgramExportName, legacyProgramExportPath } from "../legacy-export.js";
+import { changedSince } from "../legacy-changed-since.js";
+import { CHANGES_FROM_DAY, pacificDayStart, parseDay } from "../legacy-export-history.js";
 import { PrintRun, PrintRuns } from "./views/print-runs.js";
 import { addressRows, needsLookup, runCollectors, runHasRegistration, type RunCollectors } from "./print-run-addresses.js";
 import { IdealLogicError, type Registrant } from "../ideal-logic.js";
@@ -197,6 +199,7 @@ import {
   setHost,
   releaseLabels,
   setMethod,
+  setCollectors,
   setTrapCount,
   setPlace,
   takeLocation,
@@ -265,7 +268,6 @@ import { programArchives } from "./dwc-archive.js";
 import { archiveDir, readArchiveManifest } from "./program-archives.js";
 import { ArchiveTooLarge, ECDYSIS_CHECK_JOB, ECDYSIS_CHECK_MIN_INTERVAL_MS, ecdysisCheckOf, associationYears, associationsCsv, yearAssociationsFile, beingWritten, buildArchive, collectionOf, completeDownload, readsWholeCollection, downloadById, downloadSpecimens, idsOf, ReadSuperseded, startDownload, uploadFileName, uploadStateOf, type DownloadRecord } from "./ecdysis-upload.js";
 import { describeScope, ECDYSIS_COLLECTIONS, readMarkerOf } from "../fetch-ecdysis.js";
-import { readProgramGovernance, type GovernancePaths } from "../program-governance.js";
 import { SampleListing, SpecimenListing } from "./views/listings.js";
 import {
   gatherSample,
@@ -275,6 +277,8 @@ import {
   sampleHref,
 } from "./record.js";
 import { SamplePage, SpecimenPage } from "./views/record.js";
+import { CollectorsEditPage, type CollectorsAnswer } from "./views/collectors-edit.js";
+import { mayChangeCollectors, nobodyCanSignIn } from "./sample-collectors.js";
 import { readMethodCodes } from "./sample-method.js";
 import { AtlasMark } from "./views/components/atlas-mark.js";
 import { ATLAS_IDENTITY } from "./theme/atlas.js";
@@ -376,8 +380,6 @@ export interface AppDeps {
   uploadToday?: () => string;
   /** The registry mark each print run raises (config.registryMarkPath, src/registry-mark.ts). */
   registryMarkPath?: string;
-  /** The programs' licence and privacy-policy decisions; the curated files in ingest/ unless a test says otherwise. */
-  programGovernance?: GovernancePaths;
   /** App-written log of each program's contact address, as staff set it on the program's page (beeline-rrit). */
   programContactsPath?: string;
   /** Where each sign-in's outcome goes (src/app/auth.ts); the metric and the console unless a test listens. */
@@ -421,7 +423,6 @@ export function createApp({
   uploadApplyPause,
   uploadToday,
   registryMarkPath,
-  programGovernance,
   programContactsPath,
   reportSignIn,
   inatProfiles: lookUpProfile = inatProfiles(),
@@ -642,7 +643,12 @@ export function createApp({
     });
   // The description answers at /api/v1/ too, which the router takes for another
   // address. Ahead of the mount, whose catch-all would answer it first.
-  app.on(["GET", "HEAD"], "/api/v1/", (c) => apiApp.fetch(new Request(new URL("/", c.req.url), c.req.raw)));
+  app.on(["GET", "HEAD"], "/api/v1/", (c) =>
+    // Not `new Request(url, c.req.raw)`: on the server the raw request is
+    // @hono/node-server's own object, which undici refuses as init. GET and
+    // HEAD carry no body, so the method and headers are all the API reads.
+    apiApp.fetch(new Request(new URL("/", c.req.url), { method: c.req.method, headers: c.req.raw.headers, signal: c.req.raw.signal })),
+  );
   app.route("/api/v1", apiApp);
 
   // The old Beeline's addresses, until it closes (src/app/old-beeline.ts).
@@ -781,23 +787,29 @@ export function createApp({
     return c.redirect("/people");
   });
 
-  // The feedback email, pre-filled. The URL is rebuilt on the public origin,
-  // since behind Fly's proxy the request URL is the internal one.
-  const feedbackHref = (c: Context<AppEnv>): string | null => {
+  // The feedback email, pre-filled, and its parts to copy by hand on a
+  // computer with no mail program (GitHub #497). The URL is rebuilt on the
+  // public origin, since behind Fly's proxy the request URL is the internal one.
+  const feedback = (c: Context<AppEnv>): Feedback | null => {
     if (!config.feedbackEmail) return null;
     const m = c.get("m");
     const session = c.get("session");
     const url = new URL(c.req.url);
-    const body = m.layout.feedback.body({
+    const context = {
       url: `${config.origin}${url.pathname}${url.search}`,
       when: new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles", timeZoneName: "short" }),
       userAgent: c.req.header("user-agent") ?? "unknown",
       login: session.login,
       session: session.ref ?? "none",
       reference: c.get("errorReference"),
-    });
+    };
+    const body = m.layout.feedback.body(context);
     const query = [`subject=${encodeURIComponent(m.layout.feedback.subject)}`, `body=${encodeURIComponent(body)}`];
-    return `mailto:${config.feedbackEmail}?${query.join("&")}`;
+    return {
+      href: `mailto:${config.feedbackEmail}?${query.join("&")}`,
+      address: config.feedbackEmail,
+      details: m.layout.feedback.details(context),
+    };
   };
 
   /**
@@ -843,7 +855,7 @@ export function createApp({
           jobsFailing: c.get("admin") ? await jobsFailing() : false,
           keysLink: showKeysLink(c),
           acting: c.get("acting"),
-          feedbackHref: feedbackHref(c),
+          feedback: feedback(c),
           m: c.get("m"),
         }}
         title={title}
@@ -1410,6 +1422,7 @@ export function createApp({
     // A sample entered in Beeline, still unprinted, is edited from its own
     // form by whoever may enter trap samples (beeline-3vs.2).
     const entered = conn === undefined ? null : await loadTrapSample(conn, sample.sample_id);
+    const mayChangeCollectorsHere = await mayChangeCollectorsOf(c, sample.sample_id);
     const trapEditHref =
       entered?.editable && !c.get("acting").impersonating && (await mayEditTrapSample(conn!, sample.sample_id, c.get("acting").personId, c.get("admin")))
         ? `/samples/${sample.sample_id}/trap`
@@ -1439,6 +1452,8 @@ export function createApp({
           enteredPastItsForm={entered !== null && !entered.editable}
           methodChoices={c.get("admin") ? await readMethodCodes(db, { trapOnly: entered !== null }) : []}
           placePending={c.get("admin") && c.req.query("place") === "pending"}
+          mayChangeCollectors={mayChangeCollectorsHere}
+          collectorsSaved={c.req.query("collectors") === "saved"}
         />,
       ),
     );
@@ -1702,6 +1717,8 @@ export function createApp({
         return errorResponse(c, "notFound", { heading: m.sampleEdit.notEditableHeading, message: m.sampleEdit.notEditable });
       case "no_staging":
         return c.text(m.sampleEdit.noStagingRows, 409);
+      case "county_follows_district":
+        return c.text(m.record.sample.countyFollowsDistrict, 409);
       case "not_applied":
         return c.text(m.sampleEdit.notApplied, 409);
       default:
@@ -1885,6 +1902,110 @@ export function createApp({
       default:
         return unreachable(result);
     }
+  });
+
+  // Staff changing who collected a sample (beeline-v0j), from the Change link
+  // on its page. Checking the change runs the correction as a dry run and
+  // shows the answer; the confirm button sends the same list again to save it,
+  // as the API's collectors endpoint does (src/app/sample-corrections.ts).
+  const collectorsPage = async (c: Context<AppEnv>, id: number, names: readonly string[], note: string, answer: CollectorsAnswer | null, status: 200 | 400 | 409 = 200) => {
+    const m = c.get("m");
+    const number = (await db.selectFrom("sample").select("sample_number").where("entity_id", "=", id).executeTakeFirst())?.sample_number;
+    if (number === undefined) return errorResponse(c, "notFound");
+    return c.html(
+      await page(
+        c,
+        m.collectorsEdit.title(number),
+        <CollectorsEditPage m={m} sampleId={id} sampleNumber={number} names={names} note={note} choices={await collectorChoices(conn!)} answer={answer} />,
+      ),
+      status,
+    );
+  };
+  // Whether the signed-in person may change this sample's collectors: staff, the sample's first
+  // collector, or whoever acts for them (beeline-phiy). Never while viewing as someone else.
+  // The one check for the page, its save and the Change link on the sample page.
+  const mayChangeCollectorsOf = async (c: Context<AppEnv>, sampleId: number): Promise<boolean> => {
+    if (c.get("acting").impersonating) return false;
+    if (c.get("admin")) return true;
+    return conn !== undefined && (await mayChangeCollectors(conn, sampleId, c.get("session").personId));
+  };
+  const collectorsGate = async (c: Context<AppEnv>, writing: boolean, sampleId: number): Promise<Response | null> => {
+    const m = c.get("m");
+    if (writing && c.get("acting").impersonating) return c.text(m.errors.readOnlyImpersonating, 403);
+    if (!(await mayChangeCollectorsOf(c, sampleId))) return errorResponse(c, "notFound");
+    if (conn === undefined) return c.text("This instance cannot change collectors.", 503);
+    return null;
+  };
+  app.get("/samples/:id{[0-9]+}/collectors", async (c) => {
+    const id = Number(c.req.param("id"));
+    const refused = await collectorsGate(c, false, id);
+    if (refused !== null) return refused;
+    const found = await conn!.runAndReadAll(
+      `SELECT p.display_name FROM sample_collector sc JOIN person p ON p.entity_id = sc.person_id WHERE sc.sample_id = $1 ORDER BY sc.position`,
+      [id] as never,
+    );
+    return collectorsPage(c, id, found.getRowObjectsJS().map((r) => String(r.display_name)), "", null);
+  });
+  app.post("/samples/:id{[0-9]+}/collectors", async (c) => {
+    const id = Number(c.req.param("id"));
+    const refused = await collectorsGate(c, true, id);
+    if (refused !== null) return refused;
+    const m = c.get("m");
+    const t = m.collectorsEdit.refused;
+    const body = await c.req.parseBody({ all: true });
+    const listed = body["collector"];
+    const names = (Array.isArray(listed) ? listed : listed === undefined ? [] : [listed]).filter((n): n is string => typeof n === "string").slice(0, 20);
+    const note = typeof body["note"] === "string" ? (body["note"] as string) : "";
+    const confirmed = body["confirm"] === "1";
+    // The collectors the preview was worked out from, in order. Blank when the
+    // sample had none, so a hidden field is sent only for the ones it had.
+    const wasListed = body["was"];
+    const was = (Array.isArray(wasListed) ? wasListed : wasListed === undefined ? [] : [wasListed]).filter((n): n is string => typeof n === "string");
+    const expectedBefore = confirmed ? was.map(Number) : undefined;
+    if (expectedBefore?.some((n) => !Number.isInteger(n))) return collectorsPage(c, id, names, note, { kind: "refused", reason: t.changed }, 409);
+    const result = await setCollectors(corrective, actorOf(c), id, { collectors: names, note, dryRun: !confirmed, expectedBefore });
+    if (!result.ok) {
+      const refusedWith = (reason: string, status: 400 | 409 = 409) => collectorsPage(c, id, names, note, { kind: "refused", reason }, status);
+      switch (result.refusal) {
+        case "impersonating":
+          return c.text(m.errors.readOnlyImpersonating, 403);
+        case "not_admin":
+          return errorResponse(c, "notFound");
+        case "not_found":
+          return errorResponse(c, "notFound");
+        case "busy":
+          return refusedWith(t.busy);
+        case "in_print_run":
+          return refusedWith(t.in_print_run);
+        case "conflict":
+          return refusedWith(t.changed);
+        case "not_applied":
+          return refusedWith(t.not_applied);
+        case "number_taken":
+          return refusedWith(t.number_taken);
+        case "observation_tied":
+          return refusedWith(t.observation_tied);
+        case "unavailable":
+          return refusedWith(t.unavailable);
+        case "invalid":
+          return refusedWith(t.invalid(result.problem), 400);
+        default:
+          return unreachable(result);
+      }
+    }
+    if (result.outcome === "saved") {
+      console.log(`collectors of sample ${id} changed by ${c.get("session").login}`);
+      return c.redirect(`${sampleHref(id)}?collectors=saved`);
+    }
+    if (result.outcome === "unchanged") return collectorsPage(c, id, names, note, { kind: "unchanged" });
+    return collectorsPage(c, id, names, note, {
+      kind: "plan",
+      names: result.collectors.map((x) => x.name),
+      ids: result.collectors.map((x) => x.person_id),
+      warnings: result.warnings,
+      nobodySignsIn: await nobodyCanSignIn(conn!, result.collectors.map((x) => x.person_id)),
+      before: result.collectors_before,
+    });
   });
 
   // Staff release a settled season's sample for printing, or take the release
@@ -2421,8 +2542,13 @@ export function createApp({
   // Where the nightly read keeps the archives it downloads from Ecdysis (BEELINE_ECDYSIS).
   const ecdysisDir = () => ecdysisPath ?? config.ecdysisDir ?? deploymentPath("data/ecdysis");
   const occurrencesPath = () => legacyExportPath(exportsDir());
-  /** A file sent by one handle, so its size and bytes are of the same file; not-found where it is not there. */
+  // Hono answers HEAD by running the GET handler and dropping the body, and says so only through the request's method.
+  const headRefused = (c: Context<AppEnv>) => c.req.method === "HEAD" && c.text("", 405, { allow: "GET", "cache-control": "no-store" });
+
+  /** A file sent by one handle, so its size and bytes are of the same file; not-found where it is not there. HEAD is refused before the file is opened, so no stream is left unread. */
   const sendFile = async (c: Context<AppEnv>, path: string, type: string, filename: string | ((written: Date) => string)): Promise<Response> => {
+    const head = headRefused(c);
+    if (head) return head;
     let handle;
     try {
       handle = await open(path, "r");
@@ -2459,7 +2585,7 @@ export function createApp({
     return c.html(await page(c, m.exports.title, <Exports m={m} occurrences={await occurrencesFile()} programs={await programArchives(db)} />));
   });
 
-  // --- A program's Data tab (beeline-q8di): its licence and privacy policy, the files for uploading to Ecdysis and its
+  // --- A program's Data tab (beeline-q8di): the files for uploading to Ecdysis and its
   // nightly Darwin Core archives. Every route under /programs/:code/data answers to `programDataAccess`
   // (src/app/programs.ts): the program's leads and admins, and nobody else, who get the not-found answer so the tab's
   // existence is not revealed. The tab is drawn as the person being impersonated would see it; a download or an action is
@@ -2504,9 +2630,9 @@ export function createApp({
           program={program}
           tabs={<ProgramTabs m={m} code={program.code} current="data" />}
           archives={{ scope, manifest: await readArchiveManifest(exportsDir()) }}
-          governance={await readProgramGovernance(programGovernance)}
           ecdysis={ecdysis}
           occurrences={occurrences}
+          changedSince={await fileInfo(legacyChangesPath(exportsDir(), program.code))}
         />,
       ),
     );
@@ -2521,6 +2647,8 @@ export function createApp({
   app.post("/programs/:code/data/check-ecdysis", async (c) => {
     const gate = await dataGate(c, { acts: true });
     if (gate instanceof Response) return gate;
+    // Admins only until Washington's upload is offered to leads (beeline-2pyt): the tab has no button for it any more.
+    if (!c.get("admin")) return c.text("Admins only.", 403, { "cache-control": "no-store" });
     const back = programDataHref(gate.program.code);
     if (collectionOf(gate.program.code) === undefined) return errorResponse(c, "notFound");
     const last = await ecdysisCheckOf(db, jobsDep.running?.() ?? null);
@@ -2620,9 +2748,6 @@ export function createApp({
       "cache-control": "no-store",
     });
   });
-
-  // Hono answers HEAD by running the GET handler and dropping the body, and says so only through the request's method.
-  const headRefused = (c: Context<AppEnv>) => c.req.method === "HEAD" && c.text("", 405, { allow: "GET", "cache-control": "no-store" });
 
   // The associations file of a completed archive download: exactly the specimens that archive held, so it takes no
   // filters or choices of its own, and it stays available for as long as the record does.
@@ -3210,9 +3335,7 @@ export function createApp({
   });
 
   // One program-year's Darwin Core archive, as the dwc-archives job wrote
-  // it (src/app/program-archives.ts), whether or not its program has the
-  // licence and privacy policy publishing it would need: these are for staff
-  // to review (Peter, 2026-10-23). Only a file the manifest names for this program is served: the name starts with the
+  // it (src/app/program-archives.ts), for staff to review (Peter, 2026-10-23). Only a file the manifest names for this program is served: the name starts with the
   // program's code, so that one program's lead cannot fetch another's by its name.
   // A program's checklist (beeline-024a) and its archive of every year
   // (beeline-9bnm) are served the same way, each by its own name.
@@ -3235,6 +3358,8 @@ export function createApp({
             ? `${allYears.program}-all-years`
             : null;
     if (download === null) return errorResponse(c, "notFound");
+    const head = headRefused(c);
+    if (head) return head;
     const path = join(archiveDir(exportsDir()), name);
     let handle;
     try {
@@ -3285,6 +3410,8 @@ export function createApp({
   app.get("/exports/changes/:generation/:file{[a-z_]+(?:\\.unowned)?\\.csv}", async (c) => {
     if (!c.get("admin")) return c.text("Admins only.", 403);
     const generation = c.req.param("generation");
+    const head = headRefused(c);
+    if (head) return head;
     const name = c.req.param("file");
     const line = LINES.find((l) => l.download === undefined && (lineFile(l.id) === name || lineUnownedFile(l.id) === name));
     if (!GENERATION.test(generation) || line === undefined) return errorResponse(c, "notFound");
@@ -3362,6 +3489,56 @@ export function createApp({
     return sendFile(c, join(changesDir(exportsDir()), generation, name), "text/csv; charset=utf-8", `beeline-changed-${line.id.replaceAll("_", "-")}-${gate.program.code}-${generation.slice(0, 10)}.csv`);
   });
 
+  // The program's occurrences changed since a day, across all its years (GitHub #478): the rows of the file the night
+  // wrote for the program (legacyChangesPath) whose beelineModified is on or after the start of that day in Pacific
+  // time, with a last column listing what changed. It is cut from that file, not built from the store, so a request
+  // reads one small file and nothing else, and its rows are the nightly files' own text.
+  app.get("/programs/:code/data/occurrences/changed-since.csv", async (c) => {
+    const gate = await dataGate(c, { acts: true });
+    if (gate instanceof Response) return gate;
+    const day = parseDay(c.req.query("since"));
+    if (day === null || day < CHANGES_FROM_DAY) {
+      return refusing(c, gate.program.code)(400, c.get("m").programData.changedSince.badDay(CHANGES_FROM_DAY));
+    }
+    const head = headRefused(c);
+    if (head) return head;
+    const path = legacyChangesPath(exportsDir(), gate.program.code);
+    // One handle for the file's time and its rows, as the per-year route does: the nightly replaces the file by rename.
+    let handle;
+    try {
+      handle = await open(path, "r");
+    } catch {
+      return errorResponse(c, "notFound", { message: c.get("m").programData.changedSince.notWritten });
+    }
+    let info;
+    try {
+      info = await handle.stat();
+    } catch (err) {
+      await handle.close();
+      throw err;
+    }
+    const pieces = changedSince(handle.createReadStream({ encoding: "utf8", autoClose: true }), pacificDayStart(day));
+    const body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        try {
+          const next = await pieces.next();
+          if (next.done) controller.close();
+          else controller.enqueue(Buffer.from(next.value));
+        } catch (err) {
+          controller.error(err);
+        }
+      },
+      async cancel() {
+        await pieces.return(undefined);
+      },
+    });
+    return c.body(body, 200, {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": `attachment; filename="occurrences_${gate.program.code}_changed-since-${day}_${info.mtime.toISOString().slice(0, 19).replaceAll(":", ".")}.csv"`,
+      "cache-control": "no-store",
+    });
+  });
+
   app.get("/programs/:code/data/occurrences/:file{[0-9]{4}\\.csv}", async (c) => {
     const gate = await dataGate(c, { acts: true });
     if (gate instanceof Response) return gate;
@@ -3374,6 +3551,8 @@ export function createApp({
 
   app.get("/exports/occurrences.csv", async (c) => {
     if (!c.get("admin")) return c.text("Admins only.", 403);
+    const head = headRefused(c);
+    if (head) return head;
     // One handle for the size and the bytes: the nightly job replaces the
     // file by rename, and a stat by name followed by an open by name could
     // describe one file and send another (CodeRabbit on #110).

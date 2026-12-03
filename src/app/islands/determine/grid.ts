@@ -21,6 +21,7 @@ import { problemText } from "./problems.js";
 import { loadTaxa, nameTemplate, type PickerTaxon } from "./picker.js";
 import "./picker.js";
 import { leavesPage, RequestQueue, sentParts, type RowWrite } from "./queue.js";
+import { failureKind, retryable, retryAfterMs, Retrier } from "./retry.js";
 import { deselect, emptySelection, holdsWork, markUsed, selectMore, startsNew, undoUse, type Selection } from "./selection.js";
 
 const m = messagesFor(null);
@@ -91,6 +92,15 @@ class DetermineGrid extends LitElement {
    * allowed to land.
    */
   #pending = new Map<number, Write>();
+  /**
+   * The rows in `failed` whose save failed because Beeline did not answer, or
+   * answered that it was unavailable (retry.ts). They are sent again on their
+   * own; a save Beeline refused waits for Try again, as before.
+   */
+  #waiting = new Set<number>();
+  /** When to send the waiting rows again (retry.ts). */
+  #retrier = new Retrier(() => this.#retryWaiting());
+  #online = () => this.#retrier.now();
 
   constructor() {
     super();
@@ -149,6 +159,8 @@ class DetermineGrid extends LitElement {
     document.removeEventListener("click", this.#holdLink);
     window.removeEventListener("beforeunload", this.#warnUnsaved);
     window.removeEventListener("pageshow", this.#reloadIfRestored);
+    window.removeEventListener("online", this.#online);
+    this.#retrier.stop();
     document.documentElement.style.scrollPaddingTop = "";
   }
 
@@ -172,7 +184,13 @@ class DetermineGrid extends LitElement {
     this.message = d.leaving;
     await this.#queue.idle();
     if (this.failed.size > 0 || this.#failures !== failures) {
-      this.message = d.leaveUnsaved;
+      // Rows waiting for Beeline: the dialog explains why the page stayed,
+      // shown again even if it was dismissed earlier in this outage (#unavailable).
+      if (this.failed.size > 0 && this.#allWaiting) {
+        this.message = "";
+        this.#dismissed = false;
+        this.requestUpdate();
+      } else this.message = d.leaveUnsaved;
       stay();
       return;
     }
@@ -233,6 +251,7 @@ class DetermineGrid extends LitElement {
     document.addEventListener("click", this.#holdLink);
     window.addEventListener("beforeunload", this.#warnUnsaved);
     window.addEventListener("pageshow", this.#reloadIfRestored);
+    window.addEventListener("online", this.#online);
     loadTaxa()
       .then((list: PickerTaxon[]) => {
         for (const t of list) this.taxa.set(t.id, { name: t.name, rank: t.rank, castes: t.castes });
@@ -298,6 +317,12 @@ class DetermineGrid extends LitElement {
       return latest;
     };
     const run = async () => {
+      // The status of a refusal, or null when there was no whole answer: the
+      // network failed, the request timed out, or the connection dropped
+      // while a successful answer was arriving. Sending a row's value again
+      // only sets it again, so all of those are safe to retry.
+      let status: number | null = null;
+      let retryAfter: number | null = null;
       try {
         const res = await fetch("/determinations/drafts", {
           method: "POST",
@@ -306,21 +331,42 @@ class DetermineGrid extends LitElement {
           body: JSON.stringify({ writes: writes.map(sentParts) }),
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
-        if (!res.ok) throw new Error(String(res.status));
+        // A session that has ended gets the sign-in page, as a 200 in HTML:
+        // Beeline answered, and sending again will not change that.
+        if (!(res.headers.get("content-type") ?? "").includes("application/json")) status = res.status;
+        if (!res.ok) {
+          status = res.status;
+          retryAfter = retryAfterMs(res.headers.get("retry-after"));
+          throw new Error(String(res.status));
+        }
         const { rows, taxa } = (await res.json()) as { rows: EntryRow[]; taxa?: Record<string, TaxonInfo> };
         for (const [id, t] of Object.entries(taxa ?? {})) this.taxa.set(Number(id), t);
         const by = new Map(rows.map((r) => [r.id, r]));
         const landed = new Set(settle().map((w) => w.specimenId));
         this.rows = this.rows.map((r) => (landed.has(r.id) ? (by.get(r.id) ?? r) : r));
         const failed = new Map(this.failed);
-        for (const id of landed) failed.delete(id);
+        for (const id of landed) {
+          failed.delete(id);
+          this.#waiting.delete(id);
+        }
         this.failed = failed;
+        this.#afterSuccess();
       } catch {
         this.#failures++;
+        const kind = failureKind(status);
         const failed = new Map(this.failed);
-        for (const w of settle()) failed.set(w.specimenId, w);
+        for (const w of settle()) {
+          failed.set(w.specimenId, w);
+          if (kind === "unavailable") this.#waiting.add(w.specimenId);
+          else this.#waiting.delete(w.specimenId);
+        }
         this.failed = failed;
-        this.message = d.saveFailed;
+        // Beeline being unavailable is said by the dialog over the page (#unavailable).
+        // Not for a grid taken off the page while this was on its way, which
+        // would otherwise go on sending from nowhere.
+        if (kind === "unavailable") {
+          if (this.isConnected) this.#retrier.failed(retryAfter);
+        } else this.message = d.saveFailed;
       } finally {
         // Still saving while a newer write for the row is on its way.
         const saving = new Set(this.saving);
@@ -329,6 +375,36 @@ class DetermineGrid extends LitElement {
       }
     };
     return this.#queue.run(run);
+  }
+
+  /** Whether every row that failed is waiting for Beeline to come back, so none needs Try again. */
+  get #allWaiting() {
+    return [...this.failed.keys()].every((id) => this.#waiting.has(id));
+  }
+
+  /**
+   * A save landed, so Beeline is answering. Rows still waiting for it are
+   * sent now rather than when the wait runs out, and once nothing has
+   * failed, the message about the failure goes.
+   */
+  #afterSuccess() {
+    if (this.#waiting.size > 0) {
+      this.#retrier.succeeded();
+      return;
+    }
+    this.#retrier.stop();
+    if (this.message === d.saveFailed && this.failed.size === 0) this.message = "";
+  }
+
+  /** Send every row waiting for Beeline again, together, behind whatever is already queued. */
+  #retryWaiting() {
+    if (!this.isConnected) {
+      this.#retrier.stop();
+      return;
+    }
+    const writes = retryable(this.failed, this.#waiting, this.#pending);
+    if (writes.length > 0) void this.#send(writes);
+    else if (this.#waiting.size === 0) this.#retrier.stop();
   }
 
   #write(rows: EntryRow[], patch: Partial<EntryValue>) {
@@ -506,7 +582,7 @@ class DetermineGrid extends LitElement {
         this.querySelector(`[data-row="${last}"]`)?.scrollIntoView({ block: "nearest" });
       }
     } catch {
-      this.message = d.saveFailed;
+      this.message = d.batch.failed;
     }
   }
 
@@ -516,7 +592,7 @@ class DetermineGrid extends LitElement {
       this.message = d.batch.added(this.selected.size);
       void out;
     } catch {
-      this.message = d.saveFailed;
+      this.message = d.batch.failed;
     }
   }
 
@@ -528,7 +604,7 @@ class DetermineGrid extends LitElement {
       this.selection = deselect(this.selection, [...this.selected].filter((id) => !left.has(id)));
       if (ids === "all") this.problems = [];
     } catch {
-      this.message = d.saveFailed;
+      this.message = d.batch.failed;
     }
   }
 
@@ -645,6 +721,8 @@ class DetermineGrid extends LitElement {
   #saved(r: EntryRow): TemplateResult {
     const s = d.saved;
     if (this.saving.has(r.id)) return html`<span class="meta">${s.saving}</span>`;
+    // The page is sending it again on its own, so there is nothing to press.
+    if (this.#waiting.has(r.id)) return html`<span class="chip warning">${s.waiting}</span>`;
     const failed = this.failed.get(r.id);
     if (failed)
       return html`<span class="chip blocking">${s.failed}</span>
@@ -886,7 +964,65 @@ class DetermineGrid extends LitElement {
       ${list.length > shown.length
         ? html`<p><button type="button" class="tonal" @click=${() => (this.limit += CHUNK)}>${t.showMore(Math.min(CHUNK, list.length - shown.length), list.length - shown.length)}</button></p>`
         : nothing}
+      <dialog
+        id="determine-unavailable"
+        aria-labelledby="determine-unavailable-heading"
+        @cancel=${() => this.#unavailableDismissed()}
+        @close=${() => this.#unavailableClosed()}
+      >
+        <h2 id="determine-unavailable-heading">${d.unavailable.heading}</h2>
+        <p>${d.unavailable.body(this.#waiting.size)}</p>
+        <form method="dialog" @submit=${() => this.#unavailableDismissed()}><button autofocus>${d.unavailable.ok}</button></form>
+      </dialog>
     `;
+  }
+
+  override updated() {
+    this.#unavailable();
+  }
+
+  /** Where focus was when the dialog opened, to put it back when it closes. */
+  #focusBefore: HTMLElement | null = null;
+  /** The dialog was closed by the person during this outage, so failed retries leave it closed. */
+  #dismissed = false;
+
+  /**
+   * When a change has to wait for Beeline, a modal dialog covers the page and
+   * says so (beeline-ipu5): it is in the top layer and the page behind it is
+   * inert until it closes. OK or Escape closes it, which stops nothing: the
+   * rows stay waiting and are still sent again on schedule. Once closed it
+   * stays closed for the rest of that outage, and opens again only when a
+   * save fails after everything waiting had saved. It closes by itself once
+   * nothing waits.
+   */
+  #unavailable() {
+    const dialog = this.querySelector<HTMLDialogElement>("#determine-unavailable");
+    if (!dialog) return;
+    if (this.#waiting.size === 0) {
+      this.#dismissed = false;
+      if (dialog.open) dialog.close();
+    } else if (!dialog.open && !this.#dismissed) {
+      this.#focusBefore = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      // The OK button takes focus (autofocus).
+      dialog.showModal();
+    }
+  }
+
+  /**
+   * The person closed it, with OK or Escape. Recorded as they do, not when
+   * the close event arrives: that event comes as a later task, and a redraw
+   * in between found the dialog closed but not yet dismissed, and opened it
+   * again.
+   */
+  #unavailableDismissed() {
+    if (this.#waiting.size > 0) this.#dismissed = true;
+  }
+
+  /** Closed by the person, or by itself: focus goes back where it was. */
+  #unavailableClosed() {
+    const back = this.#focusBefore;
+    this.#focusBefore = null;
+    if (back?.isConnected) back.focus({ preventScroll: true });
   }
 }
 customElements.define("determine-grid", DetermineGrid);

@@ -24,7 +24,7 @@ import { withPromotionLock } from "./promotion-lock.js";
 import { setHold, setWaiver, type QcDecisionResult } from "./qc-decisions.js";
 import { loadSample, type LocalitySuggestion } from "./record.js";
 import { applySampleEdit, loadEditableSample, planSampleEdit, type EditableFieldName, type EditableSample } from "./sample-edit.js";
-import { setStaffCollectors, type CollectorLine } from "./sample-collectors.js";
+import { mayChangeCollectors, setStaffCollectors, type CollectorLine } from "./sample-collectors.js";
 import { heldByUnprintedRun, setStaffPlace, type PlaceChange, type PlaceField } from "./sample-place.js";
 import { setSampleMethod, type MethodInput, type MethodResult } from "./sample-method.js";
 import { onSample } from "./sample-queue.js";
@@ -288,7 +288,7 @@ export type EditSampleResult =
       /** The fields changed, or that a dry run would change. */
       changes: FieldChange[];
     }
-  | Refused<"impersonating" | "not_editable" | "no_staging" | "not_applied">
+  | Refused<"impersonating" | "not_editable" | "no_staging" | "county_follows_district" | "not_applied">
   | Invalid;
 
 /** The changes an edit makes to these fields, as the plan and the writer both trim them. */
@@ -319,6 +319,7 @@ export function editSample(deps: CorrectionDeps, actor: Actor, sampleId: number,
     if (form.dryRun === true) {
       const plan = await planSampleEdit(deps.db, sample, edit);
       if (plan.outcome === "no_staging") return refused("no_staging");
+      if (plan.outcome === "county_follows_district") return refused("county_follows_district");
       if (plan.outcome === "unlisted_method") return { ok: false, refusal: "invalid", problem: form.unlistedMethodProblem(plan.methods) };
       if (plan.outcome === "unchanged") return { ok: true, outcome: "unchanged", changes: [] };
       return { ok: true, outcome: "would_save", changes: fieldChanges(sample, plan.changed, form.values) };
@@ -332,6 +333,7 @@ export function editSample(deps: CorrectionDeps, actor: Actor, sampleId: number,
       throw err;
     }
     if (result.outcome === "no_staging") return refused("no_staging");
+    if (result.outcome === "county_follows_district") return refused("county_follows_district");
     if (result.outcome === "unlisted_method") return { ok: false, refusal: "invalid", problem: form.unlistedMethodProblem(result.methods) };
     // Record what just changed, credited to whoever typed it. Narrowed to
     // this sample, so the author is charged with this sample's pending
@@ -825,13 +827,14 @@ export type SamplePlaceResult =
   | { ok: true; outcome: Outcome; /** What changed, the atlas included where a new state moved it. */ changes: PlaceChange[] }
   | Common
   | StaffOnly
-  | Refused<"follows_point" | "in_print_run" | "busy" | "not_applied">
+  | Refused<"follows_point" | "county_follows_district" | "in_print_run" | "busy" | "not_applied">
   | Invalid;
 
 /**
  * Staff correct the country, state and county a sample was collected in
  * (beeline-kgyd.4.3): any sample, printed or not, except one whose place
- * follows its point, which the nightly would write over, and one whose labels
+ * follows its point, which the nightly would write over (a BC sample's county
+ * follows its regional district, whatever its state, beeline-glt4), and one whose labels
  * a print run that has not printed holds. Staff only, refused while
  * impersonating. The rules and where the change is kept are in
  * src/app/sample-place.ts.
@@ -852,6 +855,7 @@ export function setSamplePlace(deps: CorrectionDeps, actor: Actor, sampleId: num
     switch (result.outcome) {
       case "not_found":
       case "follows_point":
+      case "county_follows_district":
       case "in_print_run":
       case "not_applied":
         return refused(result.outcome);
@@ -877,6 +881,8 @@ export interface CollectorsCorrectionInput {
   note: string;
   /** Answer as a save would, and write nothing. */
   dryRun?: boolean;
+  /** The collectors (person ids, in order) a preview was worked out from; a save refuses if the list has changed since. */
+  expectedBefore?: readonly number[];
 }
 
 export type CollectorsCorrectionResult =
@@ -890,6 +896,8 @@ export type CollectorsCorrectionResult =
       /** Labels on paper that print the old list; 0 when nothing changed. */
       reprint_needed: number;
       warnings: string[];
+      /** The collectors (person ids, in order) before the change, for a save to check against. */
+      collectors_before: number[];
     }
   | Common
   | StaffOnly
@@ -898,8 +906,9 @@ export type CollectorsCorrectionResult =
 
 /**
  * Staff correct who collected a sample (beeline-kgyd.4.5): add, remove and
- * reorder its collectors, the first included. Staff only, refused while
- * impersonating. The rules, what the first collector carries and where the
+ * reorder its collectors, the first included. So may the sample's first
+ * collector, or whoever acts for them (`mayChangeCollectors`, beeline-phiy);
+ * nobody else. Refused while impersonating. The rules, what the first collector carries and where the
  * change is kept are in src/app/sample-collectors.ts. Nothing is reprinted
  * here: the answer says how many labels on paper print the old list.
  */
@@ -911,7 +920,9 @@ export function setCollectors(
 ): Promise<CollectorsCorrectionResult> {
   const gates = async () => {
     if (actor.impersonating) return refused("impersonating");
-    if (!actor.staff) return refused("not_admin");
+    // Staff, or the sample's first collector or someone acting for them (beeline-phiy).
+    const reader = deps.conn ?? deps.printWriter;
+    if (!actor.staff && !(reader !== undefined && (await mayChangeCollectors(reader, sampleId, actor.signedInPersonId)))) return refused("not_admin");
     const found = await deps.db.selectFrom("sample").where("entity_id", "=", sampleId).select("entity_id").executeTakeFirst();
     if (found === undefined) return refused("not_found");
     // Asked again in the queue turn: a job may have started while this waited for it.
@@ -924,7 +935,7 @@ export function setCollectors(
     const result = await setStaffCollectors(
       { conn: deps.conn, printWriter: deps.printWriter, correctionsPath: deps.correctionsPath },
       sampleId,
-      { collectors: form.collectors, note, author: actor.login, dryRun },
+      { collectors: form.collectors, note, author: actor.login, dryRun, expectedBefore: form.expectedBefore, staff: actor.staff },
     );
     switch (result.outcome) {
       case "not_found":
@@ -942,7 +953,7 @@ export function setCollectors(
       case "invalid":
         return { ok: false, refusal: "invalid", problem: result.problem };
       case "unchanged":
-        return { ok: true, outcome: "unchanged", dry_run: dryRun, collectors: result.collectors, first_changed: false, reprint_needed: 0, warnings: [] };
+        return { ok: true, outcome: "unchanged", dry_run: dryRun, collectors: result.collectors, first_changed: false, reprint_needed: 0, warnings: [], collectors_before: result.collectors.map((c) => c.person_id) };
       case "planned":
       case "saved": {
         if (result.outcome === "saved") await recordChange(deps, sampleId, actor, note || undefined, "collector change");

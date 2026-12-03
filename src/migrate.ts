@@ -4,6 +4,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createMemoryDb, SCHEMA_DIR } from "./schema.js";
+import { refreshObservationDerivations } from "./refresh-observation-fields.js";
 
 /**
  * Migrations, for databases that outlive a rebuild.
@@ -140,6 +141,32 @@ export async function migrate(conn: DuckDBConnection, opts: MigrateOptions = {})
 }
 
 /**
+ * Refresh what is stored from the observation loads: observation_field,
+ * observation_place and observation_locality (beeline-amdt.8). A migration
+ * can change what they are derived from without changing them: the
+ * derivation's own text (0022, 0028, 0032 did) and `atlas_region`, which the
+ * place reads. So `pnpm db:migrate` refreshes on every run that applies
+ * migrations (including one with nothing pending, which retries a refresh that
+ * failed earlier), and no migration has to remember to. Migration 0135 fills
+ * the two new tables itself, so this is never what first fills them. A store
+ * with none of the tables (a test of the runner on a bare database) has
+ * nothing to refresh.
+ */
+export async function refreshStoredDerivations(conn: DuckDBConnection): Promise<void> {
+  if (!(await hasAll(conn, ["observation_field", "observation_place", "observation_locality"]))) return;
+  await conn.run("BEGIN TRANSACTION");
+  try {
+    await refreshObservationDerivations(conn);
+    await conn.run("COMMIT");
+  } catch (err) {
+    await conn.run("ROLLBACK");
+    throw err;
+  }
+  // Outside the transaction, as migrate() does, so the file is left with an empty WAL.
+  await conn.run("CHECKPOINT");
+}
+
+/**
  * Record every pending migration as applied without running it — for a
  * database that already carries the changes: a fresh build from the schema,
  * or a store someone patched by hand.
@@ -268,6 +295,11 @@ export async function runCli(
     }
   } else {
     const done = await migrate(conn, { dir, baseline: flags.has("--baseline") });
+    // Not for --baseline, which runs nothing and so changes nothing they read.
+    // On every other run, even with nothing pending, so that a refresh that
+    // failed after an earlier run is retried by the next one. A refresh that
+    // changes nothing writes nothing.
+    if (!flags.has("--baseline")) await refreshStoredDerivations(conn);
     const verb = flags.has("--baseline") ? "stamped" : "applied";
     if (done.length === 0) io.log(`${target} is up to date`);
     for (const name of done) io.log(`${verb} ${name}`);

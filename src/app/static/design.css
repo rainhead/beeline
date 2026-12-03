@@ -50,6 +50,8 @@
 }
 .specimen > :first-child { margin-top: 0; }
 .specimen > :last-child { margin-bottom: 0; }
+/* A dialog shown open in place, rather than over the page as showModal() puts it. */
+.specimen dialog[open] { position: static; margin: 0; }
 
 /* Swatch grids for the color page. */
 .swatches {

@@ -1,15 +1,19 @@
+import { serve } from "@hono/node-server";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import { type KyselyPlugin } from "kysely";
 import type { DuckDBConnection } from "@duckdb/node-api";
 import { createKysely, loadSpatial } from "../src/db.js";
 import type { InatClient } from "../src/app/auth.js";
 import { createApi } from "../src/app/api.js";
-import { describedRoutes } from "../src/app/api-description.js";
+import { describeApi, describedRoutes } from "../src/app/api-description.js";
 import { createKey, keyRateLimiter } from "../src/app/api-keys.js";
 import { ReadQueue } from "../src/app/api-queue.js";
 import { plain, sampleJson } from "../src/app/api-read.js";
 import {
   COUNT_GROUPS,
+  LISTING,
+  parseListingQuery,
   QC_RULE_NAMES,
   SAMPLE_CSV_HEADER,
   SORT_KEYS,
@@ -387,9 +391,13 @@ describe("the listings", () => {
       expect(body.error, path).toBe("invalid_request");
     }
     expect((await w.json(w.keys.alice, "/samples?colour=red", 400)).message).toContain('"colour"');
-    for (const bad of ["scope=nowhere", "qc=flaged", "sort=size", "dir=up", "from=2026-13-99", "page=0", "kind=wing", "flag=nope", "member=zzz"]) {
+    for (const bad of ["scope=nowhere", "qc=flaged", "sort=size", "dir=up", "from=2026-13-99", "page=0", "kind=wing", "flag=nope", "member=zzz", "year=1850", "year=20x5", "det=nope", "labels=nope", "ecdysis=nope", "area=x:1"]) {
       const body = await w.json(w.keys.alice, `/samples?${bad}`, 400);
       expect(body.message, bad).toContain(bad.split("=")[0]!);
+    }
+    // The area filter is a page filter only: the API does not know it, on either listing.
+    for (const path of ["/samples?area=x:1", "/specimens?area=x:1"]) {
+      expect((await w.json(w.keys.alice, path, 400)).message, path).toContain('Unknown parameter "area"');
     }
     // A sort only the other listing has is refused too: the page falls back to
     // the default order, and a program would not know it had.
@@ -962,6 +970,24 @@ describe("what the API refuses and answers at the edges", () => {
     expect((await w.app.request("/api/v1/")).status).toBe(401);
   });
 
+  it("answers the description at /api/v1/ over a real socket, as production serves it", async () => {
+    const w = await world();
+    const server = serve({ fetch: w.app.fetch, port: 0, hostname: "127.0.0.1" });
+    await new Promise<void>((resolve) => server.once("listening", () => resolve()));
+    try {
+      const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      const headers = { authorization: `Bearer ${w.keys.alice}` };
+      const bare = await (await fetch(`${base}/api/v1`, { headers })).json();
+      const slash = await fetch(`${base}/api/v1/`, { headers });
+      expect(slash.status).toBe(200);
+      expect(await slash.json()).toEqual(bare);
+      expect((await fetch(`${base}/api/v1/`)).status).toBe(401);
+      expect((await fetch(`${base}/api/v1/`, { method: "HEAD", headers })).status).toBe(200);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
   it("counts grouped by one query whose groups add up, for every status filter", async () => {
     const w = await world();
     for (const kind of ["samples", "specimens"] as const) {
@@ -1077,5 +1103,61 @@ describe("how much the API lets one person ask of the machine", () => {
     const broken = createApi({ db: w.db.withPlugin(plugin), isStaff: async () => false, readQueue: queue, read: { changesPath: w.paths.sampleChangesPath, origin: ORIGIN } });
     expect((await asking(broken, w.keys.alice, "/samples/count")).status).toBe(500);
     expect(queue.state).toEqual({ running: 0, waiting: 0 });
+  });
+});
+
+describe("which parameters the listing endpoints take", () => {
+  // A filter is offered by the API only when its definition (src/app/listings.ts) carries an `api` text. This
+  // list is the whole of what is offered, so a new filter is not exposed to programs without somebody changing it here.
+  const FILTERS_AND_ORDER = ["scope", "q", "from", "to", "place", "collector", "member", "taxon", "host", "det", "year", "labels", "ecdysis", "kind", "qc", "flag"];
+  const LOOKUPS = ["sample_number", "field_number", "catalog_number", "inat_observation_id"];
+
+  it("describes exactly these parameters for the samples and specimens listings and their counts", () => {
+    const api = describeApi("https://example.test", ["OBA"]);
+    const named = (route: string) => Object.keys(api.endpoints.find((e) => e.method === "GET" && e.route === route)!.parameters!);
+    for (const route of ["/samples", "/specimens"]) {
+      expect(named(route)).toEqual([...FILTERS_AND_ORDER, "sort", "dir", "page", "page_size", ...LOOKUPS]);
+    }
+    for (const route of ["/samples/count", "/specimens/count"]) {
+      expect(named(route)).toEqual([...FILTERS_AND_ORDER, ...LOOKUPS, "group_by"]);
+    }
+    expect(named("/samples/:id")).toEqual(["page"]);
+  });
+
+  it("has a reject for every parameter whose definition says what it takes", () => {
+    // A field that carries an `api` text must refuse a junk value, or the API would answer a misspelt filter with everything.
+    // The sort is the one exception: the API checks it against each listing's own sorts.
+    const junk = (name: string) => (name === "from" || name === "to" ? "2026-13-99" : name === "year" ? "1850" : name === "page" ? "0" : "zzz-not-a-value");
+    const needsReject = (name: string, values: readonly string[] | undefined) =>
+      name !== "sort" && (values !== undefined || ["from", "to", "year", "page", "q", "place", "collector", "taxon", "host"].includes(name));
+    for (const [name, api] of LISTING.apiParameters()) {
+      if (!needsReject(name, api.values)) continue;
+      const value = ["q", "place", "collector", "taxon", "host"].includes(name) ? "x".repeat(101) : junk(name);
+      let said = false;
+      parseListingQuery(new URLSearchParams({ [name]: value }), { atlasCodes: ["OBA"] }, () => (said = true));
+      expect(said, name).toBe(true);
+    }
+  });
+
+  it("refuses with each filter's own sentence what the pages quietly change", () => {
+    const refusal = (query: string) => {
+      let said: string | null = null;
+      parseListingQuery(new URLSearchParams(query), { atlasCodes: ["OBA"] }, (problem) => (said ??= problem));
+      return said;
+    };
+    expect(refusal("year=1850")).toBe("year must be a four-digit year, such as 2025.");
+    expect(refusal("year=2025")).toBeNull();
+    expect(refusal(`host=${"x".repeat(101)}`)).toBe("host may be at most 100 characters.");
+    expect(refusal("from=2026-02-31")).toBe("from must be a date as YYYY-MM-DD.");
+    expect(refusal("det=nope")).toBe('"nope" is not a det. Use one of: any, determined, undetermined, coarse, genus, species, from_genus.');
+    expect(refusal("page=0")).toBe("page must be a whole number from 1 to 10000.");
+    expect(refusal("scope=nowhere")).toContain('"nowhere" is not a scope. Use one of: mine, all, outside');
+    // A blank value is no filter, as on the pages.
+    expect(refusal("year=&det=&scope=&member=&from=")).toBeNull();
+    // The pages themselves carry on with the default, and still cut a long text.
+    const page = parseListingQuery(new URLSearchParams(`year=1850&host=${"x".repeat(150)}`), { atlasCodes: [] });
+    expect(page.year).toBeNull();
+    expect(page.host).toBe("x".repeat(100));
+    expect(parseListingQuery(new URLSearchParams("year=2150"), { atlasCodes: [] }).year).toBe(2150);
   });
 });

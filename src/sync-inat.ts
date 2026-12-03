@@ -4,7 +4,7 @@ import { openDuckDb } from "./db.js";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-import { refreshObservationFields } from "./refresh-observation-fields.js";
+import { refreshObservationDerivations } from "./refresh-observation-fields.js";
 
 /**
  * Authenticated iNaturalist sync (v2 API). One run = one source + window,
@@ -269,15 +269,17 @@ async function syncProject(conn: DuckDBConnection, opts: SyncOptions): Promise<S
     }
 
     // Inside the run's own transaction, so a store never holds loads whose
-    // shredded form does not match them: this table is the only stored
-    // derivation in the schema and its correctness is entirely that the
-    // refresh ran (schema/060, beeline-2c3.36). A run that loaded nothing new
-    // cannot have changed it, since the projection reads observation_load
-    // alone, so it skips the refresh: on the sandbox the whole-table refresh
+    // stored derivations do not match them: the shredded fields, and the
+    // place and locality worked out from them, are stored copies whose
+    // correctness is entirely that the refresh ran (schema/060,
+    // beeline-2c3.36; src/refresh-observation-fields.ts, beeline-amdt.8). A
+    // run that loaded nothing new cannot have changed them, since the
+    // projection reads observation_load alone, so it skips the refresh: on
+    // the sandbox the whole-table refresh
     // was most of a dashboard check's 13 s of reading, three times over for
     // three projects that had nothing new (beeline-yso).
     const refreshing = Date.now();
-    if (newLoads > 0) await refreshObservationFields(conn);
+    if (newLoads > 0) await refreshObservationDerivations(conn);
     const refreshMs = Date.now() - refreshing;
     await conn.run(`UPDATE sync_run SET completed_at = now() WHERE entity_id = $1`, [syncRunId]);
     // A completed run can change what a waived flag says (schema/050), and
@@ -423,7 +425,7 @@ async function fetchById(conn: DuckDBConnection, opts: FetchByIdOptions): Promis
         await new Promise((r) => setTimeout(r, opts.pageDelayMs ?? 1100));
       }
     }
-    if (newLoads > 0) await refreshObservationFields(conn);
+    if (newLoads > 0) await refreshObservationDerivations(conn);
     await conn.run(`UPDATE sync_run SET completed_at = now() WHERE entity_id = $1`, [syncRunId]);
     // A completed run can change what a waived flag says (schema/050), and
     // promotion, which rechecks waivers too, may fail after this commits.

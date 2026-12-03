@@ -32,9 +32,7 @@ import { CLASSIFICATION, treeInOrder, type PlacedTaxon } from "./taxonomy.js";
  * classification, and a name Ecdysis calls a synonym is still the name its
  * specimens carry until somebody decides otherwise.
  *
- * No licence: the programs decide theirs a year at a time
- * (src/program-governance.ts), and a checklist spans every year. No
- * `eml.xml`, as with the yearly archives.
+ * No licence, as with the yearly archives, and no `eml.xml`.
  */
 
 /** The Taxon columns meta.xml declares, after `taxonID`, which is also the archive's `id`. */

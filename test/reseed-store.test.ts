@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { openForFile } from "./close-stores.js";
 import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
 import { mkdtemp, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -219,6 +220,12 @@ describe("reseeding a store that cannot be blown away", () => {
     expect(await rows(conn, `SELECT count(*) FROM sample_method`)).toEqual([[0n]]);
     expect(await rows(conn, `SELECT count(*) FROM method`)).toEqual([[8n]]);
     expect(CARRIED_TABLES).not.toContain("sample_method");
+    // The stored place and locality are derived from the loads and the places that came across, so a reseed
+    // carries neither (beeline-amdt.8): the head of promotion fills them.
+    for (const table of ["observation_field", "observation_place", "observation_locality"]) {
+      expect(CARRIED_TABLES).not.toContain(table);
+      expect(await rows(conn, `SELECT count(*) FROM ${table}`), table).toEqual([[0n]]);
+    }
   });
 
   test("a source that has printed is refused, and no target is built", async () => {
@@ -339,8 +346,9 @@ describe("reseeding a store that cannot be blown away", () => {
     instance.closeSync();
     const again = join(dir, "again.duckdb");
     const second = await reseedStore(target, again);
-    instance = await DuckDBInstance.create(target);
-    conn = await instance.connect();
+    // Reopened inside a test but used by the tests after it, so kept open until the file ends.
+    instance = await openForFile(() => DuckDBInstance.create(target));
+    conn = await openForFile(() => instance.connect());
     expect(second.carried).toEqual(counts.carried);
     expect(second.sequenceAt).toBe(counts.sequenceAt);
   });

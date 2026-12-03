@@ -120,34 +120,30 @@ export function DesignComponents({ m }: { m: Messages }) {
         </li>
       </ul>
       <Specimen>
-        <DataTable columns={["Specimen", "Determination", "Determined by", "Host plant", "Atlas"]}>
-          <tr>
-            <td>26100121</td>
-            <td>
-              <TaxonName rank="species" scientificName="Bombus vosnesenskii" />
-            </td>
-            <td>F. Fisher</td>
-            <td>
-              <TaxonName rank="genus" scientificName="Phacelia" />
-            </td>
-            <td>OBA</td>
-          </tr>
-          <tr>
-            <td>26100122</td>
-            <td>
-              <Absent label="not determined" spelled />
-            </td>
-            <td>
-              <Absent label="none" />
-            </td>
-            <td>
-              <Absent label="none" />
-            </td>
-            <td>
-              <Absent label="outside" spelled />
-            </td>
-          </tr>
-        </DataTable>
+        <DataTable
+          rows={[
+            { id: "26100121", name: "Bombus vosnesenskii", by: "F. Fisher", host: "Phacelia", atlas: "OBA" },
+            { id: "26100122", name: null, by: null, host: null, atlas: null },
+          ]}
+          columns={[
+            { label: "Specimen", align: "code", cell: (r) => r.id },
+            {
+              label: "Determination",
+              cell: (r) =>
+                r.name === null ? (
+                  <Absent label="not determined" spelled />
+                ) : (
+                  <TaxonName rank="species" scientificName={r.name} />
+                ),
+            },
+            { label: "Determined by", cell: (r) => r.by ?? <Absent label="none" /> },
+            {
+              label: "Host plant",
+              cell: (r) => (r.host === null ? <Absent label="none" /> : <TaxonName rank="genus" scientificName={r.host} />),
+            },
+            { label: "Atlas", cell: (r) => r.atlas ?? <Absent label="outside" spelled /> },
+          ]}
+        />
       </Specimen>
       <DoDont
         dos={[
@@ -323,6 +319,24 @@ export function DesignComponents({ m }: { m: Messages }) {
         ))}
       </Specimen>
 
+      <h2>Dialogs</h2>
+      <p>
+        A native <code>dialog</code> opened with <code>showModal()</code>, for news that stops the page: the page behind is
+        inert until it closes. A heading, named by the dialog's <code>aria-labelledby</code>, one paragraph, and a filled
+        button at the bottom right in a <code>form method="dialog"</code>, which closes it with no script; the button takes
+        focus when it opens, and Escape closes it too. Every dialog can be dismissed. Identify specimens shows this one when
+        Beeline is unavailable; closing it stops nothing, and it also closes by itself once the changes have saved.
+      </p>
+      <Specimen>
+        <dialog open aria-labelledby="design-dialog-heading">
+          <h2 id="design-dialog-heading">{m.determine.unavailable.heading}</h2>
+          <p>{m.determine.unavailable.body(2)}</p>
+          <form method="dialog">
+            <Button>{m.determine.unavailable.ok}</Button>
+          </form>
+        </dialog>
+      </Specimen>
+
       <h2>Empty states</h2>
       <p>
         Says what would be here and why it is not. "All clear" is a result, so it reads like one rather than like a
@@ -489,27 +503,33 @@ export function DesignComponents({ m }: { m: Messages }) {
         Every table goes through <code>DataTable</code>, so scrolling inside the wrapper — rather than making the page
         scroll sideways on a phone — is not something a screen can forget.
       </p>
+      <p>
+        A table also draws its own cells. It is given the rows and, for each column, a heading and a function that
+        draws the cell, so the heading and its cells cannot disagree. A column says what it holds with{" "}
+        <code>align</code>: <code>text</code> (the default) is left-aligned and wraps; <code>number</code> is
+        right-aligned, in digits of one width, so figures line up, and its heading is right-aligned with it;{" "}
+        <code>date</code> stays on one line; <code>code</code> is an identifier such as a sample number, in the
+        monospace face and on one line. A count followed by a noun, such as “12 records”, is a <code>number</code>.
+        A table whose rows do not fit that, such as one with a row that spans every column, keeps writing its own
+        rows.
+      </p>
       <Specimen>
-        <DataTable columns={["Sample", "Date", "Locality", "Specimens", "Findings"]}>
-          <tr>
-            <td>3</td>
-            <td>Jul 14, 2026</td>
-            <td>Corvallis</td>
-            <td>3</td>
-            <td>
-              <Absent label={m.absence.none} />
-            </td>
-          </tr>
-          <tr>
-            <td>4</td>
-            <td>Jul 15, 2026</td>
-            <td>Alsea Falls</td>
-            <td>12</td>
-            <td>
-              <Chip tone="blocking">missing host</Chip>
-            </td>
-          </tr>
-        </DataTable>
+        <DataTable
+          rows={[
+            { sample: "OBAS-00003", date: "Jul 14, 2026", place: "Corvallis", specimens: 3, finding: null },
+            { sample: "OBAS-00004", date: "Jul 15, 2026", place: "Alsea Falls", specimens: 12, finding: "missing host" },
+          ]}
+          columns={[
+            { label: "Sample", align: "code", cell: (r) => r.sample },
+            { label: "Date", align: "date", cell: (r) => r.date },
+            { label: "Locality", cell: (r) => r.place },
+            { label: "Specimens", align: "number", cell: (r) => r.specimens },
+            {
+              label: "Findings",
+              cell: (r) => (r.finding === null ? <Absent label={m.absence.none} /> : <Chip tone="blocking">{r.finding}</Chip>),
+            },
+          ]}
+        />
       </Specimen>
 
       <h3>Columns that sort and filter</h3>
@@ -559,6 +579,14 @@ export function DesignComponents({ m }: { m: Messages }) {
               },
             },
             "Locality",
+            {
+              label: "Specimens",
+              align: "number",
+              menu: {
+                menuLabel: "Specimens: sort",
+                sort: { current: null, ascHref: "#", descHref: "#", ascLabel: "Fewest first", descLabel: "Most first" },
+              },
+            },
             { label: "Links", hidden: true },
           ]}
         >
@@ -569,6 +597,7 @@ export function DesignComponents({ m }: { m: Messages }) {
               <Absent label={m.people.notAdmin} />
             </td>
             <td>Corvallis</td>
+            <td class="align-number">12</td>
             <td>
               <a href="#">Edit</a>
             </td>

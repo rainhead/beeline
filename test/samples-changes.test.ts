@@ -586,7 +586,7 @@ describe("collectors", () => {
     const { location, html, digest } = await offered(f, [{ id: t, set: { recordedBy: "Sam Staff | Vera Volunteer" } }]);
     expect(html).toContain(esc(en.uploads.page.firstCollectorLine(1, in1, 0)));
     const note = await noteOf(f, location, t);
-    expect(note).toContain("Sam Staff is now the first collector, in place of Vera Volunteer");
+    expect(note).toContain("Sam Staff would be the first collector, in place of Vera Volunteer");
     expect((await apply(f, location, { digest })).status).toBe(303);
     expect(await applyPending(deps(f))).toEqual({ created: 0, refused: 0, skipped: 0, stopped: 0, applied: 1 });
     const [detail] = (await outcomesOf(f)).map((o) => o.detail);

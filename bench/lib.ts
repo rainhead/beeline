@@ -8,7 +8,7 @@ import { createApp } from "../src/app/server.js";
 import { SESSION_COOKIE } from "../src/app/cookies.js";
 import { cookieSessionResolver, createSession } from "../src/app/session.js";
 import { createKysely, duckDbConfig, openDuckDb } from "../src/db.js";
-import { migrate } from "../src/migrate.js";
+import { migrate, refreshStoredDerivations } from "../src/migrate.js";
 import type { Database } from "../src/model.js";
 
 /**
@@ -73,7 +73,11 @@ export async function openBench(sourcePath: string): Promise<Bench> {
   // the real one (ADR 0006), so a stale local file benchmarks today's code
   // rather than failing on a table it predates.
   const applied = await migrate(jobConn);
-  if (applied.length > 0) console.error(`migrated the copy forward: ${applied.join(", ")}`);
+  if (applied.length > 0) {
+    console.error(`migrated the copy forward: ${applied.join(", ")}`);
+    // As `pnpm db:migrate` does after a migration: a table a migration creates is filled by this, not by the migration.
+    await refreshStoredDerivations(jobConn);
+  }
 
   const pick = async (sql: string): Promise<{ person_id: number; inat_user_id: number } | undefined> =>
     (await rows<{ person_id: number; inat_user_id: number }>(jobConn, sql))[0];

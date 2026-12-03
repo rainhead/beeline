@@ -59,21 +59,27 @@ export function AreaIndex({ m, tab, listing }: { m: Messages; tab: AreaTab; list
                 <p>{a.kindNote[group.grouping.kind]}</p>
               )}
               <DataTable
-                columns={tab === "properties" ? [a.colArea[tab], a.colWhere, a.colCurrent(season), a.colPast] : [a.colArea[tab], a.colCurrent(season), a.colPast]}
-              >
-                {group.areas.map((area) => (
-                  <tr>
-                    <td>
+                rows={group.areas}
+                columns={[
+                  {
+                    label: a.colArea[tab],
+                    cell: (area) => (
                       <a href={listingHref("/samples", EMPTY_QUERY, { scope: ALL, area: area.key })}>{area.name}</a>
-                    </td>
-                    {tab === "properties" && (
-                      <td>{area.where === null ? <Absent label={m.absence.notRecorded} /> : area.where}</td>
-                    )}
-                    <td>{m.format.number(area.current)}</td>
-                    <td>{m.format.number(area.past)}</td>
-                  </tr>
-                ))}
-              </DataTable>
+                    ),
+                  },
+                  ...(tab === "properties"
+                    ? [
+                        {
+                          label: a.colWhere,
+                          cell: (area: (typeof group.areas)[number]) =>
+                            area.where === null ? <Absent label={m.absence.notRecorded} /> : area.where,
+                        },
+                      ]
+                    : []),
+                  { label: a.colCurrent(season), align: "number", cell: (area) => m.format.number(area.current) },
+                  { label: a.colPast, align: "number", cell: (area) => m.format.number(area.past) },
+                ]}
+              />
             </section>
           ))}
         </>

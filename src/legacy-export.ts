@@ -4,6 +4,9 @@ import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { methodNamesTrapSql } from "./trap-method.js";
+import { readSampleLog, type SampleLog } from "./sample-change.js";
+import { CHANGES_FROM_DAY, loadSampleHistory, pacificDayStart, SAMPLE_HISTORY_TABLE } from "./legacy-export-history.js";
+import { en } from "./app/messages/en.js";
 
 /**
  * Every specimen as the legacy system's occurrences file (beeline-6q8,
@@ -63,6 +66,11 @@ export const LEGACY_EXPORT_COLUMNS = [
   // own 2025 master file carries under this name and the template never
   // had. Last, so a reader of the 63 columns by position reads what it read.
   "occurrenceRemarks",
+  // The time anything the row is written from last changed (GitHub #478),
+  // ISO 8601 in UTC. After occurrenceRemarks for the same reason, and named
+  // beelineModified rather than modified because Symbiota's import reads a
+  // column called modified as its own date of last change.
+  "beelineModified",
 ] as const;
 
 /** iNaturalist's order of ranks, finest to broadest: a higher number is a broader rank. Hybrids are species-level. */
@@ -83,6 +91,12 @@ const STAGED = [
   // Not written as staged: read to tell a record whose collectors staff corrected.
   "recordedBy",
 ] as const;
+
+/** A stored time in ISO 8601 in UTC to the millisecond, the key two entries within one second are ordered by. */
+export const isoMs = (x: string) => `strftime(timezone('UTC', ${x}), '%Y-%m-%dT%H:%M:%S.%g')`;
+/** A time written by `isoMs` or JavaScript's toISOString, as a TIMESTAMP in UTC, for comparing at full precision. */
+export const asTimestamp = (x: string) => `CAST(replace(${x}, 'Z', '') AS TIMESTAMP)`;
+export const iso = (x: string) => `strftime(timezone('UTC', ${x}), '%Y-%m-%dT%H:%M:%SZ')`;
 
 const scalar = async (conn: DuckDBConnection, sql: string): Promise<number> => {
   const [[v]] = (await (await conn.run(sql)).getRows()) as [[bigint | number | null]];
@@ -170,7 +184,9 @@ export function legacyExportSql(
   rowSource: string | null = null,
   /** A query of specimen ids to restrict the rows to, or null for every specimen (src/legacy-copy.ts). */
   specimens: string | null = null,
-): { rows: string; ordered: (table: string) => string } {
+  /** The temporary table of the sample history (src/legacy-export-history.ts) that `beelineModified` reads, or null to leave the column blank. */
+  history: string | null = null,
+): { rows: string; ordered: (table: string, extra?: string) => string } {
   // Without staging (a store built from iNaturalist alone) every staged
   // column is simply NULL: the same query, with the join replaced by nothing.
   // With it, a column the store's staging predates is NULL the same way.
@@ -268,6 +284,9 @@ export function legacyExportSql(
 disagreeing AS (
   SELECT lsn.sample_id,
          ${ROW_FIELDS.map((f) => `count(DISTINCT coalesce(r."${f}", '')) > 1 AS "${f}"`).join(",\n         ")},
+         -- Whether the rows name different points. A BC sample's county follows its district, but where its old records
+         -- also disagree about where it was, each row keeps its own county (beeline-glt4).
+         count(DISTINCT concat_ws(',', ${["decimalLatitude", "decimalLongitude"].map((c) => `coalesce(CAST(try_cast(r."${c}" AS DOUBLE) AS VARCHAR), coalesce(r."${c}", ''))`).join(", ")})) > 1 AS coordinates,
          count(DISTINCT concat_ws('-', coalesce(r."year2", ''), coalesce(r."month2", ''), coalesce(r."day2", ''))) > 1 AS end_date,
          -- The plant each old row names by its lowest rank, a row naming none
          -- counting as one more (beeline-qpys).
@@ -281,6 +300,7 @@ disagreeing AS (
   LEFT JOIN sample_locality_override slo ON slo.sample_id = sp.sample_id
   LEFT JOIN sample_host_override sho ON sho.sample_id = sp.sample_id
   LEFT JOIN sample_location_override slc ON slc.sample_id = sp.sample_id
+  LEFT JOIN sample_county_follows_district bcd ON bcd.sample_id = sp.sample_id
   LEFT JOIN (SELECT _id, ${[...ROW_FIELDS, ...END_FIELDS, "recordedBy", "firstName", "lastName"].map((f) => `CAST("${f}" AS VARCHAR) AS "${f}"`).join(", ")}
              FROM ${rowSource}) lr ON lr._id = lo._id${
                promoted
@@ -404,6 +424,17 @@ stated AS (
   GROUP BY specimen_id
 ),
 volunteer AS (SELECT * FROM latest WHERE NOT is_expert AND rn = 1),
+${history === null ? "" : `-- When each specimen's determinations last crossed into Beeline. An identification that came from Ecdysis
+-- (channel ecdysis_import) is left out, as a sample's observation entry is (Peter, 2026-12-01): Ecdysis's own
+-- identifications are loaded every night and are not a change to what Beeline holds of the record. It is still
+-- listed in the changed-since download beside another change (loadExportEvents, at the time Beeline loaded it).
+-- This is the one place the rule lives.
+determination_times AS (
+  SELECT d.specimen_id, max(${iso("d.recorded_at")}) AS happened_at
+  FROM determination d
+  WHERE d.channel <> 'ecdysis_import'
+  GROUP BY d.specimen_id
+),`}
 printed AS (
   SELECT pl.specimen_id, max(r.printed_at) AS printed_at
   FROM printed_label pl JOIN print_run r ON r.entity_id = pl.print_run_id
@@ -439,10 +470,17 @@ rows AS (
     -- The first collector's account, and the old record's own where they
     -- have none, except on a record staff put another first collector on:
     -- its own login was the old first collector's, so it says nothing of the
-    -- new one (beeline-kgyd.4.5).
-    ${t(`CASE WHEN ${collectorsCorrected} THEN CAST(ia.inat_user_id AS VARCHAR)
+    -- new one (beeline-kgyd.4.5). Where that leaves no account, or the
+    -- sample has no old record, the account of whoever posted the
+    -- observation the sample cites stands in, as the old Beeline's own
+    -- records do for a member of a household sharing one login
+    -- (beeline-v0j). An untouched old record is left as it was.
+    ${t(`CASE WHEN ${collectorsCorrected} THEN coalesce(CAST(ia.inat_user_id AS VARCHAR), CAST(obs.user_id AS VARCHAR))
+               WHEN lo._id IS NULL THEN coalesce(CAST(ia.inat_user_id AS VARCHAR), CAST(obs.user_id AS VARCHAR))
                ELSE coalesce(CAST(ia.inat_user_id AS VARCHAR), nullif(lo."userId", '')) END`)} AS "userId",
-    ${t(`CASE WHEN ${collectorsCorrected} THEN ia.login ELSE coalesce(ia.login, nullif(lo."userLogin", '')) END`)} AS "userLogin",
+    ${t(`CASE WHEN ${collectorsCorrected} THEN coalesce(ia.login, obs.user_login)
+               WHEN lo._id IS NULL THEN coalesce(ia.login, obs.user_login)
+               ELSE coalesce(ia.login, nullif(lo."userLogin", '')) END`)} AS "userLogin",
     ${t("CASE WHEN c.n > 1 THEN c.given_names ELSE p.given_name END")} AS "firstName",
     ${t(`CASE WHEN c.n > 1 THEN c.initials
                WHEN ${labelInitials("p")} IS NOT NULL THEN ${labelInitials("p")}
@@ -468,7 +506,12 @@ rows AS (
     -- with it (src/derive-area.ts): the sample's, whatever each row said.
     ${t(ownRow('"country" AND slc.sample_id IS NULL', "country", "CASE s.country WHEN 'CAN' THEN 'CA' WHEN 'NZL' THEN 'NZ' WHEN 'MEX' THEN 'MX' ELSE s.country END"))} AS "country",
     ${t(ownRow('"stateProvince" AND slc.sample_id IS NULL', "stateProvince", "s.state_province"))} AS "stateProvince",
-    ${t(ownRow('"county" AND slc.sample_id IS NULL', "county", "s.county"))} AS "county",
+    -- Where the county follows the district, a row keeps its own record's county only where the old records disagree
+    -- about the point and the row also carries its own point, which is where the sample's point is an imported old
+    -- one (as the coordinates below); otherwise the sample's county, as for any sample the records agree on.
+    ${t(rowSource ? `CASE WHEN slc.sample_id IS NULL AND lr._id IS NOT NULL
+                          AND (CASE WHEN bcd.sample_id IS NULL THEN dg."county" ELSE (dg."coordinates" AND ${rowPoint}) END)
+                     THEN lr."county" ELSE s.county END` : "s.county")} AS "county",
     -- A locality staff set on the sample is the sample's, whatever its rows said.
     ${t(ownRow('"locality" AND slo.sample_id IS NULL', "locality", "s.locality"))} AS "locality",
     ${t(ofRowPoint("verbatimElevation", "loc.elevation_m", "loc.elevation_latitude", "loc.elevation_longitude"))} AS "verbatimElevation",
@@ -570,6 +613,10 @@ rows AS (
     ${t(`coalesce(s.taxon_geoprivacy, nullif(lo."taxon_geoprivacy", ''))`)} AS "taxon_geoprivacy",
     -- What became of the pin, where somebody has said (beeline-fud5).
     ${t("sd.remarks")} AS "occurrenceRemarks",
+    -- The latest time of anything the row is written from (GitHub #478): the
+    -- specimen's own making, its determinations, its disposition, its labels'
+    -- printing, and its sample's history of the fields the file shows.
+    ${history === null ? 'CAST(NULL AS VARCHAR) AS "beelineModified"' : `greatest(${iso("sp.created_at")}, dm.happened_at, ${iso("sd.recorded_at")}, ${iso("pr.printed_at")}, hm.happened_at) AS "beelineModified"`},
     -- (the composite sort is computed from these columns below)
     sp.entity_id AS sort_tiebreak
   FROM specimen sp
@@ -577,6 +624,7 @@ rows AS (
   LEFT JOIN sample_primary_collector pc ON pc.sample_id = s.entity_id
   LEFT JOIN person p ON p.entity_id = pc.person_id
   LEFT JOIN inat_account ia ON ia.person_id = pc.person_id
+  LEFT JOIN observation_field obs ON obs.inat_id = s.inat_observation_id
   LEFT JOIN collectors c ON c.sample_id = s.entity_id
   LEFT JOIN sample_location loc ON loc.sample_id = s.entity_id
   LEFT JOIN expert e ON e.specimen_id = sp.entity_id
@@ -588,6 +636,13 @@ rows AS (
   LEFT JOIN lineage vl ON vl.node_id = v.animal_id
   LEFT JOIN printed pr ON pr.specimen_id = sp.entity_id
   LEFT JOIN specimen_disposition sd ON sd.specimen_id = sp.entity_id
+  ${history === null ? "" : `LEFT JOIN determination_times dm ON dm.specimen_id = sp.entity_id
+  -- Only the sample's entries from the specimen's making on (what was changed before the specimen existed is no change to it),
+  -- and never an arrival (the pass that enters a sample again, every field from nothing): counting and listing agree, so a
+  -- row is dated only by something its list of changes shows.
+  LEFT JOIN (SELECT sp2.entity_id AS specimen_id, max(h.happened_at) AS happened_at
+             FROM specimen sp2 JOIN ${history} h ON h.sample_id = sp2.sample_id
+             WHERE NOT h.arrival AND ${asTimestamp("h.sort_at")} >= timezone('UTC', sp2.created_at) GROUP BY sp2.entity_id) hm ON hm.specimen_id = sp.entity_id`}
   LEFT JOIN plant_lineage pl ON pl.sample_id = s.entity_id
   LEFT JOIN host_follows hf ON hf.sample_id = s.entity_id
   ${staged}
@@ -595,8 +650,8 @@ rows AS (
   ${specimens === null ? "" : `WHERE sp.entity_id IN (${specimens})`}
 )
 SELECT * FROM rows`;
-  const ordered = (table: string) => `
-SELECT ${LEGACY_EXPORT_COLUMNS.map((c) => `"${c}"`).join(", ")}
+  const ordered = (table: string, extra = "") => `
+SELECT ${LEGACY_EXPORT_COLUMNS.map((c) => `"${c}"`).join(", ")}${extra}
 FROM ${table}
 -- The reference's composite_sort, byte for byte (OccurrenceRepository
 -- setSortField): one string of the sort fields joined with "|", a number
@@ -627,6 +682,71 @@ export const legacyProgramExportName = (name: string): { code: string; year: num
   const found = /^([A-Za-z0-9_]+)-(\d{4})\.csv$/.exec(name);
   return found === null ? null : { code: found[1]!, year: Number(found[2]) };
 };
+
+/**
+ * Where a program's rows that changed are kept for the "changed since" download (GitHub #478): the program's rows
+ * whose `beelineModified` is on or after the first day the history can answer for, in the file's own columns and
+ * order, and a last column `beelineEvents` holding each thing the history records for the row since then, with its
+ * time. The download cuts these by the day asked for. One file for each program, across all its years.
+ */
+export const legacyChangesDir = (exportsDir: string) => `${exportsDir.replace(/\/$/, "")}/occurrences-changes`;
+export const legacyChangesPath = (exportsDir: string, code: string) => `${legacyChangesDir(exportsDir)}/${code}.csv`;
+
+/** Separates the time from the words of one thing recorded, and one such entry from the next, inside `beelineEvents`. */
+export const EVENT_PART = "\u001f";
+export const EVENT_END = "\u001e";
+
+const quoted = (text: string) => `'${text.replaceAll("'", "''")}'`;
+
+/**
+ * What the store and the sample history record for each specimen since the first day the history can answer for, as
+ * a temporary table `legacy_export_events (specimen_id, happened_at, sort_at, text, left_program, text_left)`: the specimen's making,
+ * its determinations (an identification from Ecdysis at the time Beeline loaded it, though that never moves a row's `beelineModified`), its disposition, its labels'
+ * printing, and the sample's history entries that are not the sample's arrival. `text_left` is set only for
+ * an entry that took the sample out of a program (`left_program`), and says where it went.
+ */
+export async function loadExportEvents(conn: DuckDBConnection, history: string = SAMPLE_HISTORY_TABLE): Promise<void> {
+  const m = en.legacyExportChanges;
+  const since = quoted(pacificDayStart(CHANGES_FROM_DAY));
+  const remark = quoted(m.remarks(""));
+  const where = Object.entries(m.from).map(([channel, words]) => `WHEN d.channel = ${quoted(channel)} THEN ${quoted(words)}`).join(" ");
+  const happened = `CASE WHEN d.channel = 'ecdysis_import' THEN coalesce(${iso("ei.loaded_at")}, ${iso("d.recorded_at")}) ELSE ${iso("d.recorded_at")} END`;
+  const happenedMs = `CASE WHEN d.channel = 'ecdysis_import' THEN coalesce(${isoMs("ei.loaded_at")}, ${isoMs("d.recorded_at")}) ELSE ${isoMs("d.recorded_at")} END`;
+  const name = `coalesce(nullif(trim(d.verbatim_identification), ''), a.scientific_name)`;
+  const by = `coalesce(nullif(trim(d.determiner_name), ''), dp.display_name)`;
+  const identified = `concat(CASE WHEN d.is_expert THEN ${quoted(m.identified.expert)} ELSE ${quoted(m.identified.volunteer)} END, ': ', ${name},
+        CASE WHEN ${by} IS NULL THEN '' ELSE concat(', ${m.identified.by} ', ${by}) END, ', ', CASE ${where} ELSE '' END)`;
+  // Where a time is compared to the first day, whole seconds are deliberate: the first day starts on a whole second, so
+  // a time cut down to its second is on or after it exactly when the time itself is. Where an entry is compared to the
+  // specimen's making (the history branch below, and `hm` in legacyExportSql) the comparison is at full precision,
+  // since an entry a fraction of a second before the specimen exists must not count.
+  // The first day's filter is in every branch, ahead of the joins, so the table holds only what a download can ask
+  // for: a few thousand rows, not every determination ever made.
+  await conn.run(`CREATE OR REPLACE TEMP TABLE legacy_export_events AS
+      SELECT sp.entity_id AS specimen_id, ${iso("sp.created_at")} AS happened_at, ${isoMs("sp.created_at")} AS sort_at, ${quoted(m.new)} AS text, CAST(NULL AS VARCHAR) AS left_program, CAST(NULL AS VARCHAR) AS text_left
+      FROM specimen sp WHERE ${iso("sp.created_at")} >= ${since}
+      UNION ALL
+      SELECT d.specimen_id, ${happened}, ${happenedMs}, ${identified}, NULL, NULL
+      FROM (SELECT * FROM determination d0
+            WHERE ${iso("d0.recorded_at")} >= ${since} OR d0.channel = 'ecdysis_import') d
+      JOIN animal a ON a.entity_id = d.animal_id
+      LEFT JOIN person dp ON dp.entity_id = d.determiner_id
+      LEFT JOIN (SELECT determination_id, min(loaded_at) AS loaded_at FROM ecdysis_identification GROUP BY determination_id) ei ON ei.determination_id = d.entity_id
+      WHERE ${happened} >= ${since}
+      UNION ALL
+      SELECT sd.specimen_id, ${iso("sd.recorded_at")}, ${isoMs("sd.recorded_at")}, concat(${remark}, sd.remarks), NULL, NULL
+      FROM specimen_disposition sd WHERE ${iso("sd.recorded_at")} >= ${since}
+      UNION ALL
+      SELECT pl.specimen_id, ${iso("r.printed_at")}, ${isoMs("r.printed_at")}, ${quoted(m.labelPrinted)}, NULL, NULL
+      FROM printed_label pl JOIN print_run r ON r.entity_id = pl.print_run_id
+      WHERE r.printed_at IS NOT NULL AND r.canceled_at IS NULL AND ${iso("r.printed_at")} >= ${since}
+      UNION ALL
+      -- Only the entries from the specimen's making on (what changed before the specimen existed is no change to it).
+      SELECT sp.entity_id, h.happened_at, h.sort_at, h.text, h.left_program, h.text_left
+      FROM (SELECT * FROM ${history} h0 WHERE NOT h0.arrival AND h0.happened_at >= ${since}) h
+      JOIN specimen sp ON sp.sample_id = h.sample_id
+      WHERE ${asTimestamp("h.sort_at")} >= timezone('UTC', sp.created_at)`);
+}
 
 /**
  * The program each specimen's row belongs to, as a SELECT of `(sort_tiebreak, program)`:
@@ -677,22 +797,27 @@ const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
 export async function writeLegacyExport(
   conn: DuckDBConnection,
   path: string,
-  /** `byProgramYear`: also write each program's file for each year beside the whole file, and remove stale ones. Only the nightly job asks (beeline-xazg). */
-  options: { byProgramYear?: boolean } = {},
-): Promise<{ rows: number; staged: boolean; programs: Record<string, number>; files: number }> {
+  /**
+   * `byProgramYear`: also write each program's file for each year beside the whole file, and remove stale ones. Only
+   * the nightly job asks (beeline-xazg). It also writes each program's file of rows changed since cutover, for the
+   * "changed since" download (GitHub #478). `sampleChangesPath` is the sample change log that `beelineModified` and
+   * those files read the sample history from; without it a row's time comes from the store alone.
+   */
+  options: { byProgramYear?: boolean; sampleChangesPath?: string | null } = {},
+): Promise<{ rows: number; staged: boolean; programs: Record<string, number>; files: number; unreadable: number; failure: string | null }> {
   await mkdir(dirname(path), { recursive: true });
   const { staging, rowSource } = await legacyExportSources(conn);
   const body = `${path}.body.tmp`;
   const whole = `${path}.tmp`;
   const [[threads]] = (await (await conn.run(`SELECT current_setting('threads')`)).getRows()) as [[bigint | number]];
   await conn.run("SET threads = 1");
-  const sql = legacyExportSql(staging, rowSource);
+  const sql = legacyExportSql(staging, rowSource, null, SAMPLE_HISTORY_TABLE);
   // Each program's own file is cut from the rows already made, not from a second run of the joins.
   const programs: Record<string, number> = {};
   let files = 0;
-  const write = async (from: string, to: string) => {
+  const write = async (from: string, to: string, extra = "") => {
     await conn.run(
-      `COPY (${sql.ordered(from)}) TO '${body.replaceAll("'", "''")}'
+      `COPY (${sql.ordered(from, extra)}) TO '${body.replaceAll("'", "''")}'
        (FORMAT csv, HEADER true, DELIMITER ',', QUOTE '"', ESCAPE '"', NULLSTR '')`,
     );
     // The same body-then-rename as the whole file: written to a temporary name and renamed once complete, so a
@@ -702,14 +827,58 @@ export async function writeLegacyExport(
     await pipeline(createReadStream(body), out);
     await rename(whole, to);
   };
+  // What goes wrong with the sample history (the log cannot be read, or a step on it throws) must not stop the files
+  // other people load: the whole file and the per-year files are then written with times from the store alone, no
+  // changes files are written (the previous night's stay in place), and the failure is returned for the caller to
+  // report after the files are written.
+  let failure: string | null = null;
+  let unreadable = 0;
+  let withEvents = false;
+  const because = (what: string, err: unknown) => `${what}: ${err instanceof Error ? err.message : String(err)}`;
+  // The sample change log is read first, before the transaction on the store begins, so a correction committed in the
+  // gap shows in the row a night before its entry does, never the reverse; the download's inclusive day covers either
+  // order.
+  const readLog = async (): Promise<SampleLog | null> => {
+    if (!options.sampleChangesPath) return null;
+    try {
+      return await readSampleLog(options.sampleChangesPath);
+    } catch (err) {
+      failure = because("the sample change log could not be read", err);
+      return null;
+    }
+  };
   try {
-    // The program and year of each row are read in the same statement as the rows, so one snapshot of the store gives
-    // both and a specimen deleted meanwhile cannot leave the files by program and year short of the whole file's.
-    await conn.run(`CREATE OR REPLACE TEMP TABLE legacy_export_rows AS
-      SELECT r.*, g.program AS export_program, g.year AS export_year
-      FROM (${sql.rows}) r LEFT JOIN (${SPECIMEN_EXPORT_PROGRAM}) g USING (sort_tiebreak)`);
+    const log = await readLog();
+    // The sample history, the rows and (for the nightly) the events are read in one transaction, so they are one
+    // snapshot of the store: a determination or a correction committed while the files are being written cannot
+    // leave a changes file whose entries are newer than its rows, or a row out of it. The transaction ends before
+    // any file is written. The program and year of each row are read in the same statement as the rows, so a
+    // specimen deleted meanwhile cannot leave the files by program and year short of the whole file's.
+    const snapshot = async (history: SampleLog | null, events: boolean) => {
+      await conn.run("BEGIN TRANSACTION");
+      try {
+        unreadable = (await loadSampleHistory(conn, history)).unreadable;
+        await conn.run(`CREATE OR REPLACE TEMP TABLE legacy_export_rows AS
+          SELECT r.*, g.program AS export_program, g.year AS export_year
+          FROM (${sql.rows}) r LEFT JOIN (${SPECIMEN_EXPORT_PROGRAM}) g USING (sort_tiebreak)`);
+        if (events) await loadExportEvents(conn);
+        await conn.run("COMMIT");
+      } catch (err) {
+        await conn.run("ROLLBACK").catch(() => undefined);
+        throw err;
+      }
+    };
+    try {
+      // Without a log path (a scratch store) the events come from the store alone, as the times do.
+      await snapshot(log, options.byProgramYear === true && (log !== null || !options.sampleChangesPath));
+      withEvents = options.byProgramYear === true && (log !== null || !options.sampleChangesPath);
+    } catch (err) {
+      if (failure !== null || !options.sampleChangesPath) throw err;
+      failure = because("the sample history could not be read into the export", err);
+      await snapshot(null, false);
+    }
     await write("legacy_export_rows", path);
-    if (options.byProgramYear !== true) return { rows: await scalar(conn, "SELECT count(*) FROM specimen"), staged: staging !== null, programs, files };
+    if (options.byProgramYear !== true) return { rows: await scalar(conn, "SELECT count(*) FROM specimen"), staged: staging !== null, programs, files, unreadable, failure };
     const dir = legacyProgramExportDir(dirname(path));
     await mkdir(dir, { recursive: true });
     const held = (await (await conn.run(
@@ -739,12 +908,56 @@ export async function writeLegacyExport(
       if (f.endsWith(".csv") && !kept.has(f)) await rm(`${dir}/${f}`, { force: true });
     }
     files = kept.size;
+    if (withEvents) {
+      try {
+        // Each program's rows changed since the first day, across its years, with what the history says changed them.
+        const since = quoted(pacificDayStart(CHANGES_FROM_DAY));
+        // THE INVARIANT: every row in a program's changes file that is still the program's has at least one listed entry at
+        // its `beelineModified`, because the time is the latest of the things that are listed (an arrival and an Ecdysis
+        // identification are the two things not counted). Checked here, so a time that something unlisted moved fails
+        // the night's changes files instead of reaching a download as a row with nothing to say.
+        const undated = await scalar(
+          conn,
+          `SELECT count(*) FROM legacy_export_rows r WHERE r."beelineModified" >= ${since}
+             AND NOT EXISTS (SELECT 1 FROM legacy_export_events e WHERE e.specimen_id = r.sort_tiebreak AND e.happened_at = r."beelineModified")`,
+        );
+        if (undated > 0) throw new Error(`${undated} rows are dated by a change their list of changes does not show`);
+        const changesDir = legacyChangesDir(dirname(path));
+        await mkdir(changesDir, { recursive: true });
+        const wrote = new Set<string>();
+        // Every current program, and every program a sample left: a program whose last specimen has moved away holds no
+        // row and still has the departure to download.
+        const codes = (await (await conn.run(
+          `SELECT code FROM program UNION SELECT left_program FROM legacy_export_events WHERE left_program IS NOT NULL ORDER BY 1`,
+        )).getRows()) as [string][];
+        for (const [code] of codes.filter(([c]) => /^[A-Za-z0-9_]+$/.test(c))) {
+          // Each entry is its time, whether it says the sample left this program, and its words, in the order they were made.
+          const events = `(SELECT string_agg(concat(e.happened_at, '${EVENT_PART}', CASE WHEN e.left_program = ${quoted(code)} THEN 'L' ELSE '' END, '${EVENT_PART}',
+                                                     CASE WHEN e.left_program = ${quoted(code)} THEN coalesce(e.text_left, e.text) ELSE e.text END), '${EVENT_END}' ORDER BY e.sort_at, e.text)
+                          FROM legacy_export_events e WHERE e.specimen_id = r.sort_tiebreak)`;
+          await write(
+            `(SELECT r.* FROM legacy_export_rows r WHERE (r.export_program = ${quoted(code)} AND r."beelineModified" >= ${since})
+                OR r.sort_tiebreak IN (SELECT specimen_id FROM legacy_export_events WHERE left_program = ${quoted(code)})) AS r`,
+            legacyChangesPath(dirname(path), code),
+            `, CASE WHEN r.export_program = ${quoted(code)} THEN '1' ELSE '' END AS "beelineHere", ${events} AS "beelineEvents"`,
+          );
+          wrote.add(`${code}.csv`);
+        }
+        for (const f of await readdir(changesDir)) {
+          if (f.endsWith(".csv") && !wrote.has(f)) await rm(`${changesDir}/${f}`, { force: true });
+        }
+      } catch (err) {
+        failure ??= because("the files of changed rows were not written", err);
+      }
+    }
   } finally {
     try {
       await conn.run(`SET threads = ${Number(threads)}`);
     } finally {
       try {
         await conn.run("DROP TABLE IF EXISTS temp.legacy_export_rows");
+        await conn.run("DROP TABLE IF EXISTS temp.legacy_export_events");
+        await conn.run(`DROP TABLE IF EXISTS temp.${SAMPLE_HISTORY_TABLE}`);
       } finally {
         await rm(body, { force: true });
         await rm(whole, { force: true });
@@ -752,5 +965,5 @@ export async function writeLegacyExport(
     }
   }
   const rows = await scalar(conn, "SELECT count(*) FROM specimen");
-  return { rows, staged: staging !== null, programs, files };
+  return { rows, staged: staging !== null, programs, files, unreadable, failure };
 }

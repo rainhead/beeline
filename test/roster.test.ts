@@ -8,6 +8,7 @@ import { createMemoryDb } from "./helpers.js";
 import { createApp } from "../src/app/server.js";
 import { readOverlay, type PersonOverlayRow } from "../src/person-overlay.js";
 import { readChanges } from "../src/person-change.js";
+import { EMPTY_ROSTER_QUERY, listRoster } from "../src/app/roster.js";
 import { applyPersonOverlay } from "../src/apply-person-overlay.js";
 import { seedAdmins } from "../src/app/db.js";
 import type { InatClient } from "../src/app/auth.js";
@@ -110,13 +111,13 @@ describe("the roster screen", () => {
     expect(menus).toHaveLength(8);
     expect(body.match(/d="m19\.5 8\.25-7\.5 7\.5-7\.5-7\.5"/g)).toHaveLength(8);
     // Ordered by samples, highest first, by default — and says so.
-    expect(body).toContain(`<th aria-sort="descending">`);
+    expect(body).toContain(`<th class="align-number" aria-sort="descending">`);
     expect(body).toMatch(/class="col-filter">.*?<button type="submit">Apply<\/button>/s);
   });
 
   it("never leaves a value cell empty, and says what each absence is", async () => {
     const body = await (await ctx.app.request("/people")).text();
-    expect(body).not.toMatch(/<td><\/td>|<td class="nowrap"><\/td>/);
+    expect(body).not.toMatch(/<td[^>]*><\/td>/);
     // A bare em dash said nothing; each one now carries its meaning.
     expect(body).toContain(`<span class="visually-hidden">never</span>`);
     expect(body).toContain(`<span class="visually-hidden">Not recorded</span>`);
@@ -982,5 +983,27 @@ describe("what a person's page says they collected (beeline-q1hx)", () => {
     expect(body).toContain("7 specimens collected");
     expect(body).not.toContain(`>7 specimens collected</a>`);
     expect(body).not.toContain("inaturalist.org/people");
+  });
+});
+
+describe("paging through people who tie on every sort key", () => {
+  it("shows each person exactly once, because the order ends in the person's id", async () => {
+    const { instance, conn } = await createMemoryDb();
+    // 120 people with the same name and the same number of samples (none): without a last key the order among them is the engine's to choose, and a page boundary can repeat one and skip another.
+    const values = Array.from({ length: 120 }, (_, i) => `(${1000 + i}, 'Same Name', 'Same', 'Name')`).join(", ");
+    await conn.run(`INSERT INTO person (entity_id, display_name, given_name, family_name) VALUES ${values}`);
+    const db = createKysely(instance);
+    const seen: number[] = [];
+    for (const sort of ["samples", "name"] as const) {
+      seen.length = 0;
+      for (let page = 1; page <= 3; page++) {
+        const listed = await listRoster(db, { ...EMPTY_ROSTER_QUERY, sort, dir: "desc", page });
+        seen.push(...listed.rows.map((r) => r.person_id));
+      }
+      expect(seen).toHaveLength(120);
+      expect(new Set(seen).size).toBe(120);
+      // Everyone ties on the sort keys, so the id alone decides the order.
+      expect(seen).toEqual([...seen].sort((a, b) => a - b));
+    }
   });
 });

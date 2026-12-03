@@ -8,6 +8,7 @@ import { compareLegacyExport, DEFAULT_RULINGS, dropComparisonTables } from "./co
 import { openDuckDb } from "./db.js";
 import { legacyExportPath, writeLegacyExport } from "./legacy-export.js";
 import { readRulings, type Ruling } from "./legacy-export-rulings.js";
+import { sampleLogFor } from "./sample-change.js";
 import { CATCH_ALL_CODE, describePrograms, NO_STATE_WRITTEN, orderPrograms, PROGRAM_ORDER_SQL, programGroups } from "./legacy-program.js";
 
 /**
@@ -250,6 +251,13 @@ export const LINES: readonly ChangeLine[] = [
     match: [{ kinds: ["case"], columns: [...NAMES, "taxonRankPlant"] }],
   },
   {
+    id: "no_rank",
+    category: "names",
+    title: "A plant's rank left blank",
+    did: "Old Beeline gave the plant a rank and new Beeline gives none. For the host Grass cover crop, which is no taxon at any rank, old Beeline's rank was a dash.",
+    match: [{ kinds: ["blanked"], columns: ["taxonRankPlant"] }],
+  },
+  {
     id: "plant_form",
     category: "names",
     title: "A plant's name written in the standard form",
@@ -425,6 +433,13 @@ export const LINES: readonly ChangeLine[] = [
     match: [{ kinds: ["staff_correction"] }],
   },
   {
+    id: "edited_in_beeline",
+    category: "places",
+    title: "A place edited in new Beeline",
+    did: "A person changed this sample's locality, state or county in new Beeline, and the sample's history records it. The file writes what they set, in place of each old record's own.",
+    match: [{ kinds: ["edited_in_beeline"] }],
+  },
+  {
     id: "true_point",
     category: "places",
     title: "The true point of an obscured observation",
@@ -437,6 +452,13 @@ export const LINES: readonly ChangeLine[] = [
     title: "A point set by staff",
     did: "Staff set this sample's point in new Beeline, where the old record's was wrong or missing. The point, its accuracy and the elevation are the new ones, and the county, state and country follow the point.",
     match: [{ kinds: ["staff_point"] }],
+  },
+  {
+    id: "bc_district",
+    category: "places",
+    title: "A BC county that follows its regional district",
+    did: "Beeline writes a BC sample's county from the regional district its point lies in, as the province draws the districts now. The old record spelled the district another way, named one the province has since split (Comox-Strathcona), or named the wrong one.",
+    match: [{ kinds: ["bc_district"] }],
   },
   {
     id: "sample_disagreement",
@@ -670,12 +692,14 @@ export async function writeChanges(
   exportPath: string,
   rulings: readonly Ruling[],
   dir: string,
+  /** The sample change log, which the comparison reads to tell an edit made in new Beeline. */
+  sampleChangesPath: string | null = null,
 ): Promise<ChangesSummary> {
   await mkdir(dir, { recursive: true });
   const [[threads]] = (await (await conn.run(`SELECT current_setting('threads')`)).getRows()) as [[bigint | number]];
   await conn.run("SET threads = 1");
   try {
-    const comparison = await compareLegacyExport(conn, exportPath, rulings);
+    const comparison = await compareLegacyExport(conn, exportPath, rulings, sampleChangesPath);
     // A field number held more than once on one side and present on the
     // other names no pair the comparison can make, so none of its differences
     // is on any line. One held twice on one side only is a record that side
@@ -911,9 +935,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   if (exportPath === undefined) {
     // Under data/, which git ignores: the file names every collector.
     exportPath = legacyExportPath("data/exports");
+    // No sample change log: the comparison leaves beelineModified out (COMPARED_COLUMNS), so its times are not read.
     await writeLegacyExport(conn, exportPath);
   }
-  const summary = await writeChanges(conn, exportPath, await readRulings(DEFAULT_RULINGS), out);
+  const summary = await writeChanges(conn, exportPath, await readRulings(DEFAULT_RULINGS), out, sampleLogFor(dbPath, process.env)?.log ?? null);
   conn.closeSync();
   console.log(describeChanges(summary));
   for (const l of summary.lines) {

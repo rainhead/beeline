@@ -6,6 +6,7 @@ import {
   Callout,
   Card,
   Chip,
+  type CellColumn,
   DataTable,
   EmptyState,
   Meta,
@@ -85,57 +86,60 @@ export function UnclaimedPage({
           <Meta block>
             <Leads m={m} leads={p.leads} />
           </Meta>
-          <DataTable columns={[u.colAccount, u.colRecords, u.colActiveSeasons, u.colCollected, u.colMightBe]}>
-            {p.observers.map((o) => (
-              <tr>
-                <td>
+          <DataTable
+            rows={p.observers}
+            columns={[
+              {
+                label: u.colAccount,
+                cell: (o) => (
                   <a href={observerHref(o)}>
                     <Account o={o} />
                   </a>
-                </td>
-                <td>{m.format.number(o.records)}</td>
-                <td>{m.format.number(o.active_records)}</td>
-                <td>{m.format.dateRange(o.first_observed, o.last_observed)}</td>
-                <td>
-                  {o.suggestions.length === 0 ? (
+                ),
+              },
+              { label: u.colRecords, align: "number", cell: (o) => m.format.number(o.records) },
+              { label: u.colActiveSeasons, align: "number", cell: (o) => m.format.number(o.active_records) },
+              { label: u.colCollected, align: "date", cell: (o) => m.format.dateRange(o.first_observed, o.last_observed) },
+              {
+                label: u.colMightBe,
+                cell: (o) =>
+                  o.suggestions.length === 0 ? (
                     <Absent label={u.noSuggestion} />
                   ) : (
                     m.format.list(o.suggestions.map((s) => s.display_name))
-                  )}
-                </td>
-              </tr>
-            ))}
-          </DataTable>
+                  ),
+              },
+            ]}
+          />
         </section>
       ))}
     </>
   );
 }
 
-function SuggestionRow({ m, s, login, action }: { m: Messages; s: Suggestion; login: string; action: string }) {
+function suggestionColumns(m: Messages, login: string, action: string): CellColumn<Suggestion>[] {
   const u = m.unclaimed;
-  return (
-    <tr>
-      <td>
-        <a href={`/people/${encodeURIComponent(s.handle)}`}>{s.display_name}</a>
-      </td>
-      <td>
-        {s.evidence.map((e) => (
-          <Meta block>{e === "register" ? u.evidenceRegister(login) : u.evidenceInatName}</Meta>
-        ))}
-      </td>
-      <td class="actions">
-        {s.bound_login !== null ? (
+  return [
+    { label: u.colMightBe, cell: (s) => <a href={`/people/${encodeURIComponent(s.handle)}`}>{s.display_name}</a> },
+    {
+      label: u.colWhy,
+      cell: (s) =>
+        s.evidence.map((e) => <Meta block>{e === "register" ? u.evidenceRegister(login) : u.evidenceInatName}</Meta>),
+    },
+    {
+      label: "",
+      cellClass: "actions",
+      cell: (s) =>
+        s.bound_login !== null ? (
           <Chip tone="warning">{u.alreadyConnected(s.bound_login)}</Chip>
         ) : (
           <form method="post" action={`${action}/connect`}>
             <input type="hidden" name="person" value={s.display_name} />
             <Button variant="tonal">{u.thisIs(s.display_name)}</Button>
           </form>
-        )}
-      </td>
-    </tr>
-  );
+        ),
+    },
+  ];
 }
 
 export function ObserverPage({
@@ -180,11 +184,7 @@ export function ObserverPage({
         <h2>{u.existing}</h2>
         <Meta block>{u.existingHint}</Meta>
         {o.suggestions.length > 0 && (
-          <DataTable columns={[u.colMightBe, u.colWhy, ""]}>
-            {o.suggestions.map((s) => (
-              <SuggestionRow m={m} s={s} login={o.login} action={action} />
-            ))}
-          </DataTable>
+          <DataTable rows={o.suggestions} columns={suggestionColumns(m, o.login, action)} />
         )}
         <form method="post" action={`${action}/connect`} class="form-column">
           <TextField id="person" name="person" label={u.someoneElse} hint={u.someoneElseHint} list="people" />
@@ -228,32 +228,33 @@ export function ObserverPage({
       </Card>
 
       <h2>{u.records}</h2>
-      <DataTable columns={[u.colSample, u.colCollected, u.colSpecimens, u.colPlace, u.colProgram, ""]}>
-        {detail.records.map((r) => (
-          <tr>
-            <td>{r.sample_number}</td>
-            <td>{m.format.date(r.observed_on)}</td>
-            <td>{m.format.number(r.specimen_count)}</td>
-            <td>
-              {r.state_province === null ? (
+      <DataTable
+        rows={detail.records}
+        columns={[
+          { label: u.colSample, align: "code", cell: (r) => r.sample_number },
+          { label: u.colCollected, align: "date", cell: (r) => m.format.date(r.observed_on) },
+          { label: u.colSpecimens, align: "number", cell: (r) => m.format.number(r.specimen_count) },
+          {
+            label: u.colPlace,
+            cell: (r) =>
+              r.state_province === null ? (
                 <Absent label={u.placeUnknown} spelled />
               ) : (
                 m.format.place([r.county_name, r.state_province])
-              )}
-            </td>
-            <td>{r.program_abbreviation}</td>
-            <td class="actions">
-              <a
-                class="inat-link"
-                href={`https://www.inaturalist.org/observations/${r.inat_id}`}
-                title={u.viewOnInat}
-              >
+              ),
+          },
+          { label: u.colProgram, cell: (r) => r.program_abbreviation },
+          {
+            label: "",
+            cellClass: "actions",
+            cell: (r) => (
+              <a class="inat-link" href={`https://www.inaturalist.org/observations/${r.inat_id}`} title={u.viewOnInat}>
                 <img src="/static/inat-logo.png" alt={u.viewOnInat} width="66" height="12" />
               </a>
-            </td>
-          </tr>
-        ))}
-      </DataTable>
+            ),
+          },
+        ]}
+      />
     </>
   );
 }

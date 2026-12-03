@@ -145,6 +145,15 @@ export interface PersonDelegateTable {
   granted_by: string | null;
 }
 
+/** schema/010: the numbers of a shared iNaturalist login that belong to one person (GitHub #472). */
+export interface SharedLoginNumberRangeTable {
+  person_id: number;
+  inat_user_id: BigIntCol;
+  number_from: number;
+  number_to: number | null;
+  granted_by: string | null;
+}
+
 /** schema/010: a program — each atlas, Master Melittology, the BLM surveys (beeline-7c1). */
 /** schema/010: a program people take part in. The ones atlas_region assigns states to are the atlases; nothing names that as a kind. */
 export interface ProgramTable {
@@ -1329,6 +1338,28 @@ export interface EcdysisIdentificationTable {
   occurrence_modified: ColumnType<Date | null, Date | string | null, Date | string | null>;
 }
 
+/** A determination deleted as the same Ecdysis identification recorded twice, kept in full (schema/040, beeline-f4qy). */
+export interface DeterminationMergedTable {
+  removed_id: number;
+  kept_id: number;
+  record_id: string;
+  specimen_id: number;
+  animal_id: number;
+  qualifier: DeterminationQualifier | null;
+  verbatim_identification: string | null;
+  sex: string | null;
+  caste: string | null;
+  determiner_id: number | null;
+  determiner_name: string | null;
+  is_expert: boolean;
+  channel: DeterminationChannel;
+  determined_on: ColumnType<Date | null, Date | string | null, Date | string | null>;
+  determined_on_precision: DeterminedOnPrecision | null;
+  recorded_at: Timestamped;
+  notes: string | null;
+  merged_at: Timestamped;
+}
+
 /** The museum's catalog number for a specimen, as Ecdysis reports it (gh-98). */
 export interface SpecimenCatalogNumberTable {
   specimen_id: number;
@@ -1509,6 +1540,16 @@ export interface SampleFollowsPointView {
   sample_id: number;
 }
 
+/** BC samples whose county follows the regional district their point lies in (schema/173). */
+export interface SampleCountyFollowsDistrictView {
+  sample_id: number;
+}
+
+/** Samples whose point is inside one BC district, with every condition of the above but the province (schema/173). */
+export interface SampleDistrictPointView {
+  sample_id: number;
+}
+
 /** Released settled samples waiting for the county stamp (schema/150). */
 export interface SampleAwaitingPlaceView {
   sample_id: number;
@@ -1622,8 +1663,9 @@ export interface ObservationSampleNumberConflictView {
 
 // schema/107_views_place.sql
 
-/** An observation's place_ids resolved to country / state / county. */
-export interface ObservationPlaceView {
+/** An observation's place_ids resolved to country / state / county, stored
+ *  (schema/065) from the definition observation_current_place (schema/107). */
+export interface ObservationPlaceTable {
   inat_id: BigIntCol;
   country_place_id: BigIntCol | null;
   country_name: string | null;
@@ -1634,6 +1676,14 @@ export interface ObservationPlaceView {
   country_code: string | null;
   county_place_id: BigIntCol | null;
   county_name: string | null;
+}
+
+/** The definition observation_place stores: the same columns. */
+export type ObservationCurrentPlaceView = ObservationPlaceTable;
+
+/** The observations whose stored place disagrees with that definition. */
+export interface ObservationPlaceStaleView {
+  inat_id: BigIntCol;
 }
 
 /** Two places at one administrative level — the tie observation_place breaks. */
@@ -1648,11 +1698,19 @@ export interface ObservationPlaceAmbiguousView {
  *  comma-separated component of its place_guess that reads like a place name.
  *  Absent for an observation with no such component — the sample it mints
  *  blocks as missing_required_field, which the volunteer fixes upstream. */
-export interface ObservationLocalityView {
+export interface ObservationLocalityTable {
   inat_id: BigIntCol;
   locality: string;
   /** Which comma-separated component it came from, 1-based. */
-  component: number;
+  component: BigIntCol;
+}
+
+/** The definition observation_locality stores (schema/108): the same columns. */
+export type ObservationCurrentLocalityView = ObservationLocalityTable;
+
+/** The observations whose stored locality disagrees with that definition. */
+export interface ObservationLocalityStaleView {
+  inat_id: BigIntCol;
 }
 
 /** An observation the project's own fields say is a collection record: a
@@ -1700,11 +1758,18 @@ export interface UnclaimedRecordView extends ObservationSampleUnresolvedView {
 /** Unlinked collection records grouped into the sample each belongs to. */
 export interface SampleMintGroupView {
   person_id: number;
+  user_id: BigIntCol;
   sample_number: string;
   observed_on: ColumnType<Date, Date | string, Date | string>;
   observations: number;
   lead_inat_id: BigIntCol;
   specimen_count: number;
+}
+
+/** The iNaturalist accounts through which a sample's observations are found. */
+export interface SampleMatchAccountView {
+  sample_id: number;
+  user_id: BigIntCol;
 }
 
 /** A group against the existing sample it is already recorded as. */
@@ -1740,6 +1805,7 @@ export interface SampleMintFreeLinkView {
 /** What the next mint will create. */
 export interface SampleMintPendingView {
   person_id: number;
+  user_id: BigIntCol;
   sample_number: string;
   observed_on: ColumnType<Date, Date | string, Date | string>;
   observations: number;
@@ -2208,6 +2274,7 @@ export interface Database {
   person_membership: PersonMembershipTable;
   person_admin: PersonAdminTable;
   person_delegate: PersonDelegateTable;
+  shared_login_number_range: SharedLoginNumberRangeTable;
   ideal_logic_registrant: IdealLogicRegistrantTable;
   ideal_logic_email_fingerprint: IdealLogicEmailFingerprintTable;
   person_registration_event: PersonRegistrationEventTable;
@@ -2235,6 +2302,7 @@ export interface Database {
   specimen: SpecimenTable;
   determination: DeterminationTable;
   ecdysis_identification: EcdysisIdentificationTable;
+  determination_merged: DeterminationMergedTable;
   specimen_catalog_number: SpecimenCatalogNumberTable;
   specimen_disposition: SpecimenDispositionTable;
   worksheet_determination: WorksheetDeterminationTable;
@@ -2255,6 +2323,8 @@ export interface Database {
   sample_place_stamped: SamplePlaceStampedTable;
   sample_print_release: SamplePrintReleaseView;
   sample_follows_point: SampleFollowsPointView;
+  sample_county_follows_district: SampleCountyFollowsDistrictView;
+  sample_district_point: SampleDistrictPointView;
   sample_awaiting_place: SampleAwaitingPlaceView;
   qc_rule_unwaivable: QcRuleUnwaivableTable;
   sample_qc_waiver: SampleQcWaiverTable;
@@ -2300,11 +2370,14 @@ export interface Database {
   elevation_derivation_limit: ElevationDerivationLimitView;
   coordinate_precision_rule: CoordinatePrecisionRuleView;
   sample_coordinate_limit: SampleCoordinateLimitView;
-  observation_locality: ObservationLocalityView;
+  observation_locality: ObservationLocalityTable;
+  observation_current_locality: ObservationCurrentLocalityView;
+  observation_locality_stale: ObservationLocalityStaleView;
   observation_sample_candidate: ObservationSampleCandidateView;
   observation_sample_unusable: ObservationSampleUnusableView;
   observation_sample_unresolved: ObservationSampleUnresolvedView;
   unclaimed_record: UnclaimedRecordView;
+  sample_match_account: SampleMatchAccountView;
   sample_mint_group: SampleMintGroupView;
   sample_mint_match: SampleMintMatchView;
   sample_mint_ambiguous: SampleMintAmbiguousView;
@@ -2351,7 +2424,9 @@ export interface Database {
   inat_place: InatPlaceTable;
   inat_place_absent: InatPlaceAbsentTable;
   observation_absent: ObservationAbsentTable;
-  observation_place: ObservationPlaceView;
+  observation_place: ObservationPlaceTable;
+  observation_current_place: ObservationCurrentPlaceView;
+  observation_place_stale: ObservationPlaceStaleView;
   observation_place_ambiguous: ObservationPlaceAmbiguousView;
   inat_place_uncached: InatPlaceUncachedView;
   inat_taxon: InatTaxonTable;

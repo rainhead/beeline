@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import { configDefaults, defineConfig } from "vitest/config";
 
 // Vite builds only the Lit islands (ADR 0005 stack: no Vite in the server
@@ -26,6 +27,14 @@ export default defineConfig({
     // Points TMPDIR at one folder per run and removes it afterwards, so
     // the stores and files tests write under /tmp do not outlive the run.
     globalSetup: ["test/global-setup.ts"],
+    // Each worker holds its stores' memory and threads, so a dozen workers on
+    // a 12-core machine used 8 GB and thousands of threads (beeline-hv18).
+    // At most six, and never more than Vitest's own default of one fewer than
+    // the cores: a plain number is used as given, so a bare 6 would start six
+    // workers on CI's smaller runners.
+    maxWorkers: Math.min(6, Math.max(1, availableParallelism() - 1)),
+    // Closes the DuckDB stores each test file opens (beeline-hv18).
+    setupFiles: ["test/close-stores-setup.ts"],
     server: {
       deps: {
         // Ships ESM with extensionless internal imports (bundler-only

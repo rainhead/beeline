@@ -281,6 +281,32 @@ COMMENT ON COLUMN person_delegate.person_id IS 'The delegate — the one who sig
 COMMENT ON COLUMN person_delegate.acts_for_id IS 'The person acted for, typically the household partner who does not hold the shared login. Usually has no inat_account at all, which is the state this table exists to make workable.';
 COMMENT ON COLUMN person_delegate.granted_by IS 'iNat login of the staff member who granted it. Not a foreign key: the granter may be gone — same stance as person_admin.granted_by.';
 
+-- A household that shares one iNaturalist login divides its sample numbers
+-- between the people in it (Andony, GitHub #472, 2026-12-01: the households
+-- divide sample numbers at 100). The login says who posted an observation but
+-- not who collected, so minting asks this table first: an observation posted
+-- by inat_user_id whose sample number is a whole number inside the range
+-- becomes a sample whose first collector is person_id (schema/108,
+-- sample_mint_group). Only minting reads it. A sample that already exists
+-- keeps the collector it has, and so does an unprinted one renumbered on
+-- iNaturalist afterwards, since following the number could undo a change
+-- staff made on purpose.
+CREATE TABLE shared_login_number_range (
+  person_id    INTEGER PRIMARY KEY REFERENCES person(entity_id),
+  inat_user_id BIGINT NOT NULL,
+  number_from  INTEGER NOT NULL,
+  number_to    INTEGER,
+  granted_by   TEXT,
+  CHECK (number_from >= 0),
+  CHECK (number_to IS NULL OR number_to >= number_from)
+);
+COMMENT ON TABLE shared_login_number_range IS 'The part of a shared iNaturalist login''s sample numbers that belongs to one person, for a household that divides numbers between its members (GitHub #472). An observation posted by inat_user_id whose sample number is a whole number from number_from to number_to becomes a sample whose first collector is person_id, not the account''s holder. One row per person. Read only when minting; existing samples are not changed.';
+COMMENT ON COLUMN shared_login_number_range.person_id IS 'The person who collects the numbers in the range: someone with no iNaturalist account of their own, who uses the household''s login.';
+COMMENT ON COLUMN shared_login_number_range.inat_user_id IS 'The shared login''s iNaturalist user id. Not a foreign key to inat_account: a login nobody holds mints nothing, so a range on it is inert rather than refused.';
+COMMENT ON COLUMN shared_login_number_range.number_from IS 'The lowest sample number in the range, read as a whole number. A number written any other way ("A5", "05x") is outside every range.';
+COMMENT ON COLUMN shared_login_number_range.number_to IS 'The highest sample number in the range; null means no upper limit.';
+COMMENT ON COLUMN shared_login_number_range.granted_by IS 'iNat login of the staff member who set it. Not a foreign key, as person_delegate.granted_by is not.';
+
 -- Who leads each program: whose work it is, and who to raise its questions
 -- with (beeline-7c1). Responsibility first, with two rights: a lead may open
 -- their program's Data tab, whose files hold collectors' names and true

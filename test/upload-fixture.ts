@@ -12,6 +12,7 @@ import type { Layout } from "../src/app/upload-plan.js";
 import type { UploadArchive } from "../src/app/upload-archive.js";
 import { CURRENT_SEASON, createMemoryDb, insertCleanSample, SETTLED_SEASON, rows, scratchPaths } from "./helpers.js";
 import { openCopy, writeCopy } from "./promoted-store.js";
+import { openForFile } from "./close-stores.js";
 
 /**
  * The day the app's plans are made on, in the current season and after the fixtures' summer days, so that a test does
@@ -211,7 +212,7 @@ export async function uploadFixture(
  */
 let shared: Promise<UploadFixture> | undefined;
 export function sharedUploadFixture(): Promise<UploadFixture> {
-  shared ??= uploadFixture().then((f) => {
+  shared ??= openForFile(uploadFixture).then((f) => {
     const once = <T>(make: () => Promise<T>) => {
       let kept: Promise<T> | undefined;
       return () => (kept ??= make());

@@ -19,10 +19,11 @@ const unusedInat: InatClient = {
 };
 const TAB = "/programs/BC/data";
 
-async function setup({ running = null, accepts = true }: { running?: string | null; accepts?: boolean } = {}) {
+async function setup({ running = null, accepts = true, admin = true }: { running?: string | null; accepts?: boolean; admin?: boolean } = {}) {
   const f = await fixture();
   const [[lead]] = (await rows(f.conn, `INSERT INTO person (display_name) VALUES ('Lena Lead') RETURNING entity_id`)) as [[number]];
   await f.conn.run(`INSERT INTO program_lead (program_id, person_id) VALUES ((SELECT entity_id FROM program WHERE code = 'BC'), ${lead})`);
+  if (admin) await f.conn.run(`INSERT INTO person_admin (person_id) VALUES (${lead})`);
   await f.cacheArchive(BC, [], { readHoursAgo: 1 });
   const started: string[] = [];
   let live = running;
@@ -52,6 +53,13 @@ describe("the route that starts the check of Ecdysis (the tab no longer has its 
     expect(res.headers.get("location")).toBe(TAB);
     expect(s.started).toEqual([ECDYSIS_CHECK_JOB]);
     expect(ECDYSIS_CHECK_JOB).toBe("ecdysis-read-now");
+  });
+
+  it("refuses a program's lead who is not an admin, and starts nothing", async () => {
+    const s = await setup({ admin: false });
+    const res = await s.press();
+    expect(res.status).toBe(403);
+    expect(s.started).toEqual([]);
   });
 
   it("does not start a second check while one is running", async () => {

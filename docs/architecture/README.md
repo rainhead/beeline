@@ -23,7 +23,7 @@ How each part of Beeline works, one file per area. Read the file for the area yo
 - [The person's own page, and the overlay](the-persons-own-page-and-the-overlay.md) — `src/person-overlay.ts`, `src/apply-person-overlay.ts`
 - [Collectors Beeline doesn't know](collectors-beeline-doesnt-know.md) — `src/app/unclaimed.ts`, `src/app/views/unclaimed.tsx`
 - [What happened to a person, and when](what-happened-to-a-person-and-when.md) — `schema/040`, `src/person-change.ts`
-- [And to a sample](and-to-a-sample.md) — `src/sample-change.ts`
+- [And to a sample](and-to-a-sample.md) — `src/sample-change.ts`, `src/county-stamp-backfill.ts`
 - [Delegation](delegation.md) — `src/app/acting.ts`
 - [Registrations, from Ideal Logic](ideal-logic.md) — `src/ideal-logic.ts`, `src/registrations.ts`, `src/link-register-emails.ts`, `schema/014`, `schema/104`
 - [Membership](membership.md)
@@ -33,10 +33,10 @@ How each part of Beeline works, one file per area. Read the file for the area yo
 - [Addressing a person, and admin](addressing-a-person-and-admin.md)
 - [Editing and corrections](editing-and-corrections.md) — `src/corrections.ts`, `ingest/legacy-corrections.csv`, `src/app/sample-corrections.ts`, `src/app/sample-collectors.ts`, `src/collector-match.ts`
 - [Entering trap samples](entering-trap-samples.md) — `src/trap-sample.ts`, `src/app/views/trap-sample.tsx`
-- [The legacy-format export](the-legacy-format-export.md) — `src/legacy-export.ts`, `src/compare-legacy-export.ts`, `src/legacy-changes.ts`, `src/legacy-copy.ts`, `src/legacy-volunteer-import.ts`, `src/repair-legacy-skipped.ts`, `ingest/collector-aliases.csv`
+- [The legacy-format export](the-legacy-format-export.md) — `src/legacy-export.ts`, `src/compare-legacy-export.ts`, `src/legacy-changes.ts`, `src/legacy-copy.ts`, `src/legacy-export-history.ts`, `src/legacy-changed-since.ts`, `src/legacy-volunteer-import.ts`, `src/repair-legacy-skipped.ts`, `ingest/collector-aliases.csv`
 - [Errors and logs](errors-and-logs.md) — `src/app/error-reporting.ts`, `src/app/usage.ts`
 - [Backups](backups.md) — `src/store-backup.ts`, `src/store-snapshot.ts`
 - [Ingestion, jobs, and elevation](ingestion-jobs-and-elevation.md) — `src/app/jobs/`, `src/write-conflict.ts`
 - [Localities from coordinates](localities-from-coordinates.md) — `src/locality-rule.ts`, `src/derive-locality.ts`, `ingest/gazetteer.sql`
-- [Areas](areas.md) — `schema/038`, `src/derive-area.ts`, `src/app/areas.ts`
+- [Areas](areas.md) — `schema/038`, `src/derive-area.ts`, `src/county-follows-district.ts`, `src/app/areas.ts`
 - [Plant taxa](plant-taxa.md) — `schema/066`, `schema/067`, `schema/068`, `schema/111`, `schema/112`, `schema/113`, `schema/114`, `schema/115_view_plant_common_name_stale`, `schema/116_view_sample_host`, `src/plant-common-names.ts`, `src/plant-name-key.ts`, `src/fetch-inat-taxa.ts`, `src/load-plant-list.ts`, `src/fetch-plant-names.ts`, `ingest/old-beeline-plant-list.csv`

@@ -221,6 +221,24 @@ th, td {
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
 }
+/* What a column holds (DataTable's `align`, beeline-k407). Text is the
+   default and needs no class. The same class is on the heading and on every
+   cell, so a heading sits over its figures. */
+.align-number { text-align: right; font-variant-numeric: tabular-nums; }
+.align-date { white-space: nowrap; }
+/* A note under a figure ("3 waiting on labels") stays on one line. */
+td.align-number .meta { white-space: nowrap; }
+.align-code { white-space: nowrap; }
+/* The monospace face is for the cells; a heading keeps the heading face. */
+td.align-code {
+  font-family: var(--md-sys-typescale-mono);
+  font-size: 0.875em;
+}
+/* A heading that is a menu: its summary fills the heading, so it is the
+   summary that is pushed to the right. */
+th.align-number details.col-menu > summary { justify-content: flex-end; }
+/* The panel is a menu, not a figure: its words stay left-aligned. */
+th.align-number details.col-menu > .menu-panel { text-align: left; font-variant-numeric: normal; }
 /* A row reads along its first line (Peter, 2026-11-06): a cell with a
    second line under it ("imported from Ecdysis") would otherwise push its
    first line above its neighbours'. Baseline rather than top, so a cell
@@ -575,6 +593,8 @@ th details.col-menu > .menu-panel {
   /* A long note in a filter (the Ecdysis one) would otherwise stretch the panel
      across the whole window. */
   max-width: min(24rem, calc(100vw - 2 * var(--space-4)));
+  /* A heading over dates or codes does not wrap; its menu's notes must. */
+  white-space: normal;
   z-index: 3;
 }
 @supports (anchor-name: --col-menu) and (anchor-scope: --col-menu) {
@@ -585,6 +605,17 @@ th details.col-menu > .menu-panel {
     top: anchor(bottom);
     left: anchor(left);
     position-try-fallbacks: --col-menu-right, --col-menu-above, --col-menu-above-right;
+  }
+  /* A right-aligned heading's panel opens from its right edge, so it stays
+     under the figures rather than running off to the right. */
+  th.align-number details.col-menu > .menu-panel {
+    left: auto;
+    right: anchor(right);
+    position-try-fallbacks: --col-menu-left, --col-menu-above-right, --col-menu-above;
+  }
+  @position-try --col-menu-left {
+    right: auto;
+    left: anchor(left);
   }
   @position-try --col-menu-right {
     left: auto;
@@ -642,6 +673,27 @@ th details.col-menu > .menu-panel {
 .callout.warning { border-left-color: var(--md-sys-color-warning); }
 .callout.blocking { border-left-color: var(--md-sys-color-error); }
 .callout.success { border-left-color: var(--md-sys-color-success); }
+
+/* A dialog (the native <dialog>, opened with showModal()) is for news that
+   stops the page, such as Beeline being unavailable while Identify
+   specimens waits to save (beeline-ipu5). Plain: a heading, a paragraph and
+   a button that closes it, on the page's surface, over a dimmed page. */
+dialog {
+  max-width: min(32rem, calc(100vw - 2 * var(--space-4)));
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--radius-md);
+  padding: var(--space-5) var(--space-6);
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.15);
+}
+dialog::backdrop { background: rgb(0 0 0 / 0.32); }
+dialog:focus { outline: none; }
+dialog > h2 { font: var(--md-sys-typescale-title); margin: 0 0 var(--space-2); }
+dialog > p { margin: 0; }
+/* Its button, in a <form method="dialog"> that closes it, at the bottom right. */
+dialog > form[method="dialog"] { display: flex; justify-content: flex-end; gap: var(--space-2); margin: var(--space-4) 0 0; }
+dialog > :last-child { margin-bottom: 0; }
 
 /* What is wrong with the jobs, first on /jobs (beeline-222u). The one
    callout that is an alert and carries a symbol: it fills with the error
@@ -778,11 +830,22 @@ dd > .inline-edit[open] { max-width: 24rem; }
   padding: 0; border: none; background: none; cursor: pointer; color: var(--md-sys-color-on-surface-variant);
 }
 .combobox-toggle:hover { color: var(--md-sys-color-on-surface); }
+/* Fixed, and placed against the window by the island (combobox.ts), since a
+   table that scrolls sideways cuts off a list hanging below it (GitHub #495).
+   The island caps its height to the room there is; then only the options
+   scroll, so what is under them (the taxon picker's bycatch box and Ecdysis
+   status) stays in sight, and the whole panel scrolls only in a window too
+   short for even that. */
 .combobox-panel {
-  position: absolute; z-index: 20; top: calc(100% + 2px); left: 0; min-width: 100%; width: max-content; max-width: 32rem;
+  position: fixed; z-index: var(--layer-menu); overflow-y: auto; width: max-content; max-width: min(32rem, calc(100vw - 2rem));
+  display: flex; flex-direction: column;
   background: var(--md-sys-color-surface); border: 1px solid var(--md-sys-color-outline);
   border-radius: var(--radius-sm); box-shadow: 0 6px 18px rgb(0 0 0 / 0.15); padding: var(--space-1) 0;
 }
+.combobox-panel > * { flex-shrink: 0; }
+/* The scrollbar takes its room inside the width measured without it, so the
+   options never scroll sideways; scrolling past their end stays in the list. */
+.combobox-panel > ul { flex-shrink: 1; min-height: 3rem; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
 .combobox-panel ul { list-style: none; margin: 0; padding: 0; }
 .combobox-panel li { padding: var(--space-1-5) var(--space-3); cursor: pointer; display: flex; gap: var(--space-2); align-items: baseline; }
 .combobox-panel li[aria-selected="true"], .combobox-panel li:hover { background: var(--md-sys-color-secondary-container); }
@@ -865,7 +928,6 @@ nav.tabs a[aria-current="page"] {
 .found-family h3 .meta { font-weight: normal; }
 td.found-bees { white-space: nowrap; min-width: 8rem; }
 /* A date as an old record wrote it (/exports/held-back): year-month-day, which wraps at every hyphen otherwise. */
-td.date-written { white-space: nowrap; }
 .found-bar {
   display: block; height: 4px; margin-top: var(--space-1);
   border-radius: 2px; background: var(--chart-genus);

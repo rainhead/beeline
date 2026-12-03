@@ -75,7 +75,7 @@ COMMENT ON COLUMN observation_absent.absent_since IS 'The first time iNaturalist
 COMMENT ON COLUMN observation_absent.asked_at IS 'The last time iNaturalist was asked and answered without it: how old the verdict is.';
 
 -- The shredded form of each observation's current load, stored rather than
--- derived — the one place in this schema where a *view's* output is kept.
+-- derived. With observation_place and observation_locality (schema/065), it is one of three places where the output of a view is kept.
 --
 -- observation_current_fields (schema/105) is the definition and stays the
 -- definition; this is its materialisation, and everything downstream reads

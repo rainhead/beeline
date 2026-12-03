@@ -8,6 +8,7 @@ import { applyPersonOverlay } from "../src/apply-person-overlay.js";
 import {
   formatOverlay,
   mergeOverlays,
+  parseNumberRange,
   parseOverlay,
   parseRef,
   readOverlay,
@@ -191,6 +192,71 @@ describe("applying the overlay", () => {
     const r = await apply([row({ person_ref: "name:Ada Collector", field: "inat_user_id", value: "111 bonetter" })]);
     expect(r.unresolved[0]!.reason).toMatch(/already bound/);
     expect(await one(`SELECT count(*) FROM inat_account WHERE person_id = ${people["Ada Collector"]}`)).toEqual([0n]);
+  });
+
+  // GitHub #472: a household that shares a login divides its sample numbers.
+  describe("numbers of a shared login", () => {
+    const ranges = async () =>
+      rows(conn, `SELECT p.display_name, r.inat_user_id, r.number_from, r.number_to, r.granted_by FROM shared_login_number_range r JOIN person p ON p.entity_id = r.person_id ORDER BY p.display_name`);
+    const ada = (value: string, extra: Partial<PersonOverlayRow> = {}) =>
+      row({ person_ref: "name:Ada Collector", field: "shared_login_numbers", value, author: "peter", ...extra });
+
+    it("reads '<user id> <from>-<to>' and '<user id> <from>-' with an optional login, and refuses the rest", () => {
+      expect(parseNumberRange("843723 1-100 pandg")).toEqual({ userId: 843723, from: 1, to: 100 });
+      expect(parseNumberRange("271351 101-")).toEqual({ userId: 271351, from: 101, to: null });
+      for (const bad of ["pandg 1-100", "843723 100-1", "843723 1", "843723 -5", "843723 1-5 a b", "843723 1-99999999999"]) {
+        expect(parseNumberRange(bad)).toBeNull();
+      }
+      const head = "person_ref,field,value,author,reason\n";
+      expect(() => parseOverlay(`${head}name:Ada,shared_login_numbers,pandg 1-100,me,\n`, "f")).toThrow(/not a range of numbers/);
+      expect(parseOverlay(`${head}name:Ada,shared_login_numbers,,me,\n`, "f")).toHaveLength(1);
+    });
+
+    it("records the range for the person, and a replay changes nothing", async () => {
+      expect((await apply([ada("843723 1-100 pandg")])).unresolved).toEqual([]);
+      const first = await ranges();
+      expect(first).toEqual([["Ada Collector", 843723n, 1, 100, "peter"]]);
+      expect((await apply([ada("843723 1-100 pandg")])).unresolved).toEqual([]);
+      expect(await ranges()).toEqual(first);
+    });
+
+    it("needs no one to hold the account, since an unheld account mints nothing", async () => {
+      expect((await apply([ada("999999 5-")])).unresolved).toEqual([]);
+      expect(await ranges()).toEqual([["Ada Collector", 999999n, 5, null, "peter"]]);
+    });
+
+    it("replaces the row wholesale, and an empty value removes it", async () => {
+      await apply([ada("843723 1-100")]);
+      await apply([ada("843723 1-50")]);
+      expect(await ranges()).toEqual([["Ada Collector", 843723n, 1, 50, "peter"]]);
+      expect((await apply([ada("")])).unresolved).toEqual([]);
+      expect(await ranges()).toEqual([]);
+    });
+
+    it("refuses a range that overlaps another person's on the same account, and keeps what was there", async () => {
+      await apply([ada("843723 1-100")]);
+      const r = await apply([
+        row({ person_ref: "name:Bo Netter", field: "shared_login_numbers", value: "843723 100-", author: "peter" }),
+      ]);
+      expect(r.unresolved).toHaveLength(1);
+      expect(r.unresolved[0]!.reason).toMatch(/overlap those of Ada Collector/);
+      expect(await ranges()).toEqual([["Ada Collector", 843723n, 1, 100, "peter"]]);
+      // Next to it, or on another account, is no overlap.
+      const ok = await apply([
+        row({ person_ref: "name:Bo Netter", field: "shared_login_numbers", value: "843723 101-", author: "peter" }),
+        row({ person_ref: "name:Ada Collector Jr", field: "shared_login_numbers", value: "5 1-100", author: "peter" }),
+      ]);
+      expect(ok.unresolved).toEqual([]);
+      expect(await count()).toBe(3);
+    });
+
+    it("lets a person's own row move within the numbers it already held", async () => {
+      await apply([ada("843723 1-100")]);
+      expect((await apply([ada("843723 1-100 pandg")])).unresolved).toEqual([]);
+      expect((await apply([ada("843723 50-200")])).unresolved).toEqual([]);
+    });
+
+    const count = async () => Number(((await rows(conn, `SELECT count(*) FROM shared_login_number_range`)) as [[bigint]])[0][0]);
   });
 
   // beeline-oyl: reach, not credit. A household shares one login, only one of

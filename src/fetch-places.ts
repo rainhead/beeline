@@ -2,6 +2,7 @@ import { DuckDBConnection, listValue } from "@duckdb/node-api";
 import { openDuckDb } from "./db.js";
 import { pathToFileURL } from "node:url";
 import { DEFAULT_DB } from "./person-change.js";
+import { refreshObservationPlaces } from "./refresh-observation-fields.js";
 
 /**
  * Fill the inat_place cache (schema/065) for every place an observation
@@ -28,6 +29,10 @@ import { DEFAULT_DB } from "./person-change.js";
  * cached before the observation naming it is minted. An id iNat will not
  * return is recorded in `inat_place_absent` rather than asked for again on
  * every run — the view subtracts it, which is what lets the view be empty.
+ *
+ * A batch that caches a country, state or county also refreshes
+ * observation_place and observation_locality (src/refresh-observation-fields.ts),
+ * which read the cache. Most nights fetch no batch or one.
  */
 
 /** iNat's own cap on a comma-separated id path is 30 (the API skill's note). */
@@ -151,6 +156,15 @@ export async function fetchPlaces(
           [id],
         );
         unresolved.push(id);
+      }
+      // A place of admin level 0, 10 or 20 is what observation_place reads
+      // (schema/107), so only a batch that cached one can change it or the
+      // locality that reads it. Inside the batch's transaction, so the stored
+      // copies and the cache agree at every commit, as a sync keeps the
+      // fields and the loads (beeline-amdt.8). The fields are not refreshed:
+      // no load changed.
+      if (places.some((p) => typeof p.id === "number" && typeof p.name === "string" && [0, 10, 20].includes(p.admin_level as number))) {
+        await refreshObservationPlaces(conn);
       }
       await conn.run("COMMIT");
     } catch (err) {

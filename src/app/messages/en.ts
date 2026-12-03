@@ -116,6 +116,20 @@ const dateRange = (start: Date | string, end: Date | string) =>
 const place = (parts: ReadonlyArray<string | null> | string) =>
   (Array.isArray(parts) ? parts : [parts]).filter(Boolean).join(", ");
 
+// What the feedback email says about where the person was. Shared by the
+// email body and the copy shown beside the address (GitHub #497).
+type FeedbackContext = { url: string; when: string; userAgent: string; login: string; session: string; reference?: string };
+const feedbackDetails = (context: FeedbackContext) =>
+  [
+    `Page: ${context.url}`,
+    `Page loaded: ${context.when}`,
+    `Signed in as: ${context.login}`,
+    `Session: ${context.session}`,
+    // Only on an error page: the reference that finds the failure in the logs (beeline-0kj).
+    ...(context.reference === undefined ? [] : [`Error reference: ${context.reference}`]),
+    `Browser: ${context.userAgent}`,
+  ].join("\n");
+
 export const en = {
   locale,
   brand: "Beeline",
@@ -301,29 +315,41 @@ export const en = {
     /** The records nav as it appears inside the menu on a narrow screen. Read aloud, never shown. */
     records: "Records",
     /**
-     * The feedback link in the header: an email, pre-filled with what staff
-     * need to find what the person was looking at. In the header rather than
-     * a menu so nobody has to go looking for it; the body leaves room at the
-     * top for the person's own words, which are the point.
+     * The feedback button in the header opens a small panel: an email link,
+     * pre-filled with what staff need to find what the person was looking at,
+     * and the address and those details to copy by hand. In the header rather
+     * than a menu so nobody has to go looking for it; the body leaves room at
+     * the top for the person's own words, which are the point.
      */
     feedback: {
       label: "Send feedback",
       subject: "Beeline feedback",
-      body: (context: { url: string; when: string; userAgent: string; login: string; session: string; reference?: string }) =>
+      /** Above the panel's main button: the pre-filled email, which most computers can open. */
+      lead: "Click this button to email us:",
+      openMail: "Write an email",
+      /**
+       * Under the button: the email works only where the computer has a mail
+       * program, so the address and the page details are there to copy into
+       * any email instead (GitHub #497).
+       */
+      fallback: "If no email opens, write to the address below, and paste in the page details so we can see what you were looking at.",
+      addressLabel: "Address",
+      detailsLabel: "Page details",
+      copy: "Copy",
+      copied: "Copied",
+      /** When the browser refuses the clipboard; the text is left selected to copy by hand. */
+      copyFailed: "Copy failed",
+      body: (context: FeedbackContext) =>
         [
           "What happened, or what would you like to tell us?",
           "",
           "",
           "",
           "-- Please leave the lines below: they help us find what you were looking at. --",
-          `Page: ${context.url}`,
-          `Page loaded: ${context.when}`,
-          `Signed in as: ${context.login}`,
-          `Session: ${context.session}`,
-          // Only on an error page: the reference that finds the failure in the logs (beeline-0kj).
-          ...(context.reference === undefined ? [] : [`Error reference: ${context.reference}`]),
-          `Browser: ${context.userAgent}`,
+          feedbackDetails(context),
         ].join("\n"),
+      /** The lines that say where the person was, for the email body and for copying by hand. */
+      details: feedbackDetails,
     },
     /** The hamburger button left of the brand: reference pages and staff tools, and the nav on narrow screens. */
     menu: "Menu",
@@ -1040,6 +1066,42 @@ export const en = {
     },
   },
 
+  /** Staff changing who collected a sample, from the Change link on its page (beeline-v0j). */
+  collectorsEdit: {
+    link: "Change",
+    /** The link's name for a screen reader, since "Change" alone does not say what. */
+    linkLabel: (sampleNumber: string) => `Change who collected sample ${sampleNumber}`,
+    title: (sampleNumber: string) => `Change the collectors of sample ${sampleNumber}`,
+    saved: "The collectors were changed.",
+    intro: "The first collector comes first on the label, and the sample's number is theirs for the day.",
+    firstField: "First collector",
+    otherField: (n: number) => `Collector ${n} (optional)`,
+    hint: "Choose a name from the list. Leave a box empty to take that collector away.",
+    noteField: "Reason (optional)",
+    check: "Preview",
+    cancel: "Cancel",
+    resultHeading: "If you save",
+    listLabel: "The collectors would be:",
+    nobodySignsIn:
+      "Nobody left on this sample can sign in to Beeline: none has an iNaturalist account, and nobody acts for them. Give one of them an account, or let someone act for them, so that someone can see and correct this sample.",
+    confirm: "Save these collectors",
+    unchanged: "These are the collectors the sample has now, so there is nothing to change.",
+    /** What each way of being refused says. Nothing was saved in any of them. */
+    refused: {
+      busy: "Beeline is bringing its records up to date, which takes a few minutes. Nothing was saved. Try again shortly.",
+      in_print_run: "This sample's labels are in a print run that has not printed yet, and the run holds the collector line. Nothing was saved. Wait for the run to print or cancel it, then try again.",
+      changed: "The sample's collectors changed while this was being worked out. Nothing was saved. Read the list below and check the change again.",
+      not_applied:
+        "The change is recorded against the sample's old Beeline records, but Beeline could not finish applying it to the sample because another write got there first. Nothing applies it later on its own: check the change and save it again, which applies it now and does not record it twice.",
+      number_taken: "The new first collector already has a sample with this number on this day, and a sample's number is its first collector's for the day. Nothing was saved. Correct one of the two samples' numbers first.",
+      observation_tied:
+        "An iNaturalist observation is tied to this sample through an account other than its observer's, or the new first collector has an observation that would match it, so changing the first collector could let that observation be made into a second sample and its bees labelled twice. Nothing was saved. Collectors after the first can still be added, removed and reordered.",
+      invalid: (problem: string) => `${problem} Nothing was saved.`,
+      not_found: "There is no sample with this number.",
+      unavailable: "This Beeline cannot change collectors.",
+    },
+  },
+
   sampleEdit: {
     title: "Edit sample",
     heading: (sampleNumber: string) => `Edit sample ${sampleNumber}`,
@@ -1136,6 +1198,8 @@ export const en = {
     notYours: "Someone else collected this sample.",
 
     sample: {
+      /** Said when a county change is refused on a BC sample whose county follows its regional district (beeline-glt4). One sentence. */
+      countyFollowsDistrict: "This sample's county follows the regional district its point lies in, so correct the coordinates instead.",
       title: (sampleNumber: string) => `Sample ${sampleNumber}`,
       back: "← All samples",
       collectors: "Collected by",
@@ -1811,6 +1875,11 @@ export const en = {
       placeholder: "26019685-697, 26027608 — or scan each label",
       empty: "Your list is empty. Add field numbers above, or tick rows under By collection year and add them from there.",
       added: (count: number) => `Added ${n(count)}.`,
+      /**
+       * Adding to or removing from the list failed. Not sent again on its own,
+       * so the person is asked to, and since it may be their connection, says so.
+       */
+      failed: "Your list change couldn't be confirmed. Check your connection, then try again.",
       addedSome: (added: number, already: number) =>
         `Added ${n(added)}; ${n(already)} ${already === 1 ? "was" : "were"} already in your list.`,
       alreadyOne: (fieldNumber: string) => `${fieldNumber} is already in your list.`,
@@ -1900,6 +1969,8 @@ export const en = {
       saving: "Saving…",
       failed: "Not saved",
       retry: "Try again",
+      /** Beeline was unavailable, and the page is sending this row again on its own (beeline-ipu5). */
+      waiting: "Waiting to save",
     },
     /** The column is "Caste" and a queen is a gyne, the museum databases' words (Peter, 2026-10-31). */
     sex: {
@@ -1924,7 +1995,24 @@ export const en = {
       ecdysisFailed: "Ecdysis's names could not be searched. Try again in a moment.",
       ecdysisShort: (letters: number) => `Type ${letters} letters of a genus to search all of Ecdysis's insect names.`,
     },
-    saveFailed: "That didn't save. Check your connection, then try again.",
+    /**
+     * Beeline answered and refused a change: trying again by hand is the way
+     * on. A change Beeline was not there to answer is sent again on its own,
+     * and the dialog below says so (beeline-ipu5).
+     */
+    saveFailed: "That didn't save. Try again.",
+    /**
+     * Covers the page when a change has to wait for Beeline to come back from
+     * maintenance or a restart (beeline-ipu5). OK closes it, and the changes
+     * are still saved on their own; it closes by itself once they have.
+     */
+    unavailable: {
+      heading: "Beeline is unavailable",
+      body: (count: number) =>
+        `${count === 1 ? "Your change" : `Your ${n(count)} changes`} will be saved when it's back, usually within a minute or two. Keep this page open.`,
+      /** Closes the dialog; the changes are still sent again on their own. */
+      ok: "OK",
+    },
     /** A link or the collection year menu was used while changes were still being sent: the page waits for them. */
     leaving: "Saving your changes before leaving this page…",
     /** It waited, and a change failed, so the page stayed. */
@@ -2836,9 +2924,50 @@ export const en = {
     programData: (program: string) => `${program}: Data`,
   },
   /**
-   * A program's Data tab (/programs/:code/data, beeline-q8di): its licence and
-   * privacy policy, the files made for uploading to Ecdysis, and the nightly
-   * Darwin Core archives. For the program's leads and admins.
+   * The words of the `beelineChanges` column in the occurrences file's "changed since" download (GitHub #478): a
+   * list, in the file, of what the recorded history holds for one specimen since the day asked for. Read by people
+   * who load the file into Ecdysis by hand, so the fields are named as the sample's History panel names them, in
+   * lower case, with who decided and why where the history says.
+   */
+  legacyExportChanges: {
+    new: "new",
+    labelPrinted: "label printed",
+    remarks: (text: string) => `remark: ${text}`,
+    /** `identified: Bombus vosnesenskii, by J. Smith, from Ecdysis`: the name, who made it where known, and where it came from, after one of these. */
+    identified: { expert: "identified", volunteer: "volunteer identified", by: "by" },
+    from: { ecdysis_import: "from Ecdysis", worksheet_import: "from a worksheet", in_app: "in Beeline", legacy_import: "from the old Beeline" } as Record<string, string>,
+    /** `location: 49.1021, -123.4 → 49.1201, -123.4 (bzand: moved to the trailhead)` */
+    change: (field: string, was: string, now: string, who: string | null) => `${field}: ${was} → ${now}${who === null ? "" : ` (${who})`}`,
+    nothing: "blank",
+    noAtlas: "no atlas",
+    inatUser: (id: string) => `iNaturalist user ${id}`,
+    /** Added, in the file of the program a sample left, to the entry saying its atlas changed. */
+    movedTo: (program: string) => `now in the ${program} program`,
+    field: {
+      location: "location",
+      location_source: "how the location was found",
+      geoprivacy: "geoprivacy",
+      taxon_geoprivacy: "taxon geoprivacy",
+      country: "country",
+      state_province: "state or province",
+      county: "county",
+      locality: "locality",
+      protocol: "method as written",
+      method: "method",
+      host: "host",
+      atlas: "atlas",
+      co_collectors: "other collectors",
+      collector: "collector",
+      sample_number: "sample number",
+      date_start: "start date",
+      date_end: "end date",
+    } as Record<string, string>,
+  },
+  /**
+   * A program's Data tab (/programs/:code/data, beeline-q8di): its old Beeline
+   * records, the files by year (host plant associations, occurrences and the
+   * nightly Darwin Core archives) and the instructions for
+   * loading into Ecdysis. For the program's leads and admins.
    */
   programData: {
     tab: "Data",
@@ -2852,11 +2981,23 @@ export const en = {
     occurrencesLabel: (program: string, year: number) => `${program} occurrences file for ${year}, in the old Beeline format`,
     legacyHeading: "The old Beeline's records",
     legacyIntro: "Where this program's records from the old Beeline went in new Beeline. The occurrences file for each year, in the old system's columns, order and format, is under Files by year.",
+    changedSince: {
+      heading: "Records changed since a day",
+      intro:
+        "The occurrences file in the old Beeline's format, for every year of this program together, with only the rows that changed on or after the day you give. Each row has a last column, beelineChanges, listing what Beeline recorded since that day: what changed, from and to, and who decided and why where it says.",
+      label: "Changed since",
+      download: "Download",
+      /** The earliest day the file can answer for, and when the file it is cut from was written. */
+      earliest: (day: string) => `The earliest day this can answer for is ${day}, because the history it reads begins there.`,
+      written: (when: string) => `It is cut from last night's files, written ${when}.`,
+      /** What the file does not report, said beside the control. */
+      notReported: "It does not record changes to spelling, formatting, or taxonomic ranks above genus.",
+      notWritten: "It is not written yet. It appears after the next nightly run.",
+      badDay: (earliest: string) => `Give a day on or after ${earliest}, written as year-month-day.`,
+    },
     legacyChangesLink: "What new Beeline changed in this program's old Beeline records",
     legacyHeldBackLink: "This program's old Beeline records held back, and why",
     written: (when: string) => `Written ${when}`,
-    licencesHeading: "Licence and privacy policy",
-    licencesNone: "No specimens as of the last nightly run, so there is nothing to license yet.",
     filesHeading: "Files by year",
     /** Built from the columns this reader sees: `has` says which files are listed for each year. */
     filesIntro: (has: { associations: boolean; archives: boolean; occurrences: boolean }) =>
@@ -2890,15 +3031,7 @@ export const en = {
     noSpecimens: "No specimens as of the last nightly run.",
     colYear: "Year",
     colSpecimens: "Specimens",
-    colLicense: "Licence",
-    colPolicy: "Privacy policy",
     colArchive: "Darwin Core archive",
-    noLicense: "no licence",
-    noPolicy: "none yet",
-    policyNoPage: "Agreed, not yet published",
-    policyLink: "Read it",
-    archiveLicenseNone: "This file does not state a licence yet. Tonight's copy will.",
-    archiveLicenseWas: (license: string) => `This file still says ${license}. Tonight's copy will say the licence shown here.`,
     downloadSized: (size: string) => `Download (${size})`,
     archiveDownload: (program: string, year: number) => `${program} Darwin Core archive for ${year}`,
     /** A program's checklist, above its years. */
@@ -2909,11 +3042,7 @@ export const en = {
       first === last
         ? `Every year together: ${n(specimens)} ${specimens === 1 ? "specimen" : "specimens"}, all from ${first}.`
         : `Every year together: ${n(specimens)} ${specimens === 1 ? "specimen" : "specimens"}, ${first} to ${last}.`,
-    allYearsLicense: (license: string) => `Every year is under ${license}.`,
-    allYearsNoLicense: "The years have different licences, so this file states none.",
     allYearsDownload: (program: string) => `${program} Darwin Core archive, every year`,
-    /** The file states a licence its years no longer share. */
-    allYearsLicenseDropped: (license: string) => `This file still says ${license}. Tonight's copy will state no licence.`,
     /** The files a person uploads to Ecdysis (beeline-8dx9.12). */
     ecdysis: {
       instructionsHeading: "Instructions",
@@ -3106,6 +3235,10 @@ export const en = {
         "Reads what the machine used in the last day and an hour — processor, memory, swap and disk — from Fly's metrics, and fails when it came close to a limit, so somebody looks before the machine is throttled, killed or its disk grows.",
       "apply-uploads":
         "Makes the trap samples that a staff member applied from an uploaded samples file, one row at a time in file order, and records what became of each row. It starts when a file is applied, and again after a restart if rows are still waiting. It does not run while the nightly or the weekly sweep runs.",
+      "county-stamp-backfill-dry-run":
+        "Reads a file of samples and the counties they had before the county stamp of 2 December 2026, and writes a file to read before anything is filed: for each sample, the old county, the county now, the county the gazetteer gives for its point, and what is wrong, if anything. Writes nothing to the change history. Started from here by an administrator, never by the clock.",
+      "county-stamp-backfill-apply":
+        "Files in each sample's change history the county change that the stamp of 2 December 2026 made and the history did not record, credited to that stamp and marked as filed afterwards. Refuses unless the dry run's file says the same. Files each change once. Started from here by an administrator, never by the clock.",
       "weekly-sweep":
         "Re-fetches the full trailing year from each project as a presence proof — the run that detects deletions and anything the incremental pulls missed — then promotes and derives elevations.",
     } as Record<string, string>,

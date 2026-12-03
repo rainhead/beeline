@@ -192,5 +192,5 @@ an export that redacts taxon-obscured coordinates is not built. Labels, and
 what staff download and send on, carry true coordinates, and no atlas's rule
 withholds them; what another volunteer sees is unchanged (`withheld()` in
 `src/app/listings.ts`, Peter, 2026-10-23). An atlas that wants a rare plant's location held back in
-what leaves the program can say so, and that would be built as part of its
-privacy policy (beeline-rp33) or a list of sensitive host plants.
+what leaves the program can say so, and that would be built as a list of sensitive host plants
+(Beeline records no privacy policy for a program: its lead applies one after exporting, beeline-e2om).

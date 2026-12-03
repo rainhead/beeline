@@ -1696,7 +1696,7 @@ export interface ObservationLocalityTable {
   inat_id: BigIntCol;
   locality: string;
   /** Which comma-separated component it came from, 1-based. */
-  component: number;
+  component: BigIntCol;
 }
 
 /** The definition observation_locality stores (schema/108): the same columns. */

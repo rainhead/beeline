@@ -1879,7 +1879,7 @@ export const en = {
        * Adding to or removing from the list failed. Not sent again on its own,
        * so the person is asked to, and since it may be their connection, says so.
        */
-      failed: "Your list didn't change. Check your connection, then try again.",
+      failed: "Your list change couldn't be confirmed. Check your connection, then try again.",
       addedSome: (added: number, already: number) =>
         `Added ${n(added)}; ${n(already)} ${already === 1 ? "was" : "were"} already in your list.`,
       alreadyOne: (fieldNumber: string) => `${fieldNumber} is already in your list.`,

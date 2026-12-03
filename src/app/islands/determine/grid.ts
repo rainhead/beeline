@@ -317,8 +317,10 @@ class DetermineGrid extends LitElement {
       return latest;
     };
     const run = async () => {
-      // The status of a failed answer, or null when there was none: the
-      // network failed or the request timed out.
+      // The status of a refusal, or null when there was no whole answer: the
+      // network failed, the request timed out, or the connection dropped
+      // while a successful answer was arriving. Sending a row's value again
+      // only sets it again, so all of those are safe to retry.
       let status: number | null = null;
       let retryAfter: number | null = null;
       try {
@@ -329,8 +331,8 @@ class DetermineGrid extends LitElement {
           body: JSON.stringify({ writes: writes.map(sentParts) }),
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
-        status = res.status;
         if (!res.ok) {
+          status = res.status;
           retryAfter = retryAfterMs(res.headers.get("retry-after"));
           throw new Error(String(res.status));
         }
@@ -357,8 +359,11 @@ class DetermineGrid extends LitElement {
         }
         this.failed = failed;
         // Beeline being unavailable is said by the dialog over the page (#unavailable).
-        if (kind === "unavailable") this.#retrier.failed(retryAfter);
-        else this.message = d.saveFailed;
+        // Not for a grid taken off the page while this was on its way, which
+        // would otherwise go on sending from nowhere.
+        if (kind === "unavailable") {
+          if (this.isConnected) this.#retrier.failed(retryAfter);
+        } else this.message = d.saveFailed;
       } finally {
         // Still saving while a newer write for the row is on its way.
         const saving = new Set(this.saving);
@@ -390,6 +395,10 @@ class DetermineGrid extends LitElement {
 
   /** Send every row waiting for Beeline again, together, behind whatever is already queued. */
   #retryWaiting() {
+    if (!this.isConnected) {
+      this.#retrier.stop();
+      return;
+    }
     const writes = retryable(this.failed, this.#waiting, this.#pending);
     if (writes.length > 0) void this.#send(writes);
     else if (this.#waiting.size === 0) this.#retrier.stop();

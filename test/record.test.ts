@@ -763,15 +763,20 @@ describe("reaching a record", () => {
 
   it("gives one answer for a record that does not exist, however it is asked", async () => {
     const { app } = await recordApp();
-    // Identical but for the feedback link, whose email records the address
-    // asked for and the minute: the requester's own input.
+    // Identical but for the feedback link and the page details beside it,
+    // which record the address asked for and the minute: the requester's own
+    // input.
     const bodies = new Set<string>();
     for (const path of ["/samples/999999", "/specimens/999999", "/specimens/abc"]) {
       const res = await app.request(path);
       expect(res.status, path).toBe(404);
       const body = await res.text();
       expect(body).toContain("mailto:staff@example.org");
-      bodies.add(body.replace(/href="mailto:[^"]*"/g, 'href="mailto:…"'));
+      bodies.add(
+        body
+          .replace(/href="mailto:[^"]*"/g, 'href="mailto:…"')
+          .replace(/(<textarea id="feedback-details"[^>]*>)[^<]*/, "$1…"),
+      );
     }
     expect(bodies.size).toBe(1);
     expect([...bodies][0]).toContain(en.errorPage.notFound.heading.replaceAll("'", "&#39;"));

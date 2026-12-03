@@ -5,6 +5,7 @@
  */
 import "./demo-counter.js";
 import "./menus.js";
+import "./copy.js";
 import "./carousel.js";
 import "./bulk-select.js";
 import "./combobox.js";

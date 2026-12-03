@@ -137,7 +137,8 @@ COMMENT ON VIEW observation_current_place IS 'The definition of observation_plac
 -- symmetric, so a row worked out differently, an observation with no row and
 -- a row whose observation is gone all count, and EXCEPT treats NULLs as equal.
 -- It compares by position, so the two column lists must stay in the same
--- order. The nightly's last steps fail the run when it has rows
+-- order. The nightly checks it after fetching places and before promotion,
+-- which would repair the copy, and fails the run when it has rows
 -- (checkObservationPlaces); nothing reads it on a request.
 CREATE VIEW observation_place_stale AS
 SELECT inat_id FROM (
@@ -151,7 +152,7 @@ SELECT inat_id FROM (
   EXCEPT
   SELECT * FROM observation_current_place
 ) extra;
-COMMENT ON VIEW observation_place_stale IS 'Observations whose stored place (observation_place) disagrees with what observation_current_place gives now: a row worked out differently, an observation with no row, or a row whose observation is gone. Empty after every refresh; the nightly''s last steps fail the run when it is not (beeline-amdt.8).';
+COMMENT ON VIEW observation_place_stale IS 'Observations whose stored place (observation_place) disagrees with what observation_current_place gives now: a row worked out differently, an observation with no row, or a row whose observation is gone. Empty after every refresh; the nightly fails the run when it is not, checking before promotion refreshes the copy (beeline-amdt.8).';
 
 -- Observations carrying two places at one administrative level.
 --

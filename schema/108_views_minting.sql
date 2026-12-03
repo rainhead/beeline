@@ -248,7 +248,7 @@ SELECT inat_id FROM (
   EXCEPT
   SELECT * FROM observation_current_locality
 ) extra;
-COMMENT ON VIEW observation_locality_stale IS 'Observations whose stored locality (observation_locality) disagrees with what observation_current_locality gives now: a row worked out differently, an observation with no row, or a row whose observation is gone. Empty after every refresh; the nightly''s last steps fail the run when it is not (beeline-amdt.8).';
+COMMENT ON VIEW observation_locality_stale IS 'Observations whose stored locality (observation_locality) disagrees with what observation_current_locality gives now: a row worked out differently, an observation with no row, or a row whose observation is gone. Empty after every refresh; the nightly fails the run when it is not, checking before promotion refreshes the copy (beeline-amdt.8).';
 
 -- ── Which observations are samples ───────────────────────────────────────
 -- A sample number and a positive specimen count and a date. Count zero is

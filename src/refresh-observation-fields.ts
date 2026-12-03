@@ -130,8 +130,9 @@ async function staleIds(conn: DuckDBConnection, view: string): Promise<string> {
 
 /**
  * Fail when the stored `observation_place` disagrees with its definition, by
- * naming `observation_place_stale` (schema/107). The nightly's last steps run
- * it, as they run `checkObservationFields`. Throws with the number of
+ * naming `observation_place_stale` (schema/107). The nightly runs it after
+ * fetching places and before promotion, which would repair the copy, as it
+ * runs `checkObservationFields`. Throws with the number of
  * observations and up to five of their iNaturalist ids.
  */
 export async function checkObservationPlaces(conn: DuckDBConnection): Promise<void> {
@@ -151,7 +152,8 @@ export async function checkObservationLocalities(conn: DuckDBConnection): Promis
 /**
  * Fail when the stored `observation_field` disagrees with what shredding the
  * latest loads gives, by naming `observation_field_stale` (schema/105). The
- * nightly's last step runs it (src/app/jobs/registry.ts, `pipelineTail`):
+ * nightly runs it after fetching places and before promotion, which would
+ * repair the table (src/app/jobs/registry.ts, `pipelineTail`):
  * nothing else reads the view on production, and an unrefreshed table is not
  * a visibly broken one (see above). Throws with the number of observations and
  * up to five of their iNaturalist ids; returns normally when the table agrees.

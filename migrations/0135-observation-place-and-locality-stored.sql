@@ -32,7 +32,7 @@ CREATE TABLE observation_place (
   county_place_id  BIGINT,
   county_name      TEXT
 );
-COMMENT ON TABLE observation_place IS 'The stored form of observation_current_place (schema/107), which remains its definition: each observation''s country, state or province and county, from the places iNaturalist stamped it with. Refreshed inside a sync, inside each batch of the places fetch that caches a country, state or county, at the head of promotion and after every migration; observation_place_stale names any row that disagrees with the definition. Read this, not the view: the view costs about 350 ms however few observations are asked about.';
+COMMENT ON TABLE observation_place IS 'The stored form of observation_current_place (schema/107), which remains its definition: each observation''s country, state or province and county, from the places iNaturalist stamped it with. Refreshed inside a sync, inside each batch of the places fetch that caches a country, state or county, at the head of promotion and whenever pnpm db:migrate runs; observation_place_stale names any row that disagrees with the definition. Read this, not the view: the view costs about 350 ms however few observations are asked about.';
 COMMENT ON COLUMN observation_place.inat_id IS 'One row per observation, the same observations observation_field has.';
 COMMENT ON COLUMN observation_place.country_place_id IS 'The lowest-id country place (admin level 0) among the observation''s place ids, or NULL when none is cached.';
 COMMENT ON COLUMN observation_place.country_name IS 'The name of that country place, as iNaturalist gives it.';
@@ -146,7 +146,7 @@ SELECT inat_id FROM (
   EXCEPT
   SELECT * FROM observation_current_place
 ) extra;
-COMMENT ON VIEW observation_place_stale IS 'Observations whose stored place (observation_place) disagrees with what observation_current_place gives now: a row worked out differently, an observation with no row, or a row whose observation is gone. Empty after every refresh; the nightly''s last steps fail the run when it is not (beeline-amdt.8).';
+COMMENT ON VIEW observation_place_stale IS 'Observations whose stored place (observation_place) disagrees with what observation_current_place gives now: a row worked out differently, an observation with no row, or a row whose observation is gone. Empty after every refresh; the nightly fails the run when it is not, checking before promotion refreshes the copy (beeline-amdt.8).';
 
 CREATE VIEW observation_current_locality AS
 WITH guess AS (
@@ -206,7 +206,7 @@ SELECT inat_id FROM (
   EXCEPT
   SELECT * FROM observation_current_locality
 ) extra;
-COMMENT ON VIEW observation_locality_stale IS 'Observations whose stored locality (observation_locality) disagrees with what observation_current_locality gives now: a row worked out differently, an observation with no row, or a row whose observation is gone. Empty after every refresh; the nightly''s last steps fail the run when it is not (beeline-amdt.8).';
+COMMENT ON VIEW observation_locality_stale IS 'Observations whose stored locality (observation_locality) disagrees with what observation_current_locality gives now: a row worked out differently, an observation with no row, or a row whose observation is gone. Empty after every refresh; the nightly fails the run when it is not, checking before promotion refreshes the copy (beeline-amdt.8).';
 
 INSERT INTO observation_place
   (inat_id, country_place_id, country_name, state_place_id, state_name, state_province, country_code, county_place_id, county_name)

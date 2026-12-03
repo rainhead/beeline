@@ -7,6 +7,7 @@ import { createKysely } from "../src/db.js";
 import type { InatClient } from "../src/app/auth.js";
 import { createApp } from "../src/app/server.js";
 import { parseCsv } from "../src/corrections.js";
+import { refreshObservationPlaces } from "../src/refresh-observation-fields.js";
 import { readSampleOverlay } from "../src/sample-overlay.js";
 import { en } from "../src/app/messages/en.js";
 import { createMemoryDb, insertCleanSample, rows, scratchPaths } from "./helpers.js";
@@ -137,6 +138,8 @@ describe("staff writing a locality from the sample page's place editor", () => {
     expect(await (await app.request(`/samples/${sampleId}`)).text()).not.toContain("iNaturalist now gives");
 
     await conn.run(`INSERT INTO observation_field (inat_id, place_guess) VALUES (998877, 'Philomath, OR, US')`);
+    // A sync refreshes the stored locality along with the fields; a row written by hand needs it done here.
+    await refreshObservationPlaces(conn);
     const page = await (await app.request(`/samples/${sampleId}`)).text();
     expect(page).toContain("iNaturalist now gives “Philomath”");
     expect(page).toContain("Locality set in Beeline by Sam Staff.");

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createKysely } from "../src/db.js";
 import { createApp } from "../src/app/server.js";
 import { canonicalJson } from "../src/sync-inat.js";
-import { refreshObservationFields } from "../src/refresh-observation-fields.js";
+import { refreshObservationDerivations } from "../src/refresh-observation-fields.js";
 import { readOverlay } from "../src/person-overlay.js";
 import { kyselyReader } from "../src/person-change.js";
 import { readSampleChanges, recordSampleChanges } from "../src/sample-change.js";
@@ -122,7 +122,7 @@ describe("unclaimed_record", () => {
     const { conn } = await unclaimedApp();
     await stage(conn, obs(1));
     await stage(conn, obs(2, { place_ids: [] }));
-    await refreshObservationFields(conn);
+    await refreshObservationDerivations(conn);
     const routed = await rows(conn, "SELECT inat_id, program_code FROM unclaimed_record ORDER BY inat_id");
     expect(routed).toEqual([
       [1n, "OBA"],
@@ -137,7 +137,7 @@ describe("the unknown collectors screen", () => {
     ctx = await unclaimedApp();
     await stage(ctx.conn, obs(1));
     await stage(ctx.conn, obs(2, { observed_on: "2026-07-15" }));
-    await refreshObservationFields(ctx.conn);
+    await refreshObservationDerivations(ctx.conn);
   });
 
   it("is admin-only, and offered only to admins", async () => {
@@ -163,7 +163,7 @@ describe("the unknown collectors screen", () => {
   it("lists an observer in two programs under both, counting each program's own records", async () => {
     await ctx.conn.run("INSERT INTO inat_place (inat_place_id, name, admin_level) VALUES (46, 'Washington', 10)");
     await stage(ctx.conn, obs(3, { place_ids: [1, 46] }));
-    await refreshObservationFields(ctx.conn);
+    await refreshObservationDerivations(ctx.conn);
     const body = await (await ctx.app.request("/unclaimed")).text();
     const section = (heading: string) => body.slice(body.indexOf(`<h2>${heading}</h2>`)).split("</table>")[0]!;
     expect(section("Oregon Bee Atlas")).toMatch(/@newbee.*?<td class="align-number">2<\/td>/s);
@@ -352,7 +352,7 @@ describe("the unknown collectors screen", () => {
     const staff = await idOf(conn, "Staff Person");
     await conn.run(`INSERT INTO person_admin (person_id) VALUES (${staff})`);
     await stage(conn, obs(1, { place_ids: [] }));
-    await refreshObservationFields(conn);
+    await refreshObservationDerivations(conn);
     const dir = await mkdtemp(join(tmpdir(), "unclaimed-"));
     const app = createApp({
       ...(await scratchPaths()),

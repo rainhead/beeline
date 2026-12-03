@@ -1657,8 +1657,9 @@ export interface ObservationSampleNumberConflictView {
 
 // schema/107_views_place.sql
 
-/** An observation's place_ids resolved to country / state / county. */
-export interface ObservationPlaceView {
+/** An observation's place_ids resolved to country / state / county, stored
+ *  (schema/065) from the definition observation_current_place (schema/107). */
+export interface ObservationPlaceTable {
   inat_id: BigIntCol;
   country_place_id: BigIntCol | null;
   country_name: string | null;
@@ -1669,6 +1670,14 @@ export interface ObservationPlaceView {
   country_code: string | null;
   county_place_id: BigIntCol | null;
   county_name: string | null;
+}
+
+/** The definition observation_place stores: the same columns. */
+export type ObservationCurrentPlaceView = ObservationPlaceTable;
+
+/** The observations whose stored place disagrees with that definition. */
+export interface ObservationPlaceStaleView {
+  inat_id: BigIntCol;
 }
 
 /** Two places at one administrative level — the tie observation_place breaks. */
@@ -1683,11 +1692,19 @@ export interface ObservationPlaceAmbiguousView {
  *  comma-separated component of its place_guess that reads like a place name.
  *  Absent for an observation with no such component — the sample it mints
  *  blocks as missing_required_field, which the volunteer fixes upstream. */
-export interface ObservationLocalityView {
+export interface ObservationLocalityTable {
   inat_id: BigIntCol;
   locality: string;
   /** Which comma-separated component it came from, 1-based. */
-  component: number;
+  component: BigIntCol;
+}
+
+/** The definition observation_locality stores (schema/108): the same columns. */
+export type ObservationCurrentLocalityView = ObservationLocalityTable;
+
+/** The observations whose stored locality disagrees with that definition. */
+export interface ObservationLocalityStaleView {
+  inat_id: BigIntCol;
 }
 
 /** An observation the project's own fields say is a collection record: a
@@ -2347,7 +2364,9 @@ export interface Database {
   elevation_derivation_limit: ElevationDerivationLimitView;
   coordinate_precision_rule: CoordinatePrecisionRuleView;
   sample_coordinate_limit: SampleCoordinateLimitView;
-  observation_locality: ObservationLocalityView;
+  observation_locality: ObservationLocalityTable;
+  observation_current_locality: ObservationCurrentLocalityView;
+  observation_locality_stale: ObservationLocalityStaleView;
   observation_sample_candidate: ObservationSampleCandidateView;
   observation_sample_unusable: ObservationSampleUnusableView;
   observation_sample_unresolved: ObservationSampleUnresolvedView;
@@ -2399,7 +2418,9 @@ export interface Database {
   inat_place: InatPlaceTable;
   inat_place_absent: InatPlaceAbsentTable;
   observation_absent: ObservationAbsentTable;
-  observation_place: ObservationPlaceView;
+  observation_place: ObservationPlaceTable;
+  observation_current_place: ObservationCurrentPlaceView;
+  observation_place_stale: ObservationPlaceStaleView;
   observation_place_ambiguous: ObservationPlaceAmbiguousView;
   inat_place_uncached: InatPlaceUncachedView;
   inat_taxon: InatTaxonTable;

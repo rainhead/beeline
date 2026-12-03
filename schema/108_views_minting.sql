@@ -17,7 +17,7 @@
 -- had to fire" stays checkable rather than assumed.
 
 -- ── The street-suffix predicate, stated once ─────────────────────────────
--- observation_locality below uses it to pick a locality that does not exist
+-- observation_current_locality below uses it to pick a locality that does not exist
 -- yet. Until 2026-10-31 qc_rule_locality_format (schema/120) also judged a
 -- locality a sample already carries by it, and it was put here so the two
 -- would not drift apart; that rule no longer treats a volunteer's street
@@ -186,7 +186,7 @@ CREATE MACRO locality_street_suffix_pattern() AS
 -- ('Bend' for 'Haul Road Trail', 'Salem' for 'Center Street Brg'); and one,
 -- 'Smith Ln Corvallis', is a residential street the old rule caught by luck.
 -- That is the trade, and it runs the right way: 114 against 8.
-CREATE VIEW observation_locality AS
+CREATE VIEW observation_current_locality AS
 WITH guess AS (
   -- Private first, exactly as observation_place and the coordinate rule do.
   SELECT f.inat_id,
@@ -230,7 +230,25 @@ usable AS (
 SELECT inat_id, part AS locality, position AS component
 FROM (SELECT u.*, row_number() OVER (PARTITION BY u.inat_id ORDER BY u.position) AS rn FROM usable u) ranked
 WHERE rn = 1;
-COMMENT ON VIEW observation_locality IS 'The locality a sample minted from an observation carries: the first comma-separated component of its (private-preferred) place_guess that reads like a place name, however long. A component too long for a label is taken as written and flagged by qc_rule_locality_format; an observation with no usable component is absent here, and the sample it mints blocks as missing_required_field. Either is the volunteer''s to fix upstream on iNaturalist, as SOP, and an unprinted sample follows its observation, so the fix arrives on the next promotion (beeline-kza).';
+COMMENT ON VIEW observation_current_locality IS 'The definition of observation_locality (schema/065), which stores its result, so read that, not this: the locality a sample minted from an observation carries: the first comma-separated component of its (private-preferred) place_guess that reads like a place name, however long. A component too long for a label is taken as written and flagged by qc_rule_locality_format; an observation with no usable component is absent here, and the sample it mints blocks as missing_required_field. Either is the volunteer''s to fix upstream on iNaturalist, as SOP, and an unprinted sample follows its observation, so the fix arrives on the next promotion (beeline-kza).';
+
+-- Observations whose stored locality disagrees with the definition
+-- (beeline-amdt.8), as observation_place_stale (schema/107) does for the
+-- place. observation_current_locality reads the stored observation_place, so
+-- a stale place shows there first and is repaired before this is refreshed.
+CREATE VIEW observation_locality_stale AS
+SELECT inat_id FROM (
+  SELECT * FROM observation_current_locality
+  EXCEPT
+  SELECT * FROM observation_locality
+) missing
+UNION
+SELECT inat_id FROM (
+  SELECT * FROM observation_locality
+  EXCEPT
+  SELECT * FROM observation_current_locality
+) extra;
+COMMENT ON VIEW observation_locality_stale IS 'Observations whose stored locality (observation_locality) disagrees with what observation_current_locality gives now: a row worked out differently, an observation with no row, or a row whose observation is gone. Empty after every refresh; the nightly fails the run when it is not, checking before promotion refreshes the copy (beeline-amdt.8).';
 
 -- ── Which observations are samples ───────────────────────────────────────
 -- A sample number and a positive specimen count and a date. Count zero is

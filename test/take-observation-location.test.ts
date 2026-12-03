@@ -9,7 +9,7 @@ import { createApp } from "../src/app/server.js";
 import { en } from "../src/app/messages/en.js";
 import { approveRun, markPrinted, prepareRun } from "../src/print-run.js";
 import { promoteObservations } from "../src/promote-observations.js";
-import { refreshObservationFields } from "../src/refresh-observation-fields.js";
+import { refreshObservationDerivations } from "../src/refresh-observation-fields.js";
 import { applySampleOverlay } from "../src/apply-sample-overlay.js";
 import { readSampleOverlay } from "../src/sample-overlay.js";
 import { parseCsv } from "../src/corrections.js";
@@ -72,7 +72,7 @@ async function stageObservation(conn: DuckDBConnection, at: { lat: number; lon: 
      VALUES ($1, (SELECT max(entity_id) FROM sync_run), $2, $3)`,
     [OBSERVATION, canonicalJson(o), `hash-${Math.random()}`] as never,
   );
-  await refreshObservationFields(conn);
+  await refreshObservationDerivations(conn);
 }
 
 /**
@@ -305,7 +305,7 @@ describe("a sample Beeline printed whose observation has moved", () => {
        VALUES (11, (SELECT max(entity_id) FROM sync_run), $1, 'hash-11')`,
       [canonicalJson({ id: 11, uuid: "uuid-11", geojson: { type: "Point", coordinates: [OREGON.lon, OREGON.lat] }, user: { id: 1 } })] as never,
     );
-    await refreshObservationFields(conn);
+    await refreshObservationDerivations(conn);
     expect(await rows(conn, `SELECT count(*) FROM sample_location_label_diverged WHERE sample_id = ${imported}`)).toEqual([[0n]]);
   });
 });

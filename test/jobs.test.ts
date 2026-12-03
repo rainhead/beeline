@@ -829,10 +829,14 @@ describe("the nightly and a refused sample snapshot (beeline-hrw)", () => {
     // The taxon cache is filled after the store's other steps and before the
     // refusal fails the run, so the refusal neither skips it nor waits on it.
     expect(steps.indexOf("fetch taxa")).toBe(steps.indexOf("name localities") + 1);
-    // Then the stored observation fields are checked, and the stored methods after them, last of all.
+    // The stored observation fields, places and localities are checked after the places are fetched and before
+    // promotion refreshes them, so a copy a writer forgot to refresh is seen. The stored methods are checked last of all.
     expect(steps.at(-1)).toBe("check stored sample methods");
-    expect(steps.indexOf("check stored observation fields")).toBe(steps.indexOf("fetch taxa") + 1);
-    expect(steps.indexOf("check stored sample methods")).toBe(steps.indexOf("check stored observation fields") + 1);
+    expect(steps.indexOf("check stored observation fields")).toBe(steps.indexOf("fetch places") + 1);
+    expect(steps.indexOf("check stored observation places")).toBe(steps.indexOf("check stored observation fields") + 1);
+    expect(steps.indexOf("check stored observation localities")).toBe(steps.indexOf("check stored observation places") + 1);
+    expect(steps.indexOf("promote observations")).toBe(steps.indexOf("check stored observation localities") + 1);
+    expect(steps.indexOf("check stored sample methods")).toBe(steps.indexOf("fetch taxa") + 1);
     expect(run.detail).toContain("taxa cache complete");
     expect(run.detail).toContain("areas: no gazetteer on this machine");
     expect(run.detail).toContain("localities: no gazetteer on this machine");

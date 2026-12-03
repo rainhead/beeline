@@ -408,6 +408,127 @@ WHERE f.host_is_tracheophyte IS FALSE`);
   });
 });
 
+describe("the observation place and locality become stored tables (0135)", () => {
+  const NAME = "0135-observation-place-and-locality-stored.sql";
+  const NEW_VIEWS = ["observation_current_place", "observation_current_locality", "observation_place_stale", "observation_locality_stale"];
+  // Every view that reads one of the two names, and the ones the migration adds.
+  const READERS = ["sample_locality_override_diverged", "unclaimed_record", ...NEW_VIEWS];
+  const shape = async (c: DuckDBConnection, table: string) => [
+    await rows(c, `SELECT column_name, data_type, is_nullable, comment FROM duckdb_columns() WHERE table_name = '${table}' ORDER BY column_index`),
+    await rows(c, `SELECT comment FROM duckdb_tables() WHERE table_name = '${table}'`),
+    await rows(c, `SELECT constraint_type, constraint_text FROM duckdb_constraints() WHERE table_name = '${table}' ORDER BY constraint_type, constraint_text`),
+  ];
+  const viewSql = (c: DuckDBConnection, name: string) =>
+    rows(c, `SELECT sql, comment FROM duckdb_views() WHERE view_name = '${name}' AND NOT internal`);
+
+  /** Put the store back as it stood: two views of the old names, none of the new objects. */
+  async function beforeTheMigration(): Promise<void> {
+    const [[place]] = (await rows(conn, "SELECT sql FROM duckdb_views() WHERE view_name = 'observation_current_place'")) as [[string]];
+    const [[locality]] = (await rows(conn, "SELECT sql FROM duckdb_views() WHERE view_name = 'observation_current_locality'")) as [[string]];
+    for (const v of ["observation_place_stale", "observation_locality_stale", "observation_current_locality", "observation_current_place"]) {
+      await conn.run(`DROP VIEW ${v}`);
+    }
+    await conn.run("DROP TABLE observation_locality");
+    await conn.run("DROP TABLE observation_place");
+    await conn.run(place.replace("observation_current_place", "observation_place"));
+    await conn.run(locality.replace("observation_current_locality", "observation_locality"));
+  }
+
+  async function stageObservation(): Promise<void> {
+    await conn.run("INSERT INTO inat_place (inat_place_id, name, admin_level) VALUES (1, 'United States', 0), (10, 'Oregon', 10), (484, 'Benton', 20)");
+    await conn.run("INSERT INTO sync_run (source, authenticated, completed_at) VALUES ('test', true, now())");
+    const content = JSON.stringify({ id: 7, place_ids: [1, 10, 484], place_guess: "Corvallis, OR, US" });
+    await conn.run(
+      "INSERT INTO observation_load (inat_id, sync_run_id, content, content_hash) VALUES (7, (SELECT max(entity_id) FROM sync_run), $1, 'h7')",
+      [content] as never,
+    );
+  }
+
+  test("the tables take the views' names with their columns, types and comments, every reader still reads, and db:migrate fills them", async () => {
+    const { conn: fresh } = await createMemoryDb();
+    await stageObservation();
+    await refreshAll();
+    await beforeTheMigration();
+    expect(await schemaDrift(conn)).toContain("missing: observation_current_place");
+    // As the views gave it: the place of the one observation, worked out on every read.
+    expect(await rows(conn, "SELECT inat_id, county_name FROM observation_place")).toEqual([[7n, "Benton"]]);
+    expect(await rows(conn, "SELECT inat_id, locality FROM observation_locality")).toEqual([[7n, "Corvallis"]]);
+
+    await copyFile(join(MIGRATIONS_DIR, NAME), join(dir, NAME));
+    const lines: string[] = [];
+    expect(await runCli(conn, new Set(), "x.duckdb", { log: (l) => lines.push(l), warn: (l) => lines.push(l) }, dir)).toBe(0);
+    expect(lines).toEqual([`applied ${NAME}`]);
+
+    expect(await rows(conn, "SELECT inat_id, county_name, state_province FROM observation_place")).toEqual([[7n, "Benton", "OR"]]);
+    expect(await rows(conn, "SELECT inat_id, locality, component FROM observation_locality")).toEqual([[7n, "Corvallis", 1n]]);
+    expect(await rows(conn, "SELECT count(*) FROM observation_field")).toEqual([[1n]]);
+
+    // Equal to a store built from schema/: columns, types, nullability and comments of the table, and of every column.
+    for (const table of ["observation_place", "observation_locality"]) {
+      expect(await shape(conn, table), table).toEqual(await shape(fresh, table));
+    }
+    for (const view of NEW_VIEWS) expect(await viewSql(conn, view), view).toEqual(await viewSql(fresh, view));
+    const [[tableComment]] = (await rows(conn, "SELECT comment FROM duckdb_tables() WHERE table_name = 'observation_place'")) as [[string]];
+    expect(tableComment).toMatch(/^The stored form of observation_current_place/);
+    expect(await rows(conn, "SELECT comment FROM duckdb_columns() WHERE table_name = 'observation_locality' AND column_name = 'component'")).toEqual([
+      ["The position of that component in the place guess, counting from 1."],
+    ]);
+    expect(await schemaDrift(conn)).toEqual([]);
+
+    // Every reader of the two names still binds and runs on the migrated store, and the alarms are empty.
+    for (const view of READERS) await conn.run(`SELECT * FROM ${view}`);
+    expect(await rows(conn, "SELECT count(*) FROM observation_place_stale")).toEqual([[0n]]);
+    expect(await rows(conn, "SELECT count(*) FROM observation_locality_stale")).toEqual([[0n]]);
+    // A reader gets the type it always did.
+    expect(await rows(conn, "SELECT typeof(inat_id), typeof(component) FROM observation_locality")).toEqual([["BIGINT", "BIGINT"]]);
+  });
+
+  test("the migration alone fills both tables, with no refresh after it", async () => {
+    await stageObservation();
+    await refreshAll();
+    await beforeTheMigration();
+    await copyFile(join(MIGRATIONS_DIR, NAME), join(dir, NAME));
+    expect(await migrate(conn, { dir })).toEqual([NAME]);
+    expect(await rows(conn, "SELECT inat_id, county_name FROM observation_place")).toEqual([[7n, "Benton"]]);
+    expect(await rows(conn, "SELECT inat_id, locality FROM observation_locality")).toEqual([[7n, "Corvallis"]]);
+    expect(await rows(conn, "SELECT count(*) FROM observation_place_stale")).toEqual([[0n]]);
+    expect(await rows(conn, "SELECT count(*) FROM observation_locality_stale")).toEqual([[0n]]);
+  });
+
+  test("db:migrate refreshes on every run but a baseline, even with nothing pending", async () => {
+    await stageObservation();
+    await refreshAll();
+    expect(await rows(conn, "SELECT state_province FROM observation_place")).toEqual([["OR"]]);
+    const quiet = { log: () => {}, warn: () => {} };
+    // A change to what the place reads, which touches neither stored table.
+    await conn.run("UPDATE atlas_region SET inat_place_id = 9999 WHERE state_province = 'OR'");
+    expect(await rows(conn, "SELECT inat_id FROM observation_place_stale")).toEqual([[7n]]);
+
+    // A baseline runs nothing, so it leaves them as they were.
+    await write("0900-nothing.sql", "SELECT 1;");
+    expect(await runCli(conn, new Set(["--baseline"]), "x.duckdb", quiet, dir)).toBe(0);
+    expect(await rows(conn, "SELECT state_province FROM observation_place")).toEqual([["OR"]]);
+
+    // A migration applied does, whatever it changed.
+    await write("0901-another.sql", "SELECT 1;");
+    expect(await runCli(conn, new Set(), "x.duckdb", quiet, dir)).toBe(0);
+    expect(await rows(conn, "SELECT state_province, state_name FROM observation_place")).toEqual([[null, "Oregon"]]);
+    expect(await rows(conn, "SELECT count(*) FROM observation_place_stale")).toEqual([[0n]]);
+
+    // Nothing pending still refreshes: a refresh that failed earlier is retried by the next run.
+    await conn.run("UPDATE atlas_region SET inat_place_id = 10 WHERE state_province = 'OR'");
+    expect(await rows(conn, "SELECT inat_id FROM observation_place_stale")).toEqual([[7n]]);
+    expect(await runCli(conn, new Set(), "x.duckdb", quiet, dir)).toBe(0);
+    expect(await rows(conn, "SELECT state_province FROM observation_place")).toEqual([["OR"]]);
+    expect(await rows(conn, "SELECT count(*) FROM observation_place_stale")).toEqual([[0n]]);
+  });
+
+  async function refreshAll(): Promise<void> {
+    const { refreshObservationDerivations } = await import("../src/refresh-observation-fields.js");
+    await refreshObservationDerivations(conn);
+  }
+});
+
 describe("abbreviating each program (0089)", () => {
   test("gives every program its code as its abbreviation, and Washington WABA, on a store whose Washington row is referenced", async () => {
     // The table arrives with the schema; take it away to stand for a store

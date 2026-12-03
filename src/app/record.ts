@@ -531,10 +531,10 @@ type RawSample = Omit<
 /**
  * What the observation now says, where it has moved on from both the override
  * and what it said when the override was set. Asked only of a sample that has
- * an override, because the view works out every observation's locality before
- * it can narrow to one (`observation_locality` unnests each place_guess, and
- * DuckDB pushes no filter through that): joined into every sample page, it
- * was ~250 ms of a page that, on the sandbox, has no overrides at all.
+ * an override, because most samples have none and the page needs no answer
+ * for them. `observation_locality` is a stored table (schema/065), so the
+ * question is cheap; before beeline-amdt.8 it was a view that worked out
+ * every observation's locality, ~250 ms of every sample page.
  */
 async function localityObservationNow(db: Kysely<Database>, sampleId: number): Promise<string | null> {
   const found = await sql<{ observation_locality: string | null }>`
@@ -556,9 +556,10 @@ async function hostObservationNow(db: Kysely<Database>, sampleId: number): Promi
 /**
  * Where the observation now puts a sample Beeline printed, if it has moved.
  * Asked only of a printed sample. The place is a second query, made only
- * when the first finds something: observation_place works out every
- * observation's place before it narrows to one, about 140 ms on a
- * workstation, which every printed sample's page would otherwise pay.
+ * when the first finds something, because most printed samples have not
+ * moved. (It was kept apart when observation_place was a view that cost about
+ * 140 ms; it is a stored table now, beeline-amdt.8, so the two could become
+ * one query.)
  */
 async function labelDiverged(db: Kysely<Database>, sampleId: number): Promise<LabelDiverged | null> {
   const found = await sql<{ observation_latitude: number; observation_longitude: number; distance_m: number }>`

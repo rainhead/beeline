@@ -147,7 +147,7 @@ export class BeelineCombobox extends LitElement {
 
   override disconnectedCallback() {
     clearTimeout(this.#closeTimer);
-    document.removeEventListener("scroll", this.#place, true);
+    document.removeEventListener("scroll", this.#onScroll, true);
     window.removeEventListener("resize", this.#place);
     this.#placing = false;
     super.disconnectedCallback();
@@ -167,6 +167,9 @@ export class BeelineCombobox extends LitElement {
     const panel = this.querySelector<HTMLElement>(":scope .combobox-panel");
     if (input === null || panel === null) return;
     const style = panel.style;
+    // Measured at its natural height, which loses the list's own scroll
+    // offset, so it is put back afterwards.
+    const scrolled = panel.scrollTop;
     style.top = style.bottom = style.left = style.maxHeight = "";
     const box = input.getBoundingClientRect();
     const { clientWidth: width, clientHeight: height } = document.documentElement;
@@ -182,19 +185,34 @@ export class BeelineCombobox extends LitElement {
       style.maxHeight = `${Math.max(above, 0)}px`;
     }
     style.left = `${Math.max(EDGE, Math.min(box.left, width - own.width - EDGE))}px`;
+    panel.scrollTop = scrolled;
+  };
+
+  /**
+   * A scroll anywhere but in the list itself moves the box, so the list
+   * follows. Capture, so a scroll inside a table's sideways-scrolling wrapper
+   * counts too; scrolling the list does not move its box.
+   */
+  #onScroll = (e: Event) => {
+    if (e.target instanceof Element && e.target.closest(".combobox-panel") !== null) return;
+    this.#place();
   };
 
   override updated() {
-    const shown = this.querySelector(":scope .combobox-panel") !== null;
-    if (shown) this.#place();
+    const panel = this.querySelector<HTMLElement>(":scope .combobox-panel");
+    const shown = panel !== null;
+    if (shown) {
+      this.#place();
+      // The list can now be shorter than its options: keep the highlighted one in sight.
+      panel.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+    }
     if (shown === this.#placing) return;
     this.#placing = shown;
     if (shown) {
-      // Capture, so a scroll inside a table's sideways-scrolling wrapper counts too.
-      document.addEventListener("scroll", this.#place, { capture: true, passive: true });
+      document.addEventListener("scroll", this.#onScroll, { capture: true, passive: true });
       window.addEventListener("resize", this.#place);
     } else {
-      document.removeEventListener("scroll", this.#place, true);
+      document.removeEventListener("scroll", this.#onScroll, true);
       window.removeEventListener("resize", this.#place);
     }
   }

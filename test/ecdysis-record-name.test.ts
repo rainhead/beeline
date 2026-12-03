@@ -209,9 +209,10 @@ describe("the migration's backfill", () => {
     const { DuckDBInstance } = await import("@duckdb/node-api");
     // The two tables as a deployed store had them before this change.
     const old = await (await DuckDBInstance.create(":memory:")).connect();
-    await old.run(`CREATE TABLE determination (entity_id INTEGER PRIMARY KEY, determiner_name TEXT)`);
+    await old.run(`CREATE TABLE determination (entity_id INTEGER PRIMARY KEY, determiner_name TEXT, channel TEXT)`);
     await old.run(`CREATE TABLE ecdysis_identification (record_id TEXT PRIMARY KEY, determination_id INTEGER, occurrence_id TEXT, entered_at TIMESTAMP, loaded_at TIMESTAMPTZ DEFAULT now())`);
-    await old.run(`INSERT INTO determination VALUES (1, 'Nomenclatural Adjustment'), (2, 'Ellen Expert'), (3, NULL)`);
+    await old.run(`INSERT INTO determination VALUES (1, 'Nomenclatural Adjustment', 'ecdysis_import'), (2, 'Ellen Expert', 'ecdysis_import'), (3, NULL, 'ecdysis_import'),
+      (4, 'Nomenclatural Adjustment', 'worksheet_import'), (5, 'nomenclatural adjustment', 'legacy_import')`);
     await old.run(`INSERT INTO ecdysis_identification (record_id, determination_id) VALUES ('occ:occ-a:abc', 1), ('id-b', 2), ('occ:occ-c:def', 3)`);
     const sql = readFileSync(new URL("../migrations/0136-ecdysis-record-name-and-its-source.sql", import.meta.url), "utf8");
     // Everything up to the view, which needs the rest of the schema and is run by the migrate test.
@@ -225,7 +226,10 @@ describe("the migration's backfill", () => {
       ["occ:occ-a:abc", "occurrence", true],
       ["occ:occ-c:def", "occurrence", false],
     ]);
-    expect(await got(`SELECT entity_id, determiner_name FROM determination ORDER BY 1`)).toEqual([[1, null], [2, "Ellen Expert"], [3, null]]);
+    // Only the Ecdysis events the migration flagged lose the name; a worksheet's or the legacy import's keeps it.
+    expect(await got(`SELECT entity_id, determiner_name FROM determination ORDER BY 1`)).toEqual([
+      [1, null], [2, "Ellen Expert"], [3, null], [4, "Nomenclatural Adjustment"], [5, "nomenclatural adjustment"],
+    ]);
   });
 });
 

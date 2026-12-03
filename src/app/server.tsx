@@ -24,7 +24,7 @@ import { describeApi } from "./api-description.js";
 import { KeysPage } from "./views/keys.js";
 import { resolveActing, startActing, stopActing, startImpersonating, stopImpersonating } from "./acting.js";
 import { normalizeSeed, SEED_COLOR, tokensCss } from "./theme/tokens.js";
-import { Layout, PublicPage } from "./views/layout.js";
+import { type Feedback, Layout, PublicPage } from "./views/layout.js";
 import { jobHealth, type Job, type LastOutcome } from "./jobs/framework.js";
 import { reportAppError } from "./error-reporting.js";
 import { currentCatalog, raiseRegistryMark } from "../registry-mark.js";
@@ -787,23 +787,29 @@ export function createApp({
     return c.redirect("/people");
   });
 
-  // The feedback email, pre-filled. The URL is rebuilt on the public origin,
-  // since behind Fly's proxy the request URL is the internal one.
-  const feedbackHref = (c: Context<AppEnv>): string | null => {
+  // The feedback email, pre-filled, and its parts to copy by hand on a
+  // computer with no mail program (GitHub #497). The URL is rebuilt on the
+  // public origin, since behind Fly's proxy the request URL is the internal one.
+  const feedback = (c: Context<AppEnv>): Feedback | null => {
     if (!config.feedbackEmail) return null;
     const m = c.get("m");
     const session = c.get("session");
     const url = new URL(c.req.url);
-    const body = m.layout.feedback.body({
+    const context = {
       url: `${config.origin}${url.pathname}${url.search}`,
       when: new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles", timeZoneName: "short" }),
       userAgent: c.req.header("user-agent") ?? "unknown",
       login: session.login,
       session: session.ref ?? "none",
       reference: c.get("errorReference"),
-    });
+    };
+    const body = m.layout.feedback.body(context);
     const query = [`subject=${encodeURIComponent(m.layout.feedback.subject)}`, `body=${encodeURIComponent(body)}`];
-    return `mailto:${config.feedbackEmail}?${query.join("&")}`;
+    return {
+      href: `mailto:${config.feedbackEmail}?${query.join("&")}`,
+      address: config.feedbackEmail,
+      details: m.layout.feedback.details(context),
+    };
   };
 
   /**
@@ -849,7 +855,7 @@ export function createApp({
           jobsFailing: c.get("admin") ? await jobsFailing() : false,
           keysLink: showKeysLink(c),
           acting: c.get("acting"),
-          feedbackHref: feedbackHref(c),
+          feedback: feedback(c),
           m: c.get("m"),
         }}
         title={title}

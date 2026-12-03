@@ -415,7 +415,7 @@ export function describeFetch(r: FetchEcdysisResult): string {
   if (l.ambiguousIdentifications > 0)
     parts.push(`${l.ambiguousIdentifications} identification(s) held back for the same reason`);
   if (l.adopted.length > 0) parts.push(`${l.adopted.length} name(s) adopted from Ecdysis's thesaurus: ${l.adopted.map((a) => a.name).join(", ")}`);
-  if (l.fromRecord > 0) parts.push(`${l.fromRecord} record name(s) recorded because they differ from the newest event`);
+  if (l.fromRecord > 0) parts.push(`${l.fromRecord} determination(s) recorded from occurrence records`);
   if (l.emptied > 0) parts.push(`${l.emptied} record(s) whose name Ecdysis emptied (kept)`);
   const count = (n: number) => (n >= REPORTED_NAMES ? `at least ${n}` : String(n));
   if (l.filedUnder.length > 0) parts.push(`${count(l.filedUnder.length)} bycatch name(s) recorded under a broader name`);

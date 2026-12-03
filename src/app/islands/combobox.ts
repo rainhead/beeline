@@ -181,6 +181,8 @@ export class BeelineCombobox extends LitElement {
     // offset, so it is put back afterwards.
     const list = panel.querySelector<HTMLElement>(":scope > ul");
     const scrolled = list?.scrollTop ?? 0;
+    // The panel itself scrolls only in a window too short for even its footer.
+    const panelScrolled = panel.scrollTop;
     style.top = style.bottom = style.left = style.maxHeight = "";
     const box = input.getBoundingClientRect();
     const { clientWidth: width, clientHeight: height } = document.documentElement;
@@ -201,6 +203,7 @@ export class BeelineCombobox extends LitElement {
     }
     style.left = `${Math.max(EDGE, Math.min(box.left, width - own.width - EDGE))}px`;
     if (list !== null) list.scrollTop = scrolled;
+    panel.scrollTop = panelScrolled;
   };
   /** The side of the box the open list was placed on; null while it is closed. */
   #side: "below" | "above" | null = null;
@@ -223,12 +226,15 @@ export class BeelineCombobox extends LitElement {
     if (on) {
       document.addEventListener("scroll", this.#onScroll, { capture: true, passive: true });
       window.addEventListener("resize", this.#place);
-      // A phone's keyboard opening or closing resizes the visual viewport alone.
+      // A phone's keyboard opening or closing resizes the visual viewport
+      // alone, and panning a zoomed page scrolls it without scrolling the document.
       view?.addEventListener("resize", this.#place);
+      view?.addEventListener("scroll", this.#place);
     } else {
       document.removeEventListener("scroll", this.#onScroll, true);
       window.removeEventListener("resize", this.#place);
       view?.removeEventListener("resize", this.#place);
+      view?.removeEventListener("scroll", this.#place);
     }
   }
   /** Whether the listeners that keep the list placed are on. */

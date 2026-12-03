@@ -331,6 +331,9 @@ class DetermineGrid extends LitElement {
           body: JSON.stringify({ writes: writes.map(sentParts) }),
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
+        // A session that has ended gets the sign-in page, as a 200 in HTML:
+        // Beeline answered, and sending again will not change that.
+        if (!(res.headers.get("content-type") ?? "").includes("application/json")) status = res.status;
         if (!res.ok) {
           status = res.status;
           retryAfter = retryAfterMs(res.headers.get("retry-after"));

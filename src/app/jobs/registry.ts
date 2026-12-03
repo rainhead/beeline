@@ -480,6 +480,39 @@ export async function pipelineTail(
   });
   if (forgotten !== null) parts.push(forgotten);
   parts.push(await tolerantStep(ctx, "fetch places", (onFailure) => refreshPlaces(ctx.conn, { signal: ctx.signal, onFailure })));
+  // Before promotion, which refreshes all three stored copies (fields,
+  // places and localities): a check run after it could never see a copy that
+  // a writer forgot to refresh. So these look at what the day's writers (the
+  // sync, the places fetch and any daytime promotion) left. The stale views
+  // are read by nothing else, and promotion writes believed-true coordinates
+  // from the fields table (beeline-pw1q.2). Each check costs one derivation
+  // of every observation. A failure is held and the run fails at the end,
+  // after the refusal below has been looked at, so one does not hide another.
+  let staleFields: Error | null = null;
+  try {
+    await ctx.step("check stored observation fields", () => checkObservationFields(ctx.conn));
+  } catch (err) {
+    if (ctx.signal?.aborted) throw err;
+    staleFields = err instanceof Error ? err : new Error(String(err));
+  }
+  // The same for the place and the locality stored from the loads and the
+  // places cache (observation_place_stale, observation_locality_stale;
+  // beeline-amdt.8): four writers refresh them, and a row a view names is one
+  // that a writer did not.
+  let stalePlaces: Error | null = null;
+  try {
+    await ctx.step("check stored observation places", () => checkObservationPlaces(ctx.conn));
+  } catch (err) {
+    if (ctx.signal?.aborted) throw err;
+    stalePlaces = err instanceof Error ? err : new Error(String(err));
+  }
+  let staleLocalities: Error | null = null;
+  try {
+    await ctx.step("check stored observation localities", () => checkObservationLocalities(ctx.conn));
+  } catch (err) {
+    if (ctx.signal?.aborted) throw err;
+    staleLocalities = err instanceof Error ? err : new Error(String(err));
+  }
   const promoted = await ctx.step("promote observations", () =>
     promoteObservations(ctx.conn, { sampleOverlayPath, retry: { signal: ctx.signal } }),
   );
@@ -551,38 +584,7 @@ export async function pipelineTail(
   // does not stop the cache filling and the cache cannot make the check
   // late; never fails the run (refreshInatTaxa).
   parts.push(await tolerantStep(ctx, "fetch taxa", (onFailure) => refreshInatTaxa(ctx.conn, { signal: ctx.signal, onFailure })));
-  // Last of all, so a stored copy that disagrees with the loads fails the run
-  // without stopping a step above. Nothing else reads the view that says so
-  // (observation_field_stale), and promotion writes believed-true coordinates
-  // from the table (beeline-pw1q.2). It costs one shred of every load. A
-  // failure is held until the refusal below has been looked at, so one does
-  // not hide the other.
-  let staleFields: Error | null = null;
-  try {
-    await ctx.step("check stored observation fields", () => checkObservationFields(ctx.conn));
-  } catch (err) {
-    if (ctx.signal?.aborted) throw err;
-    staleFields = err instanceof Error ? err : new Error(String(err));
-  }
-  // The same for the place and the locality stored from the loads and the
-  // places cache (observation_place_stale, observation_locality_stale;
-  // beeline-amdt.8): four writers refresh them, and a row a view names is one
-  // that a writer did not. Each costs one derivation of every observation.
-  let stalePlaces: Error | null = null;
-  try {
-    await ctx.step("check stored observation places", () => checkObservationPlaces(ctx.conn));
-  } catch (err) {
-    if (ctx.signal?.aborted) throw err;
-    stalePlaces = err instanceof Error ? err : new Error(String(err));
-  }
-  let staleLocalities: Error | null = null;
-  try {
-    await ctx.step("check stored observation localities", () => checkObservationLocalities(ctx.conn));
-  } catch (err) {
-    if (ctx.signal?.aborted) throw err;
-    staleLocalities = err instanceof Error ? err : new Error(String(err));
-  }
-  // The same for the methods: every writer of a sample's method as written
+  // The same for the methods, which promotion does not refresh and so stay last: every writer of a sample's method as written
   // writes its method with it, and a row the view names is one that did not
   // (beeline-ni5m.15). Counted, never named.
   let staleMethods: Error | null = null;

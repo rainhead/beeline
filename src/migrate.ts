@@ -145,11 +145,12 @@ export async function migrate(conn: DuckDBConnection, opts: MigrateOptions = {})
  * observation_place and observation_locality (beeline-amdt.8). A migration
  * can change what they are derived from without changing them: the
  * derivation's own text (0022, 0028, 0032 did) and `atlas_region`, which the
- * place reads. So `pnpm db:migrate` refreshes after applying any migration,
- * and no migration has to remember to. That is also how the two new tables
- * are first filled on a deployed store, so the migration that creates them
- * carries no data statements. A store with none of the tables (a test of the
- * runner on a bare database) has nothing to refresh.
+ * place reads. So `pnpm db:migrate` refreshes on every run that applies
+ * migrations (including one with nothing pending, which retries a refresh that
+ * failed earlier), and no migration has to remember to. Migration 0135 fills
+ * the two new tables itself, so this is never what first fills them. A store
+ * with none of the tables (a test of the runner on a bare database) has
+ * nothing to refresh.
  */
 export async function refreshStoredDerivations(conn: DuckDBConnection): Promise<void> {
   if (!(await hasAll(conn, ["observation_field", "observation_place", "observation_locality"]))) return;
@@ -295,7 +296,10 @@ export async function runCli(
   } else {
     const done = await migrate(conn, { dir, baseline: flags.has("--baseline") });
     // Not for --baseline, which runs nothing and so changes nothing they read.
-    if (done.length > 0 && !flags.has("--baseline")) await refreshStoredDerivations(conn);
+    // On every other run, even with nothing pending, so that a refresh that
+    // failed after an earlier run is retried by the next one. A refresh that
+    // changes nothing writes nothing.
+    if (!flags.has("--baseline")) await refreshStoredDerivations(conn);
     const verb = flags.has("--baseline") ? "stamped" : "applied";
     if (done.length === 0) io.log(`${target} is up to date`);
     for (const name of done) io.log(`${verb} ${name}`);

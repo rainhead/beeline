@@ -17,7 +17,7 @@
 -- had to fire" stays checkable rather than assumed.
 
 -- ── The street-suffix predicate, stated once ─────────────────────────────
--- observation_locality below uses it to pick a locality that does not exist
+-- observation_current_locality below uses it to pick a locality that does not exist
 -- yet. Until 2026-10-31 qc_rule_locality_format (schema/120) also judged a
 -- locality a sample already carries by it, and it was put here so the two
 -- would not drift apart; that rule no longer treats a volunteer's street

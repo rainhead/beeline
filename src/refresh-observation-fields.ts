@@ -17,21 +17,27 @@ import type { DuckDBConnection } from "@duckdb/node-api";
  * It now parses each load once and adds about 120 MB in 0.3 s (beeline-dmoi;
  * schema/105 has the measurements).
  *
- * The rule, in two halves that are not the same rule twice:
+ * The rule, in three parts that are not the same rule twice:
  *
- * 1. Whatever changes `observation_load` refreshes this in the same
- *    transaction — today only a sync run (src/sync-inat.ts). That is what
- *    makes "the loads and their shredded form agree" true at every commit
- *    boundary, which is in turn what lets `observation_field_stale`
- *    (schema/105) be a real alarm rather than something that cries wolf for
- *    the minutes between a sync and a promotion.
+ * 1. Whatever changes `observation_load` (today only a sync run,
+ *    src/sync-inat.ts) refreshes this in the same transaction, and the
+ *    places fetch refreshes in each batch that caches a place the place and
+ *    locality read. That is what makes "the loads and their shredded form
+ *    agree" true at every commit boundary, which is in turn what lets
+ *    `observation_field_stale` (schema/105) be a real alarm rather than
+ *    something that cries wolf for the minutes between a sync and a
+ *    promotion.
  * 2. Promotion refreshes before it reads (src/promote-observations.ts),
  *    because promotion is the entry point for every store whose loads
  *    arrived some other way: `pnpm db:reseed` carries `observation_load`
  *    across and tells you to promote, a test stages loads by hand, someone
  *    rebuilds and re-promotes. Reading a stale projection there would not
- *    merely show an old flag — promotion writes believed-true coordinates
+ *    merely show an old flag: promotion writes believed-true coordinates
  *    onto samples from it, and an empty table writes none at all, silently.
+ * 3. `pnpm db:migrate` refreshes on every run except `--baseline`, even when
+ *    no migration was pending, because a migration can change what the
+ *    derivations read without touching them, and a refresh that failed
+ *    after an earlier run is retried by the next one.
  *
  * So the second is not redundancy to delete. It costs one extra shred in a
  * night-window job and removes the whole class of "the store looked fine and

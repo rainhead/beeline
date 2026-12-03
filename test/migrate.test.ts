@@ -459,9 +459,6 @@ describe("the observation place and locality become stored tables (0135)", () =>
     expect(await runCli(conn, new Set(), "x.duckdb", { log: (l) => lines.push(l), warn: (l) => lines.push(l) }, dir)).toBe(0);
     expect(lines).toEqual([`applied ${NAME}`]);
 
-    // The migration itself carries no data: runCli's refresh after it is what filled the tables, in the same run.
-    const sql = await migrationText();
-    expect(sql).not.toMatch(/\b(INSERT|MERGE|UPDATE)\b/i);
     expect(await rows(conn, "SELECT inat_id, county_name, state_province FROM observation_place")).toEqual([[7n, "Benton", "OR"]]);
     expect(await rows(conn, "SELECT inat_id, locality, component FROM observation_locality")).toEqual([[7n, "Corvallis", 1n]]);
     expect(await rows(conn, "SELECT count(*) FROM observation_field")).toEqual([[1n]]);
@@ -486,7 +483,19 @@ describe("the observation place and locality become stored tables (0135)", () =>
     expect(await rows(conn, "SELECT typeof(inat_id), typeof(component) FROM observation_locality")).toEqual([["BIGINT", "BIGINT"]]);
   });
 
-  test("db:migrate refreshes after a migration that changes what the place reads, and not after a baseline", async () => {
+  test("the migration alone fills both tables, with no refresh after it", async () => {
+    await stageObservation();
+    await refreshAll();
+    await beforeTheMigration();
+    await copyFile(join(MIGRATIONS_DIR, NAME), join(dir, NAME));
+    expect(await migrate(conn, { dir })).toEqual([NAME]);
+    expect(await rows(conn, "SELECT inat_id, county_name FROM observation_place")).toEqual([[7n, "Benton"]]);
+    expect(await rows(conn, "SELECT inat_id, locality FROM observation_locality")).toEqual([[7n, "Corvallis"]]);
+    expect(await rows(conn, "SELECT count(*) FROM observation_place_stale")).toEqual([[0n]]);
+    expect(await rows(conn, "SELECT count(*) FROM observation_locality_stale")).toEqual([[0n]]);
+  });
+
+  test("db:migrate refreshes on every run but a baseline, even with nothing pending", async () => {
     await stageObservation();
     await refreshAll();
     expect(await rows(conn, "SELECT state_province FROM observation_place")).toEqual([["OR"]]);
@@ -505,15 +514,18 @@ describe("the observation place and locality become stored tables (0135)", () =>
     expect(await runCli(conn, new Set(), "x.duckdb", quiet, dir)).toBe(0);
     expect(await rows(conn, "SELECT state_province, state_name FROM observation_place")).toEqual([[null, "Oregon"]]);
     expect(await rows(conn, "SELECT count(*) FROM observation_place_stale")).toEqual([[0n]]);
+
+    // Nothing pending still refreshes: a refresh that failed earlier is retried by the next run.
+    await conn.run("UPDATE atlas_region SET inat_place_id = 10 WHERE state_province = 'OR'");
+    expect(await rows(conn, "SELECT inat_id FROM observation_place_stale")).toEqual([[7n]]);
+    expect(await runCli(conn, new Set(), "x.duckdb", quiet, dir)).toBe(0);
+    expect(await rows(conn, "SELECT state_province FROM observation_place")).toEqual([["OR"]]);
+    expect(await rows(conn, "SELECT count(*) FROM observation_place_stale")).toEqual([[0n]]);
   });
 
   async function refreshAll(): Promise<void> {
     const { refreshObservationDerivations } = await import("../src/refresh-observation-fields.js");
     await refreshObservationDerivations(conn);
-  }
-  async function migrationText(): Promise<string> {
-    const { readFile } = await import("node:fs/promises");
-    return (await readFile(join(MIGRATIONS_DIR, NAME), "utf8")).replace(/^--.*$/gm, "");
   }
 });
 

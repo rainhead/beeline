@@ -11,10 +11,12 @@
 -- views that depend on them are not restated. The tables' columns have the
 -- types the views had, because a reader would quietly take any other.
 --
--- The tables are left empty. `pnpm db:migrate` refreshes them (and
--- observation_field) after applying any migration, which is how they are
--- first filled (src/migrate.ts, refreshStoredDerivations). Until then every
--- reader sees no places, so run this only through that command.
+-- The migration fills both tables from the new views as its last statements,
+-- so the first fill commits together with the DDL. A store whose ledger shows
+-- this migration therefore never has empty tables, whatever happens to the
+-- refresh that `pnpm db:migrate` runs afterwards (src/migrate.ts,
+-- refreshStoredDerivations). The locality is filled after the place, because
+-- its definition reads observation_place.
 
 DROP VIEW observation_place;
 DROP VIEW observation_locality;
@@ -205,3 +207,11 @@ SELECT inat_id FROM (
   SELECT * FROM observation_current_locality
 ) extra;
 COMMENT ON VIEW observation_locality_stale IS 'Observations whose stored locality (observation_locality) disagrees with what observation_current_locality gives now: a row worked out differently, an observation with no row, or a row whose observation is gone. Empty after every refresh; the nightly''s last steps fail the run when it is not (beeline-amdt.8).';
+
+INSERT INTO observation_place
+  (inat_id, country_place_id, country_name, state_place_id, state_name, state_province, country_code, county_place_id, county_name)
+SELECT inat_id, country_place_id, country_name, state_place_id, state_name, state_province, country_code, county_place_id, county_name
+FROM observation_current_place;
+
+INSERT INTO observation_locality (inat_id, locality, component)
+SELECT inat_id, locality, component FROM observation_current_locality;

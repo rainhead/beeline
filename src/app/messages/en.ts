@@ -1988,11 +1988,19 @@ export const en = {
       ecdysisFailed: "Ecdysis's names could not be searched. Try again in a moment.",
       ecdysisShort: (letters: number) => `Type ${letters} letters of a genus to search all of Ecdysis's insect names.`,
     },
+    /** Beeline answered and refused a change: trying again by hand is the way on. */
     saveFailed: "That didn't save. Check your connection, then try again.",
+    /**
+     * Beeline didn't answer, or said it was unavailable (maintenance, a
+     * restart): the page sends the change again on its own (beeline-ipu5).
+     */
+    unavailable: "Beeline is briefly unavailable. Your changes will be saved when it's back.",
     /** A link or the collection year menu was used while changes were still being sent: the page waits for them. */
     leaving: "Saving your changes before leaving this page…",
     /** It waited, and a change failed, so the page stayed. */
     leaveUnsaved: "A change here hasn't saved, so this page stayed open. Try it again before you leave.",
+    /** It waited, and Beeline was unavailable, so the page stayed and keeps trying. */
+    leaveWaiting: "A change here hasn't saved yet, so this page stayed open. It will be saved when Beeline is back.",
   },
 
   /**

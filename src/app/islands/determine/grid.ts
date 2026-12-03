@@ -21,6 +21,7 @@ import { problemText } from "./problems.js";
 import { loadTaxa, nameTemplate, type PickerTaxon } from "./picker.js";
 import "./picker.js";
 import { leavesPage, RequestQueue, sentParts, type RowWrite } from "./queue.js";
+import { failureKind, retryable, retryAfterMs, Retrier } from "./retry.js";
 import { deselect, emptySelection, holdsWork, markUsed, selectMore, startsNew, undoUse, type Selection } from "./selection.js";
 
 const m = messagesFor(null);
@@ -91,6 +92,15 @@ class DetermineGrid extends LitElement {
    * allowed to land.
    */
   #pending = new Map<number, Write>();
+  /**
+   * The rows in `failed` whose save failed because Beeline did not answer, or
+   * answered that it was unavailable (retry.ts). They are sent again on their
+   * own; a save Beeline refused waits for Try again, as before.
+   */
+  #waiting = new Set<number>();
+  /** When to send the waiting rows again (retry.ts). */
+  #retrier = new Retrier(() => this.#retryWaiting());
+  #online = () => this.#retrier.now();
 
   constructor() {
     super();
@@ -149,6 +159,8 @@ class DetermineGrid extends LitElement {
     document.removeEventListener("click", this.#holdLink);
     window.removeEventListener("beforeunload", this.#warnUnsaved);
     window.removeEventListener("pageshow", this.#reloadIfRestored);
+    window.removeEventListener("online", this.#online);
+    this.#retrier.stop();
     document.documentElement.style.scrollPaddingTop = "";
   }
 
@@ -172,7 +184,7 @@ class DetermineGrid extends LitElement {
     this.message = d.leaving;
     await this.#queue.idle();
     if (this.failed.size > 0 || this.#failures !== failures) {
-      this.message = d.leaveUnsaved;
+      this.message = this.failed.size > 0 && this.#allWaiting ? d.leaveWaiting : d.leaveUnsaved;
       stay();
       return;
     }
@@ -233,6 +245,7 @@ class DetermineGrid extends LitElement {
     document.addEventListener("click", this.#holdLink);
     window.addEventListener("beforeunload", this.#warnUnsaved);
     window.addEventListener("pageshow", this.#reloadIfRestored);
+    window.addEventListener("online", this.#online);
     loadTaxa()
       .then((list: PickerTaxon[]) => {
         for (const t of list) this.taxa.set(t.id, { name: t.name, rank: t.rank, castes: t.castes });
@@ -298,6 +311,10 @@ class DetermineGrid extends LitElement {
       return latest;
     };
     const run = async () => {
+      // The status of a failed answer, or null when there was none: the
+      // network failed or the request timed out.
+      let status: number | null = null;
+      let retryAfter: number | null = null;
       try {
         const res = await fetch("/determinations/drafts", {
           method: "POST",
@@ -306,21 +323,37 @@ class DetermineGrid extends LitElement {
           body: JSON.stringify({ writes: writes.map(sentParts) }),
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
-        if (!res.ok) throw new Error(String(res.status));
+        status = res.status;
+        if (!res.ok) {
+          retryAfter = retryAfterMs(res.headers.get("retry-after"));
+          throw new Error(String(res.status));
+        }
         const { rows, taxa } = (await res.json()) as { rows: EntryRow[]; taxa?: Record<string, TaxonInfo> };
         for (const [id, t] of Object.entries(taxa ?? {})) this.taxa.set(Number(id), t);
         const by = new Map(rows.map((r) => [r.id, r]));
         const landed = new Set(settle().map((w) => w.specimenId));
         this.rows = this.rows.map((r) => (landed.has(r.id) ? (by.get(r.id) ?? r) : r));
         const failed = new Map(this.failed);
-        for (const id of landed) failed.delete(id);
+        for (const id of landed) {
+          failed.delete(id);
+          this.#waiting.delete(id);
+        }
         this.failed = failed;
+        this.#afterSuccess();
       } catch {
         this.#failures++;
+        const kind = failureKind(status);
         const failed = new Map(this.failed);
-        for (const w of settle()) failed.set(w.specimenId, w);
+        for (const w of settle()) {
+          failed.set(w.specimenId, w);
+          if (kind === "unavailable") this.#waiting.add(w.specimenId);
+          else this.#waiting.delete(w.specimenId);
+        }
         this.failed = failed;
-        this.message = d.saveFailed;
+        if (kind === "unavailable") {
+          this.message = d.unavailable;
+          this.#retrier.failed(retryAfter);
+        } else this.message = d.saveFailed;
       } finally {
         // Still saving while a newer write for the row is on its way.
         const saving = new Set(this.saving);
@@ -329,6 +362,33 @@ class DetermineGrid extends LitElement {
       }
     };
     return this.#queue.run(run);
+  }
+
+  /** Whether every row that failed is waiting for Beeline to come back, so none needs Try again. */
+  get #allWaiting() {
+    return [...this.failed.keys()].every((id) => this.#waiting.has(id));
+  }
+
+  /**
+   * A save landed, so Beeline is answering. Rows still waiting for it are
+   * sent now rather than when the wait runs out, and once nothing has
+   * failed, the message about the failure goes.
+   */
+  #afterSuccess() {
+    if (this.#waiting.size > 0) {
+      this.#retrier.succeeded();
+      return;
+    }
+    this.#retrier.stop();
+    if (this.message === d.unavailable) this.message = this.failed.size > 0 ? d.saveFailed : "";
+    else if (this.message === d.saveFailed && this.failed.size === 0) this.message = "";
+  }
+
+  /** Send every row waiting for Beeline again, together, behind whatever is already queued. */
+  #retryWaiting() {
+    const writes = retryable(this.failed, this.#waiting, this.#pending);
+    if (writes.length > 0) void this.#send(writes);
+    else if (this.#waiting.size === 0) this.#retrier.stop();
   }
 
   #write(rows: EntryRow[], patch: Partial<EntryValue>) {

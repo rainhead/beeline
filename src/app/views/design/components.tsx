@@ -319,6 +319,20 @@ export function DesignComponents({ m }: { m: Messages }) {
         ))}
       </Specimen>
 
+      <h2>Dialogs</h2>
+      <p>
+        A native <code>dialog</code> opened with <code>showModal()</code>, for a state that stops the page until it passes:
+        the page behind is inert and focus moves into the dialog. A heading, named by the dialog's{" "}
+        <code>aria-labelledby</code>, and one paragraph. Identify specimens shows one while Beeline is unavailable and closes
+        it by itself once the changes have saved; it has no close button, because there is nothing to do meanwhile.
+      </p>
+      <Specimen>
+        <dialog open aria-labelledby="design-dialog-heading">
+          <h2 id="design-dialog-heading">{m.determine.unavailable.heading}</h2>
+          <p>{m.determine.unavailable.body(2)}</p>
+        </dialog>
+      </Specimen>
+
       <h2>Empty states</h2>
       <p>
         Says what would be here and why it is not. "All clear" is a result, so it reads like one rather than like a

@@ -184,7 +184,8 @@ class DetermineGrid extends LitElement {
     this.message = d.leaving;
     await this.#queue.idle();
     if (this.failed.size > 0 || this.#failures !== failures) {
-      this.message = this.failed.size > 0 && this.#allWaiting ? d.leaveWaiting : d.leaveUnsaved;
+      // Rows waiting for Beeline have the dialog over the page to explain them (#unavailable).
+      this.message = this.failed.size > 0 && this.#allWaiting ? "" : d.leaveUnsaved;
       stay();
       return;
     }
@@ -350,10 +351,9 @@ class DetermineGrid extends LitElement {
           else this.#waiting.delete(w.specimenId);
         }
         this.failed = failed;
-        if (kind === "unavailable") {
-          this.message = d.unavailable;
-          this.#retrier.failed(retryAfter);
-        } else this.message = d.saveFailed;
+        // Beeline being unavailable is said by the dialog over the page (#unavailable).
+        if (kind === "unavailable") this.#retrier.failed(retryAfter);
+        else this.message = d.saveFailed;
       } finally {
         // Still saving while a newer write for the row is on its way.
         const saving = new Set(this.saving);
@@ -380,8 +380,7 @@ class DetermineGrid extends LitElement {
       return;
     }
     this.#retrier.stop();
-    if (this.message === d.unavailable) this.message = this.failed.size > 0 ? d.saveFailed : "";
-    else if (this.message === d.saveFailed && this.failed.size === 0) this.message = "";
+    if (this.message === d.saveFailed && this.failed.size === 0) this.message = "";
   }
 
   /** Send every row waiting for Beeline again, together, behind whatever is already queued. */
@@ -566,7 +565,7 @@ class DetermineGrid extends LitElement {
         this.querySelector(`[data-row="${last}"]`)?.scrollIntoView({ block: "nearest" });
       }
     } catch {
-      this.message = d.saveFailed;
+      this.message = d.batch.failed;
     }
   }
 
@@ -576,7 +575,7 @@ class DetermineGrid extends LitElement {
       this.message = d.batch.added(this.selected.size);
       void out;
     } catch {
-      this.message = d.saveFailed;
+      this.message = d.batch.failed;
     }
   }
 
@@ -588,7 +587,7 @@ class DetermineGrid extends LitElement {
       this.selection = deselect(this.selection, [...this.selected].filter((id) => !left.has(id)));
       if (ids === "all") this.problems = [];
     } catch {
-      this.message = d.saveFailed;
+      this.message = d.batch.failed;
     }
   }
 
@@ -705,6 +704,8 @@ class DetermineGrid extends LitElement {
   #saved(r: EntryRow): TemplateResult {
     const s = d.saved;
     if (this.saving.has(r.id)) return html`<span class="meta">${s.saving}</span>`;
+    // The page is sending it again on its own, so there is nothing to press.
+    if (this.#waiting.has(r.id)) return html`<span class="chip warning">${s.waiting}</span>`;
     const failed = this.failed.get(r.id);
     if (failed)
       return html`<span class="chip blocking">${s.failed}</span>
@@ -946,7 +947,43 @@ class DetermineGrid extends LitElement {
       ${list.length > shown.length
         ? html`<p><button type="button" class="tonal" @click=${() => (this.limit += CHUNK)}>${t.showMore(Math.min(CHUNK, list.length - shown.length), list.length - shown.length)}</button></p>`
         : nothing}
+      <dialog id="determine-unavailable" aria-labelledby="determine-unavailable-heading"
+        @cancel=${(e: Event) => e.preventDefault()} @close=${() => this.#unavailable()}>
+        <h2 id="determine-unavailable-heading">${d.unavailable.heading}</h2>
+        <p>${d.unavailable.body(this.#waiting.size)}</p>
+      </dialog>
     `;
+  }
+
+  override updated() {
+    this.#unavailable();
+  }
+
+  /** Where focus was when the dialog opened, to put it back when it closes. */
+  #focusBefore: HTMLElement | null = null;
+
+  /**
+   * While any row waits for Beeline, a modal dialog covers the page and says
+   * so (beeline-ipu5): it is in the top layer, the page behind it is inert,
+   * and it has no way to close it, because there is nothing to do until
+   * Beeline is back. Escape is refused (the cancel event), but a browser lets
+   * a second Escape close a dialog anyway, so a close while rows still wait
+   * opens it again. It closes once none waits, and focus goes back.
+   */
+  #unavailable() {
+    const dialog = this.querySelector<HTMLDialogElement>("#determine-unavailable");
+    if (!dialog) return;
+    const waiting = this.#waiting.size > 0;
+    if (waiting && !dialog.open) {
+      if (this.#focusBefore === null) this.#focusBefore = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      dialog.showModal();
+    } else if (!waiting && dialog.open) {
+      dialog.close();
+    } else if (!waiting && this.#focusBefore !== null) {
+      const back = this.#focusBefore;
+      this.#focusBefore = null;
+      if (back.isConnected) back.focus({ preventScroll: true });
+    }
   }
 }
 customElements.define("determine-grid", DetermineGrid);

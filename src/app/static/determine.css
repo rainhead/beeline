@@ -65,7 +65,8 @@ determine-grid button.remove { min-height: 0; padding: 0 var(--space-1); backgro
 .determine-grid col.field-number { width: 8rem; }
 .determine-grid col.sample { width: 18rem; }
 .determine-grid col.sex { width: 16.5rem; }
-.determine-grid col.saved { width: 11rem; }
+/* Wide enough for "Not saved" and its Try again button, which 11rem clipped (beeline-ipu5) */
+.determine-grid col.saved { width: 14rem; }
 .determine-grid th, .determine-grid td { padding: var(--space-1) var(--space-3); }
 .determine-grid tr { height: 2.75rem; }
 .determine-grid td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1875,6 +1875,11 @@ export const en = {
       placeholder: "26019685-697, 26027608 — or scan each label",
       empty: "Your list is empty. Add field numbers above, or tick rows under By collection year and add them from there.",
       added: (count: number) => `Added ${n(count)}.`,
+      /**
+       * Adding to or removing from the list failed. Not sent again on its own,
+       * so the person is asked to, and since it may be their connection, says so.
+       */
+      failed: "Your list change couldn't be confirmed. Check your connection, then try again.",
       addedSome: (added: number, already: number) =>
         `Added ${n(added)}; ${n(already)} ${already === 1 ? "was" : "were"} already in your list.`,
       alreadyOne: (fieldNumber: string) => `${fieldNumber} is already in your list.`,
@@ -1964,6 +1969,8 @@ export const en = {
       saving: "Saving…",
       failed: "Not saved",
       retry: "Try again",
+      /** Beeline was unavailable, and the page is sending this row again on its own (beeline-ipu5). */
+      waiting: "Waiting to save",
     },
     /** The column is "Caste" and a queen is a gyne, the museum databases' words (Peter, 2026-10-31). */
     sex: {
@@ -1988,7 +1995,24 @@ export const en = {
       ecdysisFailed: "Ecdysis's names could not be searched. Try again in a moment.",
       ecdysisShort: (letters: number) => `Type ${letters} letters of a genus to search all of Ecdysis's insect names.`,
     },
-    saveFailed: "That didn't save. Check your connection, then try again.",
+    /**
+     * Beeline answered and refused a change: trying again by hand is the way
+     * on. A change Beeline was not there to answer is sent again on its own,
+     * and the dialog below says so (beeline-ipu5).
+     */
+    saveFailed: "That didn't save. Try again.",
+    /**
+     * Covers the page when a change has to wait for Beeline to come back from
+     * maintenance or a restart (beeline-ipu5). OK closes it, and the changes
+     * are still saved on their own; it closes by itself once they have.
+     */
+    unavailable: {
+      heading: "Beeline is unavailable",
+      body: (count: number) =>
+        `${count === 1 ? "Your change" : `Your ${n(count)} changes`} will be saved when it's back, usually within a minute or two. Keep this page open.`,
+      /** Closes the dialog; the changes are still sent again on their own. */
+      ok: "OK",
+    },
     /** A link or the collection year menu was used while changes were still being sent: the page waits for them. */
     leaving: "Saving your changes before leaving this page…",
     /** It waited, and a change failed, so the page stayed. */

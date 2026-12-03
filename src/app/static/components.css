@@ -674,6 +674,27 @@ th details.col-menu > .menu-panel {
 .callout.blocking { border-left-color: var(--md-sys-color-error); }
 .callout.success { border-left-color: var(--md-sys-color-success); }
 
+/* A dialog (the native <dialog>, opened with showModal()) is for news that
+   stops the page, such as Beeline being unavailable while Identify
+   specimens waits to save (beeline-ipu5). Plain: a heading, a paragraph and
+   a button that closes it, on the page's surface, over a dimmed page. */
+dialog {
+  max-width: min(32rem, calc(100vw - 2 * var(--space-4)));
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--radius-md);
+  padding: var(--space-5) var(--space-6);
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.15);
+}
+dialog::backdrop { background: rgb(0 0 0 / 0.32); }
+dialog:focus { outline: none; }
+dialog > h2 { font: var(--md-sys-typescale-title); margin: 0 0 var(--space-2); }
+dialog > p { margin: 0; }
+/* Its button, in a <form method="dialog"> that closes it, at the bottom right. */
+dialog > form[method="dialog"] { display: flex; justify-content: flex-end; gap: var(--space-2); margin: var(--space-4) 0 0; }
+dialog > :last-child { margin-bottom: 0; }
+
 /* What is wrong with the jobs, first on /jobs (beeline-222u). The one
    callout that is an alert and carries a symbol: it fills with the error
    container colour so it cannot be read past, where an ordinary callout is

@@ -149,23 +149,33 @@ credited AS (
                     n.recorded_at, n.entity_id
            ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING
          ) AS credited_entity_id,
-         -- Whether the stretch's earliest evidence is only a bound.
+         -- Whether the stretch's earliest evidence is only a bound. An
+         -- adjustment is left out of the dating where a person's
+         -- identification of the same name shares its stretch: Symbiota
+         -- renamed the record, and the name was identified later.
          first_value(n.evidence_is_bound) OVER (
            PARTITION BY n.specimen_id, n.stretch
-           ORDER BY CASE WHEN n.evidence_at IS NULL THEN 1 ELSE 0 END, n.evidence_at, n.entity_id
+           ORDER BY CASE WHEN n.is_adjustment AND NOT n.stretch_is_all_adjustment THEN 1 ELSE 0 END,
+                    CASE WHEN n.evidence_at IS NULL THEN 1 ELSE 0 END, n.evidence_at, n.entity_id
            ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING
          ) AS earliest_is_bound
-  FROM numbered n
+  FROM (
+    SELECT m.*, bool_and(m.is_adjustment) OVER (PARTITION BY m.specimen_id, m.stretch) AS stretch_is_all_adjustment
+    FROM numbered m
+  ) n
 ),
 stretches AS (
   SELECT specimen_id, stretch, animal_id, qualifier,
          max(CASE WHEN entity_id = credited_entity_id THEN determiner_id END) AS determiner_id,
          max(CASE WHEN entity_id = credited_entity_id THEN determiner_name END) AS determiner_name,
-         -- Undated where any determination in it is: the old Beeline's.
-         CASE WHEN max(CASE WHEN evidence_at IS NULL THEN 1 ELSE 0 END) = 1 THEN NULL
-              ELSE min(evidence_at) END AS identified_at,
+         -- Dated by the determinations that count: all of them, or, in a stretch
+         -- that mixes Symbiota's renaming with a person's identification of the
+         -- same name, the person's alone. Undated where any of those is: the
+         -- old Beeline's.
+         CASE WHEN max(CASE WHEN evidence_at IS NULL AND (NOT is_adjustment OR stretch_is_all_adjustment) THEN 1 ELSE 0 END) = 1 THEN NULL
+              ELSE min(CASE WHEN NOT is_adjustment OR stretch_is_all_adjustment THEN evidence_at END) END AS identified_at,
          -- Only a dated identification can be a bound; an undated one is neither.
-         max(CASE WHEN evidence_at IS NULL THEN 1 ELSE 0 END) = 0
+         max(CASE WHEN evidence_at IS NULL AND (NOT is_adjustment OR stretch_is_all_adjustment) THEN 1 ELSE 0 END) = 0
            AND max(earliest_is_bound) = 1 AS identified_at_is_bound,
          min(recorded_at) AS first_recorded_at,
          max(recorded_at) AS last_recorded_at,

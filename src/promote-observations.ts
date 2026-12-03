@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { changeLogFor, DEFAULT_DB, duckdbReader, recordPersonChanges } from "./person-change.js";
 import { recordSampleChanges, sampleLogFor } from "./sample-change.js";
-import { refreshObservationFields } from "./refresh-observation-fields.js";
+import { refreshObservationDerivations } from "./refresh-observation-fields.js";
 import { applySampleOverlay, type UnresolvedSampleRow } from "./apply-sample-overlay.js";
 import { readSampleOverlay } from "./sample-overlay.js";
 import { retryOnWriteConflict, type ConflictRetryOptions } from "./write-conflict.js";
@@ -65,11 +65,17 @@ export interface ObservationPromotionOptions {
    */
   retry?: ConflictRetryOptions;
   /**
-   * Whether to refresh observation_field first (default true). False only for
-   * a caller that runs between syncs and so knows the table is current: the
+   * Whether to refresh observation_field, observation_place and
+   * observation_locality first (default true). False skips all three, and only
+   * for a caller that runs between syncs and so knows they are current: the
    * unclaimed screen (beeline-e85), which promotes the moment staff bind an
-   * observer. The refresh is about 2 s of a pass that is otherwise under one,
-   * and only a sync changes what it reads.
+   * observer, and the iNaturalist check, which has just synced and fetched
+   * places. The refresh is about 2 s of a pass that is otherwise under one,
+   * and only a sync, a places fetch or a migration changes what it reads.
+   * One flag covers all three on purpose (beeline-amdt.8): if the place and
+   * locality refreshed while the fields did not, the unclaimed screen's
+   * promotion would become a writer of those tables that can collide with a
+   * sync, and it must never write them.
    */
   refreshFields?: boolean;
 }
@@ -99,7 +105,7 @@ async function promoteOnce(
     // samples from this table, so reading an empty one would link nothing
     // and say so as a number rather than as an error
     // (src/refresh-observation-fields.ts).
-    if (opts.refreshFields ?? true) await refreshObservationFields(conn);
+    if (opts.refreshFields ?? true) await refreshObservationDerivations(conn);
     const accountsBefore = await scalar("SELECT count(*) FROM inat_account");
     await conn.run(await readFile(`${INGEST_DIR}harvest-inat-accounts.sql`, "utf8"));
     // Counted BEFORE minting runs, because both views are defined over what

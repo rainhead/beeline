@@ -56,3 +56,47 @@ CREATE TABLE inat_place_absent (
 );
 COMMENT ON TABLE inat_place_absent IS 'Place ids iNaturalist was asked for and did not return — merged or deleted upstream while an observation still names them. Subtracted from inat_place_uncached so "uncached" means "not yet tried" and the fetcher stops re-asking; delete a row to ask again. Kept apart from inat_place so observation_place never reads a placeholder as a place.';
 COMMENT ON COLUMN inat_place_absent.asked_at IS 'When iNat was last asked and answered without it. A place can in principle come back (an undeleted or re-created id), so this is what would say how old the verdict is.';
+
+-- The stored forms of two derivations (beeline-amdt.8): where each observation
+-- is, and which part of its place guess is its locality. The definitions are
+-- the views observation_current_place (schema/107) and
+-- observation_current_locality (schema/108); these tables take the names the
+-- readers already use. They are in a 0xx file so the 1xx views can read them.
+--
+-- Column types are exactly those the views had, because a reader binds
+-- whatever type a name has and quietly returns it: an INTEGER where a BIGINT
+-- was returned changes what JavaScript receives.
+--
+-- Written only by refreshObservationDerivations (src/refresh-observation-fields.ts),
+-- by MERGE, never by deleting and inserting again (see that file).
+CREATE TABLE observation_place (
+  inat_id          BIGINT PRIMARY KEY,
+  country_place_id BIGINT,
+  country_name     TEXT,
+  state_place_id   BIGINT,
+  state_name       TEXT,
+  state_province   TEXT,
+  country_code     TEXT,
+  county_place_id  BIGINT,
+  county_name      TEXT
+);
+COMMENT ON TABLE observation_place IS 'The stored form of observation_current_place (schema/107), which remains its definition: each observation''s country, state or province and county, from the places iNaturalist stamped it with. Refreshed inside a sync, inside each batch of the places fetch that caches a country, state or county, at the head of promotion and after every migration; observation_place_stale names any row that disagrees with the definition. Read this, not the view: the view costs about 350 ms however few observations are asked about.';
+COMMENT ON COLUMN observation_place.inat_id IS 'One row per observation, the same observations observation_field has.';
+COMMENT ON COLUMN observation_place.country_place_id IS 'The lowest-id country place (admin level 0) among the observation''s place ids, or NULL when none is cached.';
+COMMENT ON COLUMN observation_place.country_name IS 'The name of that country place, as iNaturalist gives it.';
+COMMENT ON COLUMN observation_place.state_place_id IS 'The lowest-id state or province place (admin level 10), or NULL.';
+COMMENT ON COLUMN observation_place.state_name IS 'The name of that state or province place, as iNaturalist gives it.';
+COMMENT ON COLUMN observation_place.state_province IS 'The two-letter code atlas_region gives that state place, which is what a sample carries; NULL when iNaturalist knows the state and atlas_region does not.';
+COMMENT ON COLUMN observation_place.country_code IS 'The country atlas_region gives that state place; NULL when the state is not in atlas_region.';
+COMMENT ON COLUMN observation_place.county_place_id IS 'The lowest-id county place (admin level 20), or NULL.';
+COMMENT ON COLUMN observation_place.county_name IS 'The county''s name as a sample carries it: the text before the first comma of the place''s name, without a trailing '' County'' when the name was the disambiguated form (''Franklin County, US, WA'' gives ''Franklin''), so a label never prints the disambiguation.';
+
+CREATE TABLE observation_locality (
+  inat_id   BIGINT PRIMARY KEY,
+  locality  TEXT,
+  component BIGINT
+);
+COMMENT ON TABLE observation_locality IS 'The stored form of observation_current_locality (schema/108), which remains its definition: the locality a sample minted from an observation carries, taken from its place guess. Absent for an observation whose place guess has no usable component. Refreshed in the same places as observation_place, after it, because the definition reads observation_place; observation_locality_stale names any row that disagrees.';
+COMMENT ON COLUMN observation_locality.inat_id IS 'One row per observation that has a usable locality.';
+COMMENT ON COLUMN observation_locality.locality IS 'The first comma-separated component of the (private-preferred) place guess that reads like a place name.';
+COMMENT ON COLUMN observation_locality.component IS 'The position of that component in the place guess, counting from 1.';

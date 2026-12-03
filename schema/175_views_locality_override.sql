@@ -87,10 +87,10 @@ COMMENT ON VIEW sample_location_override_diverged IS 'Coordinate overrides whose
 -- They are beeline-1kb.17's to show.
 --
 -- The country, state and county of the new point are not columns: they come
--- from observation_place, which works out every observation's place before
--- it narrows to one, and joined here it cost every printed sample's page
--- 140 ms on a workstation to find, almost always, nothing. Whoever finds a
--- row reads observation_place for that one observation.
+-- from observation_place, which is read for the one observation of a row
+-- that this view finds. It was kept out of this view when observation_place
+-- was a view that cost every printed sample's page 140 ms to find, almost
+-- always, nothing; it is a stored table now (schema/065, beeline-amdt.8).
 CREATE VIEW sample_location_label_diverged AS
 SELECT d.*
 FROM (

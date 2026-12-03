@@ -220,6 +220,12 @@ describe("reseeding a store that cannot be blown away", () => {
     expect(await rows(conn, `SELECT count(*) FROM sample_method`)).toEqual([[0n]]);
     expect(await rows(conn, `SELECT count(*) FROM method`)).toEqual([[8n]]);
     expect(CARRIED_TABLES).not.toContain("sample_method");
+    // The stored place and locality are derived from the loads and the places that came across, so a reseed
+    // carries neither (beeline-amdt.8): the head of promotion fills them.
+    for (const table of ["observation_field", "observation_place", "observation_locality"]) {
+      expect(CARRIED_TABLES).not.toContain(table);
+      expect(await rows(conn, `SELECT count(*) FROM ${table}`), table).toEqual([[0n]]);
+    }
   });
 
   test("a source that has printed is refused, and no target is built", async () => {

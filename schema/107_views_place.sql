@@ -27,12 +27,20 @@
 -- over `place_guess`, the same private-first rule this view applies to place
 -- ids, and observation_current_fields does not extract it yet.
 --
--- Deliberately NOT folded into observation_field. That table is stored rather
--- than derived, and the whole licence for storing it is that its only input
--- is observation_load, which nothing but a sync writes (schema/060). Joining
--- inat_place into it would give it a second input that a places fetch
--- changes, and observation_field_stale would then fire every time the cache
--- grew. So this stays a view, read at promotion rather than per request.
+-- Deliberately NOT folded into observation_field, and stored in a table of
+-- its own (beeline-amdt.8). observation_field's licence to be stored is that
+-- its only input is observation_load, which nothing but a sync writes
+-- (schema/060). This reads inat_place as well, which the places fetch writes,
+-- so it has a second writer. Each writer refreshes the table inside its own
+-- transaction (src/refresh-observation-fields.ts), and
+-- observation_place_stale (below) names any row that disagrees.
+--
+-- Why it is stored at all. Readers ask about one observation or fifty, and
+-- DuckDB does not pass a filter on inat_id down through the unnest and the
+-- window below, so a view that answered for every observation each time cost
+-- about 350 ms. The definition is this view, observation_current_place; the
+-- name observation_place belongs to the stored copy of it (schema/065), so no
+-- reader changes.
 --
 -- The state is the useful one: atlas_region keys on the two-letter code, so
 -- this is the only route from an observation to an atlas.
@@ -43,7 +51,7 @@
 -- place ids does not finish in two minutes. Shredding once and pivoting with
 -- FILTER runs in well under a second. observation_current_fields learned the
 -- same lesson about its own JSON and now parses each load once (beeline-dmoi).
-CREATE VIEW observation_place AS
+CREATE VIEW observation_current_place AS
 WITH resolved AS (
   SELECT e.inat_id, p.admin_level, p.inat_place_id, p.name,
          -- Lowest id wins a tie. Arbitrary, but STABLE, which is the property
@@ -122,6 +130,28 @@ SELECT o.inat_id,
 FROM observation_current o
 LEFT JOIN pivoted p ON p.inat_id = o.inat_id
 LEFT JOIN atlas_region reg ON reg.inat_place_id = p.state_place_id;
+COMMENT ON VIEW observation_current_place IS 'The definition of observation_place (schema/065), which stores its result: for every observation, its country, state or province and county, resolved from the places iNaturalist stamped it with (the private place ids first) through the inat_place cache, the lowest place id winning a tie at one level. Read observation_place, not this: filtering this view by observation does not make it cheaper, so it costs about 350 ms however few observations are asked about. Compared with the table by observation_place_stale.';
+
+-- Observations whose stored place disagrees with what the definition gives
+-- now (beeline-amdt.8), in observation_field_stale's idiom (schema/105):
+-- symmetric, so a row worked out differently, an observation with no row and
+-- a row whose observation is gone all count, and EXCEPT treats NULLs as equal.
+-- It compares by position, so the two column lists must stay in the same
+-- order. The nightly's last steps fail the run when it has rows
+-- (checkObservationPlaces); nothing reads it on a request.
+CREATE VIEW observation_place_stale AS
+SELECT inat_id FROM (
+  SELECT * FROM observation_current_place
+  EXCEPT
+  SELECT * FROM observation_place
+) missing
+UNION
+SELECT inat_id FROM (
+  SELECT * FROM observation_place
+  EXCEPT
+  SELECT * FROM observation_current_place
+) extra;
+COMMENT ON VIEW observation_place_stale IS 'Observations whose stored place (observation_place) disagrees with what observation_current_place gives now: a row worked out differently, an observation with no row, or a row whose observation is gone. Empty after every refresh; the nightly''s last steps fail the run when it is not (beeline-amdt.8).';
 
 -- Observations carrying two places at one administrative level.
 --

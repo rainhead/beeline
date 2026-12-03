@@ -28,7 +28,7 @@ import type { Database } from "../../model.js";
 import { duckdbReader, recordPersonChanges } from "../../person-change.js";
 import { recordSampleChanges, type SampleLogPaths } from "../../sample-change.js";
 import { promoteObservations } from "../../promote-observations.js";
-import { checkObservationFields } from "../../refresh-observation-fields.js";
+import { checkObservationFields, checkObservationLocalities, checkObservationPlaces } from "../../refresh-observation-fields.js";
 import { checkSampleMethods } from "../../check-sample-methods.js";
 import { fetchObservationsById, pruneSightings, syncINat, type FetchByIdOptions } from "../../sync-inat.js";
 import { DEFAULT_QUERY_COPY_PATH, type AppConfig } from "../config.js";
@@ -564,6 +564,24 @@ export async function pipelineTail(
     if (ctx.signal?.aborted) throw err;
     staleFields = err instanceof Error ? err : new Error(String(err));
   }
+  // The same for the place and the locality stored from the loads and the
+  // places cache (observation_place_stale, observation_locality_stale;
+  // beeline-amdt.8): four writers refresh them, and a row a view names is one
+  // that a writer did not. Each costs one derivation of every observation.
+  let stalePlaces: Error | null = null;
+  try {
+    await ctx.step("check stored observation places", () => checkObservationPlaces(ctx.conn));
+  } catch (err) {
+    if (ctx.signal?.aborted) throw err;
+    stalePlaces = err instanceof Error ? err : new Error(String(err));
+  }
+  let staleLocalities: Error | null = null;
+  try {
+    await ctx.step("check stored observation localities", () => checkObservationLocalities(ctx.conn));
+  } catch (err) {
+    if (ctx.signal?.aborted) throw err;
+    staleLocalities = err instanceof Error ? err : new Error(String(err));
+  }
   // The same for the methods: every writer of a sample's method as written
   // writes its method with it, and a row the view names is one that did not
   // (beeline-ni5m.15). Counted, never named.
@@ -574,7 +592,7 @@ export async function pipelineTail(
     if (ctx.signal?.aborted) throw err;
     staleMethods = err instanceof Error ? err : new Error(String(err));
   }
-  const stale = [staleFields, staleMethods].filter((e): e is Error => e !== null).map((e) => e.message).join("; ");
+  const stale = [staleFields, stalePlaces, staleLocalities, staleMethods].filter((e): e is Error => e !== null).map((e) => e.message).join("; ");
   // A refused snapshot (beeline-hrw) fails the run — after every store step
   // has done its work, so nothing the nightly is for waits on it — because a
   // refusal is a standing condition that needs a person, and a run marked

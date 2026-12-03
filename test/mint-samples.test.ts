@@ -88,6 +88,17 @@ const count = async (sql: string) => Number(((await rows(conn, sql))[0] ?? [0])[
 const one = async (sql: string) => (await rows(conn, sql))[0];
 
 describe("minting a sample from an observation", () => {
+  test("promotion refreshes the stored place and locality, which minting reads (beeline-amdt.8)", async () => {
+    await stage(obs(7));
+    // Staged by hand, so nothing has refreshed them yet: the head of promotion must.
+    expect(await count("SELECT count(*) FROM observation_place")).toBe(0);
+    await promoteObservations(conn);
+    expect(await rows(conn, "SELECT inat_id, state_province, county_name FROM observation_place")).toEqual([[7n, "OR", "Benton"]]);
+    expect(await rows(conn, "SELECT inat_id, locality FROM observation_locality")).toEqual([[7n, "Corvallis"]]);
+    expect(await count("SELECT count(*) FROM observation_place_stale")).toBe(0);
+    expect(await count("SELECT count(*) FROM observation_locality_stale")).toBe(0);
+  });
+
   test("an observation the store has no sample for becomes one, with everything the observation can say", async () => {
     await stage(obs(7));
     const counts = await promoteObservations(conn);

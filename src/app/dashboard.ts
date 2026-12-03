@@ -272,11 +272,10 @@ export async function loadDashboard(db: Kysely<Database>, personId: number, dete
     identificationBatches(db, personId, { maxBatches: BATCHES_ON_FRONT_PAGE, countUndated: false }),
   ]);
 
-  // Where the observations on the page are. The two views derive every
-  // observation's locality and place however they are asked (a filter on
-  // inat_id does not reach inside them; about 300 ms on a workstation, six
-  // times that on the sandbox), so they are read only when the page has such
-  // rows, which most pages do not.
+  // Where the observations on the page are. The two are stored tables
+  // (schema/065, beeline-amdt.8), read by inat_id in a few milliseconds; they
+  // were views that derived every observation's place however they were
+  // asked, which is why they are still read only when the page has such rows.
   const observationIds = [...placeholders.rows, ...unnumbered.rows].map((r) => BigInt(r.inat_observation_id as bigint));
   const places = new Map<string, { locality: string | null; county: string | null; state_province: string | null }>();
   if (observationIds.length > 0) {

@@ -36,6 +36,9 @@ import { messagesFor } from "../messages/index.js";
 
 const m = messagesFor(null);
 let lists = 0;
+/** The gap between the box and its list, and the least kept between the list and the window's edge, in pixels. */
+const GAP = 2;
+const EDGE = 16;
 
 export class BeelineCombobox extends LitElement {
   static properties = {
@@ -144,8 +147,59 @@ export class BeelineCombobox extends LitElement {
 
   override disconnectedCallback() {
     clearTimeout(this.#closeTimer);
+    document.removeEventListener("scroll", this.#place, true);
+    window.removeEventListener("resize", this.#place);
+    this.#placing = false;
     super.disconnectedCallback();
   }
+
+  /**
+   * Place the list against the window, under the box, or above it when it
+   * does not fit below and there is more room above (GitHub #495). Left to
+   * the stylesheet, the list hangs under the box inside whatever holds it,
+   * and a table that scrolls sideways cuts off whatever reaches past its
+   * bottom: on Identify specimens the last row's list was searched and drawn
+   * but never seen. As the flag menus are placed (menus.ts), and again on
+   * scroll and resize while open, since a fixed box does not move with the page.
+   */
+  #place = () => {
+    const input = this.querySelector<HTMLInputElement>("input[role=combobox]");
+    const panel = this.querySelector<HTMLElement>(":scope .combobox-panel");
+    if (input === null || panel === null) return;
+    const style = panel.style;
+    style.top = style.bottom = style.left = style.maxHeight = "";
+    const box = input.getBoundingClientRect();
+    const { clientWidth: width, clientHeight: height } = document.documentElement;
+    style.minWidth = `${box.width}px`;
+    const below = height - box.bottom - GAP - EDGE;
+    const above = box.top - GAP - EDGE;
+    const own = panel.getBoundingClientRect();
+    if (own.height <= below || below >= above) {
+      style.top = `${box.bottom + GAP}px`;
+      style.maxHeight = `${Math.max(below, 0)}px`;
+    } else {
+      style.bottom = `${height - box.top + GAP}px`;
+      style.maxHeight = `${Math.max(above, 0)}px`;
+    }
+    style.left = `${Math.max(EDGE, Math.min(box.left, width - own.width - EDGE))}px`;
+  };
+
+  override updated() {
+    const shown = this.querySelector(":scope .combobox-panel") !== null;
+    if (shown) this.#place();
+    if (shown === this.#placing) return;
+    this.#placing = shown;
+    if (shown) {
+      // Capture, so a scroll inside a table's sideways-scrolling wrapper counts too.
+      document.addEventListener("scroll", this.#place, { capture: true, passive: true });
+      window.addEventListener("resize", this.#place);
+    } else {
+      document.removeEventListener("scroll", this.#place, true);
+      window.removeEventListener("resize", this.#place);
+    }
+  }
+  /** Whether the scroll and resize listeners that keep the list placed are on. */
+  #placing = false;
 
   override firstUpdated() {
     if (this.autofocus) this.querySelector("input")?.focus();

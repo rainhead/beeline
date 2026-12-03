@@ -809,8 +809,10 @@ dd > .inline-edit[open] { max-width: 24rem; }
   padding: 0; border: none; background: none; cursor: pointer; color: var(--md-sys-color-on-surface-variant);
 }
 .combobox-toggle:hover { color: var(--md-sys-color-on-surface); }
+/* Fixed, and placed against the window by the island (combobox.ts), since a
+   table that scrolls sideways cuts off a list hanging below it (GitHub #495). */
 .combobox-panel {
-  position: absolute; z-index: 20; top: calc(100% + 2px); left: 0; min-width: 100%; width: max-content; max-width: 32rem;
+  position: fixed; z-index: var(--layer-menu); overflow-y: auto; width: max-content; max-width: min(32rem, calc(100vw - 2rem));
   background: var(--md-sys-color-surface); border: 1px solid var(--md-sys-color-outline);
   border-radius: var(--radius-sm); box-shadow: 0 6px 18px rgb(0 0 0 / 0.15); padding: var(--space-1) 0;
 }

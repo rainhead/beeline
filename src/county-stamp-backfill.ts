@@ -7,7 +7,6 @@ import {
   appendSampleChanges,
   readSampleLog,
   SAMPLE_STATE_SQL,
-  SHARED_REF,
   STORE_IDENTITY_SQL,
   type SampleChange,
   type SampleLog,
@@ -408,8 +407,7 @@ export async function applyBackfill(conn: DuckDBConnection, paths: BackfillPaths
   await copyFile(paths.log, join(paths.dir, LOG_COPY_FILE));
   const entries: SampleChange[] = toFile.map((r) => ({
     at: plan.at,
-    // A sample that shares its reference is filed under the marked one, as every pass files it (SHARED_REF).
-    collector: r.colliding_now ? `${SHARED_REF}${r.collector}` : r.collector,
+    collector: r.collector,
     sample_number: r.sample_number,
     date_start: r.date_start,
     field: "county",

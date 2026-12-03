@@ -298,10 +298,11 @@ and `fly ips allocate-v4 --shared --app beeline-production` fix it; check
 **The first boot after the release of beeline-vdd3 (2026-12)** gives about 1,900
 samples that share a collector, number and date with another a row in
 `data/sample-state.csv`, which grows by about 1.3 MB, and appends nothing for
-them. Read the boot log for `N samples that share a collector, number and date
+them, and files one `shared_reference` line in `data/sample-change.csv` for
+each reference they share (about 880). Read the boot log for `N samples that share a collector, number and date
 with another were given a row`: N should be about 1,900 on the first boot and
-the line should not appear again. A sample change log that grows by thousands
-of lines at that boot means the seeding failed (the first line of the snapshot
+the line should not appear again. A sample change log that grows by more than
+the few hundred `shared_reference` lines at that boot means the seeding failed (the first line of the snapshot
 should end in `,colliding_by_id`). Rolling back to a release older than this
 one makes the next boot re-baseline the snapshot and lose the changes made
 since.

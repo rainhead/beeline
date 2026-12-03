@@ -1021,11 +1021,12 @@ export async function sampleReference(
   db: Kysely<Database>,
   sampleId: number,
 ): Promise<{ collector: string | null; sample_number: string; date_start: string; n: number } | undefined> {
-    // The sample's reference and how many samples stand on it, in one statement, so that a concurrent edit cannot
-    // move the reference between a read of it and a count of it. The reference is the recorder's own definition
-    // (personRefSql, the one the state query and tripleCountSql use). The store narrows to the samples with this
-    // sample's number and start date first, then names only their collectors, so a page does not run the whole state
-    // query (17.8 ms against 2.6 ms, measured on the backup of 2 December 2026).
+  // The sample's reference and how many samples stand on it, in one statement, so that a concurrent edit cannot
+  // move the reference between a read of it and a count of it. The reference is the recorder's own definition
+  // (personRefSql, the one the state query and tripleCountSql use). The store narrows to the samples with this
+  // sample's number and start date first, then names only their collectors and counts name uniqueness only for
+  // theirs, so a page does not name every person (17.8 ms, then 14.1 ms, against 2.6 ms for a plain join,
+  // measured on the backup of 2 December 2026).
   const found = await sql<{ collector: string | null; sample_number: string; date_start: string; n: number }>`
       WITH same AS (
         SELECT o.entity_id, o.sample_number, o.date_start
@@ -1062,10 +1063,9 @@ export async function sampleChangeHistory(
     const found = await sampleReference(db, sampleId);
     // A sample with no reference, or with no primary collector, is read by its id alone: what was filed with its id
     // is still its own, and nothing is shared that has no reference.
-    const hit = found;
     const row =
-      hit !== undefined && hit.collector !== null
-        ? hit
+      found !== undefined && found.collector !== null
+        ? found
         : (
             await sql<{ collector: null; sample_number: string; date_start: string }>`
               SELECT NULL AS collector, s.sample_number, CAST(s.date_start AS VARCHAR) AS date_start
@@ -1073,7 +1073,7 @@ export async function sampleChangeHistory(
           ).rows[0];
     if (row === undefined) return [];
     const origin = await sql<{ identity: string }>`${sql.raw(STORE_IDENTITY_SQL)}`.execute(db);
-    const siblings = hit !== undefined && hit.collector !== null ? Number(hit.n) : 1;
+    const siblings = found !== undefined && found.collector !== null ? Number(found.n) : 1;
     return sampleHistory(
       await readSampleLog(changesPath),
       {

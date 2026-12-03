@@ -120,6 +120,10 @@ describe("filing the county changes the log lacks", () => {
         store,
       });
     }
+    // The collector cell holds the bare reference, as every pass writes it; the seed's pass said, in lines of their
+    // own, that the references of the two pairs are shared.
+    expect(filed.map((c) => c.collector)).toEqual(Array(4).fill("name:Ada Adams"));
+    expect(((await readSampleLog(logPath())).shared ?? []).map((r) => r.collector)).toEqual(Array(2).fill("name:Ada Adams"));
     // The page of each sample of a pair shows its own entry and the other's is not shown to it.
     const log = await readSampleLog(logPath());
     const page = (id: number) =>

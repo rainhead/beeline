@@ -184,8 +184,13 @@ class DetermineGrid extends LitElement {
     this.message = d.leaving;
     await this.#queue.idle();
     if (this.failed.size > 0 || this.#failures !== failures) {
-      // Rows waiting for Beeline have the dialog over the page to explain them (#unavailable).
-      this.message = this.failed.size > 0 && this.#allWaiting ? "" : d.leaveUnsaved;
+      // Rows waiting for Beeline: the dialog explains why the page stayed,
+      // shown again even if it was dismissed earlier in this outage (#unavailable).
+      if (this.failed.size > 0 && this.#allWaiting) {
+        this.message = "";
+        this.#dismissed = false;
+        this.requestUpdate();
+      } else this.message = d.leaveUnsaved;
       stay();
       return;
     }
@@ -947,10 +952,10 @@ class DetermineGrid extends LitElement {
       ${list.length > shown.length
         ? html`<p><button type="button" class="tonal" @click=${() => (this.limit += CHUNK)}>${t.showMore(Math.min(CHUNK, list.length - shown.length), list.length - shown.length)}</button></p>`
         : nothing}
-      <dialog id="determine-unavailable" aria-labelledby="determine-unavailable-heading"
-        @cancel=${(e: Event) => e.preventDefault()} @close=${() => this.#unavailable()}>
+      <dialog id="determine-unavailable" aria-labelledby="determine-unavailable-heading" @close=${() => this.#unavailableClosed()}>
         <h2 id="determine-unavailable-heading">${d.unavailable.heading}</h2>
         <p>${d.unavailable.body(this.#waiting.size)}</p>
+        <form method="dialog"><button autofocus>${d.unavailable.ok}</button></form>
       </dialog>
     `;
   }
@@ -961,29 +966,37 @@ class DetermineGrid extends LitElement {
 
   /** Where focus was when the dialog opened, to put it back when it closes. */
   #focusBefore: HTMLElement | null = null;
+  /** The dialog was closed by the person during this outage, so failed retries leave it closed. */
+  #dismissed = false;
 
   /**
-   * While any row waits for Beeline, a modal dialog covers the page and says
-   * so (beeline-ipu5): it is in the top layer, the page behind it is inert,
-   * and it has no way to close it, because there is nothing to do until
-   * Beeline is back. Escape is refused (the cancel event), but a browser lets
-   * a second Escape close a dialog anyway, so a close while rows still wait
-   * opens it again. It closes once none waits, and focus goes back.
+   * When a change has to wait for Beeline, a modal dialog covers the page and
+   * says so (beeline-ipu5): it is in the top layer and the page behind it is
+   * inert until it closes. OK or Escape closes it, which stops nothing: the
+   * rows stay waiting and are still sent again on schedule. Once closed it
+   * stays closed for the rest of that outage, and opens again only when a
+   * save fails after everything waiting had saved. It closes by itself once
+   * nothing waits.
    */
   #unavailable() {
     const dialog = this.querySelector<HTMLDialogElement>("#determine-unavailable");
     if (!dialog) return;
-    const waiting = this.#waiting.size > 0;
-    if (waiting && !dialog.open) {
-      if (this.#focusBefore === null) this.#focusBefore = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (this.#waiting.size === 0) {
+      this.#dismissed = false;
+      if (dialog.open) dialog.close();
+    } else if (!dialog.open && !this.#dismissed) {
+      this.#focusBefore = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      // The OK button takes focus (autofocus).
       dialog.showModal();
-    } else if (!waiting && dialog.open) {
-      dialog.close();
-    } else if (!waiting && this.#focusBefore !== null) {
-      const back = this.#focusBefore;
-      this.#focusBefore = null;
-      if (back.isConnected) back.focus({ preventScroll: true });
     }
+  }
+
+  /** Closed by the person, or by itself: focus goes back where it was. */
+  #unavailableClosed() {
+    if (this.#waiting.size > 0) this.#dismissed = true;
+    const back = this.#focusBefore;
+    this.#focusBefore = null;
+    if (back?.isConnected) back.focus({ preventScroll: true });
   }
 }
 customElements.define("determine-grid", DetermineGrid);

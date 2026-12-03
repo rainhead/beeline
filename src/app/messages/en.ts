@@ -2002,14 +2002,16 @@ export const en = {
      */
     saveFailed: "That didn't save. Try again.",
     /**
-     * Covers the page while any change waits for Beeline to come back from
-     * maintenance or a restart; it closes by itself once they have saved
-     * (beeline-ipu5). Nothing on the page can be done meanwhile.
+     * Covers the page when a change has to wait for Beeline to come back from
+     * maintenance or a restart (beeline-ipu5). OK closes it, and the changes
+     * are still saved on their own; it closes by itself once they have.
      */
     unavailable: {
       heading: "Beeline is unavailable",
       body: (count: number) =>
         `${count === 1 ? "Your change" : `Your ${n(count)} changes`} will be saved when it's back, usually within a minute or two. Keep this page open.`,
+      /** Closes the dialog; the changes are still sent again on their own. */
+      ok: "OK",
     },
     /** A link or the collection year menu was used while changes were still being sent: the page waits for them. */
     leaving: "Saving your changes before leaving this page…",

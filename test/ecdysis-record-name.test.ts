@@ -168,6 +168,73 @@ describe("the record's name against the history", () => {
   });
 });
 
+describe("which history rows state the record", () => {
+  type Hist = Array<[string, string, string, string, string]>;
+  const tristella = (id: string, entered: string): Hist[number] => [id, "Osmia tristella", "Ellen Expert", "2026", entered];
+  const recordEvents = () =>
+    rows(conn, `SELECT e.record_id, e.source, CAST(e.entered_at AS VARCHAR) FROM ecdysis_identification e JOIN determination d ON d.entity_id = e.determination_id WHERE d.specimen_id = ${a} ORDER BY d.recorded_at, d.entity_id`);
+
+  test("a qualifier that is empty on one side and missing on the other still states the same identification", async () => {
+    // A single space is trimmed to '' for the record; the history's empty field is NULL.
+    const dir = await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026", " "]], { "occ-a": [tristella("h1", "2026-05-01 10:00:00")] });
+    expect(await load(dir, "2026-12-02T10:00:00Z")).toMatchObject({ loaded: 1, fromRecord: 1 });
+    expect(await recordEvents()).toEqual([["h1", "occurrence", "2026-05-01 10:00:00"]]);
+    expect(await load(dir, "2026-12-03T10:00:00Z")).toMatchObject({ loaded: 0 });
+  });
+
+  test("of several rows that state the record, the newest by entry time keys the event, with its own entry time", async () => {
+    // Symbiota recordIDs are UUIDs, so their order says nothing: the older row sorts first here.
+    const dir = await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]], { "occ-a": [tristella("a-old", "2025-12-31 10:00:00"), tristella("z-new", "2026-01-02 08:00:00")] });
+    await load(dir, "2026-12-02T10:00:00Z");
+    expect(await recordEvents()).toEqual([["a-old", "history", "2025-12-31 10:00:00"], ["z-new", "occurrence", "2026-01-02 08:00:00"]]);
+  });
+
+  test("two identical rows entered at different times are two events: the older is a past identification", async () => {
+    const dir = await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]], { "occ-a": [tristella("id-old", "2025-12-31 10:00:00"), tristella("id-new", "2026-01-02 08:00:00")] });
+    expect(await load(dir, "2026-12-02T10:00:00Z")).toMatchObject({ loaded: 2, fromRecord: 1 });
+    expect(await recordEvents()).toEqual([["id-old", "history", "2025-12-31 10:00:00"], ["id-new", "occurrence", "2026-01-02 08:00:00"]]);
+    expect(await load(dir, "2026-12-03T10:00:00Z")).toMatchObject({ loaded: 0 });
+    expect(await names(a)).toHaveLength(2);
+  });
+
+  test("A in January, B in February and a record that says A again keeps January as its own event", async () => {
+    const dir = await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]], {
+      "occ-a": [tristella("id-jan", "2026-01-10 09:00:00"), ["id-feb", "Andrena sladeni", "Ellen Expert", "2026", "2026-02-10 09:00:00"]],
+    });
+    expect(await load(dir, "2026-12-02T10:00:00Z")).toMatchObject({ loaded: 3, fromRecord: 1 });
+    expect((await names(a)).map((n) => n[0])).toEqual(["Osmia tristella", "Andrena sladeni", "Osmia tristella"]);
+    const events = await recordEvents();
+    expect(events[0]).toEqual(["id-jan", "history", "2026-01-10 09:00:00"]);
+    expect(events[2]![1]).toBe("occurrence");
+    expect(String(events[2]![0])).toMatch(/^occ:/);
+    expect(await load(dir, "2026-12-03T10:00:00Z")).toMatchObject({ loaded: 0 });
+  });
+
+  test("A, B, A in the history with the record saying A: the last A keys the record's event and the first stays its own", async () => {
+    const dir = await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]], {
+      "occ-a": [tristella("id-a1", "2026-01-10 09:00:00"), ["id-b", "Andrena sladeni", "Ellen Expert", "2026", "2026-02-10 09:00:00"], tristella("id-a2", "2026-03-10 09:00:00")],
+    });
+    expect(await load(dir, "2026-12-02T10:00:00Z")).toMatchObject({ loaded: 3, fromRecord: 1 });
+    expect(await recordEvents()).toEqual([
+      ["id-a1", "history", "2026-01-10 09:00:00"],
+      ["id-b", "history", "2026-02-10 09:00:00"],
+      ["id-a2", "occurrence", "2026-03-10 09:00:00"],
+    ]);
+    expect(await load(dir, "2026-12-03T10:00:00Z")).toMatchObject({ loaded: 0 });
+  });
+
+  test("Ecdysis's Pacific wall time is compared with instants as Pacific: 11:00 in November is after 18:00 UTC", async () => {
+    await load(await flat([[A, "occ-a", "Osmia", "Ellen Expert", "2026"]], "2026-11-01 10:00:00"), "2026-11-10T18:00:00Z");
+    const later = await archive(
+      [[A, "occ-a", "Osmia tristella", "Bea Bee", "2026-11-10"]],
+      { "occ-a": [["h2", "Osmia tristella", "Bea Bee", "2026-11-10", "2026-11-10 11:00:00"]] },
+      "2026-11-10 11:00:00",
+    );
+    await load(later, "2026-11-11T10:00:00Z");
+    expect(await rows(conn, `SELECT record_id, source FROM ecdysis_identification WHERE record_id = 'h2'`)).toEqual([["h2", "occurrence"]]);
+  });
+});
+
 describe("Nomenclatural Adjustment", () => {
   const panurginus = (): Occ => [A, "occ-a", "Panurginus", "Nomenclatural Adjustment", "2026-01-05"];
 
@@ -195,6 +262,33 @@ describe("Nomenclatural Adjustment", () => {
     expect(undated).toBe(0);
     const archiveRows = await identificationsOf(db, [a]);
     expect(archiveRows.map((r) => [r.scientific_name, r.determiner])).toEqual([["Andrena", "Ellen Expert"], ["Panurginus", null]]);
+  });
+
+  test("a record that changes between a blank determiner and the adjustment is a new event, and a replay is not", async () => {
+    await load(await flat([[A, "occ-a", "Panurginus", "", "2026-01-05"]], "2026-11-20 10:00:00"));
+    const adjusted = await flat([panurginus()], "2026-11-21 10:00:00");
+    expect(await load(adjusted)).toMatchObject({ loaded: 1, fromRecord: 1 });
+    expect(await rows(conn, `SELECT e.nomenclatural_adjustment FROM ecdysis_identification e JOIN determination d ON d.entity_id = e.determination_id WHERE d.specimen_id = ${a} ORDER BY d.recorded_at, d.entity_id`)).toEqual([[false], [true]]);
+    expect(await load(adjusted)).toMatchObject({ loaded: 0, fromRecord: 0 });
+    // And back to a blank determiner.
+    const blank = await flat([[A, "occ-a", "Panurginus", "", "2026-01-05"]], "2026-11-22 10:00:00");
+    expect(await load(blank)).toMatchObject({ loaded: 1, fromRecord: 1 });
+    expect(await rows(conn, `SELECT e.nomenclatural_adjustment FROM ecdysis_identification e JOIN determination d ON d.entity_id = e.determination_id WHERE d.specimen_id = ${a} ORDER BY d.recorded_at, d.entity_id`)).toEqual([[false], [true], [false]]);
+    expect(await load(blank)).toMatchObject({ loaded: 0, fromRecord: 0 });
+  });
+
+  test("a stretch of an adjustment and a later person's identification of the same name is dated from the person's", async () => {
+    const dir = await archive([[A, "occ-a", "Andrena sladeni", "Ellen Expert", "2026"]], {
+      "occ-a": [
+        ["h1", "Andrena sladeni", "Nomenclatural Adjustment", "2026-01-05", "2026-01-05 10:00:00"],
+        ["h2", "Andrena sladeni", "Ellen Expert", "2026", "2026-03-05 10:00:00"],
+      ],
+    });
+    await load(dir, "2026-12-02T10:00:00Z");
+    expect(await rows(conn, `SELECT CAST(identified_at AS VARCHAR), identified_at_is_bound, is_nomenclatural_adjustment FROM expert_identification WHERE specimen_id = ${a}`)).toEqual([
+      // 10:00 Pacific on 5 March is 18:00 UTC.
+      ["2026-03-05 18:00:00+00", false, false],
+    ]);
   });
 
   test("a blank or unknown determiner is not marked", async () => {
@@ -288,5 +382,14 @@ describe("a confirmation, a qualifier and inherited sex", () => {
     // An export that has the column and states none gives none.
     await load(await flat([[A, "occ-a", "Osmia lignaria", "Ellen Expert", "2026"]], "2026-11-23 10:00:00"));
     expect((await rows(conn, `SELECT d.sex FROM determination d ORDER BY d.recorded_at DESC LIMIT 1`))[0]![0]).toBeNull();
+  });
+
+  test("a finer name of the same genus from an export whose sex column is present but empty keeps no sex", async () => {
+    await load(await flat([[A, "occ-a", "Osmia", "Ellen Expert", "2026", "", "female"]], "2026-11-20 10:00:00"));
+    await load(await flat([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]], "2026-11-21 10:00:00"));
+    expect(await rows(conn, `SELECT an.scientific_name, d.sex FROM determination d JOIN animal an ON an.entity_id = d.animal_id WHERE d.specimen_id = ${a} ORDER BY d.recorded_at, d.entity_id`)).toEqual([
+      ["Osmia", "female"],
+      ["Osmia tristella", null],
+    ]);
   });
 });

@@ -459,17 +459,22 @@ describe("a flat occurrence export", () => {
       expect(await one(`SELECT count(*) FROM determination WHERE specimen_id = ${a} AND contains(notes, 'dissected specimen')`)).toEqual([1n]);
     });
 
-    test("several history rows that state the record are recorded once, every recordID pointing at the one event", async () => {
+    test("several history rows that state the record: the newest keys the record's event, the older is a past identification", async () => {
       const dir = await archive(
         "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-old,12/31/2025 10:00\n" +
           "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-new,01/02/2026 08:00\n",
       );
       await load(dir);
-      expect(await events()).toEqual([1n]);
-      // Both rows state the record, so both recordIDs point at its one event.
+      // The older row is an earlier entry of the same identification, recorded as its own event at its entry time.
+      expect(await events()).toEqual([2n]);
       const pointers = await recorded();
       expect(pointers.map((r) => r[0])).toEqual(["id-new", "id-old"]);
-      expect(pointers[0]![1]).toBe(pointers[1]![1]);
+      expect(pointers[0]![1]).not.toBe(pointers[1]![1]);
+      expect(await rows(conn, `SELECT record_id, source, CAST(entered_at AS VARCHAR) FROM ecdysis_identification ORDER BY record_id`)).toEqual([
+        ["id-new", "occurrence", "2026-01-02 08:00:00"],
+        ["id-old", "history", "2025-12-31 10:00:00"],
+      ]);
+      expect((await load(dir)).loaded).toBe(0);
     });
 
     test("an archive again adds nothing, and nor does one beside a pair an earlier load recorded as two events", async () => {
@@ -499,6 +504,8 @@ describe("a flat occurrence export", () => {
             "Sam A. Staff,2026,,Bombus vosnesenskii,0,Bombus,,id-B,2026-02-10 09:00:00\n",
         ),
       );
+      // A (January) and B (February) are past identifications; the record says A again, a third event.
+      expect(await events()).toEqual([3n]);
       const march = await archive(
         "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-A,2026-01-10 09:00:00\n" +
           "Sam A. Staff,2026,,Bombus vosnesenskii,0,Bombus,,id-B,2026-02-10 09:00:00\n",

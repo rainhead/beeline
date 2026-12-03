@@ -151,6 +151,26 @@ function locate(path: string): { input: "archive"; occurrences: string; identifi
   return { input: "flat", occurrences: path };
 }
 
+/**
+ * Two identification rows state the same identification when name,
+ * determiner, date, qualifier and remarks agree, an empty field and a missing
+ * one counting as the same (the record's trimmed ' ' is '' and the history's
+ * empty field is NULL). One definition for every place that matches a history
+ * row to the occurrence's record, so they cannot drift apart.
+ */
+const sameStatement = (x: string, y: string) =>
+  ["scientific_name", "identified_by", "date_identified", "qualifier_text", "remarks"]
+    .map((f) => `coalesce(${x}.${f}, '') = coalesce(${y}.${f}, '')`)
+    .join(" AND ");
+
+/**
+ * Ecdysis writes the entry time as Pacific wall time with no zone (the
+ * collection's, WSUC in Pullman; schema/111_view_expert_identification.sql
+ * reads it the same way), so it is converted before it is compared with a
+ * true instant such as a load time or a determination's recorded_at.
+ */
+const pacificInstant = (timestamp: string) => `(${timestamp} AT TIME ZONE 'America/Los_Angeles')`;
+
 export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptions): Promise<LoadEcdysisResult> {
   const files = locate(opts.path);
   const aliases = opts.determinerAliases ?? DEFAULT_DETERMINER_ALIASES;
@@ -384,7 +404,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                 coalesce(lower(i.scientific_name) IN ('', 'undetermined', 'unidentified'), true) AS placeholder,
                 -- Symbiota's taxonomy update renaming a record is not a
                 -- person: no determiner, and the event is marked (beeline-uhx1).
-                lower(i.identified_by) = 'nomenclatural adjustment' AS is_adjustment,
+                coalesce(lower(i.identified_by) = 'nomenclatural adjustment', false) AS is_adjustment,
                 CASE WHEN lower(i.identified_by) = 'nomenclatural adjustment' THEN NULL ELSE nullif(lower(i.identified_by), 'unknown') END AS by_text,
                 regexp_extract(i.qualifier_text, '^(cf|aff|af|nr)\\.?\\s+(\\S+)$', 1) AS q_word,
                 regexp_extract(i.qualifier_text, '^(cf|aff|af|nr)\\.?\\s+(\\S+)$', 2) AS q_epithet,
@@ -553,16 +573,34 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     // The history's rows are past identifications, recorded at the moment
     // Ecdysis entered each (a second before now where that did not parse), so
     // none of them can be the record by its own time; a microsecond per row
-    // keeps a specimen's rows in order within one load. A row that states
-    // what the record states, in name, determiner, date and qualifier, waits:
-    // it becomes the record's event below, at load time, carrying its own
-    // recordID and entry time.
-    const sameAsRecord = (h: string) => `EXISTS (
-      SELECT 1 FROM ecd_candidate r
-      WHERE r.kind = 'record' AND NOT r.placeholder AND r.animal_id IS NOT NULL AND r.occ_id = ${h}.occ_id
-        AND r.scientific_name IS NOT DISTINCT FROM ${h}.scientific_name AND r.identified_by IS NOT DISTINCT FROM ${h}.identified_by
-        AND r.date_identified IS NOT DISTINCT FROM ${h}.date_identified AND r.qualifier_text IS NOT DISTINCT FROM ${h}.qualifier_text
-        AND coalesce(r.remarks, '') = coalesce(${h}.remarks, ''))`;
+    // keeps a specimen's rows in order within one load. (That moment is
+    // Ecdysis's Pacific wall time read as UTC; only the comparisons below
+    // convert it, since the stored time and the order it gives are settled.)
+    //
+    // At most one row per occurrence waits instead: the newest by entry time
+    // among those that state what the record states (name, determiner, date,
+    // qualifier and remarks), unless a different statement was entered after
+    // it. It becomes the record's event below, at load time, carrying its own
+    // recordID and entry time. Every other row that states the record is an
+    // earlier entry of the same identification and is recorded as a past
+    // identification like any other row (a row whose own name the tree cannot
+    // resolve, because only the record is classified by the occurrence's
+    // family, may still wait: it states the record, which resolved); and where a different statement came
+    // after the newest one (A, B, and a record that says A again), none waits,
+    // since the record's A is then a new event after B and the history's A
+    // must keep its own place before it.
+    await conn.run(
+      `CREATE OR REPLACE TEMP TABLE ecd_waiting AS
+       SELECT h.record_id, h.occ_id
+       FROM ecd_candidate h
+       JOIN ecd_candidate r ON r.kind = 'record' AND NOT r.placeholder AND r.animal_id IS NOT NULL AND r.occ_id = h.occ_id
+                           AND ${sameStatement("h", "r")}
+       WHERE h.kind = 'history' AND NOT h.placeholder AND NOT h.already AND h.adopt_id IS NULL
+         AND NOT EXISTS (SELECT 1 FROM ecd_candidate o
+                         WHERE o.kind = 'history' AND NOT o.placeholder AND o.occ_id = h.occ_id
+                           AND NOT (${sameStatement("o", "r")}) AND o.entered_at > h.entered_at)
+       QUALIFY row_number() OVER (PARTITION BY h.occ_id ORDER BY h.entered_at DESC NULLS LAST, h.record_id DESC) = 1`,
+    );
     await conn.run(
       `CREATE OR REPLACE TEMP TABLE ecd_insert AS
        SELECT c.*,
@@ -570,7 +608,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                 + INTERVAL (row_number() OVER (ORDER BY c.specimen_id, c.entered_at NULLS FIRST, c.record_id)) MICROSECOND AS recorded_at
        FROM ecd_candidate c
        WHERE c.kind = 'history' AND NOT c.placeholder AND c.animal_id IS NOT NULL
-         AND NOT c.already AND c.adopt_id IS NULL AND NOT ${sameAsRecord("c")}`,
+         AND NOT c.already AND c.adopt_id IS NULL AND c.record_id NOT IN (SELECT record_id FROM ecd_waiting)`,
       [now.toISOString()],
     );
     // Adoptions: the recordID is linked to the event that already stands.
@@ -624,7 +662,9 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
               determiner_name, determined_on, determined_on_precision,
               -- When the event's identification happened as far as Beeline can
               -- tell: Ecdysis's entry time where it has one, else the load.
-              coalesce((SELECT max(e.entered_at) FROM ecdysis_identification e WHERE e.determination_id = determination.entity_id)::TIMESTAMPTZ, recorded_at) AS evidence_at
+              coalesce(${pacificInstant("(SELECT max(e.entered_at) FROM ecdysis_identification e WHERE e.determination_id = determination.entity_id)")}, recorded_at) AS evidence_at,
+              -- Symbiota's taxonomy update, not a person: part of what the record states.
+              coalesce((SELECT bool_or(e.nomenclatural_adjustment) FROM ecdysis_identification e WHERE e.determination_id = determination.entity_id), false) AS is_adjustment
        FROM determination
        WHERE channel = 'ecdysis_import' AND specimen_id IN (SELECT specimen_id FROM ecd_candidate WHERE kind = 'record')
        QUALIFY row_number() OVER (PARTITION BY specimen_id ORDER BY recorded_at DESC, entity_id DESC) = 1`,
@@ -636,7 +676,9 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                        AND n.verbatim_identification IS NOT DISTINCT FROM c.scientific_name
                        AND n.determiner_name IS NOT DISTINCT FROM CASE WHEN c.by_text IS NULL OR c.by_text = '' THEN NULL ELSE c.identified_by END
                        AND n.determined_on IS NOT DISTINCT FROM c.determined_on
-                       AND n.determined_on_precision IS NOT DISTINCT FROM c.precision, false) AS agrees,
+                       AND n.determined_on_precision IS NOT DISTINCT FROM c.precision
+                       -- A blank determiner and the adjustment both leave the name NULL.
+                       AND n.is_adjustment = c.is_adjustment, false) AS agrees,
               -- Ecdysis's name is the one Beeline already holds, and only the
               -- node it resolves to has changed (a name that has since reached
               -- the tree): it is recorded again only where the event it
@@ -645,16 +687,12 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
               -- (beeline-stoi).
               coalesce(n.animal_id <> c.animal_id AND n.verbatim_identification IS NOT DISTINCT FROM c.scientific_name
                        AND NOT EXISTS (SELECT 1 FROM determination_of_record d WHERE d.entity_id = n.entity_id), false) AS blocked,
-              -- A history row that states what the record states, not yet
-              -- recorded and entered after the event it follows: its recordID
-              -- keys the record's event.
-              (SELECT min(h.record_id) FROM ecd_candidate h
-                WHERE h.kind = 'history' AND h.occ_id = c.occ_id
-                  AND h.scientific_name IS NOT DISTINCT FROM c.scientific_name AND h.identified_by IS NOT DISTINCT FROM c.identified_by
-                  AND h.date_identified IS NOT DISTINCT FROM c.date_identified AND h.qualifier_text IS NOT DISTINCT FROM c.qualifier_text
-                  AND coalesce(h.remarks, '') = coalesce(c.remarks, '')
-                  AND (n.entity_id IS NULL OR h.entered_at IS NULL OR h.entered_at::TIMESTAMPTZ > n.evidence_at)
-                  AND NOT EXISTS (SELECT 1 FROM ecdysis_identification e WHERE e.record_id = h.record_id)) AS history_key
+              -- The history row that states what the record states and waited
+              -- (ecd_waiting: the newest such row), where it was entered after
+              -- the event it follows: its recordID keys the record's event.
+              (SELECT max(w.record_id) FROM ecd_waiting w JOIN ecd_candidate h ON h.record_id = w.record_id
+                WHERE w.occ_id = c.occ_id
+                  AND (n.entity_id IS NULL OR h.entered_at IS NULL OR ${pacificInstant("h.entered_at")} > n.evidence_at)) AS history_key
        FROM ecd_candidate c
        LEFT JOIN ecd_newest n ON n.specimen_id = c.specimen_id
        WHERE c.kind = 'record' AND NOT c.placeholder AND c.animal_id IS NOT NULL
@@ -705,19 +743,19 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
               coalesce(r.history_key, concat('occ:', r.occurrence_record_id, ':',
                 md5(concat_ws('|', coalesce(r.scientific_name, ''), coalesce(r.identified_by, ''), coalesce(r.date_identified, ''),
                                    coalesce(r.qualifier_text, ''), coalesce(CAST(r.newest_id AS VARCHAR), ''))))) AS event_key,
-              -- The entry time of the history row that states the same identification,
-              -- where its recordID is free (it keys the event) or is the newest
-              -- event's own, which this record names again under another node (a
-              -- subfamily that has reached the tree since): the same entry, and
-              -- the evidence of when the name was given (Peter, 2026-11-23).
-              (SELECT min(h.entered_at) FROM ecd_candidate h
-                LEFT JOIN ecdysis_identification e ON e.record_id = h.record_id
-                WHERE h.kind = 'history' AND h.occ_id = r.occ_id
-                  AND h.scientific_name IS NOT DISTINCT FROM r.scientific_name AND h.identified_by IS NOT DISTINCT FROM r.identified_by
-                  AND h.date_identified IS NOT DISTINCT FROM r.date_identified AND h.qualifier_text IS NOT DISTINCT FROM r.qualifier_text
-                  AND coalesce(h.remarks, '') = coalesce(r.remarks, '')
-                  AND ((e.record_id IS NULL AND (r.newest_id IS NULL OR h.entered_at IS NULL OR h.entered_at::TIMESTAMPTZ > r.newest_evidence_at))
-                       OR e.determination_id = r.newest_id)) AS history_entered_at,
+              -- The entry time of the one history row that gives the event its
+              -- key, which is that row's own: or, with no such row, of the newest
+              -- row that states the record and is already the newest event's own,
+              -- which this record names again under another node (a subfamily that
+              -- has reached the tree since): the same entry, and the evidence of
+              -- when the name was given (Peter, 2026-11-23).
+              CASE WHEN r.history_key IS NOT NULL
+                   THEN (SELECT h.entered_at FROM ecd_candidate h WHERE h.record_id = r.history_key LIMIT 1)
+                   ELSE (SELECT h.entered_at FROM ecd_candidate h
+                           JOIN ecdysis_identification e ON e.record_id = h.record_id
+                          WHERE h.kind = 'history' AND h.occ_id = r.occ_id AND ${sameStatement("h", "r")}
+                            AND e.determination_id = r.newest_id
+                          ORDER BY h.entered_at DESC NULLS LAST, h.record_id DESC LIMIT 1) END AS history_entered_at,
               -- Never before the event it replaces, whatever clock a test sets.
               greatest($1::TIMESTAMPTZ, coalesce(r.newest_at, $1::TIMESTAMPTZ))
                 + INTERVAL (row_number() OVER (ORDER BY r.specimen_id)) MICROSECOND AS recorded_at
@@ -730,19 +768,18 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     await conn.run(insertEvents("ecd_record_insert"));
     await conn.run(provenance("ecd_record_insert", "event_key", "i.history_entered_at", "i.entered_at", "occurrence"), [now.toISOString(), recordBefore]);
     const fromRecord = await scalar(conn, `SELECT count(*) FROM ecd_record_insert`);
-    // A history row that states what the record states, and that keyed
-    // nothing (it was not entered after the event it follows, or the record
-    // agreed with the newest event already), points at the event that now
-    // carries the record, without an entry time, so it is not recorded a
-    // second time or tried again every night.
+    // The history row that waited to key the record's event and could not (it
+    // was not entered after the event it follows, or the record agreed with the
+    // newest event already) points at the event that now carries the record,
+    // without an entry time, so it is not recorded a second time or tried
+    // again every night. Other rows that state the record were recorded above
+    // as past identifications and have their own events already.
     await conn.run(
       `INSERT INTO ecdysis_identification (record_id, determination_id, occurrence_id, entered_at, loaded_at, source, nomenclatural_adjustment)
        SELECT h.record_id, n.entity_id, h.occurrence_record_id, CAST(NULL AS TIMESTAMP), $1::TIMESTAMPTZ, 'history', h.is_adjustment
        FROM ecd_candidate h
        JOIN ecd_record r ON r.occ_id = h.occ_id
-        AND h.scientific_name IS NOT DISTINCT FROM r.scientific_name AND h.identified_by IS NOT DISTINCT FROM r.identified_by
-        AND h.date_identified IS NOT DISTINCT FROM r.date_identified AND h.qualifier_text IS NOT DISTINCT FROM r.qualifier_text
-        AND coalesce(h.remarks, '') = coalesce(r.remarks, '')
+        AND ${sameStatement("h", "r")}
        JOIN (SELECT specimen_id, entity_id FROM determination WHERE channel = 'ecdysis_import'
              QUALIFY row_number() OVER (PARTITION BY specimen_id ORDER BY recorded_at DESC, entity_id DESC) = 1) n ON n.specimen_id = r.specimen_id
        WHERE h.kind = 'history' AND NOT h.placeholder AND NOT r.blocked

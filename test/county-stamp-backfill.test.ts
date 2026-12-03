@@ -195,6 +195,10 @@ describe("filing the county changes the log lacks", () => {
     expect(plan.rows.map((r) => r.colliding_now)).toEqual([true, true, true, true]);
     expect(() => parseBackfillInput("sample_id\n1\n")).toThrow(/header/);
     expect(() => parseBackfillInput("sample_id,old_county\n1,A\n")).toThrow(/at=/);
+    // A quoted county that holds a newline and a line beginning with # is data, not metadata.
+    const parsed = parseBackfillInput(`# expect at=${STAMPED_AT}\nsample_id,old_county\n7,"A\n# reason=not this\nB"\n`);
+    expect(parsed.rows).toEqual([{ sample_id: "7", old_county: "A\n# reason=not this\nB" }]);
+    expect(parsed.reason).toBeNull();
     expect(() => parseBackfillInput("sample_id,old_county\n1,A\n1,B\n")).toThrow(/twice/);
     expect(() => parseBackfillInput("# nonsense\nsample_id,old_county\n1,A\n")).toThrow(/reason=/);
     expect(() => parseBackfillInput("sample_id,old_county\n")).toThrow(/no rows/);

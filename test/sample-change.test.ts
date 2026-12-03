@@ -1664,6 +1664,8 @@ describe("a sample that shares its reference is recorded by its id", () => {
   const entriesOf = async (id: number) =>
     (await readSampleChanges(paths.log)).filter((e) => e.sample_id === String(id)).map((e) => [e.field, e.old_value, e.new_value]);
   const loggedIds = async () => [...new Set((await readSampleChanges(paths.log)).map((e) => e.sample_id))].sort();
+  /** The numbers of the references the log says were shared, in file order. */
+  const sharedNumbers = async () => ((await readSampleLog(paths.log)).shared ?? []).map((r) => r.sample_number);
   /** The page's history of one sample, standing on `number` with another. */
   const page = async (id: number, number: string, shared = true) =>
     sampleHistory(await readSampleLog(paths.log), { store: (await readStoreOrigin(read())).identity, id: String(id), collector: ada, sample_number: number, date_start: day }, shared).map(
@@ -1694,8 +1696,14 @@ describe("a sample that shares its reference is recorded by its id", () => {
       // The snapshot as production's is: no mark, no row for any of the five.
       await asBeforeThisRelease([...pair, ...trio]);
       expect(await ids()).toEqual(sorted(solo));
+      // The setup's baseline filed a line for each shared reference; take them out, as a log from before has none.
+      expect(await sharedNumbers()).toEqual(["1", "2"]);
+      const text = (await readFile(paths.log, "utf8")).split("\n").filter((l) => !l.includes(",shared_reference,"));
+      await writeFile(paths.log, text.join("\n"));
+      expect(await sharedNumbers()).toEqual([]);
       await locality(solo, "Alsea");
       const pass = await record();
+      expect((await sharedNumbers()).sort()).toEqual(["1", "2"]);
       // The one change that is not a colliding sample's, and the five seeded.
       expect(pass).toMatchObject({ appended: 1, seeded: 5, colliding: 5, baselined: false, refused: null });
       expect(await loggedIds()).toEqual(sorted(solo));
@@ -1760,9 +1768,14 @@ describe("a sample that shares its reference is recorded by its id", () => {
       const own = kept.split("\n").find((l) => l.startsWith(`${solo},`))!;
       const strangers = [1, 2, 3, 4, 5].map((i) => own.replace(/^\d+,name:Ada Collector,3,/, `${9000 + i},name:Ada Collector,x${i},`));
       await writeFile(paths.state, `${kept}\n${strangers.join("\n")}\n`);
+      const filedBefore = await sharedNumbers();
+      await writeFile(paths.log, (await readFile(paths.log, "utf8")).split("\n").filter((l) => !l.includes(",shared_reference,")).join("\n"));
       const refused = await record();
       expect(refused.refused).not.toBeNull();
       expect(refused.seeded).toBe(0);
+      // A refused pass files no line.
+      expect(filedBefore).toEqual(["1"]);
+      expect(await sharedNumbers()).toEqual([]);
       expect(await ids()).toEqual(sorted(solo, 9001, 9002, 9003, 9004, 9005));
       // The edit screen's pass, then the full pass once the file is the store's again.
       await locality(solo, "Adair");
@@ -1779,6 +1792,8 @@ describe("a sample that shares its reference is recorded by its id", () => {
       const solo = await unlinked("3");
       const made = await narrowed(solo);
       expect(made).toMatchObject({ baselined: true, appended: 0 });
+      // The baseline says the pair's reference is shared, and the sample alone has no line.
+      expect(await sharedNumbers()).toEqual(["1"]);
       expect(await ids()).toEqual(sorted(...pair, solo));
       expect(await firstLine()).toMatch(/,colliding_by_id$/);
       // So a colliding sample that changes after it is recorded, and not seeded.
@@ -2007,7 +2022,9 @@ describe("a sample that shares its reference is recorded by its id", () => {
       expect(await ids()).toEqual(sorted(stands));
       await conn.run(`INSERT INTO sample_collector (sample_id, person_id, position) VALUES (${bare}, (SELECT min(entity_id) FROM person), 1)`);
       expect(await record()).toMatchObject({ colliding: 2, seeded: 0 });
-      expect((await entriesOf(bare)).every((e) => e[1] === "")).toBe(true);
+      const arrival = await entriesOf(bare);
+      expect(arrival.every((e) => e[1] === "")).toBe(true);
+      expect(arrival).toContainEqual(["collector", "", "name:Ada Collector"]);
       expect(await entriesOf(stands)).toEqual([]);
     });
 
@@ -2072,7 +2089,7 @@ describe("a sample that shares its reference is recorded by its id", () => {
       expect(await page(a, "2", false)).toContainEqual(["locality", "Alsea", "Corvallis"]);
     });
 
-    it("a reference is said to be shared once, and lines never reach a page, the export or a count", async () => {
+    it("a reference is said to be shared once, and the line is neither a change nor a restart, and the page shows only the change", async () => {
       const pair = [await unlinked("1"), await unlinked("1")] as [number, number];
       await record();
       await locality(pair[0], "Alsea");
@@ -2081,6 +2098,22 @@ describe("a sample that shares its reference is recorded by its id", () => {
       expect(await sharedLines()).toHaveLength(1);
       expect((await readSampleChanges(paths.log)).some((e) => (e.field as string) === "shared_reference")).toBe(false);
       expect((await readSampleLog(paths.log)).restarts).toEqual([]);
+      expect(await page(pair[0], "1")).toEqual([["locality", "Corvallis", "Alsea"]]);
+      expect(await page(pair[1], "1")).toEqual([]);
+    });
+
+    it("a narrowed pass that renumbers a sample alone on a reference onto another's files one line, for the new reference only", async () => {
+      await oldEntry(day);
+      const a = await unlinked("1");
+      await unlinked("2");
+      await record();
+      await renumber(a, "2");
+      expect((await narrowed(a)).appended).toBe(1);
+      expect(await sharedNumbers()).toEqual(["2"]);
+      await renumber(a, "1");
+      expect((await narrowed(a)).appended).toBe(1);
+      expect(await sharedNumbers()).toEqual(["2"]);
+      expect(await page(a, "1", false)).toEqual([["sample_number", "2", "1"], ["sample_number", "1", "2"], ["locality", "Alsea", "Corvallis"]]);
     });
 
     it("a first entry filed on a reference that was not shared still joins the older entries", async () => {
@@ -2157,13 +2190,21 @@ describe("a sample that shares its reference is recorded by its id", () => {
         await insertCleanSample(made.conn, { sample_number: "'2'", collector_id: first }, null),
         await insertCleanSample(made.conn, { sample_number: "'1'", collector_id: twin }, null),
         await insertCleanSample(made.conn, { sample_number: "'1'", collector_id: other }, null),
+        // A number the other twin has none under.
+        await insertCleanSample(made.conn, { sample_number: "'9'", collector_id: twin }, null),
       ];
+      const stateCollector = new Map(
+        (await duckdbReader(made.conn)(SAMPLE_STATE_SQL)).map((r) => [String(r.sample_id), r.collector as string | null]),
+      );
       const db = createKysely(made.instance);
       const counts: number[] = [];
       for (const id of sampleIds) {
         const found = await sampleReference(db, id);
         expect(found).toBeDefined();
+        // The page's reference is the state query's reference for the same sample.
+        expect(found!.collector, String(id)).toBe(stateCollector.get(String(id)) ?? null);
         if (found!.collector === null) {
+          expect(Number(found!.n)).toBe(1);
           counts.push(1);
           continue;
         }
@@ -2172,7 +2213,11 @@ describe("a sample that shares its reference is recorded by its id", () => {
         counts.push(Number(found!.n));
       }
       // The pair of Ada's, her single, and the twin with an account against the twin with none.
-      expect(counts).toEqual([2, 2, 1, 1, 1]);
+      expect(counts).toEqual([2, 2, 1, 1, 1, 1]);
+      const [withAccount, without] = [sampleIds[3]!, sampleIds[4]!];
+      expect(await sampleReference(db, withAccount)).toMatchObject({ collector: "inat:55", n: 1n });
+      expect(await sampleReference(db, sampleIds[5]!)).toMatchObject({ collector: "inat:55", n: 1n });
+      expect(await sampleReference(db, without)).toMatchObject({ collector: null, n: 1n });
       // A sample with no primary collector has no reference: it stands alone, with a null collector.
       await made.conn.run("INSERT INTO sample (entity_id, sample_number, date_start, date_end, kind) SELECT 999999, '1', date_start, date_end, kind FROM sample LIMIT 1");
       expect(await sampleReference(db, 999999)).toBeUndefined();

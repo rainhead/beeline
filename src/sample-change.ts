@@ -575,7 +575,8 @@ export interface SnapshotOrigin {
    * seeded from the store as it stands, and nothing is logged, since an arrival
    * would say that samples created years ago had just been made. It is a
    * statement about the file, so a pass writes it as it finds it, except the
-   * two that wrote the colliding rows: a full pass, and a baseline.
+   * ones that change what it says: a full pass and a baseline write it, and a
+   * narrowed pass that does not believe the file's ids clears it.
    */
   collidingById: boolean;
 }
@@ -750,10 +751,11 @@ async function fileSharedReferences(
   at: string,
   source: SampleChangeSource,
 ): Promise<number> {
-  if (store === "") return 0;
+  const refs = [...sharing];
+  if (store === "" || refs.length === 0) return 0;
   const known = new Set(((await readSampleLog(path)).shared ?? []).map((r) => sharedKey(r.store, r)));
   const fresh = new Map<string, string>();
-  for (const s of sharing) {
+  for (const s of refs) {
     const ref = { store, collector: s.collector, sample_number: s.sample_number, date_start: s.date_start };
     const k = sharedKey(store, ref);
     if (!known.has(k) && !fresh.has(k)) fresh.set(k, formatSharedReference(at, ref, source));

@@ -86,12 +86,14 @@ export interface BackfillInput {
 export function parseBackfillInput(text: string): BackfillInput {
   let reason: string | null = null;
   const expect: BackfillInput["expect"] = {};
-  const body: string[] = [];
-  for (const line of text.split(/\r?\n/)) {
-    if (!line.startsWith("#")) {
-      body.push(line);
-      continue;
-    }
+  // Metadata lines come before the CSV header; from the header on, the text goes to the CSV parser as it is, so a
+  // quoted value that holds a newline and a line beginning `#` is kept whole.
+  const lines = text.split(/\r?\n/);
+  let header = 0;
+  while (header < lines.length && (lines[header]!.startsWith("#") || lines[header]!.trim() === "")) header++;
+  const body = lines.slice(header);
+  for (const line of lines.slice(0, header)) {
+    if (!line.startsWith("#")) continue;
     const reasoned = /^#\s*reason=(.*)$/.exec(line);
     if (reasoned !== null) {
       reason = reasoned[1]!.trim();

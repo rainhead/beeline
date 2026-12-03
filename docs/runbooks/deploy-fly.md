@@ -299,11 +299,11 @@ and `fly ips allocate-v4 --shared --app beeline-production` fix it; check
 samples that share a collector, number and date with another a row in
 `data/sample-state.csv`, which grows by about 1.3 MB, and appends nothing for
 them, and files one `shared_reference` line in `data/sample-change.csv` for
-each reference they share (about 880). Read the boot log for `N samples that share a collector, number and date
+each reference they share. Read the boot log for `N samples that share a collector, number and date
 with another were given a row`: N should be about 1,900 on the first boot and
-the line should not appear again. A sample change log that grows by more than
-the few hundred `shared_reference` lines at that boot means the seeding failed (the first line of the snapshot
-should end in `,colliding_by_id`). Rolling back to a release older than this
+the line should not appear again. Confirm the boot by that message and by the
+snapshot's first line ending in `,colliding_by_id`, not by how much the log
+grew: ordinary changes made while the app was down land at that boot too. Rolling back to a release older than this
 one makes the next boot re-baseline the snapshot and lose the changes made
 since.
 

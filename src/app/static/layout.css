@@ -21,11 +21,11 @@ body > header .header-title { display: flex; align-items: baseline; gap: var(--s
 body > header .nav-inline { display: flex; align-items: baseline; gap: var(--space-4); }
 body > header .nav-inline a { font: var(--md-sys-typescale-label); text-decoration: none; white-space: nowrap; }
 body > header .account-menu { margin-left: auto; }
-/* The feedback link takes over pushing right, so it and the avatar sit
+/* The feedback menu takes over pushing right, so it and the avatar sit
    together at the end of the header. */
-body > header .feedback-link { margin-left: auto; }
-body > header .feedback-link + .account-menu { margin-left: 0; }
-.feedback-link {
+body > header .feedback-menu { margin-left: auto; }
+body > header .feedback-menu + .account-menu { margin-left: 0; }
+details.menu > summary.feedback-link, .feedback-link {
   font: var(--md-sys-typescale-label);
   display: inline-flex;
   align-items: center;
@@ -38,6 +38,51 @@ body > header .feedback-link + .account-menu { margin-left: 0; }
   white-space: nowrap;
 }
 .feedback-link:hover { background: var(--md-sys-color-surface); }
+/* Not a menu of rows but a short note: the email button, then for a computer
+   with no mail program the address and the page details to copy (GitHub
+   #497). Its own padding, and its buttons stay buttons rather than
+   flattening into rows. */
+details.menu.feedback-menu > .menu-panel {
+  right: 0;
+  width: 26rem;
+  padding: var(--space-4);
+  gap: var(--space-3);
+}
+/* On a phone the panel is wider than the space left of the button, so it
+   hangs from the header instead, inset from both edges. */
+@media (max-width: 640px) {
+  body > header { position: relative; }
+  details.menu.feedback-menu { position: static; }
+  details.menu.feedback-menu > .menu-panel { top: 100%; left: var(--space-2); right: var(--space-2); width: auto; }
+}
+.feedback-panel p { margin: 0; font: var(--md-sys-typescale-body); }
+.feedback-copy {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-1) var(--space-2);
+  align-items: start;
+}
+.feedback-copy label { grid-column: 1 / -1; font: var(--md-sys-typescale-label); color: var(--md-sys-color-on-surface-variant); }
+.feedback-copy input, .feedback-copy textarea { width: 100%; min-width: 0; box-sizing: border-box; resize: none; font-size: 0.8125rem; }
+/* Sized to its lines where the browser can; the rows the server sets are the fallback. */
+.feedback-copy textarea { field-sizing: content; max-height: 12rem; }
+.menu-panel .feedback-copy button.outlined {
+  width: auto;
+  display: inline-flex;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--radius-full);
+}
+.menu-panel .feedback-copy button[hidden] { display: none; }
+.menu-panel a.button.feedback-mail, .menu-panel a.button.feedback-mail:visited {
+  align-self: flex-start;
+  width: auto;
+  padding: var(--space-2-5) var(--space-6);
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  border-radius: var(--radius-full);
+}
+.menu-panel a.button.feedback-mail:hover { background: var(--md-sys-color-primary); filter: brightness(1.08); }
 
 /* Header dropdowns: <details> so they work without JavaScript (the islands
    bundle adds outside-click and Escape dismissal). The panel is absolutely

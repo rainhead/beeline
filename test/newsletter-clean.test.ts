@@ -9,7 +9,7 @@ const images = new Map([
   ["logo001@01DB.png", "/programs/MM/communique/archive/2026-01-01/1/images/logo"],
   ["photo002", "/programs/MM/communique/archive/2026-01-01/1/images/photo"],
 ]);
-const clean = (html: string) => cleanNewsletterHtml(html, { imageHref: (cid) => images.get(cid) ?? null, imageAlt: "ALT" });
+const clean = (html: string) => cleanNewsletterHtml(html, { imageHref: (cid) => images.get(cid) ?? null, imageAlt: "ALT" }).html;
 
 /** What Outlook's link scanner makes of an address. */
 const safelink = (real: string, region = "nam11") =>
@@ -226,6 +226,18 @@ describe("cleaning an issue", () => {
     expect(clean("<p>a<br>b</p><br>")).toBe("<p>a<br />b</p><br />");
     expect(clean("<table><tr><td>&nbsp;</td><td>x</td></tr></table>")).toBe("<table><tr><td>\u00a0</td><td>x</td></tr></table>");
     expect(clean("<ul><li>&nbsp;</li><li>x</li></ul>")).toBe("<ul><li>\u00a0</li><li>x</li></ul>");
+  });
+
+  it("says, from the parsed tree, whether anything is left to show", () => {
+    const empty = (html: string) => cleanNewsletterHtml(html, { imageHref: (cid) => images.get(cid) ?? null, imageAlt: "ALT" }).empty;
+    expect(empty("")).toBe(true);
+    expect(empty("<p></p><div><span> </span></div><p>&nbsp;</p><br>")).toBe(true);
+    expect(empty("<style>p{}</style><script>x()</script><p></p>")).toBe(true);
+    expect(empty('<p><span><img src="cid:photo002"></span></p>')).toBe(false);
+    expect(empty('<img src="cid:unknown"><p></p>')).toBe(true);
+    expect(empty("<p>words</p>")).toBe(false);
+    expect(empty("<hr>")).toBe(false);
+    expect(empty("<div><table><tr><td></td></tr></table></div>")).toBe(false);
   });
 
   it("gives nothing for an empty message", () => {

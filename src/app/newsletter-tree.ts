@@ -32,7 +32,7 @@ interface Held {
 const SOLID = new Set(["img", "hr", "table", "thead", "tbody", "tfoot", "tr", "td", "th", "caption", "li", "ul", "ol"]);
 const NOT_SPACE = /[^\s ]/;
 
-export function dropEmptyWrappers(html: string): string {
+export function dropEmptyWrappers(html: string): { html: string; empty: boolean } {
   const doc = parseDocument(html);
   // Parents before children, on a stack of our own; the reverse is children before parents.
   const order: AnyNode[] = [];
@@ -77,5 +77,7 @@ export function dropEmptyWrappers(html: string): string {
     });
     parent.children = kept;
   }
-  return render(doc, { encodeEntities: "utf8" });
+  // Nothing to show: no text but spaces, and no picture, rule, table or list. Told from the tree, not from the text.
+  const top = held.get(doc);
+  return { html: render(doc, { encodeEntities: "utf8" }), empty: top === undefined || (!top.words && !top.solid) };
 }

@@ -71,14 +71,13 @@ export function registerNewsletterPages(app: Hono<AppEnv>, { db, page, notFound,
   /** The cleaned body of an issue, drawn now and not stored. Where the email had no HTML worth showing, its text. */
   const bodyOf = async (newsletter: Newsletter, issue: Issue, imageAlt: string): Promise<{ body: string; textOnly: boolean }> => {
     const have = new Map((await imagesOf(db, issue.id)).map((i) => [i.cid, i.sha256]));
-    const cleaned = cleanNewsletterHtml(issue.sourceHtml, {
+    const { html: cleaned, empty } = cleanNewsletterHtml(issue.sourceHtml, {
       imageAlt,
       imageHref: (cid) => {
         const sha256 = have.get(cid);
         return sha256 === undefined ? null : imageHref(newsletter, issue, sha256);
       },
     });
-    const empty = cleaned.replace(/<[^>]*>/g, "").trim() === "" && !/<img\b/.test(cleaned);
     return empty ? { body: issue.sourceText.trim(), textOnly: true } : { body: cleaned, textOnly: false };
   };
 

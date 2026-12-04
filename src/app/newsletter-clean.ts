@@ -119,7 +119,7 @@ export const sanitizeCleaned = (html: string): string =>
     exclusiveFilter: (frame) => frame.tag === "img" && !(frame.attribs.src ?? "").startsWith("/programs/"),
   });
 
-export function cleanNewsletterHtml(dirty: string, { imageHref, imageAlt }: CleanOptions): string {
+export function cleanNewsletterHtml(dirty: string, { imageHref, imageAlt }: CleanOptions): { html: string; empty: boolean } {
   const first = sanitizeHtml(dirty, {
     ...ALLOWED,
     transformTags: {
@@ -150,5 +150,6 @@ export function cleanNewsletterHtml(dirty: string, { imageHref, imageAlt }: Clea
     },
     exclusiveFilter: (frame) => frame.tag === "img" && frame.attribs.src === undefined,
   });
-  return sanitizeCleaned(dropEmptyWrappers(first));
+  const { html, empty } = dropEmptyWrappers(first);
+  return { html: sanitizeCleaned(html), empty };
 }

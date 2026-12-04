@@ -726,6 +726,23 @@ describe("sending an issue again", () => {
   });
 });
 
+describe("the text-only fallback", () => {
+  it("draws the plain text when the cleaned HTML is only empty tags", async () => {
+    const f = await fixture();
+    await post(f, { html: "<html><body><p></p><div><span>&nbsp;</span></div></body></html>", text: "Plain words only" });
+    const html = (await get(f, COMMUNIQUE)).html;
+    expect(html).toContain('<p class="newsletter-text">Plain words only</p>');
+  });
+
+  it("draws the HTML, not the text, when it holds only a picture", async () => {
+    const f = await fixture();
+    await post(f, { html: '<p><span><img src="cid:a"></span></p>', text: "Plain words only", images: [image("a", PNG)] });
+    const html = (await get(f, COMMUNIQUE)).html;
+    expect(html).toContain("<img ");
+    expect(html).not.toContain("Plain words only");
+  });
+});
+
 describe("the time an issue was sent", () => {
   it("refuses a day the calendar has not got, and takes a real leap day and an offset other than UTC", async () => {
     const f = await fixture();

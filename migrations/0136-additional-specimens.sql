@@ -73,11 +73,22 @@ LEFT JOIN (
 LEFT JOIN (
   SELECT q2.entity_id AS request_id, count(*) AS held
   FROM additional_specimen_request q2
-  JOIN individuated_specimen i
-    ON i.sample_id = q2.sample_id
-   AND i.specimen_number > q2.count_seen
-   AND i.specimen_number <= q2.count_seen + q2.quantity
+  -- individuated_specimen's condition, written out on the few specimen rows
+  -- in a request's places: joined to the whole view, the Samples listing,
+  -- which reads this view per row, took about 35 ms longer. Keep it the
+  -- same as individuated_specimen's (schema/117_view_individuated_specimen).
+  JOIN specimen sp
+    ON sp.sample_id = q2.sample_id
+   AND sp.specimen_number > q2.count_seen
+   AND sp.specimen_number <= q2.count_seen + q2.quantity
   WHERE q2.withdrawn_at IS NULL
+    AND (NOT EXISTS (SELECT 1 FROM printed_label pl
+                     JOIN minted_field_number m
+                       ON m.print_run_id = pl.print_run_id AND m.field_number = pl.number_text
+                     WHERE pl.specimen_id = sp.entity_id)
+         OR EXISTS (SELECT 1 FROM printed_label pl
+                    JOIN print_run r ON r.entity_id = pl.print_run_id
+                    WHERE pl.specimen_id = sp.entity_id AND r.canceled_at IS NULL))
   GROUP BY q2.entity_id
 ) h ON h.request_id = q.entity_id;
 COMMENT ON VIEW additional_specimen_request_state IS 'Every additional-specimens request with its places (count_seen + 1 .. through_place, whatever the declared count does after) and its state: open (some place not numbered; outstanding says how many the next run prints for it), covered (every place numbered by something other than a run for it), printing (a live run made its specimens), printed (that run printed), or withdrawn. print_run_id is the live run that answered it.';

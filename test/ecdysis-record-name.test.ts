@@ -650,6 +650,37 @@ describe("each history row's fate", () => {
     ]);
   });
 
+  test("a history row adopts only an event recorded from its own occurrence", async () => {
+    // A flat export of another occurrence, occ-x, on the same specimen.
+    await load(await flat([[A, "occ-x", "Osmia tristella", "Ellen Expert", "2026"]], "2026-11-20 10:00:00"), "2026-11-20T20:00:00Z");
+    const dir = await archive([[A, "occ-a", "Andrena sladeni", "Ellen Expert", "2026"]], {
+      "occ-a": [["h1", "Osmia tristella", "Ellen Expert", "2026", "2026-01-10 09:00:00"], ["h2", "Andrena sladeni", "Ellen Expert", "2026", "2026-02-10 09:00:00", 1]],
+    }, "2026-11-21 10:00:00");
+    await load(dir, "2026-11-22T10:00:00Z");
+    // h2 states the record but is older than the event it follows, so it is linked to the record's new event.
+    expect(await fates()).toEqual([["h1", "insert"], ["h2", "link"]]);
+  });
+
+  test("a history row adopts only an event of the same identification date", async () => {
+    await load(await flat([[A, "occ-a", "Andrena sladeni", "Ellen Expert", "2026-06-01"]], "2026-11-20 10:00:00"), "2026-11-20T20:00:00Z");
+    const dir = await archive([[A, "occ-a", "Andrena sladeni", "Ellen Expert", "2026-06-01"]], {
+      "occ-a": [["h-may", "Andrena sladeni", "Ellen Expert", "2026-05-01", "2026-05-01 09:00:00"]],
+    }, "2026-11-21 10:00:00");
+    await load(dir, "2026-11-22T10:00:00Z");
+    expect(await fates()).toEqual([["h-may", "insert"]]);
+    expect(await rows(conn, `SELECT CAST(d.determined_on AS VARCHAR) FROM determination d WHERE d.specimen_id = ${a} ORDER BY d.recorded_at`)).toEqual([["2026-05-01"], ["2026-06-01"]]);
+  });
+
+  test("a history row does not adopt an event that a later Ecdysis event has followed", async () => {
+    await load(await flat([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]], "2026-11-20 10:00:00"), "2026-11-20T20:00:00Z");
+    await load(await flat([[A, "occ-a", "Andrena sladeni", "Ellen Expert", "2026"]], "2026-11-21 10:00:00"), "2026-11-21T20:00:00Z");
+    const dir = await archive([[A, "occ-a", "Andrena sladeni", "Ellen Expert", "2026"]], {
+      "occ-a": [["h-a", "Osmia tristella", "Ellen Expert", "2026", "2026-01-10 09:00:00"]],
+    }, "2026-11-22 10:00:00");
+    await load(dir, "2026-11-23T10:00:00Z");
+    expect(await fates()).toEqual([["h-a", "insert"]]);
+  });
+
   test("at most one history row adopts an event: the newest, and an earlier entry of it is a past identification", async () => {
     await load(await flat([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]], "2026-11-20 10:00:00"), "2026-11-20T20:00:00Z");
     const [[flatEvent]] = (await rows(conn, `SELECT entity_id FROM determination WHERE specimen_id = ${a}`)) as [[number]];

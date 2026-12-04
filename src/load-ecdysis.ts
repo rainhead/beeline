@@ -548,7 +548,22 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                   AND (resolved.nodes = 1 OR d.notes IS NOT DISTINCT FROM resolved.notes)
                   AND d.determiner_name IS NOT DISTINCT FROM CASE WHEN resolved.by_text IS NULL OR resolved.by_text = '' THEN NULL ELSE resolved.identified_by END
                   AND coalesce((SELECT bool_or(e.nomenclatural_adjustment) FROM ecdysis_identification e WHERE e.determination_id = d.entity_id), false) = resolved.is_adjustment
-                  AND NOT EXISTS (SELECT 1 FROM ecdysis_identification e WHERE e.determination_id = d.entity_id AND e.record_id NOT LIKE 'occ:%')) END AS adoptable_id
+                  AND NOT EXISTS (SELECT 1 FROM ecdysis_identification e WHERE e.determination_id = d.entity_id AND e.record_id NOT LIKE 'occ:%')
+                  -- The same identification date: one person can give one name
+                  -- twice, on different days (beeline-plq3).
+                  AND d.determined_on IS NOT DISTINCT FROM resolved.determined_on
+                  AND d.determined_on_precision IS NOT DISTINCT FROM resolved.precision
+                  -- Recorded from this row's own occurrence. An event a flat
+                  -- export recorded carries the occurrence's recordID as its
+                  -- provenance's occurrence_id, under its occ: key, so another
+                  -- occurrence reaching the specimen is never taken for it.
+                  AND EXISTS (SELECT 1 FROM ecdysis_identification e WHERE e.determination_id = d.entity_id
+                                AND e.occurrence_id = resolved.occurrence_record_id)
+                  -- Still the newest Ecdysis event: one a later Ecdysis event has
+                  -- followed is not this row's to claim, since the row's own
+                  -- moment would then put the old name back in order.
+                  AND NOT EXISTS (SELECT 1 FROM determination x WHERE x.specimen_id = d.specimen_id AND x.channel = 'ecdysis_import'
+                                    AND x.recorded_at > d.recorded_at)) END AS adoptable_id
        FROM resolved`,
     );
     // Exports must arrive in the order they were taken: an older one loaded

@@ -2334,6 +2334,59 @@ export interface EventKindUnlistedView {
   kind: string;
 }
 
+// schema/080_newsletters.sql (src/app/newsletters.ts and src/app/api-newsletters.ts are the only writers)
+
+/** A newsletter a program emails, such as Master Melittology's communique (beeline-2zej.7). Configuration, not an entity. */
+export interface NewsletterTable {
+  slug: string;
+  program_id: number;
+  name: string;
+  /** The mailing list's List-Id, for the program that reads the mailbox; null until recorded. */
+  list_id: string | null;
+  /** Who may read it, as mayReadNewsletter understands it: signed_in. */
+  readers: string;
+}
+
+/** An address whose messages count as an issue; lower case. */
+export interface NewsletterSenderTable {
+  newsletter: string;
+  address: string;
+  added_at: Generated<Date>;
+}
+
+/**
+ * One emailed issue; never updated. issue_date is a DATE, which kysely-duckdb reads as a Date in the machine's zone,
+ * so the code that reads it uses CAST(issue_date AS TEXT) and nothing else should select it through Kysely.
+ */
+export interface NewsletterIssueTable {
+  entity_id: Generated<number>;
+  newsletter: string;
+  message_id: string;
+  sent_at: Date | string;
+  /** The Pacific calendar day of sent_at, 'YYYY-MM-DD'. */
+  issue_date: string;
+  subject: string;
+  /** The HTML as received: cleaned when a page is drawn, and in no API answer. */
+  source_html: string;
+  source_text: string;
+  received_at: Generated<Date>;
+}
+
+export interface NewsletterIssueImageTable {
+  issue_id: number;
+  cid: string;
+  /** Lower-case hex SHA-256 of the bytes, and the name of the file. */
+  sha256: string;
+  /** From the first bytes: image/png, image/jpeg, image/gif or image/webp. */
+  content_type: string;
+}
+
+export interface NewsletterIssueWithdrawalTable {
+  issue_id: number;
+  withdrawn_by: number;
+  withdrawn_at: Generated<Date>;
+}
+
 export interface Database {
   schema_migration: SchemaMigrationTable;
   person: PersonTable;
@@ -2570,4 +2623,9 @@ export interface Database {
   event_registration: EventRegistrationTable;
   event_change: EventChangeTable;
   event_kind_unlisted: EventKindUnlistedView;
+  newsletter: NewsletterTable;
+  newsletter_sender: NewsletterSenderTable;
+  newsletter_issue: NewsletterIssueTable;
+  newsletter_issue_image: NewsletterIssueImageTable;
+  newsletter_issue_withdrawal: NewsletterIssueWithdrawalTable;
 }

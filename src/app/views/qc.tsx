@@ -6,6 +6,8 @@ import { determineHref } from "./determine.js";
 import type { Geoprivacy, QcSeverity } from "../../model.js";
 import type { LocalityBasis } from "../../locality-rule.js";
 import type { Messages } from "../messages/index.js";
+import { dayHref, type IssueSummary, type Newsletter } from "../newsletters.js";
+import { dayText } from "./newsletters.js";
 import {
   Absent,
   AtlasMark,
@@ -470,6 +472,8 @@ export function QcHome(props: {
   toName?: { season: number; unnamed: number } | null;
   /** The newest days experts identified the person's bees; absent on proofing surfaces. */
   identifications?: Batches;
+  /** The latest issue of each newsletter this person may read (beeline-2zej.7); absent on proofing surfaces and where there is none. */
+  newsletters?: { newsletter: Newsletter; issue: IssueSummary }[];
   /**
    * "Check iNaturalist now" (beeline-yso): absent where the instance cannot
    * check, as on proofing surfaces; otherwise whether the person has an
@@ -508,6 +512,18 @@ export function QcHome(props: {
           <Meta block>{checkNoticeText(m, props.check.notice)}</Meta>
         </Callout>
       )}
+      {(props.newsletters ?? []).map(({ newsletter, issue }) => {
+        const line = m.newsletters.front(newsletter.name, dayText(m, issue.date));
+        return (
+          <Callout>
+            <Meta block>
+              {line.before}
+              <a href={dayHref(newsletter, issue.date)}>{line.link}</a>
+              {line.after}
+            </Meta>
+          </Callout>
+        );
+      })}
       {props.toName != null && (
         <Callout>
           <Meta block>

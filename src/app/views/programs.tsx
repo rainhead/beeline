@@ -1,4 +1,5 @@
 import type { Messages } from "../messages/index.js";
+import { newsletterHref, type Newsletter } from "../newsletters.js";
 import { PROGRAM_PHOTOS } from "../program-photos.js";
 import { programDataHref, programHref, type ProgramDetail, type ProgramLead, type ProgramSummary } from "../programs.js";
 import { EMPTY_ROSTER_QUERY, rosterHref } from "../roster.js";
@@ -192,7 +193,20 @@ export function ProgramTabs({ m, code, current }: { m: Messages; code: string; c
   );
 }
 
-export function ProgramPage({ m, program, admin, dataTab }: { m: Messages; program: ProgramDetail; admin: boolean; dataTab: boolean }) {
+export function ProgramPage({
+  m,
+  program,
+  admin,
+  dataTab,
+  newsletters = [],
+}: {
+  m: Messages;
+  program: ProgramDetail;
+  admin: boolean;
+  dataTab: boolean;
+  /** The newsletters the reader may read (src/app/newsletters.ts); the page links to each. */
+  newsletters?: Newsletter[];
+}) {
   const p = m.programs;
   const season = program.currentSeason.season;
   return (
@@ -219,6 +233,16 @@ export function ProgramPage({ m, program, admin, dataTab }: { m: Messages; progr
               ]),
         ]}
       />
+      {newsletters.length > 0 && (
+        <>
+          <h2>{m.newsletters.programHeading}</h2>
+          {newsletters.map((newsletter) => (
+            <p>
+              <a href={newsletterHref(newsletter)}>{newsletter.name}</a>. {m.newsletters.programNote}
+            </p>
+          ))}
+        </>
+      )}
       <Contact m={m} program={program} admin={admin} />
       <Labels m={m} program={program} />
       <Seasons m={m} program={program} admin={admin} />

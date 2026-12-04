@@ -2392,6 +2392,44 @@ export const en = {
   },
 
   /**
+   * The program's emailed newsletters, kept on the site (beeline-2zej.7): the
+   * weekly communique first. Staff write the email; Beeline only shows it.
+   * Read by everyone signed in, never public, since an issue can carry Zoom
+   * links with passcodes and staff phone numbers.
+   */
+  newsletters: {
+    /** On the program's page. */
+    programHeading: "Newsletters",
+    programNote: "Each issue the program emailed, to read again here.",
+    /** The title of a newsletter's page; the issue's own subject heads the issue. */
+    latestTitle: (name: string) => `${name}, latest issue`,
+    /** Under the subject: when the issue was sent, as a day in Pacific time. */
+    sent: (day: string) => `Sent ${day}`,
+    allIssues: "All issues",
+    latestIssue: "Latest issue",
+    nothingYet: (name: string) => `No issue of the ${name.toLowerCase()} has been added yet.`,
+    archiveTitle: (name: string) => `${name}, all issues`,
+    archiveIntro: "Every issue, newest first.",
+    colDate: "Date",
+    colSubject: "Subject",
+    /** Said on an issue sent after another one on the same day, which links to each earlier one. */
+    earlierSameDay: "Also sent that day, earlier:",
+    /** Said on an issue that is not the last of its day, linking to the one the day's address shows. */
+    laterSameDay: "A later issue was sent the same day.",
+    laterLink: "Read it",
+    notFound: "There is no such issue.",
+    /** The image's description when the email gave none. */
+    imageAlt: "A picture in the email",
+    /** On the front page: the sentence is "The latest weekly communique was sent on 1 Dec 2026." with the first part linked. */
+    front: (name: string, day: string) => ({ link: `latest ${name.toLowerCase()}`, before: "The ", after: ` was sent on ${day}.` }),
+    /** Staff only, on an issue's page. */
+    withdraw: {
+      button: "Withdraw this issue",
+      hint: "Takes the issue off the site for everyone. It cannot be put back here.",
+    },
+  },
+
+  /**
    * A person's own API keys (/keys, beeline-pnqr.1). Anyone may see their keys
    * and revoke them; making one is staff only for now, and collectors get that
    * once the API has something for them to read. Staff also see these keys on

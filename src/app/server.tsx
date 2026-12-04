@@ -49,6 +49,8 @@ import { ProgramIndex, ProgramPage, ProgramTabs } from "./views/programs.js";
 import { ProgramData, ProgramDataRefusal, type EcdysisUploadSection } from "./views/program-data.js";
 import { AreaIndex, areasHref } from "./views/areas.js";
 import { AREA_TABS, isAreaTab, listAreas } from "./areas.js";
+import { registerNewsletterPages } from "./newsletter-pages.js";
+import { frontPageIssues, mayReadNewsletter, newslettersOf, type Newsletter } from "./newsletters.js";
 import { listPrograms, loadProgram, programDataAccess, programDataHref, programHref, type ProgramDataAccess } from "./programs.js";
 import { readProgramContacts, recordProgramContact, programContactProblem } from "../program-contacts.js";
 import { browseStart, isFiltering, loadTaxon, parseTaxonomyQuery, searchTaxa, taxonomyCsv, taxonomySummary } from "./taxonomy.js";
@@ -370,6 +372,8 @@ export interface AppDeps {
   derivePaths?: { demDir?: string; gazetteerPath?: string };
   /** Where rendered label sheets are kept (config.printRunsDir). */
   printRunsDir?: string;
+  /** Where the images of newsletter issues are kept (config.newsletterFilesDir); read when an image is first written or served. */
+  newsletterFilesDir?: string;
   /** Where uploaded files are kept (config.uploadsDir). */
   uploadsDir?: string;
   /** The reader's time and memory limits for an upload, which a test sets small; the defaults are src/app/xlsx-reader.ts's. */
@@ -424,6 +428,7 @@ export function createApp({
   inatCheck,
   derivePaths,
   printRunsDir,
+  newsletterFilesDir,
   uploadsDir,
   uploadReadLimits,
   uploadLayout,
@@ -442,6 +447,9 @@ export function createApp({
   // (src/deployment-path.ts).
   const printRunsPath = printRunsDir ?? deploymentPath("data/print-runs");
   const uploadsPath = uploadsDir ?? deploymentPath("data/uploads");
+  // Resolved when the first image is written or served, so an app that never
+  // meets a newsletter needs no folder for one (src/deployment-path.ts).
+  const newsletterFiles = () => newsletterFilesDir ?? deploymentPath("data/newsletter-files");
   const markPath = registryMarkPath ?? deploymentPath("data/registry-mark.json");
   const printWriter = printConn ?? conn;
   const corrections = correctionsPath ?? deploymentPath("data/corrections.csv");
@@ -648,6 +656,7 @@ export function createApp({
         setMailing: (input) => setMailing(input),
       },
       read: { changesPath: samplePaths.log, origin: config.origin },
+      newsletters: { filesDir: newsletterFiles },
     });
   // The description answers at /api/v1/ too, which the router takes for another
   // address. Ahead of the mount, whose catch-all would answer it first.
@@ -992,6 +1001,7 @@ export function createApp({
           skipped={dashboard.skipped}
           toName={dashboard.toName}
           identifications={dashboard.identifications}
+          newsletters={await frontPageIssues(db, c.get("session").personId)}
           check={check}
         />,
       ),
@@ -2340,7 +2350,22 @@ export function createApp({
     if (program === null) return errorResponse(c, "notFound", { message: m.programs.notFound });
     // The Data tab is linked only for a person who may open it (programDataAccess), so the link and the routes agree.
     const dataTab = (await programDataAccess(db, { code: program.code, personId: dataPersonOf(c), admin: c.get("admin") })) !== null;
-    return c.html(await page(c, program.name, <ProgramPage m={m} program={program} admin={c.get("admin")} dataTab={dataTab} />));
+    // Each newsletter this person may read, asked through the one rule (src/app/newsletters.ts).
+    const readable: Newsletter[] = [];
+    for (const newsletter of await newslettersOf(db, program.code)) {
+      if (await mayReadNewsletter(db, newsletter, c.get("session").personId)) readable.push(newsletter);
+    }
+    return c.html(await page(c, program.name, <ProgramPage m={m} program={program} admin={c.get("admin")} dataTab={dataTab} newsletters={readable} />));
+  });
+
+  // The program's newsletters (beeline-2zej.7): the latest issue, the archive,
+  // one day's issue and its images. They fall through where the address names
+  // no newsletter, so the program's other pages are unaffected.
+  registerNewsletterPages(app, {
+    db,
+    page,
+    notFound: (c, message) => errorResponse(c, "notFound", { message }),
+    filesDir: newsletterFiles,
   });
 
   // Staff set the address a program gives for questions. Admin-gated, and

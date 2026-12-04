@@ -107,7 +107,7 @@ const parametersOf = (names: readonly string[], sortKeys?: readonly string[]) =>
 
 /** One endpoint: what the router registers, with what it takes and answers. */
 interface Endpoint {
-  method: "GET" | "POST";
+  method: "GET" | "POST" | "PUT";
   /** The route's own pattern, relative to /api/v1, as the router names it. */
   route: string;
   summary: string;
@@ -364,6 +364,49 @@ const ENDPOINTS: Endpoint[] = [
         "reference: an optional note of 1 to 500 characters pointing at the request behind the change, kept in the record of the key's use and on the decision itself. Never an address or a name",
     },
     answers: "{ person_id, outcome, was, instruction } where outcome is saved or unchanged and was is what the person had before",
+  },
+  {
+    method: "POST",
+    route: "/newsletters/:slug/issues",
+    summary:
+      "Send one emailed issue of a newsletter, such as the communique (slug communique), to be shown on the site. Refused (403 `sender_refused`) unless the sender is one the newsletter accepts. Sending a message_id that is already kept changes nothing and answers with the issue kept, after writing any image file that has gone missing, so sending every issue again restores the images. Each image's type is found from its first bytes (PNG, JPEG, GIF or WebP; never SVG), whatever content_type says. The request may be up to 4 MB, with at most 40 images of at most 1 MB each. The answer never carries the issue's text.",
+    needs: "staff key",
+    body: {
+      message_id: "the email's Message-ID header, which makes a repeat harmless",
+      sent_at: "when it was sent: an ISO 8601 time with its zone, such as 2026-12-01T16:30:00Z. The issue's date is this day in Pacific time",
+      subject: "string",
+      sender: "the sender's address, or a From header such as Jane <jane@example.org>",
+      html: "the HTML body as received",
+      text: "the plain text body as received. html or text must have something in it",
+      images: "a list of { cid, content_type, base64 }: the Content-ID the HTML refers to without cid:, the type the sender states, and the bytes in base64",
+      reference: REFERENCE,
+    },
+    answers: "201 { created: true, files_written, issue } for a new issue, 200 { created: false, files_written, issue } for one already kept, where issue is { id, newsletter, message_id, sent_at, issue_date, subject, withdrawn, images, page }",
+  },
+  {
+    method: "POST",
+    route: "/newsletters/:slug/issues/:id/withdrawal",
+    summary:
+      "Take an issue off the site: it stops being the latest, drops out of the archive and the front page, and its images are no longer served. Recorded as a row of its own, never by changing the issue, and nothing puts it back. Withdrawing one again changes nothing.",
+    needs: "staff key",
+    body: { reference: REFERENCE },
+    answers: "{ issue_id, outcome } where outcome is withdrawn or unchanged",
+  },
+  {
+    method: "GET",
+    route: "/newsletters/:slug/senders",
+    summary: "The addresses whose messages a newsletter accepts as issues.",
+    needs: "staff key",
+    answers: "{ newsletter, senders } with the addresses in lower case",
+  },
+  {
+    method: "PUT",
+    route: "/newsletters/:slug/senders",
+    summary:
+      "Set the addresses whose messages a newsletter accepts as issues: the list sent becomes the whole list, adding the addresses it names and removing the others. They are personal contact details, so Beeline's code and migrations hold none: they are set here.",
+    needs: "staff key",
+    body: { addresses: "a list of email addresses, at most 50", reference: REFERENCE },
+    answers: "{ newsletter, senders, added, removed }",
   },
 ];
 

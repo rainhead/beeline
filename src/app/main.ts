@@ -241,6 +241,7 @@ const app = createApp({
   derivePaths: { demDir: DEM_DIR, gazetteerPath: GAZETTEER_PATH },
   printRunsDir: config.printRunsDir,
   uploadsDir: config.uploadsDir,
+  newsletterFilesDir: config.newsletterFilesDir,
   // Each upload is also kept in the Drive folder of received files, with the
   // key the nightly backup uses (beeline-kgyd.1), in production only; on disk
   // only anywhere else.

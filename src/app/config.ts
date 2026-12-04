@@ -71,6 +71,12 @@ export interface AppConfig {
   /** Where the files people upload are kept, one folder per upload (beeline-kgyd). */
   uploadsDir: string;
   /**
+   * The images of newsletter issues, one flat folder of files named by their
+   * SHA-256 (beeline-2zej.7, src/app/newsletter-files.ts). Not in the nightly
+   * backup: restoring means posting the issues again.
+   */
+  newsletterFilesDir: string;
+  /**
    * How many print runs and minted field numbers this deployment's store has
    * held (beeline-l3w7, src/registry-mark.ts). Beside the store and outside
    * it, so that a store moved over the live one cannot bring its own; the app
@@ -333,6 +339,7 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): AppConfig {
     sampleStatePath: env.BEELINE_SAMPLE_STATE ?? SAMPLE_STATE_SNAPSHOT,
     printRunsDir: env.BEELINE_PRINT_RUNS ?? "data/print-runs",
     uploadsDir: env.BEELINE_UPLOADS ?? "data/uploads",
+    newsletterFilesDir: env.BEELINE_NEWSLETTER_FILES ?? "data/newsletter-files",
     registryMarkPath: env.BEELINE_REGISTRY_MARK ?? "data/registry-mark.json",
     exportsDir: env.BEELINE_EXPORTS ?? "data/exports",
     environment,

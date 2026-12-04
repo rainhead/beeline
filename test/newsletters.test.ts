@@ -146,7 +146,7 @@ describe("the API: who may send", () => {
     await f.senders([SENDER]);
     const other = await f.send(issue({ sender: "Someone Else <other@example.org>" }));
     expect(other.status).toBe(403);
-    expect(await f.send(issue({ sender: "not an address" })).then((r) => r.status)).toBe(403);
+    expect((await f.send(issue({ sender: "not an address" }))).status).toBe(403);
     expect(await count("newsletter_issue")).toBe(0);
   });
 

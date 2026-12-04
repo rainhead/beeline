@@ -69,9 +69,10 @@ export function registerNewsletterPages(app: Hono<AppEnv>, { db, page, notFound,
   };
 
   /** The cleaned body of an issue, drawn now and not stored. Where the email had no HTML worth showing, its text. */
-  const bodyOf = async (newsletter: Newsletter, issue: Issue): Promise<{ body: string; textOnly: boolean }> => {
+  const bodyOf = async (newsletter: Newsletter, issue: Issue, imageAlt: string): Promise<{ body: string; textOnly: boolean }> => {
     const have = new Map((await imagesOf(db, issue.id)).map((i) => [i.cid, i.sha256]));
     const cleaned = cleanNewsletterHtml(issue.sourceHtml, {
+      imageAlt,
       imageHref: (cid) => {
         const sha256 = have.get(cid);
         return sha256 === undefined ? null : imageHref(newsletter, issue, sha256);
@@ -90,7 +91,7 @@ export function registerNewsletterPages(app: Hono<AppEnv>, { db, page, notFound,
     const position = day.findIndex((d) => d.id === issue.id);
     const later = position > 0 ? day[0]! : null;
     const earlier = position === -1 ? [] : day.slice(position + 1);
-    const { body, textOnly } = await bodyOf(newsletter, issue);
+    const { body, textOnly } = await bodyOf(newsletter, issue, m.newsletters.imageAlt);
     // Nobody should keep a copy of what a withdrawal may take back.
     c.header("cache-control", "no-store");
     return c.html(

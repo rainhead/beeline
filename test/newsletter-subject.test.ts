@@ -48,6 +48,12 @@ describe("what a subject says beyond the standing title", () => {
     expect(extra("Weekly communiqu - extra")).toBe("extra");
   });
 
+  it("finds the name only as whole words, never inside a longer word", () => {
+    expect(extra("Weekly communiquish edition")).toBe("Weekly communiquish edition");
+    expect(extra("Biweekly communique")).toBe("Biweekly communique");
+    expect(extra("Weekly communiqu (special edition)")).toBe("special edition");
+  });
+
   it("takes brackets off only where one pair wraps everything that is left", () => {
     expect(extra("Weekly communique - conference (Zoom link)")).toBe("conference (Zoom link)");
     expect(extra("Weekly communique (Zoom link) and more (soon)")).toBe("(Zoom link) and more (soon)");

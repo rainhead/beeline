@@ -130,6 +130,12 @@ function parseSentAt(text: string): Date {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(text)) {
     throw new BadBody('"sent_at" must be an ISO 8601 time with its zone, such as 2026-12-01T16:30:00Z.');
   }
+  // JavaScript rolls 2026-02-30 over into March without a word, so the day is checked against its month here.
+  const [, y, mo, d] = /^(\d{4})-(\d{2})-(\d{2})/.exec(text)!;
+  const calendar = new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d)));
+  if (calendar.getUTCMonth() !== Number(mo) - 1 || calendar.getUTCDate() !== Number(d)) {
+    throw new BadBody('"sent_at" must be a real day: there is no such date.');
+  }
   const when = new Date(text);
   if (Number.isNaN(when.getTime()) || when.getUTCFullYear() < 2000 || when.getTime() > Date.now() + 24 * 3600 * 1000) {
     throw new BadBody('"sent_at" must be a real time between the year 2000 and now.');

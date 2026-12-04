@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 /**
@@ -47,8 +47,14 @@ export async function writeImageIfMissing(dir: string, bytes: Uint8Array): Promi
   }
   await mkdir(dir, { recursive: true });
   const partial = `${path}.${randomUUID()}.partial`;
-  await writeFile(partial, bytes);
-  await rename(partial, path);
+  try {
+    await writeFile(partial, bytes);
+    await rename(partial, path);
+  } catch (err) {
+    // Do not leave the half-written name behind, and report the failure that mattered, not one from the clean-up.
+    await rm(partial, { force: true }).catch(() => undefined);
+    throw err;
+  }
   return true;
 }
 

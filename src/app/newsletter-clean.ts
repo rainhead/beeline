@@ -1,4 +1,5 @@
 import sanitizeHtml from "sanitize-html";
+import { dropEmptyWrappers } from "./newsletter-tree.js";
 
 /**
  * Cleaning an emailed issue for the page (beeline-2zej.7).
@@ -25,6 +26,8 @@ import sanitizeHtml from "sanitize-html";
 export interface CleanOptions {
   /** Where the stored image for a Content-ID is served, or null where the issue carries no such image. */
   imageHref: (cid: string) => string | null;
+  /** The description of a picture the email gave none for. */
+  imageAlt: string;
 }
 
 const LINK_SCHEMES = ["http", "https", "mailto", "tel"] as const;
@@ -81,51 +84,39 @@ function cidOf(src: string): string | null {
   return cid.replace(/^<|>$/g, "");
 }
 
-/**
- * Outlook follows every paragraph with an empty one (`<p>&nbsp;</p>`, often with an empty span or `<o:p>` in it).
- * A paragraph or division with only spaces in it and no picture anywhere beneath it goes, and so does a span with
- * nothing in it at all. A span holding one space stays, since it may be the space between two words
- * (`bold</b><span> </span>text`); a paragraph made of such spans is empty and goes whole. A break, a table cell and a
- * list item are never dropped.
- *
- * This works on the cleaned text, where these three tags have no attributes, and not in the sanitizer's filter, which
- * sees only the pictures that are direct children of an element and so dropped a picture wrapped in a span or a link.
- * The innermost elements are judged first and the pass is repeated until nothing changes, so a division of empty
- * paragraphs goes too.
- */
-function dropEmptyWrappers(html: string): string {
-  const empty = /<(p|div)>((?:(?!<\/?(?:p|div)>)[\s\S])*?)<\/\1>/g;
-  for (;;) {
-    const next = html.replaceAll("<span></span>", "").replace(empty, (whole: string, _tag: string, inner: string) => {
-      const words = inner.replace(/<[^>]*>/g, "").replace(/[\s\u00a0]/g, "");
-      return words === "" && !/<img\b/.test(inner) ? "" : whole;
-    });
-    if (next === html) return html;
-    html = next;
-  }
-}
+/** The allowlist itself, which the last pass applies on its own and the first one starts from. */
+const ALLOWED: sanitizeHtml.IOptions = {
+  allowedTags: [
+    "h1", "h2", "h3", "h4", "h5", "h6",
+    "p", "div", "span", "blockquote", "hr", "br",
+    "ul", "ol", "li",
+    "a", "strong", "b", "em", "i", "u", "sup", "sub",
+    "table", "thead", "tbody", "tfoot", "tr", "td", "th", "caption",
+    "img",
+  ],
+  allowedAttributes: {
+    a: ["href"],
+    img: ["src", "alt"],
+    td: ["colspan", "rowspan"],
+    th: ["colspan", "rowspan"],
+  },
+  allowedSchemes: [...LINK_SCHEMES],
+  allowedSchemesAppliedToAttributes: ["href"],
+  allowProtocolRelative: false,
+  // A tag's text goes with it: a message's title would otherwise be the first line of the page.
+  nonTextTags: ["style", "script", "textarea", "option", "title", "head", "noscript"],
+};
 
-export function cleanNewsletterHtml(dirty: string, { imageHref }: CleanOptions): string {
-  return dropEmptyWrappers(sanitizeHtml(dirty, {
-    allowedTags: [
-      "h1", "h2", "h3", "h4", "h5", "h6",
-      "p", "div", "span", "blockquote", "hr", "br",
-      "ul", "ol", "li",
-      "a", "strong", "b", "em", "i", "u", "sup", "sub",
-      "table", "thead", "tbody", "tfoot", "tr", "td", "th", "caption",
-      "img",
-    ],
-    allowedAttributes: {
-      a: ["href"],
-      img: ["src", "alt"],
-      td: ["colspan", "rowspan"],
-      th: ["colspan", "rowspan"],
-    },
-    allowedSchemes: [...LINK_SCHEMES],
-    allowedSchemesAppliedToAttributes: ["href"],
-    allowProtocolRelative: false,
-    // A tag's text goes with it: a message's title would otherwise be the first line of the page.
-    nonTextTags: ["style", "script", "textarea", "option", "title", "head", "noscript"],
+/**
+ * Whatever was written out of the parsed tree, checked by the allowlist alone: no change of an address, a heading
+ * or a picture, which the first pass has made already. Applied to cleaned text it changes nothing, so cleaning is
+ * done when this has run.
+ */
+export const sanitizeCleaned = (html: string): string => sanitizeHtml(html, ALLOWED);
+
+export function cleanNewsletterHtml(dirty: string, { imageHref, imageAlt }: CleanOptions): string {
+  const first = sanitizeHtml(dirty, {
+    ...ALLOWED,
     transformTags: {
       // The page's own heading is the subject, so the email's headings go one level down.
       h1: "h2",
@@ -147,9 +138,12 @@ export function cleanNewsletterHtml(dirty: string, { imageHref }: CleanOptions):
         // The remote ones, and the ones the issue did not carry, lose their source and so the whole tag below.
         if (href === null) delete next.src;
         else next.src = href;
+        // No description from the email means the catalog's; one the email gave, even an empty one, is kept.
+        if (attribs.alt === undefined) next.alt = imageAlt;
         return { tagName, attribs: next };
       },
     },
     exclusiveFilter: (frame) => frame.tag === "img" && frame.attribs.src === undefined,
-  }));
+  });
+  return sanitizeCleaned(dropEmptyWrappers(first));
 }

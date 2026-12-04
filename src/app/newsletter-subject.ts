@@ -32,6 +32,9 @@ function fold(text: string): { text: string; at: number[] } {
   return { text: out, at };
 }
 
+/** A letter or a digit, which a word is made of. */
+const WORD = /[\p{L}\p{N}]/u;
+
 const EDGE = /^[\s:,\-–—]+|[\s:,\-–—]+$/g;
 
 /** Whether one pair of brackets wraps the whole of the text: "(a)" does, "(a) b (c)" does not. */
@@ -70,10 +73,14 @@ export function extraSubject(subject: string, newsletterName: string, programNam
   let length = 0;
   for (let cut = 0; start === -1 && name !== "" && cut <= 3 && name.length - cut >= 4; cut++) {
     const part = name.slice(0, name.length - cut);
-    const found = lower.indexOf(part);
-    if (found !== -1) {
-      start = found;
-      length = part.length;
+    // Only as whole words: a cut-short name must not be found inside a longer word.
+    for (let found = lower.indexOf(part); found !== -1; found = lower.indexOf(part, found + 1)) {
+      const end = found + part.length;
+      if ((found === 0 || !WORD.test(lower[found - 1]!)) && (end === lower.length || !WORD.test(lower[end]!))) {
+        start = found;
+        length = part.length;
+        break;
+      }
     }
   }
   if (start === -1) return tidy(s);

@@ -2425,7 +2425,7 @@ export const en = {
     laterLink: "Read it",
     notFound: "There is no such issue.",
     /** The image's description when the email gave none. */
-    imageAlt: "A picture in the email",
+    imageAlt: "Picture from the email",
     /** On the front page: "The latest Master Melittology weekly communique was sent on 1 Dec 2026." with the middle linked. The program is the name its page shows, from the program row. */
     front: (programName: string, name: string, day: string) => ({ link: `latest ${programName} ${name.toLowerCase()}`, before: "The ", after: ` was sent on ${day}.` }),
     /** Staff only, on an issue's page. */

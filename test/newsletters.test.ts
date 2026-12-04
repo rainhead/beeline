@@ -726,6 +726,25 @@ describe("sending an issue again", () => {
   });
 });
 
+describe("the time an issue was sent", () => {
+  it("refuses a day the calendar has not got, and takes a real leap day and an offset other than UTC", async () => {
+    const f = await fixture();
+    await f.senders([SENDER]);
+    for (const sent_at of ["2026-02-30T10:00:00Z", "2026-04-31T10:00:00Z", "2025-02-29T10:00:00Z", "2026-00-10T10:00:00Z", "2026-11-31T10:00:00Z"]) {
+      const res = await f.send(issue({ sent_at }));
+      expect(res.status, sent_at).toBe(400);
+    }
+    expect(await count("newsletter_issue")).toBe(0);
+    const leap = await f.send(issue({ sent_at: "2024-02-29T10:00:00Z" }));
+    expect(leap.status).toBe(201);
+    expect(((await leap.json()) as any).issue.issue_date).toBe("2024-02-29");
+    // 23:30 at -08:00 is 07:30 UTC the next day, and the Pacific day is the first.
+    const offset = await f.send(issue({ sent_at: "2026-11-30T23:30:00-08:00" }));
+    expect(offset.status).toBe(201);
+    expect(((await offset.json()) as any).issue).toMatchObject({ sent_at: "2026-12-01T07:30:00.000Z", issue_date: "2026-11-30" });
+  });
+});
+
 describe("withdrawing twice at once", () => {
   it("answers both well and leaves one row", async () => {
     const f = await fixture();

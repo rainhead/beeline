@@ -138,6 +138,29 @@ describe("cleaning an issue", () => {
     expect(out).toBe("<p><span>Dear friends</span></p>");
   });
 
+  it("drops the empty paragraphs Outlook puts after every paragraph", () => {
+    expect(clean("<p>a</p><p>&nbsp;</p><p>b</p>")).toBe("<p>a</p><p>b</p>");
+    expect(clean("<p>a</p><p> </p><p></p><p>  </p>")).toBe("<p>a</p>");
+    // An empty span in a paragraph, with an `<o:p>`, and a paragraph that holds only such a span.
+    expect(clean("<p>a</p><p><span>&nbsp;</span></p><p><span style=\"x\"><o:p></o:p></span><o:p>&nbsp;</o:p></p><p>b</p>")).toBe("<p>a</p><p>b</p>");
+    // Nested: a division of empty paragraphs is empty too.
+    expect(clean("<div><p>&nbsp;</p><p><span> </span></p></div><p>a</p>")).toBe("<p>a</p>");
+  });
+
+  it("keeps a paragraph, division or span that holds words or a picture, and the words round it", () => {
+    expect(clean("<p>a<span> </span>b</p>")).toBe("<p>a<span> </span>b</p>");
+    expect(clean('<p><span>&nbsp;</span><img src="cid:photo002"></p>')).toBe('<p><span>\u00a0</span><img src="/img/photo" /></p>');
+    expect(clean("<div><p>words</p><p>&nbsp;</p></div>")).toBe("<div><p>words</p></div>");
+    expect(clean("<p><b>&nbsp;</b></p>")).toBe("");
+    expect(clean("<p>a<span></span>b</p>")).toBe("<p>ab</p>");
+  });
+
+  it("leaves line breaks, table cells and list items alone, empty or not", () => {
+    expect(clean("<p>a<br>b</p><br>")).toBe("<p>a<br />b</p><br />");
+    expect(clean("<table><tr><td>&nbsp;</td><td>x</td></tr></table>")).toBe("<table><tr><td>\u00a0</td><td>x</td></tr></table>");
+    expect(clean("<ul><li>&nbsp;</li><li>x</li></ul>")).toBe("<ul><li>\u00a0</li><li>x</li></ul>");
+  });
+
   it("gives nothing for an empty message", () => {
     expect(clean("")).toBe("");
   });

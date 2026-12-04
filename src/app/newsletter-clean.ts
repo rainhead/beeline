@@ -126,6 +126,17 @@ export function cleanNewsletterHtml(dirty: string, { imageHref }: CleanOptions):
         return { tagName, attribs: next };
       },
     },
-    exclusiveFilter: (frame) => frame.tag === "img" && frame.attribs.src === undefined,
+    exclusiveFilter: (frame) => {
+      if (frame.tag === "img") return frame.attribs.src === undefined;
+      // Outlook follows every paragraph with an empty one (`<p>&nbsp;</p>`, often with an empty span or `<o:p>` in it).
+      // A paragraph, division or span with only spaces in it, and no picture, goes; a break, a table cell and a list item stay.
+      // The text of an element that was itself dropped does not count towards its parent's.
+      // A span is the exception: one holding a single space may be the space between two words
+      // (`bold</b><span> </span>text`), so only a span with nothing at all in it goes. A paragraph
+      // made of such spans is empty and goes whole.
+      if (frame.mediaChildren.length > 0) return false;
+      if (frame.tag === "span") return frame.text === "";
+      return (frame.tag === "p" || frame.tag === "div") && frame.text.replace(/[\s ]/g, "") === "";
+    },
   });
 }

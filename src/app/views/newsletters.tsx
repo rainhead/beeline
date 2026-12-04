@@ -96,7 +96,7 @@ export function NewsletterIssuePage({
           {earlier.map((e, i) => (
             <>
               {i > 0 && ", "}
-              <a href={issueHref(newsletter, e)}>{t.earlierLink(e.sentAt, extraSubject(e.subject, newsletter.name, programName))}</a>
+              <a href={issueHref(newsletter, e)}>{t.earlierLink(m.format.timeOfDay(e.sentAt), extraSubject(e.subject, newsletter.name, programName))}</a>
             </>
           ))}
         </p>

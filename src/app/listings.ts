@@ -390,11 +390,15 @@ export const SORTS: { [K in SortKey]: SortDef } = {
     needs: ["determination", "determiner"],
     order: (dir) => sql`lower(coalesce(det.display_name, d.determiner_name)) ${dirSql(dir)} ${NULLS_LAST}`,
   },
+  // How recently the expert's determination reached Beeline (`recorded_at`, not the date identified, which most
+  // determinations lack). The name of record is an expert's whenever the specimen has one (schema/110), so the
+  // expert's recorded_at is the name of record's where it is an expert's, and nothing where it is a volunteer's:
+  // those specimens, and the undetermined, come last in either direction.
   determined: {
     kind: "date",
     grains: ["specimen"],
     needs: ["determination"],
-    order: (dir) => sql`d.determined_on ${dirSql(dir)} ${NULLS_LAST}`,
+    order: (dir) => sql`CASE WHEN d.is_expert THEN d.recorded_at END ${dirSql(dir)} ${NULLS_LAST}`,
   },
 };
 /** Newest first is the default for dates; everything else reads A–Z or smallest first. */
@@ -1025,6 +1029,13 @@ export interface ListingPageOptions {
    */
   withLocalityChoices?: boolean;
   /**
+   * True reads each listed specimen's newest volunteer and newest expert determination (`nameDeterminations`) into
+   * `Page.determinations`. Only the Specimens page shows them, in its Determination cell: the download, the API's
+   * rows, the Darwin Core archive and the upload's comparison never read them, and asking costs a statement by the
+   * page's ids (beeline-wpqm.7).
+   */
+  withDeterminations?: boolean;
+  /**
    * How to read a host's names (nameHosts). `all`, the default, reads the
    * current name, family and common name of the hosts on the page from the
    * view; `common`, for the pages, only the common name, which is cheaper;
@@ -1059,6 +1070,25 @@ export interface Page<Row> {
   findings?: Map<number, ListedFlag[]>;
   /** The area the `area` filter names, for its pill; null where the reader is shown nothing in it or the store holds no such area, absent with no filter. */
   area?: ListedArea | null;
+  /** specimen_id → its newest volunteer and newest expert determination; present only where asked for (`withDeterminations`). */
+  determinations?: Map<number, ListedDeterminations>;
+}
+
+/** One determination as the Determination cell writes it: a name, and who made it and when. */
+export interface ListedDetermination {
+  rank: string;
+  scientific_name: string;
+  qualifier: DeterminationQualifier | null;
+  /** The determiner's display name, else the name as the source wrote it; null where there is none. */
+  determiner: string | null;
+  determined_on: Date | null;
+  determined_on_precision: "month" | "year" | null;
+}
+
+/** A specimen's two lines: the newest determination by a volunteer and the newest by an expert; either may be missing. */
+export interface ListedDeterminations {
+  volunteer: ListedDetermination | null;
+  expert: ListedDetermination | null;
 }
 
 /** An area as a listing names it in a filter's pill. */
@@ -1856,6 +1886,47 @@ export async function nameLocalityChoices(db: Kysely<Database>, rows: Array<Pick
   for (const r of rows) r.locality_choices = found.get(r.sample_id) ?? null;
 }
 
+/**
+ * Each specimen's newest volunteer determination and newest expert determination (`is_expert` false and true),
+ * newest by `recorded_at` and then by `entity_id`, the order schema/110 ranks the name of record in. Read by the
+ * page's specimen ids and not as columns of the listing's statements, which the download, the API and the upload
+ * also run (beeline-wpqm.7). The determiner is named as the Determination column always named it: the person's
+ * display name, else the name as written. A specimen with neither has no entry.
+ */
+export async function nameDeterminations(db: Kysely<Database>, specimenIds: readonly number[]): Promise<Map<number, ListedDeterminations>> {
+  const found = new Map<number, ListedDeterminations>();
+  if (specimenIds.length === 0) return found;
+  const read = await sql<ListedDetermination & { specimen_id: number; is_expert: boolean }>`
+    SELECT d.specimen_id, d.is_expert, an.rank, an.scientific_name, d.qualifier,
+           coalesce(p.display_name, d.determiner_name) AS determiner, d.determined_on, d.determined_on_precision
+    FROM (
+      SELECT x.*, row_number() OVER (PARTITION BY x.specimen_id, x.is_expert ORDER BY x.recorded_at DESC, x.entity_id DESC) AS rn
+      FROM determination x WHERE x.specimen_id IN (${sql.join(specimenIds)})
+    ) d
+    JOIN animal an ON an.entity_id = d.animal_id
+    LEFT JOIN person p ON p.entity_id = d.determiner_id
+    WHERE d.rn = 1`.execute(db);
+  for (const r of read.rows) {
+    const id = Number(r.specimen_id);
+    const entry = found.get(id) ?? { volunteer: null, expert: null };
+    const { specimen_id: _s, is_expert, ...det } = r;
+    entry[is_expert ? "expert" : "volunteer"] = det;
+    found.set(id, entry);
+  }
+  return found;
+}
+
+/** The sorts the Specimens page no longer has a column for; the API still accepts them (SPECIMEN_SORT_KEYS). */
+const RETIRED_SPECIMEN_PAGE_SORTS: readonly SortKey[] = ["determination", "determiner"];
+
+/**
+ * The query the Specimens page runs. A sort the page has no column for orders by date, as every such key does, but
+ * is written out here so the heading shows the order really in force; the API keeps its own list and is unchanged.
+ */
+export function specimenPageQuery(query: ListingQuery): ListingQuery {
+  return RETIRED_SPECIMEN_PAGE_SORTS.includes(query.sort) ? { ...query, sort: "date" } : query;
+}
+
 export async function listSamples(
   db: Kysely<Database>,
   query: ListingQuery,
@@ -2389,8 +2460,10 @@ export async function listSpecimens(
   ]);
   const specimenRows = rows as unknown as SpecimenRow[];
   await nameHosts(db, specimenRows, opts.hostNames ?? "all");
+  const determinations = opts.withDeterminations === true ? await nameDeterminations(db, specimenRows.map((r) => r.specimen_id)) : undefined;
   return {
     rows: specimenRows,
+    ...(determinations === undefined ? {} : { determinations }),
     total: Number(count?.n ?? 0),
     collectors: await collectorsOf(db, specimenRows.map((r) => r.sample_id)),
     area: await listedArea(db, query.area, reader, Math.max(specimenRows.length, Number(count?.n ?? 0))),

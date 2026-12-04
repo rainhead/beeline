@@ -23,6 +23,7 @@ import {
   type SortKey,
   type SortKind,
   SORTS,
+  type ListedDetermination,
   type SpecimenRow,
 } from "../listings.js";
 import { sampleHref, specimenHref, type LocalitySuggestion } from "../record.js";
@@ -42,6 +43,7 @@ import {
   HiddenParams,
   FindingDetail,
   Meta,
+  Quiet,
   OrAbsent,
   PageHeader,
   Pager,
@@ -261,10 +263,13 @@ export function menuColumn({
   sort,
   filter,
   filtered,
+  onlyOrder,
 }: {
   m: Messages;
   label: string;
   kind: SortKind;
+  /** A column with one useful order, the descending one: its name and a hint saying what it puts first. */
+  onlyOrder?: { label: string; hint: string };
   /** The order this column sets: its direction now (null when the table is ordered by another column) and the link to each. */
   sort: { current: "asc" | "desc" | null; href(dir: "asc" | "desc"): string } | null;
   filter: ColumnFilter | null;
@@ -285,7 +290,8 @@ export function menuColumn({
               ascHref: sort.href("asc"),
               descHref: sort.href("desc"),
               ascLabel: copy.ascLabel,
-              descLabel: copy.descLabel,
+              descLabel: onlyOrder?.label ?? copy.descLabel,
+              ...(onlyOrder === undefined ? {} : { onlyDesc: { hint: onlyOrder.hint } }),
             },
       filter: filter === null ? undefined : filter,
     },
@@ -306,9 +312,11 @@ interface ColumnOptions {
   controls?: Child;
   /** The reader's own atlas, a position of the scope toggle rather than a filter. */
   homeAtlasCode?: string;
+  /** A column whose only useful order is the descending one: the row's name and a hint under it. */
+  onlyOrder?: { label: string; hint: string };
 }
 
-function column({ m, path, query, label, sort, fields = [], controls, homeAtlasCode }: ColumnOptions): TableColumn {
+function column({ m, path, query, label, sort, fields = [], controls, homeAtlasCode, onlyOrder }: ColumnOptions): TableColumn {
   // A column is filtered while any of its fields is narrowing the list, by that field's own rule (the scope's,
   // for instance, counts only a program chosen in the Atlas column's menu).
   const filtered = fields.some((field) => LISTING.inUse(query, field, { homeAtlasCode }));
@@ -316,6 +324,7 @@ function column({ m, path, query, label, sort, fields = [], controls, homeAtlasC
     m,
     label,
     kind: sort === null ? "text" : SORTS[sort].kind,
+    ...(onlyOrder === undefined ? {} : { onlyOrder }),
     filtered,
     sort:
       sort === null
@@ -1045,6 +1054,34 @@ function BulkReprint({ m, back, owner }: { m: Messages; back: string; owner: str
   );
 }
 
+/**
+ * One line of the Determination cell: the name, then the determiner and the date in parentheses in the quiet style,
+ * or the words saying there is none. A prefix only a screen reader (and a test) sees says which line it is. A date
+ * known to the month or the year is written as the specimen page writes it (`datePrecise`).
+ */
+function DeterminationLine({ m, det, prefix, missing }: { m: Messages; det: ListedDetermination | null; prefix: string; missing: string }) {
+  if (det === null) {
+    return (
+      <div>
+        <span class="visually-hidden">{prefix}</span> <Absent label={missing} spelled quiet />
+      </div>
+    );
+  }
+  const when = det.determined_on === null ? null : m.format.datePrecise(det.determined_on, det.determined_on_precision);
+  const who = [det.determiner, when].filter((x): x is string => x !== null && x !== "");
+  return (
+    <div>
+      <span class="visually-hidden">{prefix}</span> <TaxonName rank={det.rank} scientificName={det.scientific_name} qualifier={det.qualifier ?? undefined} />
+      {who.length > 0 && (
+        <>
+          {" "}
+          <Quiet>({who.join(", ")})</Quiet>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function SpecimenListing(
   props: ListingProps<SpecimenRow> & {
     /** What the last bulk marking did, read back off its redirect. */
@@ -1180,13 +1217,16 @@ export function SpecimenListing(
                 cell: (row) => <PlaceCell m={m} row={row} />,
               },
               { ...hostColumn({ ...col, label: copy.colHost }), cell: (row) => <HostCell m={m} row={row} /> },
-              // On a specimen listing the taxon filter is about *this*
-              // specimen's determination, not its sample's.
+              // One column for the specimen's two lines, the newest volunteer determination and the newest
+              // expert one (beeline-wpqm.7). The taxon filter is about *this* specimen's name of record, not its
+              // sample's, which is the expert's where there is one (schema/110). The order is how recently the
+              // expert determination changed: what came back from the taxonomist this winter.
               {
                 ...column({
                   ...col,
                   label: copy.colDetermination,
-                  sort: "determination",
+                  sort: "determined",
+                  onlyOrder: { label: copy.sortRecentlyDetermined, hint: copy.sortRecentlyDeterminedHint },
                   fields: ["taxon", "det"],
                   controls: (
                     <>
@@ -1195,46 +1235,15 @@ export function SpecimenListing(
                     </>
                   ),
                 }),
-                cell: (row) =>
-                  row.scientific_name !== null && row.taxon_rank !== null ? (
-                    <TaxonName
-                      rank={row.taxon_rank}
-                      scientificName={row.scientific_name}
-                      qualifier={row.qualifier ?? undefined}
-                    />
-                  ) : (
-                    <Absent label={copy.undetermined} spelled />
-                  ),
-              },
-              {
-                ...column({ ...col, label: copy.colDeterminer, sort: "determiner" }),
-                cell: (row) => (
-                  <>
-                    <OrAbsent value={row.determiner} label={m.absence.none} />
-                    {row.is_expert === true && (
-                      <>
-                        {" "}
-                        <Chip>{copy.expert}</Chip>
-                      </>
-                    )}
-                  </>
-                ),
-              },
-              // When it was determined: an order and no filter, since the
-              // question it answers — what came back from the taxonomist
-              // this winter — is asked by sorting, not by a window.
-              {
-                ...column({ ...col, label: copy.colDetermined, sort: "determined" }),
-                align: "date",
-                // The dash: most legacy determinations carry no date, so
-                // the words would be noise down the column; the specimen
-                // page spells it.
-                cell: (row) =>
-                  row.determined_on === null ? (
-                    <Absent label={m.absence.none} />
-                  ) : (
-                    m.format.datePrecise(row.determined_on, row.determined_on_precision)
-                  ),
+                cell: (row) => {
+                  const lines = page.determinations?.get(row.specimen_id);
+                  return (
+                    <>
+                      <DeterminationLine m={m} det={lines?.volunteer ?? null} prefix={copy.volunteerPrefix} missing={copy.noVolunteerDetermination} />
+                      <DeterminationLine m={m} det={lines?.expert ?? null} prefix={copy.expertPrefix} missing={copy.noExpertDetermination} />
+                    </>
+                  );
+                },
               },
               {
                 ...atlasColumn({ ...col, label: copy.colAtlas, programs: props.programs ?? atlases }),

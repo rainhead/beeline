@@ -76,16 +76,16 @@ export function PageHeader({
  *   down a dense column** and the words would be noise: a job that breached
  *   nothing, a person with no membership recorded. Where the words say which
  *   thing is missing ("no expert determination"), they may be written in the
- *   `Quiet` style instead of a dash.
+ *   `Quiet` style instead of a dash (`spelled` with `quiet`; the Determination cell of the Specimens listing).
  * - **Secondary text either way**, so an absence never reads as a value.
  *
  * What is *not* an absence stays a value: a count of 0 is a number, and a
  * floral host row left off a record page because the bee was taken off no
  * flower is DetailList's call, not this component's.
  */
-export function Absent({ label, spelled = false }: { label: string; spelled?: boolean }) {
+export function Absent({ label, spelled = false, quiet = false }: { label: string; spelled?: boolean; quiet?: boolean }) {
   return spelled ? (
-    <span class="meta absent">{label}</span>
+    <span class={quiet ? "quiet absent" : "meta absent"}>{label}</span>
   ) : (
     <span class="meta absent">
       <span aria-hidden="true">—</span>

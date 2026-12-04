@@ -614,7 +614,8 @@ describe("specimen listing", () => {
     // sits before the epithet rather than after the name (/design/names).
     expect(body).toContain("<i>Bombus</i> cf. <i>vosnesenskii</i>");
     expect(body).toContain("B. Barnes");
-    expect(body).toContain("not determined");
+    expect(body).toContain("(Bob Barnes");
+    expect(body).toContain("no expert determination");
   });
 
   it("scopes to an atlas for staff, and to your own samples otherwise", async () => {
@@ -821,12 +822,8 @@ describe("sorting", () => {
     expect(desc.match(/<th aria-sort=/g)).toHaveLength(1);
   });
 
-  it("orders specimens by determination", async () => {
-    const { app } = await listingApp("staffer");
-    const body = await get(app, "/specimens?scope=all&sort=determination");
-    expect(body.indexOf("Andrena")).toBeLessThan(body.indexOf("Bombus"));
-    expect(body.indexOf("Bombus")).toBeLessThan(body.indexOf("not determined"));
-  });
+  // The Specimens page no longer has a column for the determination's name or its determiner: those keys fall back to
+  // the date order there (test/determination-cell.test.ts), and stay valid for the API (test/api-read.test.ts).
 
   it("keeps the sort while a filter is applied, and leaves the default out of the URL", () => {
     const query: ListingQuery = { ...EMPTY_QUERY, sort: "place", dir: "desc" };
@@ -1356,7 +1353,7 @@ describe("the determination date column", () => {
     };
     await conn.run(`UPDATE determination SET determined_on = DATE '2025-04-28' WHERE verbatim_identification = 'Bombus cf. vosnesenskii'`);
     const body = await get(app, "/specimens?scope=all");
-    expect(body).toContain("Determined</");
+    expect(body).not.toContain("<span>Determined</span>");
     expect(body).toContain("Apr 28, 2025");
     // Newest determination first by default; undated and undetermined last.
     const sorted = await get(app, "/specimens?scope=all&sort=determined");
@@ -1368,7 +1365,7 @@ describe("the determination date column", () => {
     // A year-only date is the year, on the page and in the file (beeline-9ut).
     await conn.run(`UPDATE determination SET determined_on_precision = 'year' WHERE verbatim_identification = 'Bombus cf. vosnesenskii'`);
     const yearly = await get(app, "/specimens?scope=all");
-    expect(yearly).toContain(">2025<");
+    expect(yearly).toContain("Bob Barnes, 2025)");
     expect(yearly).not.toContain("Apr 28, 2025");
     expect(await dateIdentified()).toBe("2025");
   });
@@ -1402,7 +1399,7 @@ describe("missing values", () => {
       `<span class="meta absent"><span aria-hidden="true">—</span><span class="visually-hidden">none</span></span>`,
     );
     const specimens = await get(app, "/specimens?scope=all");
-    expect(specimens).toContain(`<span class="meta absent">not determined</span>`);
+    expect(specimens).toContain(`<span class="quiet absent">no expert determination</span>`);
   });
 });
 
@@ -1491,8 +1488,8 @@ describe("the toolbar", () => {
     expect(samples).toContain(`aria-label="Sample: sort"`);
     expect(samples).toContain(`aria-label="Date: sort and filter"`);
     const specimens = await get(app, "/specimens?scope=all");
-    expect(specimens).toContain(`aria-label="Determined by: sort"`);
-    expect(specimens).not.toContain(`aria-label="Determined by: sort and filter"`);
+    expect(specimens).toContain(`aria-label="Determination: sort and filter"`);
+    expect(specimens).not.toContain(`aria-label="Determined by: sort"`);
   });
 
   it("carries the rest of the query through a column's filter form", async () => {

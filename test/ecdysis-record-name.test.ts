@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, test } from "vitest";
 import type { DuckDBConnection } from "@duckdb/node-api";
 import { mkdtemp, writeFile } from "node:fs/promises";
@@ -16,7 +17,7 @@ import { createMemoryDb, insertCleanSample, rows } from "./helpers.js";
  * differs, whatever the identification history says.
  */
 
-const ALIASES = new URL("./fixtures/ecdysis/determiner-aliases.csv", import.meta.url).pathname;
+const ALIASES = fileURLToPath(new URL("./fixtures/ecdysis/determiner-aliases.csv", import.meta.url));
 
 type Instance = Awaited<ReturnType<typeof createMemoryDb>>["instance"];
 let instance: Instance;
@@ -118,6 +119,28 @@ describe("the record's name against the history", () => {
     expect(emptied).toMatchObject({ loaded: 0, fromRecord: 0, emptied: 2 });
     expect(await shown(a)).toBe("Osmia tristella");
     expect(await shown(b)).toBe("Andrena sladeni");
+  });
+
+  test("two occurrences with no recordID on two specimens are each recorded, under keys of their own", async () => {
+    const result = await load(await flat([[A, "", "Osmia tristella", "Ellen Expert", "2026"], [B, "", "Osmia tristella", "Ellen Expert", "2026"]]));
+    expect(result).toMatchObject({ loaded: 2, fromRecord: 2 });
+    expect(await rows(conn, `SELECT count(DISTINCT record_id) FROM ecdysis_identification`)).toEqual([[2n]]);
+  });
+
+  test("an occurrence that moves to another specimen records its name there too", async () => {
+    await load(await flat([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]], "2026-11-20 10:00:00"));
+    // The museum renumbers the occurrence onto B, and a new one, with A's old fields, appears for A.
+    await conn.run(`DELETE FROM specimen_catalog_number`);
+    const moved = await flat([[B, "occ-a", "Osmia tristella", "Ellen Expert", "2026"], [A, "occ-z", "Andrena sladeni", "Ellen Expert", "2026"]], "2026-11-21 10:00:00");
+    expect(await load(moved)).toMatchObject({ fromRecord: 2 });
+    expect(await shown(b)).toBe("Osmia tristella");
+  });
+
+  test("a date that goes from s.d. to May 2025 is a new event: dates are compared as Ecdysis wrote them", async () => {
+    await load(await flat([[A, "occ-a", "Osmia tristella", "Ellen Expert", "s.d."]], "2026-11-20 10:00:00"));
+    const dated = await flat([[A, "occ-a", "Osmia tristella", "Ellen Expert", "May 2025"]], "2026-11-21 10:00:00");
+    expect(await load(dated)).toMatchObject({ loaded: 1, fromRecord: 1 });
+    expect(await load(dated)).toMatchObject({ loaded: 0 });
   });
 
   test("a record that goes from A to B and back to A is three events", async () => {
@@ -554,6 +577,18 @@ describe("a record never displaces a later expert determination made outside Ecd
     await load(next, "2026-11-26T20:00:00Z");
     expect(await ofRecord()).toEqual([["worksheet_import", "Vespidae"]]);
     expect(await rows(conn, `SELECT determiner_name FROM determination_of_record WHERE specimen_id = ${a}`)).toEqual([["Sheet Expert"]]);
+  });
+
+  test("the filing report counts only rows that wrote an event: a held row filed under its genus is not counted", async () => {
+    await conn.run(`INSERT INTO animal (rank, scientific_name) VALUES ('family', 'Vespidae')`);
+    await conn.run(`INSERT INTO animal (rank, scientific_name, parent_id) SELECT 'genus', 'Euodynerus', entity_id FROM animal WHERE scientific_name = 'Vespidae'`);
+    await load(await archive([tristella], { "occ-a": [["h1", "Osmia tristella", "Ellen Expert", "2026", "2026-05-01 10:00:00"]] }), "2026-11-20T20:00:00Z");
+    await inBeeline("2026-11-21 00:00:00Z");
+    const next = await archive([tristella], {
+      "occ-a": [["h1", "Osmia tristella", "Ellen Expert", "2026", "2026-05-01 10:00:00"], ["h-e", "Euodynerus foraminatus", "Bea Bee", "2026", "2026-11-21 12:00:00"]],
+    }, "2026-11-21 12:00:00");
+    expect(await load(next, "2026-11-22T20:00:00Z")).toMatchObject({ loaded: 0, held: 1, filedUnder: [] });
+    expect(await fates()).toEqual([["h-e", "held"], ["h1", "already"]]);
   });
 
   test("old Beeline's copy recorded after the newest Ecdysis event does not hold the record", async () => {

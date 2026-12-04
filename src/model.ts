@@ -1397,6 +1397,7 @@ export interface EcdysisIdentificationTable {
   /** Symbiota's taxonomy update renamed the record; no person identified it. */
   nomenclatural_adjustment: ColumnType<boolean | null, boolean | undefined, boolean | null>;
   occurrence_modified: ColumnType<Date | null, Date | string | null, Date | string | null>;
+  date_identified: string | null;
 }
 
 /** A determination deleted as the same Ecdysis identification recorded twice, kept in full (schema/040, beeline-f4qy). */

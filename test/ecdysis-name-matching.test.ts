@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, test } from "vitest";
 import type { DuckDBConnection } from "@duckdb/node-api";
 import { createMemoryDb, insertCleanSample, rows } from "./helpers.js";
@@ -13,7 +14,7 @@ import { loadEcdysis } from "../src/load-ecdysis.js";
  * (beeline-0kj5). The archive shape is the one test/load-ecdysis.test.ts uses.
  */
 
-const ALIASES = new URL("./fixtures/ecdysis/determiner-aliases.csv", import.meta.url).pathname;
+const ALIASES = fileURLToPath(new URL("./fixtures/ecdysis/determiner-aliases.csv", import.meta.url));
 
 let conn: DuckDBConnection;
 const specimens: number[] = [];

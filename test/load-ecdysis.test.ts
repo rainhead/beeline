@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, test } from "vitest";
 import type { DuckDBConnection } from "@duckdb/node-api";
 import { createMemoryDb, insertCleanSample, rows } from "./helpers.js";
@@ -16,7 +17,7 @@ import { loadEcdysisTaxonomy } from "../src/load-ecdysis-taxonomy.js";
  * people. The flat files are the occurrence-only export staff download today.
  */
 
-const FIXTURES = new URL("./fixtures/ecdysis/", import.meta.url).pathname;
+const FIXTURES = fileURLToPath(new URL("./fixtures/ecdysis/", import.meta.url));
 const ALIASES = `${FIXTURES}determiner-aliases.csv`;
 
 let conn: DuckDBConnection;
@@ -400,7 +401,11 @@ describe("a flat occurrence export", () => {
     // over the legacy copy (beeline-9ut.6, beeline-uhx1).
     expect(result).toMatchObject({ identifications: 4, loaded: 2, fromRecord: 1 });
     expect(await record(a)).toEqual(["Lasioglossum", null, "Ellen Expert", "2025-01-01", "year", "cf. cooleyi", "ecdysis_import"]);
-    expect(await rows(conn, `SELECT record_id LIKE 'occ:%', source FROM ecdysis_identification ORDER BY record_id`)).toEqual([[false, "history"], [true, "occurrence"]]);
+    // The history's genus row stays history, in the past, beside the legacy copy.
+    expect(
+      await rows(conn, `SELECT d.channel, an.scientific_name FROM determination d JOIN animal an ON an.entity_id = d.animal_id WHERE d.specimen_id = ${a} ORDER BY d.recorded_at`),
+    ).toEqual([["ecdysis_import", "Lasioglossum"], ["legacy_import", "Andrena sladeni"], ["ecdysis_import", "Lasioglossum"]]);
+    expect(await rows(conn, `SELECT record_id, source FROM ecdysis_identification ORDER BY record_id`)).toEqual([["id-n2", "history"], [expect.stringMatching(/^occ:occ-n:/), "occurrence"]]);
     expect((await loadEcdysis(conn, { path: `${FIXTURES}archive-no-current`, catalogPrefix: "WSDA_", determinerAliases: ALIASES })).loaded).toBe(0);
   });
 
@@ -427,6 +432,16 @@ describe("a flat occurrence export", () => {
     const recorded = () =>
       rows(conn, `SELECT e.record_id, d.entity_id FROM determination d JOIN ecdysis_identification e ON e.determination_id = d.entity_id WHERE d.specimen_id = ${a} ORDER BY e.record_id`);
     const events = () => one(`SELECT count(*) FROM determination WHERE specimen_id = ${a} AND channel = 'ecdysis_import'`);
+
+    test("a matching history row followed by a placeholder is still one determination", async () => {
+      const dir = await archive(
+        "Ellen Expert,2025,cf. cooleyi,Lasioglossum,0,Lasioglossum,,id-1,2026-01-10 09:00:00\n" +
+          "unknown,s.d.,,undetermined,0,,,id-p,2026-02-01 09:00:00\n",
+      );
+      await load(dir);
+      expect(await events()).toEqual([1n]);
+      expect((await recorded()).map((r) => r[0])).toEqual(["id-1"]);
+    });
 
     test("is one determination, recorded now and the record, under the history row's own recordID (beeline-uhx1)", async () => {
       const dir = await archive(

@@ -1,7 +1,7 @@
 import type { DuckDBConnection } from "@duckdb/node-api";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { adoptEcdysisNames, type AdoptedName } from "./adopt-ecdysis.js";
 import { BEE_FAMILIES } from "./bee-families.js";
 import { DEFAULT_DB } from "./person-change.js";
@@ -119,8 +119,8 @@ export interface LoadEcdysisResult {
   determiners: Array<{ name: string; rows: number; resolved: boolean }>;
 }
 
-export const DEFAULT_TAXON_ALIASES = new URL("../ingest/taxon-aliases.csv", import.meta.url).pathname;
-export const DEFAULT_DETERMINER_ALIASES = new URL("../ingest/determiner-aliases.csv", import.meta.url).pathname;
+export const DEFAULT_TAXON_ALIASES = fileURLToPath(new URL("../ingest/taxon-aliases.csv", import.meta.url));
+export const DEFAULT_DETERMINER_ALIASES = fileURLToPath(new URL("../ingest/determiner-aliases.csv", import.meta.url));
 
 const rows = async (conn: DuckDBConnection, sql: string, params: unknown[] = []) =>
   (await (await conn.run(sql, params as never)).getRows()) as unknown[][];
@@ -518,10 +518,6 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
        )
        SELECT *,
               kind = 'history' AND EXISTS (SELECT 1 FROM ecdysis_identification e WHERE e.record_id = resolved.record_id) AS already,
-              -- A history row whose name the record states too: the record is
-              -- what gets recorded, so a name it cannot place is reported once, by it.
-              kind = 'history' AND EXISTS (SELECT 1 FROM ecd_identification r WHERE r.kind = 'record' AND r.occ_id = resolved.occ_id
-                                            AND r.scientific_name IS NOT DISTINCT FROM resolved.scientific_name) AS echoed_by_record,
               -- The same identification under another key. An event recorded
               -- from the record (a flat export has no history) is keyed by
               -- the occurrence's fields, not by a Symbiota recordID, so an
@@ -750,7 +746,14 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                                                     (SELECT max(h.entered_at) FROM ecd_history h WHERE h.adopts AND h.adoptable_id = determination.entity_id))`)},
                          recorded_at) AS evidence_at,
                 -- Symbiota's taxonomy update, not a person: part of what the record states.
-                coalesce((SELECT bool_or(e.nomenclatural_adjustment) FROM ecdysis_identification e WHERE e.determination_id = determination.entity_id), false) AS is_adjustment
+                coalesce((SELECT bool_or(e.nomenclatural_adjustment) FROM ecdysis_identification e WHERE e.determination_id = determination.entity_id), false) AS is_adjustment,
+                -- The date as Ecdysis wrote it: kept since beeline-uhx1, else read
+                -- from this export's history row whose recordID the event holds;
+                -- NULL where neither says, and the parsed date is compared then.
+                coalesce((SELECT max(e.date_identified) FROM ecdysis_identification e WHERE e.determination_id = determination.entity_id),
+                         (SELECT max(coalesce(c.date_identified, '')) FROM ecdysis_identification e JOIN ecd_candidate c ON c.kind = 'history' AND c.record_id = e.record_id
+                           WHERE e.determination_id = determination.entity_id),
+                         (SELECT max(coalesce(h.date_identified, '')) FROM ecd_history h WHERE h.adopts AND h.adoptable_id = determination.entity_id)) AS date_text
          FROM determination
          WHERE channel = 'ecdysis_import' AND specimen_id IN (SELECT specimen_id FROM ecd_candidate WHERE kind = 'record')
          UNION ALL
@@ -759,7 +762,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
          -- after it (schema/110), since its id will be the greatest.
          SELECT h.specimen_id, NULL, h.record_id, h.animal_id, h.scientific_name, h.recorded_at,
                 CASE WHEN h.by_text IS NULL OR h.by_text = '' THEN NULL ELSE h.identified_by END, h.determined_on, h.precision, h.qualifier, h.notes,
-                coalesce(${pacificInstant("h.entered_at")}, h.recorded_at), h.is_adjustment
+                coalesce(${pacificInstant("h.entered_at")}, h.recorded_at), h.is_adjustment, coalesce(h.date_identified, '')
          FROM ecd_history h
          WHERE h.insertable AND NOT h.adopts AND NOT h.states_record AND NOT h.takes_over
            AND h.specimen_id IN (SELECT specimen_id FROM ecd_candidate WHERE kind = 'record')
@@ -782,8 +785,11 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                 coalesce(n.entity_id IS NOT NULL AND n.animal_id = c.animal_id
                          AND n.verbatim_identification IS NOT DISTINCT FROM c.scientific_name
                          AND n.determiner_name IS NOT DISTINCT FROM CASE WHEN c.by_text IS NULL OR c.by_text = '' THEN NULL ELSE c.identified_by END
-                         AND n.determined_on IS NOT DISTINCT FROM c.determined_on
-                         AND n.determined_on_precision IS NOT DISTINCT FROM c.precision
+                         -- The date as Ecdysis wrote it where the event has it, which
+                         -- sees 's.d.' become 'May 2025' (neither parses); else parsed.
+                         AND CASE WHEN n.date_text IS NOT NULL THEN n.date_text = coalesce(c.date_identified, '')
+                                  ELSE n.determined_on IS NOT DISTINCT FROM c.determined_on
+                                       AND n.determined_on_precision IS NOT DISTINCT FROM c.precision END
                          -- A blank determiner and the adjustment both leave the name NULL.
                          AND n.is_adjustment = c.is_adjustment, false) AS names_same,
                 -- The qualifier and the notes as the loader writes them for the
@@ -821,8 +827,10 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
               -- one keys it; else one made of the occurrence and what the record
               -- says, with the event it follows, so that going from A to B and
               -- back to A is three events and not two.
+              -- The specimen is part of it, so two occurrences with no recordID,
+              -- or one the museum moved to another specimen, never share a key.
               coalesce(history_key, concat('occ:', occurrence_record_id, ':',
-                md5(concat_ws('|', coalesce(scientific_name, ''), coalesce(identified_by, ''), coalesce(date_identified, ''),
+                md5(concat_ws('|', CAST(specimen_id AS VARCHAR), coalesce(scientific_name, ''), coalesce(identified_by, ''), coalesce(date_identified, ''),
                                    coalesce(qualifier_text, ''),
                                    coalesce(CAST(newest_id AS VARCHAR), concat('h:', newest_history_id), ''), coalesce(remarks, ''))))) AS event_key
        FROM judged`,
@@ -876,8 +884,8 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
               true, 'ecdysis_import', determined_on, precision, recorded_at, notes
        FROM ${table}`;
     const provenance = (table: string, key: string, entered: string, modified: string, source: string) => `INSERT INTO ecdysis_identification
-         (record_id, determination_id, occurrence_id, entered_at, loaded_at, source, nomenclatural_adjustment, occurrence_modified)
-       SELECT i.${key}, d.entity_id, i.occurrence_record_id, ${entered}, $1::TIMESTAMPTZ, '${source}', i.is_adjustment, ${modified}
+         (record_id, determination_id, occurrence_id, entered_at, loaded_at, source, nomenclatural_adjustment, occurrence_modified, date_identified)
+       SELECT i.${key}, d.entity_id, i.occurrence_record_id, ${entered}, $1::TIMESTAMPTZ, '${source}', i.is_adjustment, ${modified}, coalesce(i.date_identified, '')
        FROM ${table} i
        JOIN determination d ON d.specimen_id = i.specimen_id AND d.recorded_at = i.recorded_at
                             AND d.channel = 'ecdysis_import' AND d.entity_id > $2`;
@@ -887,8 +895,8 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     const loadedHistory = await scalar(conn, `SELECT count(*) FROM ecd_insert`);
     // Adoptions: the recordID is linked to the event that already stands.
     await conn.run(
-      `INSERT INTO ecdysis_identification (record_id, determination_id, occurrence_id, entered_at, loaded_at, source, nomenclatural_adjustment)
-       SELECT record_id, target_id, occurrence_record_id, entered_at, $1::TIMESTAMPTZ, 'history', is_adjustment
+      `INSERT INTO ecdysis_identification (record_id, determination_id, occurrence_id, entered_at, loaded_at, source, nomenclatural_adjustment, date_identified)
+       SELECT record_id, target_id, occurrence_record_id, entered_at, $1::TIMESTAMPTZ, 'history', is_adjustment, coalesce(date_identified, '')
        FROM ecd_fate WHERE fate = 'adopt'`,
       [now.toISOString()],
     );
@@ -964,8 +972,8 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     // at the event that carries the record, the newest event it agreed with or
     // the one just recorded, with no entry time.
     await conn.run(
-      `INSERT INTO ecdysis_identification (record_id, determination_id, occurrence_id, entered_at, loaded_at, source, nomenclatural_adjustment)
-       SELECT f.record_id, coalesce(f.target_id, e.determination_id), f.occurrence_record_id, CAST(NULL AS TIMESTAMP), $1::TIMESTAMPTZ, 'history', f.is_adjustment
+      `INSERT INTO ecdysis_identification (record_id, determination_id, occurrence_id, entered_at, loaded_at, source, nomenclatural_adjustment, date_identified)
+       SELECT f.record_id, coalesce(f.target_id, e.determination_id), f.occurrence_record_id, CAST(NULL AS TIMESTAMP), $1::TIMESTAMPTZ, 'history', f.is_adjustment, coalesce(f.date_identified, '')
        FROM ecd_fate f
        LEFT JOIN ecdysis_identification e ON e.record_id = f.target_key
        WHERE f.fate = 'link'`,
@@ -990,13 +998,16 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
          GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT ${REPORTED_NAMES}`,
       )
     ).map((r) => ({ name: String(r[0]), rows: Number(r[1]) }));
+    // Only the rows that wrote an event under a fallback: a past
+    // identification inserted, and a record recorded. A row adopted, linked,
+    // held or already recorded wrote nothing.
     const filedUnder = (
       await rows(
         conn,
-        `SELECT c.scientific_name, a.scientific_name, count(*) FROM ecd_candidate c JOIN animal a ON a.entity_id = c.animal_id
-         WHERE NOT c.placeholder AND NOT c.already AND c.nodes = 0 AND NOT c.echoed_by_record
-           AND c.record_id NOT IN (SELECT record_id FROM ecd_fate WHERE fate = 'adopt')
-           AND (c.kind = 'history' OR NOT EXISTS (SELECT 1 FROM ecd_record r WHERE r.occ_id = c.occ_id AND r.unchanged)) GROUP BY 1, 2 ORDER BY 3 DESC, 1 LIMIT ${REPORTED_NAMES}`,
+        `SELECT w.scientific_name, a.scientific_name, count(*) FROM (
+           SELECT scientific_name, animal_id FROM ecd_insert WHERE nodes = 0
+           UNION ALL SELECT scientific_name, animal_id FROM ecd_record_insert WHERE nodes = 0) w
+         JOIN animal a ON a.entity_id = w.animal_id GROUP BY 1, 2 ORDER BY 3 DESC, 1 LIMIT ${REPORTED_NAMES}`,
       )
     ).map((r) => ({ name: String(r[0]), under: String(r[1]), rows: Number(r[2]) }));
     // Already recorded: a history row by its recordID or adopted, a record that

@@ -114,10 +114,11 @@ describe("the nightly Ecdysis fetch", () => {
     expect(describeFetch(r)).not.toContain(CREDENTIALS.password);
   });
 
-  test("the job detail says what fromRecord counts: determinations recorded from occurrence records that changed what they say", async () => {
+  test("the job detail says what fromRecord counts: determinations recorded from occurrence records, whatever made them differ", async () => {
     const r = await fetchWith(ecdysis());
     const withRecords = { ...r, load: { ...r.load, fromRecord: 3 } };
-    expect(describeFetch(withRecords)).toContain("3 determination(s) recorded from occurrence records that changed their name, determiner, date, qualifier or remarks");
+    expect(describeFetch(withRecords)).toContain("; 3 determination(s) recorded from occurrence records;");
+    expect(describeFetch({ ...r, load: { ...r.load, held: 2 } })).toContain("2 held back by a later expert determination made outside Ecdysis");
     expect(describeFetch(withRecords)).not.toContain("differ from the newest event");
   });
 

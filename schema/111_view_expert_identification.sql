@@ -73,7 +73,11 @@ WITH evidence AS (
            ELSE 0
          END AS evidence_is_bound
   FROM determination d
-  LEFT JOIN ecdysis_identification ei ON ei.determination_id = d.entity_id
+  -- One row per determination: several recordIDs can point at one event (a
+  -- history row linked to the record's event carries no entry time), and a
+  -- row each would date it by recorded_at as well as by its entry time.
+  LEFT JOIN (SELECT determination_id, min(entered_at) AS entered_at, bool_or(nomenclatural_adjustment) AS nomenclatural_adjustment
+             FROM ecdysis_identification GROUP BY determination_id) ei ON ei.determination_id = d.entity_id
   LEFT JOIN worksheet_determination wd ON wd.determination_id = d.entity_id
   WHERE d.is_expert
 ),

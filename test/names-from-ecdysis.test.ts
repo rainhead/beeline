@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import type { DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
 import { beforeEach, describe, expect, test } from "vitest";
 import type { Kysely } from "kysely";
@@ -21,7 +22,7 @@ import { createMemoryDb, CURRENT_SEASON, insertCleanSample, rows } from "./helpe
  * and Lasioglossum alexanderi sits under it.
  */
 
-const ECDYSIS_TAXONOMY = new URL("./fixtures/ecdysis-taxonomy/", import.meta.url).pathname;
+const ECDYSIS_TAXONOMY = fileURLToPath(new URL("./fixtures/ecdysis-taxonomy/", import.meta.url));
 
 let instance: DuckDBInstance;
 let conn: DuckDBConnection;

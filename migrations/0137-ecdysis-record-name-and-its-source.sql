@@ -3,7 +3,7 @@
 -- record, and says which rule recorded each Ecdysis event.
 --
 -- ecdysis_identification gains source ('history' or 'occurrence'),
--- nomenclatural_adjustment and occurrence_modified (empty for earlier rows). Neither can carry its CHECK or NOT NULL here:
+-- nomenclatural_adjustment, occurrence_modified and date_identified (empty for earlier rows). Neither can carry its CHECK or NOT NULL here:
 -- DuckDB cannot add a constraint to an existing table, so the schema states
 -- the CHECK and a deployed store relies on the loader (src/load-ecdysis.ts).
 -- source is filled from the key: occ: keys are occurrence, the rest history.
@@ -14,8 +14,10 @@
 ALTER TABLE ecdysis_identification ADD COLUMN source TEXT;
 ALTER TABLE ecdysis_identification ADD COLUMN nomenclatural_adjustment BOOLEAN DEFAULT false;
 ALTER TABLE ecdysis_identification ADD COLUMN occurrence_modified TIMESTAMP;
+ALTER TABLE ecdysis_identification ADD COLUMN date_identified TEXT;
 COMMENT ON COLUMN ecdysis_identification.source IS 'Which rule recorded the event. history: a row of the identification history, recorded as a past identification at the moment Ecdysis entered it. occurrence: the name Ecdysis shows on the record, recorded at load time because it differed from the newest event Beeline held for the specimen (beeline-uhx1); when a history row states the same name, determiner, date and qualifier as the record, the event carries that row''s recordID and entry time. The migration filled earlier rows from their keys: occ: keys are occurrence, the rest history.';
 COMMENT ON COLUMN ecdysis_identification.occurrence_modified IS 'For an event recorded from the record (source occurrence): the occurrence''s modified stamp in the export that carried it, converted from the Pacific wall time Ecdysis writes to a UTC instant, which is when the record was last changed in Ecdysis, not when the identification was entered. It is what stops an export older than one already loaded from putting back names a newer one revised; entered_at stays empty unless a history row states the same identification (beeline-uhx1).';
+COMMENT ON COLUMN ecdysis_identification.date_identified IS 'The identification''s dateIdentified as Ecdysis wrote it, trimmed, empty where Ecdysis wrote none; NULL on rows loaded before it was kept. determined_on keeps only what parses (a year, a month, a day), so ''s.d.'' and ''May 2025'' both leave it empty: the loader compares the record with the newest event by this text where the event has it, so such a change is seen (beeline-uhx1).';
 COMMENT ON COLUMN ecdysis_identification.nomenclatural_adjustment IS 'True where Ecdysis''s identifiedBy is ''Nomenclatural Adjustment'': Symbiota''s taxonomy update renamed the record, and no person identified it. The event names no determiner (determiner_id and determiner_name are NULL), so this column is what tells it from an identification whose determiner is blank or ''unknown''. expert_identification keeps the event and marks it; Your bees and the front page leave it out (beeline-uhx1).';
 
 UPDATE ecdysis_identification SET source = CASE WHEN record_id LIKE 'occ:%' THEN 'occurrence' ELSE 'history' END;
@@ -106,7 +108,11 @@ WITH evidence AS (
            ELSE 0
          END AS evidence_is_bound
   FROM determination d
-  LEFT JOIN ecdysis_identification ei ON ei.determination_id = d.entity_id
+  -- One row per determination: several recordIDs can point at one event (a
+  -- history row linked to the record's event carries no entry time), and a
+  -- row each would date it by recorded_at as well as by its entry time.
+  LEFT JOIN (SELECT determination_id, min(entered_at) AS entered_at, bool_or(nomenclatural_adjustment) AS nomenclatural_adjustment
+             FROM ecdysis_identification GROUP BY determination_id) ei ON ei.determination_id = d.entity_id
   LEFT JOIN worksheet_determination wd ON wd.determination_id = d.entity_id
   WHERE d.is_expert
 ),

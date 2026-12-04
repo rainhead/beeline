@@ -36,7 +36,7 @@ determine-grid button[disabled] { opacity: 0.45; cursor: not-allowed; }
 .determine-numbers { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: center; }
 .determine-numbers > label { font: var(--md-sys-typescale-label); }
 .determine-numbers-box { flex: 1; min-width: min(28rem, 100%); display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; padding: var(--space-1); border: 1px solid var(--md-sys-color-outline); border-radius: var(--radius-sm); background: var(--md-sys-color-surface); }
-.determine-numbers-box input { flex: 1; min-width: 14rem; border: 0; outline: none; background: transparent; }
+.determine-numbers-box input { flex: 1; max-width: none; min-width: 14rem; border: 0; outline: none; background: transparent; }
 .determine-numbers-box .chip { display: inline-flex; align-items: center; gap: var(--space-1); }
 determine-grid button.remove { min-height: 0; padding: 0 var(--space-1); background: transparent; color: inherit; border: 0; font-size: 1.1rem; }
 .determine-message { min-height: 1.5em; margin: var(--space-2) 0; }

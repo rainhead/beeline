@@ -22,7 +22,7 @@ import { loadTaxa, nameTemplate, type PickerTaxon } from "./picker.js";
 import "./picker.js";
 import { leavesPage, RequestQueue, sentParts, type RowWrite } from "./queue.js";
 import { failureKind, retryable, retryAfterMs, Retrier } from "./retry.js";
-import { deselect, emptySelection, holdsWork, markUsed, selectMore, startsNew, undoUse, type Selection } from "./selection.js";
+import { deselect, emptySelection, holdsWork, markUsed, selectAdded, selectMore, startsNew, undoUse, type Selection } from "./selection.js";
 
 const m = messagesFor(null);
 const d = m.determine;
@@ -576,6 +576,7 @@ class DetermineGrid extends LitElement {
               : "";
       const last = a.named[a.named.length - 1];
       if (last !== undefined) {
+        this.selection = selectAdded(this.selection, a.named);
         this.flash = last;
         if (this.rows.length > this.limit) this.limit = this.rows.length;
         await this.updateComplete;
@@ -845,7 +846,11 @@ class DetermineGrid extends LitElement {
       const bt = d.batch;
       return html`<div class="determine-numbers">
         <label for="determine-add">${bt.add}</label>
-        <div class="determine-numbers-box">
+        <div class="determine-numbers-box"
+          @click=${(e: MouseEvent) => {
+            // The empty part of the box is part of the input: a click there, not on a chip or its remove button, focuses it.
+            if (e.target === e.currentTarget) this.querySelector<HTMLInputElement>("#determine-add")?.focus();
+          }}>
           ${this.problems.map(
             (p) => html`<span class="chip warning">${p.text} — ${p.why}
               <button type="button" class="remove" aria-label=${bt.dismiss(p.text)} @click=${() => (this.problems = this.problems.filter((x) => x !== p))}>×</button></span>`,

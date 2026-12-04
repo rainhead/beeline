@@ -1,5 +1,5 @@
 -- Additional specimens (beeline-3vs.10; the tables are schema/035). After
--- individuated_specimen, which sample_specimen_total reads, and before the
+-- individuated_specimen, which the request state reads, and before the
 -- QC rules (schema/120) and pending_print_sample (schema/150), which read
 -- these.
 
@@ -18,16 +18,21 @@ JOIN specimen sp ON sp.entity_id = l.specimen_id
 WHERE r.canceled_at IS NULL;
 COMMENT ON VIEW specimen_from_request IS 'Specimens an additional-specimens request made: a live (uncanceled) print run made their first label for the request. A reprint of one does not change that. Not counted as declared specimens by qc_rule_count_below_printed or the specimen count''s floor.';
 
--- Each request's state, derived and never written:
+-- Each request's state, derived and never written. A request's places are
+-- count_seen + 1 .. through_place, whatever the declared count does after it
+-- was asked (the Fable review of beeline-3vs.10): a count that rises before
+-- the labels print takes the requested bees in only in that no place is
+-- minted past the request's, and the places nothing has numbered still print
+-- as the request's, under its rules, so a settled sample whose count rose
+-- does not strand them.
 --   withdrawn  taken back (or changed, which withdraws it and asks again);
 --   printing   a live run made its specimens and has not printed;
 --   printed    that run has printed;
---   covered    the declared count rose to the request's place before any run
---              took it, so the declared labels are its labels (Peter,
---              2026-12-03);
---   open       waiting for the next print run.
--- A canceled run makes its request open again by itself. A covered request
--- whose count is lowered again is open again too.
+--   covered    no run made any, and every one of its places is numbered
+--              already, by something else (an import, say);
+--   open       some place of its is not numbered: the next run prints it.
+-- `outstanding` is how many places the next run would print for it. A
+-- canceled run makes its request open again by itself.
 CREATE VIEW additional_specimen_request_state AS
 SELECT q.entity_id AS request_id, q.sample_id, q.quantity, q.count_seen,
        q.count_seen + q.quantity AS through_place,
@@ -36,17 +41,28 @@ SELECT q.entity_id AS request_id, q.sample_id, q.quantity, q.count_seen,
        CASE WHEN q.withdrawn_at IS NOT NULL THEN 'withdrawn'
             WHEN a.request_id IS NOT NULL AND a.printed THEN 'printed'
             WHEN a.request_id IS NOT NULL THEN 'printing'
-            WHEN s.specimen_count >= q.count_seen + q.quantity THEN 'covered'
-            ELSE 'open' END AS state
+            WHEN q.quantity - coalesce(h.held, 0) <= 0 THEN 'covered'
+            ELSE 'open' END AS state,
+       CAST(CASE WHEN q.withdrawn_at IS NULL AND a.request_id IS NULL
+                 THEN greatest(q.quantity - coalesce(h.held, 0), 0) ELSE 0 END AS INTEGER) AS outstanding
 FROM additional_specimen_request q
-JOIN sample s ON s.entity_id = q.sample_id
 LEFT JOIN (
   SELECT f.request_id, max(f.print_run_id) AS print_run_id, bool_and(r.printed_at IS NOT NULL) AS printed
   FROM specimen_from_request f
   JOIN print_run r ON r.entity_id = f.print_run_id
   GROUP BY f.request_id
-) a ON a.request_id = q.entity_id;
-COMMENT ON VIEW additional_specimen_request_state IS 'Every additional-specimens request with the place it asks for labels through (count_seen + quantity) and its state: open (waiting for a print run), covered (the declared count rose to its place before a run took it), printing (a live run made its specimens), printed (that run printed), or withdrawn. print_run_id is the live run that answered it.';
+) a ON a.request_id = q.entity_id
+LEFT JOIN (
+  SELECT q2.entity_id AS request_id, count(*) AS held
+  FROM additional_specimen_request q2
+  JOIN individuated_specimen i
+    ON i.sample_id = q2.sample_id
+   AND i.specimen_number > q2.count_seen
+   AND i.specimen_number <= q2.count_seen + q2.quantity
+  WHERE q2.withdrawn_at IS NULL
+  GROUP BY q2.entity_id
+) h ON h.request_id = q.entity_id;
+COMMENT ON VIEW additional_specimen_request_state IS 'Every additional-specimens request with its places (count_seen + 1 .. through_place, whatever the declared count does after) and its state: open (some place not numbered; outstanding says how many the next run prints for it), covered (every place numbered by something other than a run for it), printing (a live run made its specimens), printed (that run printed), or withdrawn. print_run_id is the live run that answered it.';
 
 -- A sample's number of specimens as people read it (Peter, 2026-12-03): the
 -- declared count, or the highest place a specimen a request for additional

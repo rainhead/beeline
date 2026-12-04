@@ -1521,7 +1521,7 @@ export const en = {
         state: {
           printing: (prepared: string) => `In the print run prepared ${prepared}, which has not printed yet. To change these labels, cancel the run.`,
           printed: (when: string) => `Printed ${when}.`,
-          covered: "The sample's specimen count was raised to include them, so they print with its other labels.",
+          covered: "Every one of them was numbered already, so nothing more prints for it.",
           withdrawn: (name: string, when: string) => `Taken back by ${name} on ${when}.`,
         },
         /** In the Label column, for a specimen whose first label a request made. */
@@ -1535,6 +1535,8 @@ export const en = {
           countChanged: (now: number) =>
             `The sample's number of specimens changed to ${n(now)} since this page was opened, so nothing was asked for. Look again before asking.`,
           alreadyAsked: "Labels for additional specimens of this sample are already asked for. Change that request instead.",
+          printing: "Labels for an earlier request for this sample are in a print run that has not printed yet. Ask again once it has.",
+          busy: "Beeline is syncing with iNaturalist right now. Nothing was asked for. Try again once it has finished.",
           inRun: "A print run that has not printed yet holds these labels. To change them, cancel the run.",
           closed: "This request has been printed, taken back or included in the specimen count since this page was opened. Nothing was changed.",
           mayNot: "Only staff and people who enter trap samples may ask for labels for additional specimens.",

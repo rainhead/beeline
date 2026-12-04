@@ -5,11 +5,12 @@ import { withPrintRunLock } from "./print-run.js";
  * Additional specimens (beeline-3vs.10; the tables are schema/035, their
  * meaning schema/117). Someone who may enter trap samples asks for labels for
  * bees found in a trap sample's bottle after it was counted. A request means
- * "labels through place count_seen + quantity", where count_seen is the
- * sample's number of specimens as the page showed it (sample_specimen_total):
- * the next print run fills the free places above the declared count up to
- * there, so a declared count that rises before the labels print takes the
- * request in. Nothing here writes `sample.specimen_count`.
+ * "labels for places count_seen + 1 .. count_seen + quantity", where
+ * count_seen is the sample's number of specimens as the page showed it
+ * (sample_specimen_total): the next print run prints the ones nothing has
+ * numbered as the request's, whatever the declared count does meanwhile, so
+ * a count that rises takes the request in only in that nothing is minted
+ * past its place. Nothing here writes `sample.specimen_count`.
  *
  * Every writer runs behind the print runs' lock, as reprint requests do, so
  * a request is wholly before or wholly after any freeze. Who may ask is the
@@ -31,6 +32,12 @@ export type AdditionalRequestRefusal =
   | { ok: false; refusal: "count_changed"; now: number }
   /** A request for this sample is open already: change that one. */
   | { ok: false; refusal: "already_asked" }
+  /**
+   * An earlier request's labels are in a run that has not printed: ask once
+   * it has. Otherwise cancelling that run would leave two requests open over
+   * the same places.
+   */
+  | { ok: false; refusal: "printing" }
   /** Not a whole number of 1 or more, or it would number past 999999. */
   | { ok: false; refusal: "quantity" };
 
@@ -84,11 +91,13 @@ export async function additionalRequestBlocker(
   conn: DuckDBConnection,
   sampleId: number,
 ): Promise<{ blocker: Exclude<AdditionalRequestRefusal["refusal"], "count_changed" | "quantity"> | null; total: number }> {
-  const [found] = await rows<{ kind: string; specimen_count: number; total: number; asked: boolean }>(
+  const [found] = await rows<{ kind: string; specimen_count: number; total: number; asked: boolean; printing: boolean }>(
     conn,
     `SELECT s.kind, s.specimen_count, t.specimen_total AS total,
             EXISTS (SELECT 1 FROM additional_specimen_request_state q
-                     WHERE q.sample_id = s.entity_id AND q.state = 'open') AS asked
+                     WHERE q.sample_id = s.entity_id AND q.state = 'open') AS asked,
+            EXISTS (SELECT 1 FROM additional_specimen_request_state q
+                     WHERE q.sample_id = s.entity_id AND q.state = 'printing') AS printing
      FROM sample s JOIN sample_specimen_total t ON t.sample_id = s.entity_id
      WHERE s.entity_id = $1`,
     [sampleId],
@@ -99,6 +108,7 @@ export async function additionalRequestBlocker(
   if (found.kind !== "trap") return { blocker: "not_trap", total };
   if (count <= 0) return { blocker: "no_count", total };
   if (found.asked) return { blocker: "already_asked", total };
+  if (found.printing) return { blocker: "printing", total };
   // Every declared place numbered, and none numbered past the count but by a
   // request: an old record numbered past its count would put the request's
   // places on specimens that exist, so its count is corrected first.

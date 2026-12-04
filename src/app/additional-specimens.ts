@@ -30,7 +30,7 @@ type Invalid = Refused<"invalid"> & { problem: string };
 
 /** Ways a request is refused that the person cannot fix by typing: who they are, or a sample that has moved on. */
 export type AdditionalRefusal =
-  | Refused<"impersonating" | "not_found" | "may_not_enter" | "already_asked" | "request_in_run" | "request_closed">
+  | Refused<"impersonating" | "not_found" | "may_not_enter" | "already_asked" | "request_printing" | "request_in_run" | "request_closed" | "busy">
   | (Refused<"count_changed"> & { now: number })
   | Invalid;
 
@@ -71,10 +71,16 @@ async function pendingNow(db: Kysely<Database>, sampleId: number): Promise<numbe
   return found.rows[0] === undefined ? 0 : Number(found.rows[0].pending_count);
 }
 
+/**
+ * The connection for reads: the app's own, never the print writer, which a
+ * freeze holds a transaction open on (the writers below take that one).
+ */
+const readConn = (deps: CorrectionDeps) => deps.conn ?? deps.printWriter;
+
 /** The person gates every write shares: not impersonating, may enter trap samples. */
 async function mayAsk(deps: CorrectionDeps, actor: Actor): Promise<Refused<"impersonating" | "may_not_enter"> | null> {
   if (actor.impersonating) return refused("impersonating");
-  const conn = deps.printWriter ?? deps.conn;
+  const conn = readConn(deps);
   if (conn === undefined || !(await mayEnterTrapSamples(conn, actor.personId, actor.staff))) return refused("may_not_enter");
   return null;
 }
@@ -88,6 +94,9 @@ export async function askForAdditionalSpecimens(
 ): Promise<AdditionalAnswer> {
   const gate = await mayAsk(deps, actor);
   if (gate !== null) return gate;
+  // While the nightly or the weekly sweep rewrites samples, nothing is
+  // taken, from the page as from the API.
+  if (deps.syncJobRunning()) return refused("busy");
   const conn = deps.printWriter ?? deps.conn!;
   const quantity = whole(input.quantity);
   return onSample(sampleId, async (): Promise<AdditionalAnswer> => {
@@ -104,8 +113,9 @@ export async function askForAdditionalSpecimens(
       if (seen === null) return refused("not_found");
       if (quantity === null) {
         // A sample that cannot take a request says why, before what was typed.
-        const { blocker } = await additionalRequestBlocker(conn, sampleId);
+        const { blocker } = await additionalRequestBlocker(readConn(deps)!, sampleId);
         if (blocker === "not_found" || blocker === "already_asked") return refused(blocker);
+        if (blocker === "printing") return refused("request_printing");
         if (blocker !== null) return invalid(blocker);
         return invalid("quantity");
       }
@@ -118,6 +128,8 @@ export async function askForAdditionalSpecimens(
           return refused(result.refusal);
         case "count_changed":
           return { ok: false, refusal: "count_changed", now: result.now };
+        case "printing":
+          return refused("request_printing");
         case "in_run":
           return refused("request_in_run");
         case "closed":
@@ -134,6 +146,7 @@ export async function askForAdditionalSpecimens(
 export async function withdrawAdditionalRequest(deps: CorrectionDeps, actor: Actor, requestId: number): Promise<AdditionalAnswer> {
   const gate = await mayAsk(deps, actor);
   if (gate !== null) return gate;
+  if (deps.syncJobRunning()) return refused("busy");
   const of = await sql<{ sample_id: number }>`SELECT sample_id FROM additional_specimen_request WHERE entity_id = ${requestId}`.execute(deps.db);
   if (of.rows[0] === undefined) return refused("not_found");
   const sampleId = Number(of.rows[0].sample_id);
@@ -163,6 +176,10 @@ export function additionalRefusalText(m: Messages, refusal: AdditionalRefusal): 
       return t.mayNot;
     case "already_asked":
       return t.alreadyAsked;
+    case "request_printing":
+      return t.printing;
+    case "busy":
+      return t.busy;
     case "count_changed":
       return t.countChanged(refusal.now);
     case "request_in_run":
@@ -272,7 +289,7 @@ export async function loadSampleAdditional(db: Kysely<Database>, sampleId: numbe
 
 /** What this reader may do about additional specimens on the sample page. */
 export async function sampleAdditional(deps: CorrectionDeps, actor: Actor, sampleId: number, record: SampleAdditionalRecord): Promise<SampleAdditional> {
-  const conn = deps.printWriter ?? deps.conn;
+  const conn = readConn(deps);
   const mayAskHere = conn !== undefined && (await mayAsk(deps, actor)) === null;
   const offered = mayAskHere && (await additionalRequestBlocker(conn!, sampleId)).blocker === null;
   return { ...record, mayAsk: mayAskHere, offered };

@@ -431,24 +431,23 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
         orphans.get(sampleId)!.set(Number(e.specimen_number), Number(e.specimen_id));
       }
     }
-    // The open requests for additional specimens of the samples in scope
-    // (beeline-3vs.10), lowest place first: each fills the free places above
-    // the declared count up to its place that an earlier one has not filled.
-    // Two are open together only when a canceled run put one back after the
-    // next was asked for.
-    const requests = await rows<{ request_id: number; sample_id: number; through_place: number }>(
+    // The open request for additional specimens of each sample in scope
+    // (beeline-3vs.10; at most one per sample, src/additional-specimens.ts):
+    // its places are count_seen + 1 .. through_place, whatever the declared
+    // count says now, and the ones nothing numbers print as its own.
+    const requests = await rows<{ request_id: number; sample_id: number; count_seen: number; through_place: number }>(
       conn,
-      `SELECT q.request_id, q.sample_id, q.through_place
+      `SELECT q.request_id, q.sample_id, q.count_seen, q.through_place
        FROM additional_specimen_request_state q
        JOIN freeze_scope fs ON fs.sample_id = q.sample_id
        WHERE q.state = 'open'
        ORDER BY q.through_place, q.request_id`,
     );
-    const requestsOf = new Map<number, Array<{ request_id: number; through_place: number }>>();
+    const requestsOf = new Map<number, Array<{ request_id: number; count_seen: number; through_place: number }>>();
     for (const q of requests) {
       const id = Number(q.sample_id);
       if (!requestsOf.has(id)) requestsOf.set(id, []);
-      requestsOf.get(id)!.push({ request_id: Number(q.request_id), through_place: Number(q.through_place) });
+      requestsOf.get(id)!.push({ request_id: Number(q.request_id), count_seen: Number(q.count_seen), through_place: Number(q.through_place) });
     }
     const collectors = await rows<CollectorRow>(
       conn,
@@ -529,17 +528,18 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
         });
         have.add(n);
       };
-      // The declared places, 1..count, unless only a request brings the
-      // sample here (a settled season's sample nobody released).
+      // The request's places first (beeline-3vs.10), so a declared place
+      // among them prints as the request's: a count that rose before this
+      // run takes the requested bees in only in that nothing is minted past
+      // the request's place.
+      for (const q of requestsOf.get(Number(sample.sample_id)) ?? []) {
+        for (let n = q.count_seen + 1; n <= q.through_place; n++) if (!have.has(n)) place(n, q.request_id);
+      }
+      // Then the declared places, 1..count, unless only a request brings
+      // the sample here (a settled season's sample nobody released).
       const count = Number(sample.specimen_count);
       if (Number(sample.declared_pending) > 0) {
         for (let n = 1; n <= count; n++) if (!have.has(n)) place(n, null);
-      }
-      // Then the places above the count that open requests ask for
-      // (beeline-3vs.10). A declared count that rose before this run has
-      // taken the places at or below it already.
-      for (const q of requestsOf.get(Number(sample.sample_id)) ?? []) {
-        for (let n = count + 1; n <= q.through_place; n++) if (!have.has(n)) place(n, q.request_id);
       }
     }
     // A reprint is composed from the record as it stands, as a new label is

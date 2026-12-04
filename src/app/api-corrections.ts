@@ -186,6 +186,11 @@ const REFUSALS = {
     error: "count_changed",
     message: "The sample's number of specimens (`specimen_total` on the sample) is not the `seen` that was sent, so nothing was asked for. Read the sample again before asking.",
   },
+  request_printing: {
+    status: 409,
+    error: "printing",
+    message: "Labels for an earlier request for this sample are in a print run that has not printed yet. Ask again once it has. Nothing was done.",
+  },
   request_in_run: {
     status: 409,
     error: "in_print_run",
@@ -194,7 +199,7 @@ const REFUSALS = {
   request_closed: {
     status: 409,
     error: "closed",
-    message: "This request has been printed, taken back, or included in the sample's specimen count. Nothing was done.",
+    message: "This request has been printed, taken back, or its places were all numbered already. Nothing was done.",
   },
 } as const satisfies Record<string, { status: ContentfulStatusCode; error: string; message: string }>;
 
@@ -255,6 +260,7 @@ function refusalResponse(c: Context<ApiEnv>, failure: AnyFailure) {
     case "may_not_enter":
     case "already_asked":
     case "count_changed":
+    case "request_printing":
     case "request_in_run":
     case "request_closed": {
       const r = REFUSALS[failure.refusal];

@@ -1,10 +1,12 @@
-import type { DuckDBConnection } from "@duckdb/node-api";
+import type { DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   changeAdditionalSpecimens,
   requestAdditionalSpecimens,
   withdrawAdditionalSpecimens,
 } from "../src/additional-specimens.js";
+import { specimenTotal } from "../src/app/additional-specimens.js";
+import { createKysely } from "../src/db.js";
 import { approveRun, cancelRun, markPrinted, prepareRun, requestReprint } from "../src/print-run.js";
 import { createMemoryDb, insertCleanSample, rows, SETTLED_SEASON } from "./helpers.js";
 
@@ -21,6 +23,7 @@ const T5 = new Date("2026-09-24T16:00:00Z");
 const T6 = new Date("2026-09-25T16:00:00Z");
 
 let conn: DuckDBConnection;
+let instance: DuckDBInstance;
 let ash: number;
 let trap: number;
 
@@ -52,7 +55,7 @@ const total = async (sampleId: number) =>
 
 /** Ash's trap sample of two, printed in a first run. */
 beforeEach(async () => {
-  ({ conn } = await createMemoryDb());
+  ({ conn, instance } = await createMemoryDb());
   const [[id]] = (await rows(
     conn,
     `INSERT INTO person (display_name, given_name, family_name) VALUES ('Ada Ash', 'Ada', 'Ash') RETURNING entity_id`,
@@ -146,6 +149,15 @@ describe("asking for additional specimens", () => {
     expect(await rows(conn, `SELECT * FROM qc_rule_count_mismatch WHERE sample_id = ${trap}`)).toEqual([]);
   });
 
+  it("is refused while an earlier request's labels are in a run that has not printed", async () => {
+    expect((await ask(2, 2)).ok).toBe(true);
+    const run = await prepareRun(conn, { atlasId: null, personId: ash, now: T3 });
+    expect(await ask(1, 4, T3)).toEqual({ ok: false, refusal: "printing" });
+    await approveRun(conn, run!.printRunId, by(T3));
+    await markPrinted(conn, run!.printRunId, by(T4));
+    expect((await ask(1, 4, T4)).ok).toBe(true);
+  });
+
   it("is refused while another request for the sample is open, which also stops a second press", async () => {
     expect((await ask(3, 2)).ok).toBe(true);
     expect(await ask(3, 2, T3)).toEqual({ ok: false, refusal: "already_asked" });
@@ -164,38 +176,107 @@ describe("asking for additional specimens", () => {
   });
 });
 
+/** A trap sample of a settled season nobody released, whose declared specimens are on pins already. */
+async function settledSample(count: number, number = "'5'"): Promise<number> {
+  const old = await insertCleanSample(conn, {
+    collector_id: String(ash),
+    kind: "'trap'",
+    specimen_count: String(count),
+    sample_number: number,
+    date_start: `DATE '${SETTLED_SEASON}-07-14'`,
+    date_end: `DATE '${SETTLED_SEASON}-07-14'`,
+  });
+  const values = Array.from({ length: count }, (_, k) => `(${old}, ${k + 1}, 'OLD-${old}-${k + 1}')`).join(", ");
+  await conn.run(`INSERT INTO specimen (sample_id, specimen_number, field_number) VALUES ${values}`);
+  return old;
+}
+
+// A count that rises before the labels print takes in the requested bees in
+// that no place is minted past the request's: the places the request asks for
+// that nothing has numbered print as the request's, whatever the season and
+// whatever the count says now (the Fable review of beeline-3vs.10).
 describe("a declared count that rises before the labels print", () => {
-  it("takes the request in whole when it reaches the request's place", async () => {
+  it("leaves the request's places to the request when it reaches the request's place", async () => {
     const asked = (await ask(3, 2)) as { requestId: number };
     await conn.run(`UPDATE sample SET specimen_count = 6 WHERE entity_id = ${trap}`);
-    expect(await stateOf(asked.requestId)).toBe("covered");
-    expect(await pending(trap)).toEqual([[4, 0]]);
+    expect(await stateOf(asked.requestId)).toBe("open");
+    expect(await pending(trap)).toEqual([[4, 3]]);
     const run = await prepareRun(conn, { atlasId: null, personId: ash, now: T3 });
-    expect(run).toMatchObject({ labels: 4, additional: 0 });
-    expect((await places(trap)).map(([n, req]) => [n, req])).toEqual([
+    expect(run).toMatchObject({ labels: 4, additional: 3 });
+    expect(await places(trap)).toEqual([
       [1, false],
       [2, false],
-      [3, false],
-      [4, false],
-      [5, false],
+      [3, true],
+      [4, true],
+      [5, true],
       [6, false],
     ]);
-    expect(await stateOf(asked.requestId)).toBe("covered");
+    expect(await stateOf(asked.requestId)).toBe("printing");
   });
 
-  it("takes part of it when it rises part of the way", async () => {
+  it("leaves them to the request when it rises part of the way", async () => {
     const asked = (await ask(3, 2)) as { requestId: number };
     await conn.run(`UPDATE sample SET specimen_count = 4 WHERE entity_id = ${trap}`);
-    expect(await pending(trap)).toEqual([[3, 1]]);
+    expect(await pending(trap)).toEqual([[3, 3]]);
     await prepareRun(conn, { atlasId: null, personId: ash, now: T3 });
     expect(await places(trap)).toEqual([
       [1, false],
       [2, false],
-      [3, false],
-      [4, false],
+      [3, true],
+      [4, true],
       [5, true],
     ]);
     expect(await stateOf(asked.requestId)).toBe("printing");
+  });
+
+  it("on a settled sample nobody released, prints exactly the request's places when the count covers them whole", async () => {
+    const old = await settledSample(2);
+    const asked = (await ask(3, 2, T2, old)) as { requestId: number };
+    await conn.run(`UPDATE sample SET specimen_count = 5 WHERE entity_id = ${old}`);
+    expect(await stateOf(asked.requestId)).toBe("open");
+    expect(await pending(old)).toEqual([[3, 3]]);
+    const run = await prepareRun(conn, { atlasId: null, personId: ash, now: T3 });
+    expect(run).toMatchObject({ labels: 3, additional: 3 });
+    expect(await places(old)).toEqual([
+      [1, false],
+      [2, false],
+      [3, true],
+      [4, true],
+      [5, true],
+    ]);
+  });
+
+  it("on a settled sample nobody released, prints exactly the request's places when the count covers part of them, with no gap", async () => {
+    // Count 5, asked for 3 (through 8), then the count rises to 7.
+    const old = await settledSample(5);
+    const asked = (await ask(3, 5, T2, old)) as { requestId: number };
+    await conn.run(`UPDATE sample SET specimen_count = 7 WHERE entity_id = ${old}`);
+    expect(await pending(old)).toEqual([[3, 3]]);
+    const run = await prepareRun(conn, { atlasId: null, personId: ash, now: T3 });
+    expect(run).toMatchObject({ labels: 3, additional: 3 });
+    expect((await places(old)).slice(5)).toEqual([
+      [6, true],
+      [7, true],
+      [8, true],
+    ]);
+    expect(await stateOf(asked.requestId)).toBe("printing");
+    // The count rose past the request: the declared place 9 waits for a release, as before.
+    await conn.run(`UPDATE sample SET specimen_count = 9 WHERE entity_id = ${old}`);
+    expect(await pending(old)).toEqual([]);
+  });
+});
+
+describe("a request whose places something else numbered", () => {
+  it("is answered, with nothing pending, even when the count later falls", async () => {
+    const asked = (await ask(2, 2)) as { requestId: number };
+    // Places 3 and 4 numbered outside any run, as an import writes them.
+    await conn.run(`INSERT INTO specimen (sample_id, specimen_number, field_number) VALUES (${trap}, 3, 'X-3'), (${trap}, 4, 'X-4')`);
+    expect(await stateOf(asked.requestId)).toBe("covered");
+    expect(await pending(trap)).toEqual([]);
+    expect(await specimenTotal(createKysely(instance), trap)).toEqual({ total: 2, pending: 0 });
+    await conn.run(`UPDATE sample SET specimen_count = 1 WHERE entity_id = ${trap}`);
+    expect(await stateOf(asked.requestId)).toBe("covered");
+    expect(await specimenTotal(createKysely(instance), trap)).toEqual({ total: 1, pending: 0 });
   });
 });
 
@@ -327,5 +408,81 @@ describe("a request on a sample that would not otherwise print", () => {
     await conn.run(`INSERT INTO sample_hold (sample_id, reason, held_by) VALUES (${trap}, 'check the bottle', ${ash})`);
     expect(await pending(trap)).toEqual([]);
     expect(await prepareRun(conn, { atlasId: null, personId: ash, now: T3 })).toBeNull();
+  });
+});
+
+/**
+ * What must never be true, whatever order people ask, print, cancel, take
+ * back and change counts in (the Fable review of beeline-3vs.10). Each
+ * SELECT names what breaks the rule; none may return a row.
+ */
+const INVARIANTS: Record<string, string> = {
+  "two open requests on one sample": `
+    SELECT sample_id FROM additional_specimen_request_state WHERE state = 'open' GROUP BY sample_id HAVING count(*) > 1`,
+  "an open request with nothing in the next run, on a printable sample": `
+    SELECT q.request_id FROM additional_specimen_request_state q
+    JOIN printable_sample p ON p.sample_id = q.sample_id
+    WHERE q.state = 'open'
+      AND NOT EXISTS (SELECT 1 FROM sample_awaiting_place w WHERE w.sample_id = q.sample_id)
+      AND NOT EXISTS (SELECT 1 FROM pending_print_sample pp WHERE pp.sample_id = q.sample_id AND pp.additional_count > 0)`,
+  "a request's specimen above a place nothing numbered": `
+    SELECT f.specimen_id FROM specimen_from_request f
+    CROSS JOIN LATERAL range(1, f.specimen_number) AS g(n)
+    WHERE NOT EXISTS (SELECT 1 FROM individuated_specimen i WHERE i.sample_id = f.sample_id AND i.specimen_number = g.n)`,
+  "more places made for a request than it asked for": `
+    SELECT f.request_id FROM specimen_from_request f
+    JOIN additional_specimen_request q ON q.entity_id = f.request_id
+    GROUP BY f.request_id, q.quantity HAVING count(*) > q.quantity`,
+};
+
+describe("the rules that hold whatever happens", () => {
+  it("hold after every step of asking, printing, cancelling, taking back and changing the count", async () => {
+    const broken = async (step: string) => {
+      for (const [rule, sql] of Object.entries(INVARIANTS)) {
+        expect(await rows(conn, sql), `${rule}, after ${step}`).toEqual([]);
+      }
+    };
+    const old = await settledSample(3, "'6'");
+    const prepare = (now: Date) => prepareRun(conn, { atlasId: null, personId: ash, now });
+    const idOf = (r: unknown) => (r as { requestId: number }).requestId;
+    await broken("the first run");
+
+    const a = idOf(await ask(3, 2));
+    const b = idOf(await ask(2, 3, T2, old));
+    await broken("asking on both samples");
+    const first = await prepare(T3);
+    await broken("a freeze");
+    expect(await ask(1, 5, T3)).toEqual({ ok: false, refusal: "printing" });
+    await cancelRun(conn, first!.printRunId, by(T3));
+    await broken("a cancel");
+    const a2 = idOf(await changeAdditionalSpecimens(conn, { requestId: a, quantity: 1, note: null, ...by(T3) }));
+    await broken("a change to fewer after the cancel");
+    await conn.run(`UPDATE sample SET specimen_count = 4 WHERE entity_id = ${old}`);
+    await conn.run(`UPDATE sample SET specimen_count = 5 WHERE entity_id = ${trap}`);
+    await broken("counts raised under open requests");
+    const second = await prepare(T4);
+    await broken("the second freeze");
+    await approveRun(conn, second!.printRunId, by(T4));
+    await markPrinted(conn, second!.printRunId, by(T4));
+    await broken("printing");
+    expect(await stateOf(a2)).toBe("printed");
+    expect(await stateOf(b)).toBe("printed");
+
+    const c = idOf(await ask(2, await total(trap), T5));
+    await broken("asking again");
+    await conn.run(`UPDATE sample SET specimen_count = 7 WHERE entity_id = ${trap}`);
+    await broken("a count raised over an open request");
+    await conn.run(`UPDATE sample SET specimen_count = 6 WHERE entity_id = ${trap}`);
+    await broken("a count lowered under an open request");
+    expect(await withdrawAdditionalSpecimens(conn, { requestId: c, ...by(T5) })).toEqual({ ok: true, sampleId: trap });
+    await broken("a withdrawal");
+    await conn.run(`UPDATE sample SET specimen_count = 5 WHERE entity_id = ${trap}`);
+    expect((await ask(1, await total(trap), T5)).ok).toBe(true);
+    const third = await prepare(T6);
+    await broken("the third freeze");
+    await cancelRun(conn, third!.printRunId, by(T6));
+    await broken("cancelling it");
+    await prepare(T6);
+    await broken("the fourth freeze");
   });
 });

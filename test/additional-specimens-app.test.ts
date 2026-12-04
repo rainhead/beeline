@@ -32,6 +32,7 @@ async function person(conn: DuckDBConnection, name: string, login: string, userI
 
 async function setup() {
   const { instance, conn } = await createMemoryDb();
+  let running: string | null = null;
   const alice = await person(conn, "Alice Adams", "alice", 1);
   const bob = await person(conn, "Bob Barnes", "bob", 2);
   const sam = await person(conn, "Sam Staff", "samstaff", 3);
@@ -50,6 +51,7 @@ async function setup() {
       inat: unusedInat,
       resolveSession: async () => ({ personId, login, inatUserId: BigInt(uid), iconUrl: null }),
       conn,
+      jobs: { list: [], start: async () => false, running: () => running },
     });
   const apps = { alice: appFor(alice, "alice", 1), bob: appFor(bob, "bob", 2), sam: appFor(sam, "samstaff", 3) };
   const keyFor = async (uid: number, scope: string) => {
@@ -57,7 +59,7 @@ async function setup() {
     if ("problem" in made) throw new Error(made.problem);
     return made.key;
   };
-  return { conn, trap, net, alice, bob, sam, apps, keyFor };
+  return { conn, trap, net, alice, bob, sam, apps, keyFor, setRunning: (job: string | null) => (running = job) };
 }
 type Setup = Awaited<ReturnType<typeof setup>>;
 
@@ -177,6 +179,46 @@ describe("the Add additional specimens button", () => {
     await cancelRun(s.conn, run!.printRunId, { personId: s.sam });
     expect(await requests(s)).toEqual([[2, "open", null]]);
     expect(await pageOf(s.apps.alice, s.trap)).toContain(en.record.sample.specimens.countPending(2, 2));
+  });
+});
+
+describe("what the page keeps from some readers and refuses at some times", () => {
+  it("withholds a request's note from a reader the sample's location is withheld from", async () => {
+    const s = await setup();
+    await s.conn.run(`UPDATE sample SET taxon_geoprivacy = 'obscured' WHERE entity_id = ${s.trap}`);
+    await post(s.apps.alice, `/samples/${s.trap}/additional-specimens`, { quantity: "1", seen: "2", note: "under the oak by the gate" });
+    expect(await pageOf(s.apps.alice, s.trap)).toContain("under the oak by the gate");
+    const asBob = await pageOf(s.apps.bob, s.trap);
+    expect(asBob).toContain(en.record.sample.specimens.countPending(2, 1));
+    expect(asBob).not.toContain("under the oak by the gate");
+    const key = await s.keyFor(2, "read");
+    const read = await (await s.apps.bob.request(`/api/v1/samples/${s.trap}`, { headers: { authorization: `Bearer ${key}` } })).json();
+    expect((read as { additional_specimens: { note: string | null }[] }).additional_specimens).toMatchObject([{ note: null }]);
+  });
+
+  it("takes nothing while the nightly runs, from the page as from the API", async () => {
+    const s = await setup();
+    s.setRunning("nightly-pipeline");
+    const asked = await post(s.apps.alice, `/samples/${s.trap}/additional-specimens`, { quantity: "1", seen: "2" });
+    expect(asked.status).toBe(409);
+    expect(await asked.text()).toBe(t.problems.busy);
+    s.setRunning(null);
+    await post(s.apps.alice, `/samples/${s.trap}/additional-specimens`, { quantity: "1", seen: "2" });
+    s.setRunning("weekly-sweep");
+    const back = await post(s.apps.alice, `/additional-specimens/${await openId(s)}/withdraw`, {});
+    expect(back.status).toBe(409);
+    expect(await back.text()).toBe(t.problems.busy);
+    expect(await requests(s)).toEqual([[1, "open", null]]);
+  });
+
+  it("refuses a new request while an earlier one's labels are in a run that has not printed", async () => {
+    const s = await setup();
+    await post(s.apps.alice, `/samples/${s.trap}/additional-specimens`, { quantity: "1", seen: "2" });
+    await prepareRun(s.conn, { atlasId: null, personId: s.sam });
+    expect(await pageOf(s.apps.alice, s.trap)).not.toContain(t.open);
+    const again = await post(s.apps.alice, `/samples/${s.trap}/additional-specimens`, { quantity: "1", seen: "3" });
+    expect(again.status).toBe(409);
+    expect(await again.text()).toBe(t.problems.printing);
   });
 });
 

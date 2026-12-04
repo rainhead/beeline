@@ -1322,6 +1322,8 @@ export interface AdditionalSpecimenRequestStateView {
   /** The live run that answered it, if one has. */
   print_run_id: number | null;
   state: AdditionalSpecimenRequestState;
+  /** Its places nothing numbers yet: what the next run prints for it (0 unless open). */
+  outstanding: number;
 }
 
 /** Specimens a request for additional specimens made, in a live run (schema/117). */

@@ -1128,6 +1128,16 @@ export function visibleHistory(changes: SampleChange[], sample: SampleDetail): S
   return changes.filter((c) => !hidden.has(c.field)).map((c) => ({ ...c, reason: "" }));
 }
 
+/**
+ * A note on a request for additional specimens is free text, which can say
+ * where the bottle was set, so where the location is withheld it goes, as a
+ * hold's note does (CodeRabbit on beeline-3vs.10).
+ */
+export function visibleAdditional(additional: SampleAdditionalRecord, sample: SampleDetail): SampleAdditionalRecord {
+  if (!sample.location_withheld) return additional;
+  return { ...additional, requests: additional.requests.map((r) => ({ ...r, note: null })) };
+}
+
 /** What a record page needs of the store: the database, and the log the history is read from. */
 export interface RecordDeps {
   db: Kysely<Database>;
@@ -1146,7 +1156,7 @@ export interface SampleRecord {
   specimens: SampleSpecimenPage;
   /** The sample's history, without the entries that would say where it was where the location is withheld. */
   history: SampleChange[];
-  /** Its requests for additional specimens and its number of specimens as shown (beeline-3vs.10). */
+  /** Its requests for additional specimens and its number of specimens as shown (beeline-3vs.10), their notes gone where the location is withheld. */
   additional: SampleAdditionalRecord;
 }
 
@@ -1171,7 +1181,7 @@ export async function gatherSample(
     recordQcDecisions(deps.db, sample.sample_id),
     listSampleSpecimens(deps.db, sample.sample_id, specimenPage),
     sampleChangeHistory(deps.db, deps.changesPath, sample.sample_id).then((h) => visibleHistory(h, sample)),
-    loadSampleAdditional(deps.db, sample.sample_id),
+    loadSampleAdditional(deps.db, sample.sample_id).then((a) => visibleAdditional(a, sample)),
   ]);
   return { sample, findings, hold: decisions.hold, waivers: decisions.waivers, specimens, history, additional };
 }

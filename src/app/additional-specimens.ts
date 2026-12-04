@@ -206,6 +206,8 @@ export interface SampleAdditionalRecord {
   total: number;
   /** Labels open requests still ask for beyond the total: the "+ 3 pending". */
   pending: number;
+  /** An open request waits on a flag that blocks printing, or on the nightly placing the sample. */
+  held: boolean;
 }
 
 /** What the sample page shows and offers: the record, and what this reader may do. */
@@ -255,7 +257,17 @@ export async function specimenTotal(db: Kysely<Database>, sampleId: number): Pro
 /** The requests and the number of specimens shown, for every reader (the sample page and the API's sample). */
 export async function loadSampleAdditional(db: Kysely<Database>, sampleId: number): Promise<SampleAdditionalRecord> {
   const [requests, counted] = await Promise.all([loadAdditionalRequests(db, sampleId), specimenTotal(db, sampleId)]);
-  return { requests, ...counted };
+  // Asked only while a request is open, so a sample with none never reads printability for this.
+  const held =
+    requests.some((r) => r.state === "open") &&
+    Boolean(
+      (
+        await sql<{ held: boolean }>`
+          SELECT NOT EXISTS (SELECT 1 FROM printable_sample p WHERE p.sample_id = ${sampleId})
+                 OR EXISTS (SELECT 1 FROM sample_awaiting_place w WHERE w.sample_id = ${sampleId}) AS held`.execute(db)
+      ).rows[0]?.held,
+    );
+  return { requests, ...counted, held };
 }
 
 /** What this reader may do about additional specimens on the sample page. */

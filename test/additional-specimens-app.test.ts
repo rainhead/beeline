@@ -98,6 +98,11 @@ describe("the Add additional specimens button", () => {
     expect(after).toContain(t.withdraw);
     expect(after).toContain(t.change);
     expect(after).toContain(t.noteSaid("found in the sieve"));
+    // Nothing holds the sample back, so the page does not say the labels wait; a hold makes it say so.
+    expect(after).not.toContain(t.waiting);
+    await s.conn.run(`INSERT INTO sample_hold (sample_id, reason, held_by) VALUES (${s.trap}, 'check the bottle', ${s.sam})`);
+    expect(await pageOf(s.apps.alice, s.trap)).toContain(t.waiting);
+    await s.conn.run(`DELETE FROM sample_hold`);
     // The Samples listing reads it the same way.
     const listing = await (await s.apps.sam.request(`/samples?scope=all`)).text();
     expect(listing).toContain(en.listings.filters.specimensPending(3));

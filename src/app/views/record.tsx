@@ -1152,7 +1152,7 @@ function AdditionalSpecimens({ m, sample, additional }: { m: Messages; sample: S
             {r.replaced_quantity !== null && <> {t.changedFrom(r.replaced_quantity, r.quantity)}</>}
           </Meta>
           {r.note !== null && <Meta block>{t.noteSaid(r.note)}</Meta>}
-          <Meta block>{t.waiting}</Meta>
+          {additional.held && <Meta block>{t.waiting}</Meta>}
           {additional.mayAsk && (
             <div class="row">
               <details class="more-specimens">

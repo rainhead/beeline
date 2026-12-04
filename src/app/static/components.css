@@ -809,6 +809,20 @@ dd > .inline-edit[open] { max-width: 24rem; }
 .inline-edit-form .field { margin: 0; }
 .inline-edit > form + form { margin-top: var(--space-2); }
 
+/* Additional specimens under a sample's Specimens heading (beeline-3vs.10): a details whose summary is an outlined
+   button and gives way to its form while it is open, as the inline edits do. The open request sits above it, its
+   Change and Take back side by side; earlier requests fold away below. */
+.more-specimens { margin: var(--space-2) 0; }
+.more-specimens > summary { list-style: none; cursor: pointer; display: inline-block; }
+.more-specimens > summary::-webkit-details-marker { display: none; }
+.more-specimens[open] > summary { display: none; }
+.more-specimens > form { max-width: 24rem; }
+.additional-request { margin: var(--space-2) 0; }
+.additional-request > .row { align-items: flex-start; gap: var(--space-2); }
+.additional-request > .row > form { margin: var(--space-2) 0; }
+.additional-history { margin: var(--space-2) 0; }
+.additional-history > ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); }
+
 /* A sample's flags as chips after its name, in a heading on the specimen
    page (beeline-8w8n): set in the body's size, beside the heading's text. */
 .heading-with-chips { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }

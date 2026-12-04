@@ -146,6 +146,59 @@ COMMENT ON TABLE reprint_request IS 'A request to print a specimen''s label agai
 COMMENT ON COLUMN reprint_request.reason IS 'Why, as one of the quick choices, or NULL: never_received (the label did not arrive), damaged (cut, marred or lost), data_corrected (the record was fixed after the label printed). The note can say more, or say it instead.';
 COMMENT ON COLUMN reprint_request.withdrawn_by IS 'Who took the request back before a run took it. A person entity_id, not a foreign key, so the withdrawing UPDATE touches no index.';
 
+-- Additional specimens (beeline-3vs.10): someone who may enter trap samples
+-- asks for labels for more specimens of a trap sample whose declared
+-- specimens (1..specimen_count) all have labels, for bees found in the
+-- bottle after it was counted. A request covers places count_seen + 1
+-- through count_seen + quantity: the next print run labels the ones nothing
+-- has numbered as the request's, whatever the declared count does after it
+-- was asked, so a count that rises before the labels print takes the request
+-- in only in that nothing is numbered past its last place (Peter,
+-- 2026-12-03; the Fable review). The request never writes specimen_count,
+-- which stays the count somebody declared. One row per request, at most one
+-- open or printing per sample (src/additional-specimens.ts refuses another). Whether it has been answered is derived, as for
+-- reprint_request: additional_specimen_label below records which specimens a
+-- run made for it, and a canceled run puts it back with nothing written here.
+-- Withdrawal is the one UPDATE, its columns plain INTEGER and TIMESTAMPTZ as
+-- on print_run, so it touches no index on a row the labels below reference.
+-- A change is a withdrawal and a new row in one transaction; replaces_id is a
+-- plain INTEGER, not a foreign key, for the same reason.
+CREATE TABLE additional_specimen_request (
+  entity_id    INTEGER PRIMARY KEY DEFAULT nextval('entity_id_seq'),
+  sample_id    INTEGER NOT NULL REFERENCES sample(entity_id),
+  quantity     INTEGER NOT NULL CHECK (quantity >= 1),
+  count_seen   INTEGER NOT NULL CHECK (count_seen >= 1),
+  requested_by INTEGER NOT NULL REFERENCES person(entity_id),
+  requested_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  note         TEXT,
+  replaces_id  INTEGER,
+  withdrawn_by INTEGER,
+  withdrawn_at TIMESTAMPTZ,
+  CHECK (count_seen + quantity <= 999999),
+  CHECK ((withdrawn_by IS NULL) = (withdrawn_at IS NULL)),
+  CHECK (withdrawn_at IS NULL OR withdrawn_at >= requested_at)
+);
+COMMENT ON TABLE additional_specimen_request IS 'A request for labels for additional specimens of a trap sample (CONTEXT.md, Additional specimens; beeline-3vs.10): bees found after the sample was counted, labelled in places count_seen + 1 through count_seen + quantity, whatever the declared count does after it was asked. Never changes sample.specimen_count. Its state (open, covered, printing, printed, withdrawn) is derived in additional_specimen_request_state.';
+COMMENT ON COLUMN additional_specimen_request.quantity IS 'How many additional specimens need labels: 1 or more, with count_seen + quantity at most 999999, the most a specimen number can be.';
+COMMENT ON COLUMN additional_specimen_request.count_seen IS 'The sample''s number of specimens when the request was made, as the page showed it: the larger of its declared specimen_count and the highest place a specimen made for an earlier request holds (sample_specimen_total). The request covers places count_seen + 1 through count_seen + quantity.';
+COMMENT ON COLUMN additional_specimen_request.note IS 'Free text from whoever asked, shown with the request on the sample''s page and in the API''s sample; withheld, like a hold''s note, from a reader the sample''s location is withheld from. No print page reads it.';
+COMMENT ON COLUMN additional_specimen_request.replaces_id IS 'The request this one changed, withdrawn in the same transaction, so the page can say "changed from 4 to 6". A plain INTEGER, not a foreign key.';
+COMMENT ON COLUMN additional_specimen_request.withdrawn_by IS 'Who took the request back before a run took it. A person entity_id, not a foreign key, so the withdrawing UPDATE touches no index.';
+
+-- Which specimens a print run made for a request (beeline-3vs.10), written by
+-- the freeze beside printed_label. A satellite table rather than a column on
+-- printed_label, because the question is about the specimen, not one label:
+-- a reprint of a label a request made is a later label in another run, and
+-- the specimen is still one the request made (specimen_from_request,
+-- schema/117). Rows of a canceled run stay, as its labels do.
+CREATE TABLE additional_specimen_label (
+  request_id   INTEGER NOT NULL REFERENCES additional_specimen_request(entity_id),
+  print_run_id INTEGER NOT NULL REFERENCES print_run(entity_id),
+  specimen_id  INTEGER NOT NULL REFERENCES specimen(entity_id),
+  PRIMARY KEY (print_run_id, specimen_id)
+);
+COMMENT ON TABLE additional_specimen_label IS 'One label a print run made for an additional-specimens request: the run, the specimen and the request it answered. A request is answered while an uncanceled run holds such a row; a canceled run''s rows stay as history and answer nothing.';
+
 -- What Beeline last copied into the old Beeline for each specimen it printed
 -- (beeline-83b8.18, src/legacy-copy.ts). The old Beeline stays open at
 -- old.melittologist.org for volunteer determinations through December 2026,

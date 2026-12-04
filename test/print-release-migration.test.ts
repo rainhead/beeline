@@ -1,4 +1,4 @@
-import { copyFile, mkdtemp, readFile } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -32,10 +32,16 @@ const TABLES = ["sample_print_release_event", "sample_place_stamped"];
 // longer equals the schema: the two run together, as a deployed store ran them.
 const LATER = "0133-a-bc-samples-county-follows-its-regional-district.sql";
 
+// Migration 0136 (beeline-3vs.10) restates pending_print_sample and sample_labels_waiting again. Its tables are
+// in this store already (asBefore leaves them), so only its views run, last.
+const LAST = "0136-additional-specimens.sql";
+
 async function onlyThisMigration(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "migration-0111-"));
-  await copyFile(join(MIGRATIONS_DIR, FILE), join(dir, "9998-under-test.sql"));
-  await copyFile(join(MIGRATIONS_DIR, LATER), join(dir, "9999-under-test-later.sql"));
+  await copyFile(join(MIGRATIONS_DIR, FILE), join(dir, "9997-under-test.sql"));
+  await copyFile(join(MIGRATIONS_DIR, LATER), join(dir, "9998-under-test-later.sql"));
+  const last = await readFile(join(MIGRATIONS_DIR, LAST), "utf8");
+  await writeFile(join(dir, "9999-under-test-last.sql"), last.slice(last.indexOf("CREATE OR REPLACE VIEW")));
   return dir;
 }
 
@@ -71,6 +77,8 @@ async function asBefore(conn: DuckDBConnection): Promise<void> {
   // 0133's view did not exist either.
   await conn.run(`DROP VIEW sample_county_follows_district`);
   await conn.run(`DROP VIEW sample_district_point`);
+  // 0136's new view did not exist either.
+  await conn.run(`DROP VIEW sample_awaiting_place_pending`);
   for (const view of ["sample_awaiting_place", "sample_follows_point", "settled_unreleased_sample", "sample_print_release"]) await conn.run(`DROP VIEW ${view}`);
   for (const table of ["sample_place_stamped", "sample_print_release_event"]) await conn.run(`DROP TABLE ${table}`);
 }
@@ -90,7 +98,7 @@ describe("migration 0111: a settled sample prints once staff have released it", 
     expect(await definitions(conn)).not.toEqual(built.views);
     expect(await rows(conn, "SELECT sample_id FROM pending_print_sample")).toEqual([]);
 
-    expect(await migrate(conn, { dir: await onlyThisMigration() })).toEqual(["9998-under-test.sql", "9999-under-test-later.sql"]);
+    expect(await migrate(conn, { dir: await onlyThisMigration() })).toEqual(["9997-under-test.sql", "9998-under-test-later.sql", "9999-under-test-last.sql"]);
     expect(await definitions(conn)).toEqual(built.views);
     expect(await columns(conn)).toEqual(built.columns);
     expect(await tableComments(conn)).toEqual(built.tables);

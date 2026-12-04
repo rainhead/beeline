@@ -154,14 +154,10 @@ export async function scopeCounts(db: Kysely<Database>): Promise<ScopeCounts> {
             JOIN sample_atlas sa ON sa.sample_id = r.sample_id
             WHERE sa.atlas_id IN (${sql.join(ownIds)})`.execute(db)
         ).rows;
-  // Only those with bees still to label: a released sample with every label already
-  // individuated has nothing to wait for. Counted as pending_print_sample counts a sample's labels.
+  // Only those with labels still to print once placed, counted as pending_print_sample
+  // counts them, an open request for additional specimens included (sample_awaiting_place_pending).
   const awaiting = await sql<{ n: number }>`
-    SELECT CAST(count(*) AS INTEGER) AS n
-    FROM sample_awaiting_place w
-    JOIN sample s ON s.entity_id = w.sample_id
-    WHERE s.specimen_count > coalesce((SELECT count(*) FROM individuated_specimen i
-                                       WHERE i.sample_id = s.entity_id AND i.specimen_number <= s.specimen_count), 0)`.execute(db);
+    SELECT CAST(count(*) AS INTEGER) AS n FROM sample_awaiting_place_pending`.execute(db);
   // The samples awaiting an elevation are few and usually none, since the
   // nightly reads them (5 ms on the store of 2026-11-21). Of them, those a run
   // would take are the ones among the samples and reprints read above.

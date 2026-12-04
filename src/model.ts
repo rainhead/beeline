@@ -1280,6 +1280,67 @@ export interface ReprintRequestTable {
   withdrawn_at: Date | null;
 }
 
+/** A request for labels for additional specimens of a trap sample (beeline-3vs.10, schema/035). */
+export interface AdditionalSpecimenRequestTable {
+  entity_id: Generated<number>;
+  sample_id: number;
+  quantity: number;
+  /** The sample's number of specimens as the page showed it (sample_specimen_total); labels through count_seen + quantity. */
+  count_seen: number;
+  requested_by: number;
+  requested_at: Timestamped;
+  note: string | null;
+  /** The request this one changed. A plain id, not a foreign key. */
+  replaces_id: number | null;
+  /** A person id without a foreign key, as on print_run. */
+  withdrawn_by: number | null;
+  withdrawn_at: Date | null;
+}
+
+/** Which specimens a print run made for a request for additional specimens (schema/035). */
+export interface AdditionalSpecimenLabelTable {
+  request_id: number;
+  print_run_id: number;
+  specimen_id: number;
+}
+
+/** What a request for additional specimens has come to (additional_specimen_request_state, schema/117). */
+export type AdditionalSpecimenRequestState = "open" | "covered" | "printing" | "printed" | "withdrawn";
+
+export interface AdditionalSpecimenRequestStateView {
+  request_id: number;
+  sample_id: number;
+  quantity: number;
+  count_seen: number;
+  through_place: number;
+  requested_by: number;
+  requested_at: Date;
+  note: string | null;
+  replaces_id: number | null;
+  withdrawn_by: number | null;
+  withdrawn_at: Date | null;
+  /** The live run that answered it, if one has. */
+  print_run_id: number | null;
+  state: AdditionalSpecimenRequestState;
+  /** Its places nothing numbers yet: what the next run prints for it (0 unless open). */
+  outstanding: number;
+}
+
+/** Specimens a request for additional specimens made, in a live run (schema/117). */
+export interface SpecimenFromRequestView {
+  specimen_id: number;
+  sample_id: number;
+  specimen_number: number;
+  request_id: number;
+  print_run_id: number;
+}
+
+/** A sample's number of specimens as pages show it: the larger of the declared count and the highest place a specimen a request made holds (schema/117). */
+export interface SampleSpecimenTotalView {
+  sample_id: number;
+  specimen_total: number;
+}
+
 /** A printed specimen as last copied into the old Beeline (beeline-83b8.18, src/legacy-copy.ts). */
 export interface LegacyCopyTable {
   specimen_id: number;
@@ -2000,7 +2061,15 @@ export interface PrintableSampleView {
 
 export interface PendingPrintSampleView {
   sample_id: number;
-  /** Labels still to come: the working count less the specimens already printed. */
+  /** Labels still to come: the free declared places, plus the free places up to an open request's place. */
+  pending_count: number;
+  /** Of pending_count, the labels for additional specimens (beeline-3vs.10). */
+  additional_count: number;
+}
+
+/** A sample waiting for the nightly to place it, and the labels it will print once placed, counted as pending_print_sample counts (schema/150). */
+export interface SampleAwaitingPlacePendingView {
+  sample_id: number;
   pending_count: number;
 }
 
@@ -2052,6 +2121,7 @@ export interface PendingReprintView {
 export interface PrintScopeSampleView {
   sample_id: number;
   pending_count: number;
+  additional_count: number;
 }
 
 /** Samples with a label on paper: locked against upstream date, locality and coordinates. */
@@ -2395,10 +2465,16 @@ export interface Database {
   sample_place_disagreement: SamplePlaceDisagreementView;
   printable_sample: PrintableSampleView;
   pending_print_sample: PendingPrintSampleView;
+  sample_awaiting_place_pending: SampleAwaitingPlacePendingView;
   print_run: PrintRunTable;
   minted_field_number: MintedFieldNumberTable;
   printed_label: PrintedLabelTable;
   reprint_request: ReprintRequestTable;
+  additional_specimen_request: AdditionalSpecimenRequestTable;
+  additional_specimen_label: AdditionalSpecimenLabelTable;
+  additional_specimen_request_state: AdditionalSpecimenRequestStateView;
+  specimen_from_request: SpecimenFromRequestView;
+  sample_specimen_total: SampleSpecimenTotalView;
   legacy_copy: LegacyCopyTable;
   printed_label_reprint: PrintedLabelReprintView;
   printed_label_out_of_date: PrintedLabelOutOfDateView;

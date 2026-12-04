@@ -1018,7 +1018,9 @@ export type SpecimenCountResult =
  * printed or not. Raising it makes the next print run number the extra bees
  * (the freeze creates specimens for the places in 1..count that no individuated
  * specimen holds, schema/150); lowering it below the highest place already
- * numbered is refused. On a printed sample with an iNaturalist observation the
+ * numbered is refused, leaving out the places a request for additional
+ * specimens made (specimen_from_request, beeline-3vs.10), which are not
+ * declared ones. On a printed sample with an iNaturalist observation the
  * `count_mismatch` flag stands afterwards, which is expected. A sample whose
  * count still follows its observation is refused, because the next promotion
  * would put the observation's count back (ingest/mint-samples.sql): any
@@ -1069,7 +1071,10 @@ export function setSpecimenCount(deps: CorrectionDeps, actor: Actor, sampleId: n
         SELECT s.specimen_count,
                (s.inat_observation_id IS NOT NULL
                 AND NOT EXISTS (SELECT 1 FROM printed_sample ps WHERE ps.sample_id = s.entity_id)) AS follows,
-               (SELECT max(i.specimen_number) FROM individuated_specimen i WHERE i.sample_id = s.entity_id) AS highest
+               -- Specimens a request for additional specimens made are not declared ones (beeline-3vs.10).
+               (SELECT max(i.specimen_number) FROM individuated_specimen i
+                 WHERE i.sample_id = s.entity_id
+                   AND NOT EXISTS (SELECT 1 FROM specimen_from_request r WHERE r.specimen_id = i.specimen_id)) AS highest
         FROM sample s WHERE s.entity_id = ${sampleId}`.execute(deps.db);
       const now = found.rows[0];
       if (now === undefined) return refused("not_found");

@@ -26,7 +26,7 @@ export function DesignIndex() {
             <h4>Core type</h4>
             <p>
               <code>system-ui</code> throughout — weight carries hierarchy, family never does. Monospace means a
-              machine value and nothing else.
+              value read exactly, character by character, and nothing else.
             </p>
           </div>
           <div>

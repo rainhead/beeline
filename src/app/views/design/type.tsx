@@ -87,13 +87,12 @@ export function DesignType() {
         <code>src/app/theme/tokens.ts</code> and is listed on <a href="/design/color">Color</a>.
       </p>
 
-      <h2>Monospace means "machine value"</h2>
+      <h2>Monospace means a value read exactly</h2>
       <p>
-        Monospace is a semantic register in this system, not a decoration. It marks a value a machine produced or
-        consumes: a job name, an observation id, a coordinate, a timestamp, a raw field name, a QC rule's detail
-        string. A value also qualifies when a person is expected to compare it exactly, character by character, such
-        as the text of a label shown beside a field number. If a human wrote it or a human is expected to read it as
-        prose, it is not monospace.
+        Monospace is a semantic register in this system, not a decoration. It marks a value that is read exactly,
+        character by character: an identifier, a coordinate, a timestamp, a job name, a raw field name, a QC rule's
+        detail string, the text printed on a label. Most of these are values a machine produced or consumes, which is
+        why the rest of the code calls them machine values. Anything read as prose is not monospace.
       </p>
       <Specimen>
         <p>
@@ -124,7 +123,7 @@ export function DesignType() {
           "Don't introduce a second family, including for headings.",
           "Don't set long copy in 500 or 700 — weight is for scanning, not for reading.",
           "Don't use Quiet and Meta side by side in one cell: pick the one the rule gives, so a cell has two levels.",
-          "Don't use monospace as a texture. It means a machine value, and overusing it destroys the signal.",
+          "Don't use monospace as a texture. It means a value read exactly, and overusing it destroys the signal.",
           "Don't put a scientific name in <code>, even when it is data.",
           "Don't title-case a heading or a button.",
         ]}

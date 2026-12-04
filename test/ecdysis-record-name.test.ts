@@ -483,6 +483,90 @@ describe("a qualifier or remarks change", () => {
   });
 });
 
+describe("a record never displaces a later expert determination made outside Ecdysis", () => {
+  const tristella: Occ = [A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"];
+  const sladeni: Occ = [A, "occ-a", "Andrena sladeni", "Ellen Expert", "2026"];
+  /** An expert determination made in Beeline, at the given instant: Osmia lignaria by Ada. */
+  const inBeeline = (at: string) =>
+    conn.run(
+      `INSERT INTO determination (specimen_id, animal_id, is_expert, channel, verbatim_identification, determiner_id, recorded_at)
+       SELECT ${a}, entity_id, true, 'in_app', 'Osmia lignaria', ${ada}, TIMESTAMPTZ '${at}' FROM animal WHERE scientific_name = 'Osmia lignaria'`,
+    );
+  const ofRecord = () => rows(conn, `SELECT r.channel, an.scientific_name FROM determination_of_record r JOIN animal an ON an.entity_id = r.animal_id WHERE r.specimen_id = ${a}`);
+  const fates = () => rows(conn, `SELECT record_id, fate FROM ecd_fate ORDER BY record_id`);
+
+  test("a flat export's new name is held, counted, and held again next load", async () => {
+    await load(await flat([tristella], "2026-11-20 10:00:00"), "2026-11-20T20:00:00Z");
+    await inBeeline("2026-11-21 00:00:00Z");
+    const changed = await flat([sladeni], "2026-11-22 10:00:00");
+    expect(await load(changed, "2026-11-22T20:00:00Z")).toMatchObject({ loaded: 0, fromRecord: 0, held: 1 });
+    expect(await ofRecord()).toEqual([["in_app", "Osmia lignaria"]]);
+    expect(await load(changed, "2026-11-23T20:00:00Z")).toMatchObject({ loaded: 0, held: 1 });
+    expect(await ofRecord()).toEqual([["in_app", "Osmia lignaria"]]);
+  });
+
+  test("an archive's new name is held, and the history row that states it, entered after, is held like it", async () => {
+    await load(await archive([tristella], { "occ-a": [["h1", "Osmia tristella", "Ellen Expert", "2026", "2026-05-01 10:00:00"]] }), "2026-11-20T20:00:00Z");
+    await inBeeline("2026-11-21 00:00:00Z");
+    const changed = await archive([sladeni], {
+      "occ-a": [["h1", "Osmia tristella", "Ellen Expert", "2026", "2026-05-01 10:00:00"], ["h2", "Andrena sladeni", "Ellen Expert", "2026", "2026-11-21 12:00:00", 1]],
+    }, "2026-11-21 12:00:00");
+    expect(await load(changed, "2026-11-22T20:00:00Z")).toMatchObject({ loaded: 0, fromRecord: 0, held: 2 });
+    expect(await fates()).toEqual([["h1", "already"], ["h2", "held"]]);
+    expect(await ofRecord()).toEqual([["in_app", "Osmia lignaria"]]);
+  });
+
+  test("a history row that states a held record but was entered before the expert's is a past identification", async () => {
+    await load(await archive([tristella], { "occ-a": [["h1", "Osmia tristella", "Ellen Expert", "2026", "2026-05-01 10:00:00"]] }), "2026-11-20T20:00:00Z");
+    await inBeeline("2026-11-21 00:00:00Z");
+    const changed = await archive([sladeni], {
+      "occ-a": [["h1", "Osmia tristella", "Ellen Expert", "2026", "2026-05-01 10:00:00"], ["h2", "Andrena sladeni", "Ellen Expert", "2026", "2026-06-01 10:00:00", 1]],
+    }, "2026-11-21 12:00:00");
+    expect(await load(changed, "2026-11-22T20:00:00Z")).toMatchObject({ loaded: 1, fromRecord: 0, held: 1 });
+    expect(await fates()).toEqual([["h1", "already"], ["h2", "insert"]]);
+    expect(await ofRecord()).toEqual([["in_app", "Osmia lignaria"]]);
+  });
+
+  test("a past identification added in Ecdysis does not let the unchanged record be recorded again over the expert", async () => {
+    await load(await archive([tristella], { "occ-a": [["h1", "Osmia tristella", "Ellen Expert", "2026", "2026-05-01 10:00:00"]] }), "2026-11-20T20:00:00Z");
+    // h-b was entered at 21:00 Pacific on 20 November, which as a past identification lands between the record's event and the expert's.
+    await inBeeline("2026-11-21 00:00:00Z");
+    const added = await archive([tristella], {
+      "occ-a": [["h1", "Osmia tristella", "Ellen Expert", "2026", "2026-05-01 10:00:00"], ["h-b", "Bombus vosnesenskii", "Bea Bee", "2026", "2026-11-20 21:00:00"]],
+    }, "2026-11-20 21:00:00");
+    expect(await load(added, "2026-11-22T20:00:00Z")).toMatchObject({ loaded: 1, fromRecord: 0, held: 1 });
+    expect(await ofRecord()).toEqual([["in_app", "Osmia lignaria"]]);
+  });
+
+  test("a record filed under its family that reaches its own node, with an unseen history row, leaves the expert's determination of record", async () => {
+    await conn.run(`INSERT INTO animal (rank, scientific_name) VALUES ('family', 'Vespidae')`);
+    const eumeninae: Occ = [A, "occ-a", "Eumeninae", "Ellen Expert", "2026", "", "", "", "Vespidae"];
+    await load(await flat([eumeninae], "2026-11-20 10:00:00"), "2026-11-20T20:00:00Z");
+    await conn.run(
+      `INSERT INTO determination (specimen_id, animal_id, is_expert, channel, verbatim_identification, determiner_name, recorded_at)
+       SELECT ${a}, entity_id, true, 'worksheet_import', 'Vespidae', 'Sheet Expert', TIMESTAMPTZ '2026-11-21 00:00:00Z' FROM animal WHERE scientific_name = 'Vespidae'`,
+    );
+    await conn.run(`INSERT INTO animal (rank, scientific_name, parent_id) SELECT 'subfamily', 'Eumeninae', entity_id FROM animal WHERE scientific_name = 'Vespidae'`);
+    // The next archive names Eumeninae by another expert on another date, beside a history row nobody had seen, entered after the sheet.
+    const next = await archive([[A, "occ-a", "Eumeninae", "Bea Bee", "2026-11-25", "", "", "", "Vespidae"]], {
+      "occ-a": [["h-b", "Vespidae", "Bea Bee", "2026-11-22", "2026-11-22 09:00:00"]],
+    }, "2026-11-22 09:00:00");
+    await load(next, "2026-11-26T20:00:00Z");
+    expect(await ofRecord()).toEqual([["worksheet_import", "Vespidae"]]);
+    expect(await rows(conn, `SELECT determiner_name FROM determination_of_record WHERE specimen_id = ${a}`)).toEqual([["Sheet Expert"]]);
+  });
+
+  test("old Beeline's copy recorded after the newest Ecdysis event does not hold the record", async () => {
+    await load(await flat([tristella], "2026-11-20 10:00:00"), "2026-11-20T20:00:00Z");
+    await conn.run(
+      `INSERT INTO determination (specimen_id, animal_id, is_expert, channel, recorded_at)
+       SELECT ${a}, entity_id, true, 'legacy_import', TIMESTAMPTZ '2026-11-21 00:00:00Z' FROM animal WHERE scientific_name = 'Osmia tristella'`,
+    );
+    expect(await load(await flat([sladeni], "2026-11-22 10:00:00"), "2026-11-22T20:00:00Z")).toMatchObject({ fromRecord: 1, held: 0 });
+    expect(await ofRecord()).toEqual([["ecdysis_import", "Andrena sladeni"]]);
+  });
+});
+
 describe("each history row's fate", () => {
   /** Vespidae in the tree, and the record of specimen A naming Eumeninae, which only its family places. */
   const vespidae = () => conn.run(`INSERT INTO animal (rank, scientific_name) VALUES ('family', 'Vespidae')`);

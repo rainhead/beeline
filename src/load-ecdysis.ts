@@ -108,6 +108,12 @@ export interface LoadEcdysisResult {
   emptied: number;
   /** Events recorded because the record differed from the newest event Ecdysis gave the specimen, in its name, determiner, date, qualifier or remarks (beeline-uhx1); part of `loaded`. */
   fromRecord: number;
+  /**
+   * Records, and history rows, that would displace an expert determination
+   * made outside Ecdysis (in Beeline, or on a worksheet) recorded after the
+   * newest Ecdysis event: not recorded, and tried again at the next load.
+   */
+  held: number;
   loaded: number;
   /** The determiners seen, and whether each reached a person. */
   determiners: Array<{ name: string; rows: number; resolved: boolean }>;
@@ -674,12 +680,27 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                 NOT h.placeholder AND NOT h.already AND h.animal_id IS NOT NULL AS insertable
          FROM h
        )
-       SELECT marked.*,
-              CASE WHEN insertable THEN
-                coalesce(entered_at::TIMESTAMPTZ, $1::TIMESTAMPTZ - INTERVAL 1 SECOND)
-                  + INTERVAL (row_number() OVER (PARTITION BY insertable ORDER BY specimen_id, entered_at NULLS FIRST, record_id)) MICROSECOND
-              END AS recorded_at
-       FROM marked`,
+       ,
+       timed AS (
+         SELECT marked.*,
+                CASE WHEN insertable THEN
+                  coalesce(entered_at::TIMESTAMPTZ, $1::TIMESTAMPTZ - INTERVAL 1 SECOND)
+                    + INTERVAL (row_number() OVER (PARTITION BY insertable ORDER BY specimen_id, entered_at NULLS FIRST, record_id)) MICROSECOND
+                END AS recorded_at
+         FROM marked
+       )
+       -- A row that would land after the specimen's determination of record
+       -- where that is an expert's made outside Ecdysis (in Beeline, or on a
+       -- worksheet) would take its place, and Ecdysis never displaces one
+       -- (Peter, 2026-12-04): such a row is held, like a record that would.
+       -- Old Beeline's copy does not count: it is recorded when the old
+       -- system's records were promoted, after most of Ecdysis's backdated
+       -- history, and is the name Ecdysis is meant to replace.
+       SELECT timed.*,
+              insertable AND EXISTS (SELECT 1 FROM determination_of_record r
+                                     WHERE r.specimen_id = timed.specimen_id AND r.is_expert
+                                       AND r.channel IN ('in_app', 'worksheet_import') AND r.recorded_at < timed.recorded_at) AS takes_over
+       FROM timed`,
       [now.toISOString()],
     );
 
@@ -714,8 +735,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                                                     (SELECT max(h.entered_at) FROM ecd_history h WHERE h.adopts AND h.adoptable_id = determination.entity_id))`)},
                          recorded_at) AS evidence_at,
                 -- Symbiota's taxonomy update, not a person: part of what the record states.
-                coalesce((SELECT bool_or(e.nomenclatural_adjustment) FROM ecdysis_identification e WHERE e.determination_id = determination.entity_id), false) AS is_adjustment,
-                EXISTS (SELECT 1 FROM determination_of_record r WHERE r.entity_id = determination.entity_id) AS is_of_record
+                coalesce((SELECT bool_or(e.nomenclatural_adjustment) FROM ecdysis_identification e WHERE e.determination_id = determination.entity_id), false) AS is_adjustment
          FROM determination
          WHERE channel = 'ecdysis_import' AND specimen_id IN (SELECT specimen_id FROM ecd_candidate WHERE kind = 'record')
          UNION ALL
@@ -724,20 +744,26 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
          -- after it (schema/110), since its id will be the greatest.
          SELECT h.specimen_id, NULL, h.record_id, h.animal_id, h.scientific_name, h.recorded_at,
                 CASE WHEN h.by_text IS NULL OR h.by_text = '' THEN NULL ELSE h.identified_by END, h.determined_on, h.precision, h.qualifier, h.notes,
-                coalesce(${pacificInstant("h.entered_at")}, h.recorded_at), h.is_adjustment,
-                NOT EXISTS (SELECT 1 FROM determination x WHERE x.specimen_id = h.specimen_id AND x.is_expert AND x.recorded_at > h.recorded_at)
+                coalesce(${pacificInstant("h.entered_at")}, h.recorded_at), h.is_adjustment
          FROM ecd_history h
-         WHERE h.insertable AND NOT h.adopts AND NOT h.states_record
+         WHERE h.insertable AND NOT h.adopts AND NOT h.states_record AND NOT h.takes_over
            AND h.specimen_id IN (SELECT specimen_id FROM ecd_candidate WHERE kind = 'record')
        )
-       SELECT * FROM events
+       SELECT events.*,
+              -- An expert determination made outside Ecdysis (in Beeline, or on
+              -- a worksheet) recorded after the newest Ecdysis event: the
+              -- determination of record, which no record displaces.
+              EXISTS (SELECT 1 FROM determination x
+                      WHERE x.specimen_id = events.specimen_id AND x.is_expert
+                        AND x.channel IN ('in_app', 'worksheet_import') AND x.recorded_at > events.recorded_at) AS later_outside
+       FROM events
        QUALIFY row_number() OVER (PARTITION BY specimen_id ORDER BY recorded_at DESC, entity_id IS NULL DESC, entity_id DESC) = 1`,
     );
     await conn.run(
       `CREATE OR REPLACE TEMP TABLE ecd_record AS
        WITH compared AS (
          SELECT c.*, n.entity_id AS newest_id, n.history_record_id AS newest_history_id,
-                n.recorded_at AS newest_at, n.evidence_at AS newest_evidence_at, n.is_of_record AS n_is_of_record,
+                n.recorded_at AS newest_at, n.evidence_at AS newest_evidence_at, coalesce(n.later_outside, false) AS later_outside,
                 coalesce(n.entity_id IS NOT NULL AND n.animal_id = c.animal_id
                          AND n.verbatim_identification IS NOT DISTINCT FROM c.scientific_name
                          AND n.determiner_name IS NOT DISTINCT FROM CASE WHEN c.by_text IS NULL OR c.by_text = '' THEN NULL ELSE c.identified_by END
@@ -752,14 +778,6 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                 -- (Peter, 2026-12-04). Empty and missing alike.
                 coalesce(n.qualifier IS NOT DISTINCT FROM c.qualifier
                          AND coalesce(n.notes, '') = coalesce(c.notes, ''), false) AS said_same,
-                -- Ecdysis's name is the one Beeline already holds, and only the
-                -- node it resolves to has changed (a name that has since reached
-                -- the tree): it is recorded again only where the event it
-                -- replaces is the specimen's determination of record, so a later
-                -- expert determination made in Beeline is not set aside by it
-                -- (beeline-stoi).
-                coalesce(n.animal_id <> c.animal_id AND n.verbatim_identification IS NOT DISTINCT FROM c.scientific_name
-                         AND NOT n.is_of_record, false) AS blocked_node,
                 -- The history row that states what the record states (ecd_history),
                 -- where it was entered after the event it follows: its recordID
                 -- keys the record's event.
@@ -774,10 +792,13 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
        ),
        judged AS (
          SELECT compared.*, names_same AND said_same AS agrees,
-                -- Likewise a record that changes only its qualifier or remarks
-                -- refines the event Ecdysis gave, and is not recorded over a
-                -- later expert determination made outside Ecdysis.
-                blocked_node OR coalesce(names_same AND NOT said_same AND NOT n_is_of_record, false) AS blocked
+                -- A record that differs from the newest Ecdysis event in
+                -- anything is recorded only where no expert determination made
+                -- outside Ecdysis has been recorded since that event: else it
+                -- is held, counted, and tried again next load (Peter,
+                -- 2026-12-04; until then only a change of node alone, beeline-
+                -- stoi, or of qualifier or remarks alone was held).
+                NOT (names_same AND said_same) AND later_outside AS blocked
          FROM compared
        )
        SELECT judged.*, agrees OR blocked AS unchanged,
@@ -800,6 +821,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                      WHEN h.adopts THEN 'adopt'
                      WHEN h.states_record AND NOT r.unchanged AND r.history_key = h.record_id THEN 'key_record'
                      WHEN h.states_record AND (r.agrees OR (NOT r.unchanged AND r.history_key IS NULL)) THEN 'link'
+                     WHEN h.takes_over THEN 'held'
                      WHEN h.animal_id IS NOT NULL THEN 'insert'
                      ELSE 'unresolved' END AS fate
          FROM ecd_history h
@@ -816,6 +838,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                 WHEN 'key_record' THEN 'the newest row that states the record, entered after the event the record follows'
                 WHEN 'link' THEN CASE WHEN record_agrees THEN 'states the record, which agrees with the newest event'
                                       ELSE 'states the record, and is older than the event the record follows' END
+                WHEN 'held' THEN 'would become the determination of record over an expert determination made outside Ecdysis'
                 WHEN 'insert' THEN CASE WHEN states_record THEN 'states the record, which is not recorded from this occurrence'
                                         ELSE 'a past identification' END
                 ELSE CASE WHEN states_record THEN 'states the record, which is not recorded from this occurrence, and the tree cannot name it'
@@ -965,7 +988,9 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     // says what the newest event does.
     const alreadyLoaded =
       (await scalar(conn, `SELECT count(*) FROM ecd_fate WHERE fate IN ('already', 'adopt')`)) +
-      (await scalar(conn, `SELECT count(*) FROM ecd_record WHERE unchanged`));
+      (await scalar(conn, `SELECT count(*) FROM ecd_record WHERE agrees`));
+    const held =
+      (await scalar(conn, `SELECT count(*) FROM ecd_record WHERE blocked`)) + (await scalar(conn, `SELECT count(*) FROM ecd_fate WHERE fate = 'held'`));
     await conn.run("COMMIT");
     return {
       input: files.input,
@@ -983,6 +1008,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
       unresolvedNames,
       filedUnder,
       emptied,
+      held,
       fromRecord,
       loaded: loadedHistory + fromRecord,
       determiners,

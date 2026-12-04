@@ -441,6 +441,7 @@ describe("a flat occurrence export", () => {
       await load(dir);
       expect(await events()).toEqual([1n]);
       expect((await recorded()).map((r) => r[0])).toEqual(["id-1"]);
+      expect(await rows(conn, `SELECT source FROM ecdysis_identification WHERE record_id = 'id-1'`)).toEqual([["occurrence"]]);
     });
 
     test("is one determination, recorded now and the record, under the history row's own recordID (beeline-uhx1)", async () => {

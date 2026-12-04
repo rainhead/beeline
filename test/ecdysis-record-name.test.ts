@@ -532,10 +532,31 @@ describe("a record never displaces a later expert determination made outside Ecd
     await load(await flat([tristella], "2026-11-20 10:00:00"), "2026-11-20T20:00:00Z");
     await inBeeline("2026-11-21 00:00:00Z");
     const changed = await flat([sladeni], "2026-11-22 10:00:00");
-    expect(await load(changed, "2026-11-22T20:00:00Z")).toMatchObject({ loaded: 0, fromRecord: 0, held: 1 });
+    const written = () => rows(conn, `SELECT (SELECT count(*) FROM determination), (SELECT count(*) FROM ecdysis_identification)`);
+    const before = await written();
+    const why = "an expert determination made in Beeline or on a worksheet";
+    expect(await load(changed, "2026-11-22T20:00:00Z")).toMatchObject({ loaded: 0, fromRecord: 0, held: 1, heldSample: [{ catalogNumber: A, why }] });
     expect(await ofRecord()).toEqual([["in_app", "Osmia lignaria"]]);
-    expect(await load(changed, "2026-11-23T20:00:00Z")).toMatchObject({ loaded: 0, held: 1 });
+    // Night after night: nothing written, the same one held.
+    expect(await load(changed, "2026-11-23T20:00:00Z")).toMatchObject({ loaded: 0, held: 1, heldSample: [{ catalogNumber: A, why }] });
+    expect(await written()).toEqual(before);
     expect(await ofRecord()).toEqual([["in_app", "Osmia lignaria"]]);
+  });
+
+  test("a held specimen follows Ecdysis again once staff record Ecdysis's name in Beeline", async () => {
+    await load(await flat([tristella], "2026-11-20 10:00:00"), "2026-11-20T20:00:00Z");
+    await inBeeline("2026-11-21 00:00:00Z");
+    const changed = await flat([sladeni], "2026-11-22 10:00:00");
+    expect(await load(changed, "2026-11-22T20:00:00Z")).toMatchObject({ held: 1 });
+    await conn.run(
+      `INSERT INTO determination (specimen_id, animal_id, is_expert, channel, verbatim_identification, determiner_id, recorded_at)
+       SELECT ${a}, entity_id, true, 'in_app', 'Andrena sladeni', ${ada}, TIMESTAMPTZ '2026-11-23 00:00:00Z' FROM animal WHERE scientific_name = 'Andrena sladeni'`,
+    );
+    expect(await load(changed, "2026-11-23T20:00:00Z")).toMatchObject({ held: 0, fromRecord: 1 });
+    expect(await ofRecord()).toEqual([["ecdysis_import", "Andrena sladeni"]]);
+    // And a later change in Ecdysis is followed.
+    expect(await load(await flat([tristella], "2026-11-24 10:00:00"), "2026-11-24T20:00:00Z")).toMatchObject({ held: 0, fromRecord: 1 });
+    expect(await ofRecord()).toEqual([["ecdysis_import", "Osmia tristella"]]);
   });
 
   test("an archive's new name is held, and the history row that states it, entered after, is held like it", async () => {
@@ -599,6 +620,28 @@ describe("a record never displaces a later expert determination made outside Ecd
     }, "2026-11-21 12:00:00");
     expect(await load(next, "2026-11-22T20:00:00Z")).toMatchObject({ loaded: 0, held: 1, filedUnder: [] });
     expect(await fates()).toEqual([["h-e", "held"], ["h1", "already"]]);
+  });
+
+  test("a first Ecdysis record on a specimen an expert named in Beeline is held", async () => {
+    await inBeeline("2026-11-21 00:00:00Z");
+    const first = await flat([tristella], "2026-11-22 10:00:00");
+    const why = "an expert determination made in Beeline or on a worksheet";
+    expect(await load(first, "2026-11-22T20:00:00Z")).toMatchObject({ loaded: 0, held: 1, heldSample: [{ catalogNumber: A, why }] });
+    expect(await rows(conn, `SELECT count(*) FROM ecdysis_identification`)).toEqual([[0n]]);
+    expect(await load(first, "2026-11-23T20:00:00Z")).toMatchObject({ loaded: 0, held: 1 });
+    expect(await rows(conn, `SELECT count(*) FROM ecdysis_identification`)).toEqual([[0n]]);
+    expect(await ofRecord()).toEqual([["in_app", "Osmia lignaria"]]);
+  });
+
+  test("an emptied record's unseen history row whose entry time does not parse is held, not recorded a second before the load", async () => {
+    const dir = await archive([[A, "occ-a", "", "Ellen Expert", "2026"]], { "occ-a": [["h-x", "Osmia tristella", "Ellen Expert", "2026", "not a time"]] });
+    expect(await load(dir, "2026-11-22T20:00:00Z")).toMatchObject({ loaded: 0, held: 1 });
+    expect(await fates()).toEqual([["h-x", "held"]]);
+    expect(await load(dir, "2026-11-23T20:00:00Z")).toMatchObject({
+      loaded: 0, held: 1, heldSample: [{ catalogNumber: A, why: "a past identification with no entry time on a record that names nothing" }],
+    });
+    expect(await rows(conn, `SELECT count(*) FROM ecdysis_identification WHERE record_id = 'h-x'`)).toEqual([[0n]]);
+    expect(await ofRecord()).toEqual([]);
   });
 
   test("old Beeline's copy recorded after the newest Ecdysis event does not hold the record", async () => {
@@ -714,6 +757,27 @@ describe("each history row's fate", () => {
     await load(dir, "2026-11-22T10:00:00Z");
     expect(await fates()).toEqual([["h-may", "insert"]]);
     expect(await rows(conn, `SELECT CAST(d.determined_on AS VARCHAR) FROM determination d WHERE d.specimen_id = ${a} ORDER BY d.recorded_at`)).toEqual([["2026-05-01"], ["2026-06-01"]]);
+  });
+
+  test("a history row adopts only an event whose date as written is its own: s.d. and blank alike", async () => {
+    // Neither 'May 2025' nor 'June 2025' parses, so only the text tells them apart.
+    await load(await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "May 2025"]], { "occ-a": [["h-may", "Osmia tristella", "Ellen Expert", "May 2025", "2026-05-01 09:00:00"]] }), "2026-11-20T20:00:00Z");
+    await conn.run(`DELETE FROM ecdysis_identification WHERE record_id = 'h-may'`);
+    await conn.run(`INSERT INTO ecdysis_identification (record_id, determination_id, occurrence_id, source, date_identified) SELECT 'occ:occ-a:x', entity_id, 'occ-a', 'occurrence', 'May 2025' FROM determination WHERE specimen_id = ${a}`);
+    const dir = await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "May 2025"]], {
+      "occ-a": [["h-june", "Osmia tristella", "Ellen Expert", "June 2025", "2026-06-01 09:00:00"]],
+    }, "2026-11-21 10:00:00");
+    await load(dir, "2026-11-22T10:00:00Z");
+    expect(await fates()).toEqual([["h-june", "insert"]]);
+  });
+
+  test("a history row adopts only an event with the same notes, though its name has one node", async () => {
+    await load(await flat([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026", "", "", "", "", "worn"]], "2026-11-20 10:00:00"), "2026-11-20T20:00:00Z");
+    const dir = await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026", "", "", "", "", "worn"]], {
+      "occ-a": [["h-plain", "Osmia tristella", "Ellen Expert", "2026", "2026-01-10 09:00:00"]],
+    }, "2026-11-21 10:00:00");
+    await load(dir, "2026-11-22T10:00:00Z");
+    expect(await fates()).toEqual([["h-plain", "insert"]]);
   });
 
   test("a history row does not adopt an event that a later Ecdysis event has followed", async () => {

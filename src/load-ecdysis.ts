@@ -114,6 +114,8 @@ export interface LoadEcdysisResult {
    * newest Ecdysis event: not recorded, and tried again at the next load.
    */
   held: number;
+  /** The first of them by catalog number, with what held each. */
+  heldSample: Array<{ catalogNumber: string; why: string }>;
   loaded: number;
   /** The determiners seen, and whether each reached a person. */
   determiners: Array<{ name: string; rows: number; resolved: boolean }>;
@@ -551,13 +553,16 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                   AND d.animal_id = resolved.animal_id
                   AND d.qualifier IS NOT DISTINCT FROM resolved.qualifier
                   AND d.verbatim_identification IS NOT DISTINCT FROM resolved.scientific_name
-                  AND (resolved.nodes = 1 OR d.notes IS NOT DISTINCT FROM resolved.notes)
+                  AND d.notes IS NOT DISTINCT FROM resolved.notes
                   AND d.determiner_name IS NOT DISTINCT FROM CASE WHEN resolved.by_text IS NULL OR resolved.by_text = '' THEN NULL ELSE resolved.identified_by END
                   AND coalesce((SELECT bool_or(e.nomenclatural_adjustment) FROM ecdysis_identification e WHERE e.determination_id = d.entity_id), false) = resolved.is_adjustment
                   AND NOT EXISTS (SELECT 1 FROM ecdysis_identification e WHERE e.determination_id = d.entity_id AND e.record_id NOT LIKE 'occ:%')
                   -- The same identification date: one person can give one name
                   -- twice, on different days (beeline-plq3).
                   AND d.determined_on IS NOT DISTINCT FROM resolved.determined_on
+                  -- and as written, where the event kept it: 'May 2025' parses to nothing.
+                  AND coalesce((SELECT max(e.date_identified) FROM ecdysis_identification e WHERE e.determination_id = d.entity_id),
+                               ${dateText("resolved.date_identified")}) = ${dateText("resolved.date_identified")}
                   AND d.determined_on_precision IS NOT DISTINCT FROM resolved.precision
                   -- Recorded from this row's own occurrence. An event a flat
                   -- export recorded carries the occurrence's recordID as its
@@ -717,10 +722,14 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
        -- Old Beeline's copy does not count: it is recorded when the old
        -- system's records were promoted, after most of Ecdysis's backdated
        -- history, and is the name Ecdysis is meant to replace.
+       -- Also held: a row with no entry time that parses, where its record
+       -- names nothing. Recorded a second before the load it would become the
+       -- name Beeline holds, though Ecdysis shows none (beeline-c8ou).
        SELECT timed.*,
-              insertable AND EXISTS (SELECT 1 FROM determination_of_record r
-                                     WHERE r.specimen_id = timed.specimen_id AND r.is_expert
-                                       AND r.channel IN ('in_app', 'worksheet_import') AND r.recorded_at < timed.recorded_at) AS takes_over
+              insertable AND (EXISTS (SELECT 1 FROM determination_of_record r
+                                      WHERE r.specimen_id = timed.specimen_id AND r.is_expert
+                                        AND r.channel IN ('in_app', 'worksheet_import') AND r.recorded_at < timed.recorded_at)
+                              OR (entered_at IS NULL AND EXISTS (SELECT 1 FROM ecd_candidate c WHERE c.kind = 'record' AND c.occ_id = timed.occ_id AND c.placeholder))) AS takes_over
        FROM timed`,
       [now.toISOString()],
     );
@@ -791,7 +800,13 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
       `CREATE OR REPLACE TEMP TABLE ecd_record AS
        WITH compared AS (
          SELECT c.*, n.entity_id AS newest_id, n.history_record_id AS newest_history_id,
-                n.recorded_at AS newest_at, n.evidence_at AS newest_evidence_at, coalesce(n.later_outside, false) AS later_outside,
+                n.recorded_at AS newest_at, n.evidence_at AS newest_evidence_at,
+                -- With no Ecdysis event yet, any expert determination made in
+                -- Beeline or on a worksheet comes first.
+                CASE WHEN n.specimen_id IS NULL
+                     THEN EXISTS (SELECT 1 FROM determination x WHERE x.specimen_id = c.specimen_id AND x.is_expert
+                                    AND x.channel IN ('in_app', 'worksheet_import'))
+                     ELSE n.later_outside END AS later_outside,
                 coalesce(n.entity_id IS NOT NULL AND n.animal_id = c.animal_id
                          AND n.verbatim_identification IS NOT DISTINCT FROM c.scientific_name
                          AND n.determiner_name IS NOT DISTINCT FROM CASE WHEN c.by_text IS NULL OR c.by_text = '' THEN NULL ELSE c.identified_by END
@@ -829,7 +844,12 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                 -- is held, counted, and tried again next load (Peter,
                 -- 2026-12-04; until then only a change of node alone, beeline-
                 -- stoi, or of qualifier or remarks alone was held).
-                NOT (names_same AND said_same) AND later_outside AS blocked
+                -- Not where staff have since recorded what the record says as the
+                -- determination of record: then the record is recorded, which is how
+                -- a held specimen comes back to following Ecdysis.
+                NOT (names_same AND said_same) AND later_outside
+                  AND NOT EXISTS (SELECT 1 FROM determination_of_record r WHERE r.specimen_id = compared.specimen_id
+                                    AND r.animal_id = compared.animal_id AND r.qualifier IS NOT DISTINCT FROM compared.qualifier) AS blocked
          FROM compared
        )
        SELECT judged.*, agrees OR blocked AS unchanged,
@@ -1025,8 +1045,19 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     const alreadyLoaded =
       (await scalar(conn, `SELECT count(*) FROM ecd_fate WHERE fate IN ('already', 'adopt')`)) +
       (await scalar(conn, `SELECT count(*) FROM ecd_record WHERE agrees`));
-    const held =
-      (await scalar(conn, `SELECT count(*) FROM ecd_record WHERE blocked`)) + (await scalar(conn, `SELECT count(*) FROM ecd_fate WHERE fate = 'held'`));
+    // What was held, and why, by catalog number: nothing held is written, so
+    // the same rows are held, and listed, at every load until resolved.
+    const heldRows = `SELECT o.catalog_number, 'an expert determination made in Beeline or on a worksheet' AS why
+                      FROM ecd_record r JOIN ecd_occurrence o ON o.occ_id = r.occ_id WHERE r.blocked
+                      UNION ALL
+                      SELECT o.catalog_number, CASE WHEN f.entered_at IS NULL THEN 'a past identification with no entry time on a record that names nothing'
+                                                    ELSE 'an expert determination made in Beeline or on a worksheet' END
+                      FROM ecd_fate f JOIN ecd_occurrence o ON o.occ_id = f.occ_id WHERE f.fate = 'held'`;
+    const held = await scalar(conn, `SELECT count(*) FROM (${heldRows})`);
+    const heldSample = (await rows(conn, `SELECT * FROM (${heldRows}) ORDER BY 1, 2 LIMIT ${REPORTED_NAMES}`)).map((r) => ({
+      catalogNumber: String(r[0]),
+      why: String(r[1]),
+    }));
     await conn.run("COMMIT");
     return {
       input: files.input,
@@ -1045,6 +1076,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
       filedUnder,
       emptied,
       held,
+      heldSample,
       fromRecord,
       loaded: loadedHistory + fromRecord,
       determiners,

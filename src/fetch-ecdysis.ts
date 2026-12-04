@@ -417,7 +417,12 @@ export function describeFetch(r: FetchEcdysisResult): string {
   if (l.adopted.length > 0) parts.push(`${l.adopted.length} name(s) adopted from Ecdysis's thesaurus: ${l.adopted.map((a) => a.name).join(", ")}`);
   if (l.fromRecord > 0) parts.push(`${l.fromRecord} determination(s) recorded from occurrence records`);
   if (l.emptied > 0) parts.push(`${l.emptied} record(s) whose name Ecdysis emptied (kept)`);
-  if (l.held > 0) parts.push(`${l.held} held back by a later expert determination made outside Ecdysis`);
+  if (l.held > 0) {
+    // Held back, and by what, by catalog number: a few named, the rest counted.
+    const named = l.heldSample.map((h) => `${h.catalogNumber} (${h.why})`).join(", ");
+    const more = l.held - l.heldSample.length;
+    parts.push(`${l.held} held back, nothing recorded: ${named}${more > 0 ? ` and ${more} more` : ""}`);
+  }
   const count = (n: number) => (n >= REPORTED_NAMES ? `at least ${n}` : String(n));
   if (l.filedUnder.length > 0) parts.push(`${count(l.filedUnder.length)} bycatch name(s) recorded under a broader name`);
   if (l.unresolvedNames.length > 0) parts.push(`${count(l.unresolvedNames.length)} name(s) unresolved`);

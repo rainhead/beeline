@@ -941,77 +941,137 @@ END`;
  * is wholly before or wholly after any freeze: pending_reprint compares the
  * request's instant with the run's.
  */
-export const requestReprint = (conn: DuckDBConnection, target: ReprintTarget, opts: ReprintOptions) =>
+export const requestReprint = async (conn: DuckDBConnection, target: ReprintTarget, opts: ReprintOptions) => {
+  const { requested, of, toCollector, toSomeoneElse } = await requestReprints(conn, [{ target, sendTo: opts.sendTo }], opts);
+  return { requested, of, toCollector, toSomeoneElse };
+};
+
+/** One group of a request that has several: its own specimens and its own recipient. */
+export interface ReprintGroup {
+  target: ReprintTarget;
+  /** Who this group's labels go to; by_season when left out. */
+  sendTo?: ReprintSendTo;
+}
+
+/**
+ * Ask for several groups of labels at once, each with its own recipient
+ * (beeline-k039). One lock, one transaction and one `requested_at` for all
+ * of them, so a failure part way cannot leave one group marked, and the
+ * instant names the request as a whole. Every recipient is checked before
+ * anything is written. A group with nothing left to mark is counted, not
+ * refused; the refusal comes only when no group had anything to mark. A
+ * specimen in two groups is marked by the first and counted as asked by the
+ * second. `beforeCommit` runs inside the transaction after the last group,
+ * and a failure in it undoes them all.
+ */
+export const requestReprints = (
+  conn: DuckDBConnection,
+  groups: readonly ReprintGroup[],
+  opts: Omit<ReprintOptions, "sendTo"> & { beforeCommit?: (conn: DuckDBConnection) => Promise<void> },
+) =>
   withPrintRunLock(async () => {
-    const where = targetWhere(target);
-    const sendTo = opts.sendTo ?? "by_season";
+    const wheres = groups.map((g) => targetWhere(g.target));
+    const sendTos = groups.map((g) => g.sendTo ?? "by_season");
     // A recipient nobody knows is refused before anything is written.
-    if (typeof sendTo === "object") {
-      const [known] = await rows<{ n: bigint }>(conn, `SELECT count(*) AS n FROM person WHERE entity_id = $1`, [sendTo.personId]);
-      if (!Number.isSafeInteger(sendTo.personId) || Number(known?.n ?? 0) === 0) {
-        throw new Error(`no person ${String(sendTo.personId)} to send the reprint to`);
+    for (const sendTo of sendTos) {
+      if (typeof sendTo === "object") {
+        const [known] = await rows<{ n: bigint }>(conn, `SELECT count(*) AS n FROM person WHERE entity_id = $1`, [sendTo.personId]);
+        if (!Number.isSafeInteger(sendTo.personId) || Number(known?.n ?? 0) === 0) {
+          throw new Error(`no person ${String(sendTo.personId)} to send the reprint to`);
+        }
+      } else if (sendTo !== "collector" && sendTo !== "by_season") {
+        throw new Error(`unknown send_to: ${String(sendTo)}`);
       }
-    } else if (sendTo !== "collector" && sendTo !== "by_season") {
-      throw new Error(`unknown send_to: ${String(sendTo)}`);
     }
-    const [counts] = await rows<{ total: bigint; unnumbered: bigint; asked: bigint; printing: bigint; can: bigint }>(
-      conn,
-      `SELECT count(*) AS total,
-              count(*) FILTER (WHERE blocker = 'unnumbered') AS unnumbered,
-              count(*) FILTER (WHERE blocker = 'asked') AS asked,
-              count(*) FILTER (WHERE blocker = 'printing') AS printing,
-              count(*) FILTER (WHERE blocker IS NULL) AS can
-       FROM (SELECT ${REPRINT_BLOCKER} AS blocker FROM specimen sp WHERE ${where.sql}) t`,
-      [where.id],
-    );
-    const can = Number(counts?.can ?? 0);
-    if (can === 0) {
-      throw new PrintRunRefused({
-        code: "reprint_refused",
-        specimens: Number(counts?.total ?? 0),
-        unnumbered: Number(counts?.unnumbered ?? 0),
-        asked: Number(counts?.asked ?? 0),
-        printing: Number(counts?.printing ?? 0),
-      });
+    const at = (opts.now ?? new Date()).toISOString();
+    const sum = { total: 0, unnumbered: 0, asked: 0, printing: 0, can: 0, toSomeoneElse: 0, written: 0 };
+    await conn.run("BEGIN TRANSACTION");
+    try {
+      for (const [i, where] of wheres.entries()) {
+        const sendTo = sendTos[i]!;
+        const [counts] = await rows<{ total: bigint; unnumbered: bigint; asked: bigint; printing: bigint; can: bigint }>(
+          conn,
+          `SELECT count(*) AS total,
+                  count(*) FILTER (WHERE blocker = 'unnumbered') AS unnumbered,
+                  count(*) FILTER (WHERE blocker = 'asked') AS asked,
+                  count(*) FILTER (WHERE blocker = 'printing') AS printing,
+                  count(*) FILTER (WHERE blocker IS NULL) AS can
+           FROM (SELECT ${REPRINT_BLOCKER} AS blocker FROM specimen sp WHERE ${where.sql}) t`,
+          [where.id],
+        );
+        sum.total += Number(counts?.total ?? 0);
+        sum.unnumbered += Number(counts?.unnumbered ?? 0);
+        sum.asked += Number(counts?.asked ?? 0);
+        sum.printing += Number(counts?.printing ?? 0);
+        const can = Number(counts?.can ?? 0);
+        if (can === 0) continue;
+        sum.can += can;
+        const written = await rows<{ entity_id: number }>(
+          conn,
+          `INSERT INTO reprint_request (specimen_id, requested_by, requested_at, reason, note, send_to_person_id)
+           SELECT sp.entity_id, $2, CAST($3 AS TIMESTAMPTZ), $4, $5,
+                  CASE WHEN CAST($6 AS TEXT) = 'collector' THEN NULL
+                       WHEN CAST($6 AS TEXT) = 'by_season'
+                         THEN CASE WHEN EXISTS (SELECT 1 FROM settled_sample ss WHERE ss.sample_id = sp.sample_id)
+                                   THEN $2 END
+                       ELSE CAST($6 AS INTEGER) END
+           FROM specimen sp
+           WHERE ${where.sql} AND (${REPRINT_BLOCKER}) IS NULL
+           RETURNING entity_id`,
+          [
+            where.id,
+            opts.personId,
+            at,
+            opts.reason ?? null,
+            opts.note ?? null,
+            typeof sendTo === "object" ? String(sendTo.personId) : sendTo,
+          ],
+        );
+        // Counted as the sheets will treat them: a label sent to a person who is
+        // its own sample's primary collector goes to its collector
+        // (printed_label_recipient states the rule for stored labels).
+        const ids = written.map((w) => w.entity_id).join(",");
+        const [else_] = await rows<{ n: bigint }>(
+          conn,
+          `SELECT count(*) AS n
+           FROM reprint_request q
+           JOIN specimen sp ON sp.entity_id = q.specimen_id
+           LEFT JOIN sample_primary_collector pc ON pc.sample_id = sp.sample_id
+           WHERE CAST(q.entity_id AS TEXT) IN (SELECT unnest(string_split($1, ',')))
+             AND q.send_to_person_id IS NOT NULL
+             AND q.send_to_person_id IS DISTINCT FROM pc.person_id`,
+          [ids],
+        );
+        sum.toSomeoneElse += Number(else_?.n ?? 0);
+        sum.written += written.length;
+      }
+      if (sum.can === 0) {
+        throw new PrintRunRefused({
+          code: "reprint_refused",
+          specimens: sum.total,
+          unnumbered: sum.unnumbered,
+          asked: sum.asked,
+          printing: sum.printing,
+        });
+      }
+      await opts.beforeCommit?.(conn);
+      await conn.run("COMMIT");
+    } catch (err) {
+      await conn.run("ROLLBACK");
+      throw err;
     }
-    const written = await rows<{ entity_id: number }>(
-      conn,
-      `INSERT INTO reprint_request (specimen_id, requested_by, requested_at, reason, note, send_to_person_id)
-       SELECT sp.entity_id, $2, CAST($3 AS TIMESTAMPTZ), $4, $5,
-              CASE WHEN CAST($6 AS TEXT) = 'collector' THEN NULL
-                   WHEN CAST($6 AS TEXT) = 'by_season'
-                     THEN CASE WHEN EXISTS (SELECT 1 FROM settled_sample ss WHERE ss.sample_id = sp.sample_id)
-                               THEN $2 END
-                   ELSE CAST($6 AS INTEGER) END
-       FROM specimen sp
-       WHERE ${where.sql} AND (${REPRINT_BLOCKER}) IS NULL
-       RETURNING entity_id`,
-      [
-        where.id,
-        opts.personId,
-        (opts.now ?? new Date()).toISOString(),
-        opts.reason ?? null,
-        opts.note ?? null,
-        typeof sendTo === "object" ? String(sendTo.personId) : sendTo,
-      ],
-    );
-    // Counted as the sheets will treat them: a label sent to a person who is
-    // its own sample's primary collector goes to its collector
-    // (printed_label_recipient states the rule for stored labels).
-    const ids = written.map((w) => w.entity_id).join(",");
-    const [else_] = await rows<{ n: bigint }>(
-      conn,
-      `SELECT count(*) AS n
-       FROM reprint_request q
-       JOIN specimen sp ON sp.entity_id = q.specimen_id
-       LEFT JOIN sample_primary_collector pc ON pc.sample_id = sp.sample_id
-       WHERE CAST(q.entity_id AS TEXT) IN (SELECT unnest(string_split($1, ',')))
-         AND q.send_to_person_id IS NOT NULL
-         AND q.send_to_person_id IS DISTINCT FROM pc.person_id`,
-      [ids],
-    );
-    const toSomeoneElse = Number(else_?.n ?? 0);
-    return { requested: can, of: Number(counts?.total ?? 0), toCollector: written.length - toSomeoneElse, toSomeoneElse };
+    return {
+      requested: sum.can,
+      of: sum.total,
+      toCollector: sum.written - sum.toSomeoneElse,
+      toSomeoneElse: sum.toSomeoneElse,
+      /** The specimens not marked, by the reason (REPRINT_BLOCKER). */
+      unnumbered: sum.unnumbered,
+      asked: sum.asked,
+      printing: sum.printing,
+      /** The one instant every row of this request carries. */
+      requestedAt: at,
+    };
   });
 
 /**

@@ -317,11 +317,12 @@ export function DesignComponents({ m }: { m: Messages }) {
         <code> aria-current="step"</code>, the ones before it are done and the ones after it are faint. It sits at the top of
         each page of the task, above the page's own heading. It is a heading, not the way to move: each page has its own
         button forward and its own way back, and nothing here remembers anything, so the ticked specimens or the file's
-        id travel from page to page in the form. A real <code>&lt;ol&gt;</code>, so a screen reader says "2 of 3".
+        id travel from page to page in the form. Each way into a task names its own steps: the caller passes them, so a task entered from a page where nothing was chosen leaves the first step out. A real <code>&lt;ol&gt;</code>, so a screen reader says "2 of 3".
       </p>
       <Specimen>
         <Progress label="Marking labels for reprint" steps={["Choose specimens", "Decide where they go", "Done"]} current={1} />
         <Progress label="Marking labels for reprint" steps={["Choose specimens", "Decide where they go", "Done"]} current={0} />
+        <Progress label="Marking one label for reprint" steps={["Decide where it goes", "Done"]} current={1} />
       </Specimen>
       <DoDont
         dos={[

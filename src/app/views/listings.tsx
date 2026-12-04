@@ -1038,13 +1038,11 @@ function BulkReprint({ m, back, owner }: { m: Messages; back: string; owner: str
 
 export function SpecimenListing(
   props: ListingProps<SpecimenRow> & {
-    /** What the last bulk marking did, read back off its redirect. */
-    reprinted?: { requested: number; of: number; elsewhere: number } | null;
     /** Who is signed in, which keys the island's stored ticks: a tab outlives a sign-out. */
     bulkOwner?: string;
   },
 ) {
-  const { m, query, page, atlases, admin, reprinted = null, bulkOwner = "" } = props;
+  const { m, query, page, atlases, admin, bulkOwner = "" } = props;
   const copy = m.listings.specimens;
   const f = m.listings.filters;
   const path = "/specimens";
@@ -1070,7 +1068,6 @@ export function SpecimenListing(
           )
         }
       />
-      {reprinted !== null && <Callout tone="success">{copy.bulk.done(reprinted.requested, reprinted.of, reprinted.elsewhere)}</Callout>}
       <Toolbar copy={copy} path={path} props={props} quick />
       {/* Immediately above the table, since they act on its rows (Peter,
           2026-10-31). While an action is chosen its note takes the row's place. */}

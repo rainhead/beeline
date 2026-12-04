@@ -7,6 +7,7 @@ import {
   prepareRun,
   PrintRunRefused,
   requestReprint,
+  requestReprints,
   withdrawReprint,
 } from "../src/print-run.js";
 import { createMemoryDb, insertCleanSample, CURRENT_SEASON, SETTLED_SEASON, rows } from "./helpers.js";
@@ -294,6 +295,40 @@ describe("who a reprint goes to", () => {
       "no person",
     );
     expect(await count("SELECT count(*) FROM reprint_request")).toBe(0);
+  });
+
+  it("writes several groups in one transaction with one instant, so a failure leaves none of them", async () => {
+    const [one, two] = (await specimensOf(ashSample)).specimenIds as [number, number];
+    const third = await specimenOf(coraSample, 1);
+    const groups = [
+      { target: { specimenIds: [one, two] }, sendTo: "collector" as const },
+      { target: { specimenId: third }, sendTo: { personId: birch } },
+    ];
+    // A recipient nobody knows in the second group: refused before the first group is written.
+    await expect(
+      requestReprints(conn, [groups[0]!, { target: { specimenId: third }, sendTo: { personId: 999_999 } }], by(DAY_AFTER)),
+    ).rejects.toThrow("no person");
+    expect(await count("SELECT count(*) FROM reprint_request")).toBe(0);
+    // A failure after both groups were written, inside the transaction: nothing stays.
+    await expect(
+      requestReprints(conn, groups, {
+        ...by(DAY_AFTER),
+        beforeCommit: async (c) => {
+          expect(Number(((await rows(c, "SELECT count(*) FROM reprint_request")) as [[bigint]])[0][0])).toBe(3);
+          throw new Error("the second group failed");
+        },
+      }),
+    ).rejects.toThrow("the second group failed");
+    expect(await count("SELECT count(*) FROM reprint_request")).toBe(0);
+    // Written together: all three rows carry one instant, each group its own recipient.
+    expect(await requestReprints(conn, groups, by(DAY_AFTER))).toMatchObject({ requested: 3, of: 3, requestedAt: DAY_AFTER.toISOString() });
+    expect(await count("SELECT count(DISTINCT requested_at) FROM reprint_request")).toBe(1);
+    expect(await personOf(one)).toEqual([null]);
+    expect(await personOf(third)).toEqual([birch]);
+    // Nothing markable in any group is refused as a single request is, counting every group.
+    await expect(requestReprints(conn, groups, by(DAY_AFTER))).rejects.toMatchObject({
+      refusal: { specimens: 3, asked: 3 },
+    });
   });
 
   it("lays labels going to someone else out as a third group, one per recipient, and writes each label's request", async () => {

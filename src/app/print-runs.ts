@@ -650,6 +650,8 @@ export interface ReprintCandidate {
   blocker: ReprintBlocker | null;
   /** Whether its sample's season has settled (settled_sample). */
   settled: boolean;
+  /** Its sample's season: the calendar year of the sample's first day (sample_season). */
+  season: number;
 }
 
 /**
@@ -664,9 +666,10 @@ export async function reprintCandidates(
   specimenIds: readonly number[],
 ): Promise<{ active: ReprintCandidate[]; settled: ReprintCandidate[]; blocked: ReprintCandidate[] }> {
   const csv = specimenIds.join(",");
-  const found = await sql<{ specimen_id: number; sample_id: number; field_number: string | null; blocker: ReprintBlocker | null; settled: boolean }>`
+  const found = await sql<{ specimen_id: number; sample_id: number; field_number: string | null; blocker: ReprintBlocker | null; settled: boolean; season: number }>`
     SELECT sp.entity_id AS specimen_id, sp.sample_id, sp.field_number, ${sql.raw(REPRINT_BLOCKER)} AS blocker,
-           EXISTS (SELECT 1 FROM settled_sample ss WHERE ss.sample_id = sp.sample_id) AS settled
+           EXISTS (SELECT 1 FROM settled_sample ss WHERE ss.sample_id = sp.sample_id) AS settled,
+           (SELECT ssn.season FROM sample_season ssn WHERE ssn.sample_id = sp.sample_id) AS season
     FROM specimen sp
     WHERE CAST(sp.entity_id AS TEXT) IN (SELECT unnest(string_split(${csv}, ',')))
     ORDER BY sp.field_number NULLS LAST, sp.entity_id`.execute(db);
@@ -677,10 +680,52 @@ export async function reprintCandidates(
     collectors: (collectors.get(Number(r.sample_id)) ?? []).map((c) => c.label),
     blocker: r.blocker,
     settled: Boolean(r.settled),
+    season: Number(r.season),
   }));
   return {
     active: all.filter((r) => r.blocker === null && !r.settled),
     settled: all.filter((r) => r.blocker === null && r.settled),
     blocked: all.filter((r) => r.blocker !== null),
+  };
+}
+
+/**
+ * What one confirmed reprint request marked, found again from its instant:
+ * every label of the request carries the same `requested_at`, so the page
+ * that ends the flow asks for the rows this admin wrote at that instant and
+ * writes nothing. Each label is sorted by where it goes: its sample's
+ * primary collector (named as the collector whether the request said so or
+ * named the collector themselves), the admin themselves, or another person.
+ */
+export interface ReprintResult {
+  labels: { specimen_id: number; field_number: string | null }[];
+  toCollectors: number;
+  toMe: number;
+  /** Everyone else it went to, with how many labels each. */
+  toPeople: { name: string; labels: number }[];
+}
+
+export async function reprintResult(db: Kysely<Database>, personId: number, at: string): Promise<ReprintResult> {
+  const found = await sql<{ specimen_id: number; field_number: string | null; to_person_id: number | null; collector_id: number | null; name: string | null }>`
+    SELECT q.specimen_id, sp.field_number, q.send_to_person_id AS to_person_id, pc.person_id AS collector_id, p.display_name AS name
+    FROM reprint_request q
+    JOIN specimen sp ON sp.entity_id = q.specimen_id
+    LEFT JOIN sample_primary_collector pc ON pc.sample_id = sp.sample_id
+    LEFT JOIN person p ON p.entity_id = q.send_to_person_id
+    WHERE q.requested_by = ${personId} AND q.requested_at = CAST(${at} AS TIMESTAMPTZ)
+    ORDER BY sp.field_number NULLS LAST, q.specimen_id`.execute(db);
+  const people = new Map<string, number>();
+  let toCollectors = 0;
+  let toMe = 0;
+  for (const r of found.rows) {
+    if (r.to_person_id === null || r.to_person_id === r.collector_id) toCollectors++;
+    else if (Number(r.to_person_id) === personId) toMe++;
+    else people.set(r.name ?? "", (people.get(r.name ?? "") ?? 0) + 1);
+  }
+  return {
+    labels: found.rows.map((r) => ({ specimen_id: Number(r.specimen_id), field_number: r.field_number })),
+    toCollectors,
+    toMe,
+    toPeople: [...people].map(([name, labels]) => ({ name, labels })).sort((a, b) => a.name.localeCompare(b.name)),
   };
 }

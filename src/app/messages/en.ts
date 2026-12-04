@@ -780,12 +780,20 @@ export const en = {
           progress: "Marking labels for reprint",
           steps: ["Choose specimens", "Decide where they go", "Done"] as readonly string[],
           title: (labels: number) => `Reprint ${n(labels)} ${labels === 1 ? "label" : "labels"}`,
-          groupActive: (labels: number) => `${n(labels)} ${labels === 1 ? "label" : "labels"} from an active season`,
-          groupSettled: (labels: number) => `${n(labels)} ${labels === 1 ? "label" : "labels"} from a settled season`,
+          /** Marking one specimen's label, from its page: nothing was chosen, so there is no first step. */
+          stepsOne: ["Decide where it goes", "Done"] as readonly string[],
+          titleOne: "Reprint this label",
+          /** A group's heading: how many labels, and the years they were collected (one year, or the earliest and latest). */
+          group: (labels: number, first: number, last: number) =>
+            `${n(labels)} ${labels === 1 ? "label" : "labels"} from ${first === last ? String(first) : `${first}\u2013${last}`}`,
+          /** After the first eight labels of a group. */
+          andMore: (more: number) => `and ${n(more)} more`,
           /** The summary of the closed list of a group's labels. */
           showLabels: "Show the labels",
+          showLabel: "Show the label",
           sendTo: "Send to",
           toCollectors: "Their collectors",
+          toCollector: "Its collector",
           toMe: "Me",
           toPerson: "Another person",
           personName: "Name of the person",
@@ -795,12 +803,24 @@ export const en = {
           backToListing: "Back to the specimens",
           backToSpecimen: "Back to the specimen",
         },
-        /** After the marking, back on the listing. */
-        done: (requested: number, of: number, elsewhere = 0) =>
-          (requested === of
-            ? `Marked ${n(requested)} ${requested === 1 ? "label" : "labels"} for reprint.`
-            : `Marked ${n(requested)} of ${n(of)} ${of === 1 ? "label" : "labels"} for reprint. The rest were already waiting, are in a run that has not printed, or have no field number.`) +
-          (elsewhere === 0 ? "" : ` ${n(elsewhere)} ${elsewhere === 1 ? "goes" : "go"} to someone other than ${elsewhere === 1 ? "its" : "their"} collector.`),
+        /** The page that ends the flow: what was marked, who it goes to, and what was not marked. */
+        result: {
+          title: (marked: number) => `Marked ${n(marked)} ${marked === 1 ? "label" : "labels"} for reprint`,
+          titleOne: "Marked this label for reprint",
+          toCollectors: (count: number) => (count === 1 ? "1 goes to its collector." : `${n(count)} go to their collectors.`),
+          toMe: (count: number) => (count === 1 ? "1 goes to you." : `${n(count)} go to you.`),
+          toPerson: (count: number, name: string) => `${count === 1 ? "1 goes" : `${n(count)} go`} to ${name}.`,
+          toCollectorOne: "It goes to its collector.",
+          toMeOne: "It goes to you.",
+          toPersonOne: (name: string) => `It goes to ${name}.`,
+          notMarked: (count: number) => `${n(count)} ${count === 1 ? "label was" : "labels were"} not marked`,
+          /** Why, as a count of the labels it applies to (REPRINT_BLOCKER). */
+          unnumbered: (count: number) => (count === 1 ? "1 has no field number." : `${n(count)} have no field number.`),
+          asked: (count: number) => (count === 1 ? "1 was already waiting." : `${n(count)} were already waiting.`),
+          printing: (count: number) =>
+            count === 1 ? "1 is in a run that has not printed." : `${n(count)} are in a run that has not printed.`,
+          viewSpecimen: "Open the specimen",
+        },
       },
     },
 

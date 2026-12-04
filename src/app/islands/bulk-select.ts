@@ -15,7 +15,7 @@
  * the next one's name. A store that refuses (a private window, blocked site
  * data) leaves the page working as it does without the script. They are
  * cleared when the listing comes back from a marking (`reprinted` in its
- * query), not on submit, so a refused request leaves them for another try.
+ * query, which the marking's result page links with), not on submit, so a refused request leaves them for another try.
  */
 
 const form = document.querySelector<HTMLFormElement>("form[data-bulk]");
@@ -45,7 +45,6 @@ if (form !== null) {
   save(ticked);
   if (url.searchParams.has("reprinted")) {
     url.searchParams.delete("reprinted");
-    url.searchParams.delete("of");
     history.replaceState(history.state, "", url);
   }
   const rows = Array.from(document.querySelectorAll<HTMLInputElement>(`input[data-bulk-row][form="${form.id}"]`));

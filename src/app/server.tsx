@@ -87,7 +87,7 @@ import { legacyChangesPath, legacyExportPath, legacyProgramExportDir, legacyProg
 import { changedSince } from "../legacy-changed-since.js";
 import { CHANGES_FROM_DAY, pacificDayStart, parseDay } from "../legacy-export-history.js";
 import { PrintRun, PrintRuns } from "./views/print-runs.js";
-import { ReprintDecide } from "./views/reprint.js";
+import { ReprintDecide, ReprintDone } from "./views/reprint.js";
 import { addressRows, needsLookup, runCollectors, runHasRegistration, type RunCollectors } from "./print-run-addresses.js";
 import { IdealLogicError, type Registrant } from "../ideal-logic.js";
 import { UploadPreview, UploadProblem, UploadUndo, Uploads, uploadHref, type UploadDetail, type UploadListRow } from "./views/uploads.js";
@@ -117,6 +117,7 @@ import {
   listRuns,
   loadRun,
   reprintCandidates,
+  reprintResult,
   reprintRecipientNames,
   runLabels,
   runPdf,
@@ -131,6 +132,7 @@ import {
   PrintRunRefused,
   PrintRunTransitionError,
   requestReprint,
+  requestReprints,
   type ReprintSendTo,
   withdrawReprint,
   withPrintRunLock,
@@ -1324,15 +1326,6 @@ export function createApp({
     });
   });
 
-  /** What the last bulk reprint marked, read back off the redirect (beeline-1kb.23). */
-  const reprintedOutcome = (c: Context<AppEnv>) => {
-    const requested = Number(c.req.query("reprinted"));
-    const of = Number(c.req.query("of"));
-    const elsewhere = Number(c.req.query("elsewhere") ?? 0);
-    return Number.isSafeInteger(requested) && Number.isSafeInteger(of) && requested > 0 && of >= requested
-      ? { requested, of, elsewhere: Number.isSafeInteger(elsewhere) && elsewhere > 0 && elsewhere <= requested ? elsewhere : 0 }
-      : null;
-  };
   app.get("/specimens", async (c) => {
     const m = c.get("m");
     const { personId, admin, reader, atlases, programs, query, homeAtlas } = await listingRequest(c);
@@ -1352,7 +1345,6 @@ export function createApp({
           programs={programs}
           admin={admin}
           homeAtlas={homeAtlas}
-          reprinted={admin ? reprintedOutcome(c) : null}
           bulkOwner={c.get("session").login}
         />,
       ),
@@ -3973,12 +3965,14 @@ export function createApp({
   };
   app.get("/specimens/reprint/decide", (c) => decideReprint(c, new URL(c.req.url).searchParams));
   app.post("/specimens/reprint/decide", async (c) => decideReprint(c, await c.req.formData()));
-  // Marking the specimens ticked on the listing (beeline-1kb.23), back to the
-  // same listing with what was marked. The deciding page sends its groups as
-  // `specimen_active` and `specimen_settled`, each with its own `send_to_*`
-  // fields, and the ticked specimens that cannot be marked as
-  // `specimen_blocked`, which only the outcome counts. A plain `specimen`
-  // list with one `send_to` is the single-group form it replaced.
+  // Marking the specimens ticked on the listing (beeline-1kb.23). The deciding
+  // page sends its groups as `specimen_active` and `specimen_settled`, each
+  // with its own `send_to_*` fields, and the ticked specimens that cannot be
+  // marked as `specimen_blocked`, which only the result page counts. A plain
+  // `specimen` list with one `send_to` is the single-group form it replaced.
+  // Every group is written in one transaction with one `requested_at`, and the
+  // redirect carries that instant: the result page reads the rows back by it,
+  // so it writes nothing and survives a reload.
   const REPRINT_GROUPS = [
     ["specimen", ""],
     ["specimen_active", "_active"],
@@ -3987,49 +3981,61 @@ export function createApp({
   app.post("/specimens/reprint", (c) =>
     printWrite(c, async (personId, note) => {
       const form = await c.req.formData();
-      const back = new URL(reprintBack(String(form.get("back") ?? "")), "http://listing");
+      const back = reprintBack(String(form.get("back") ?? ""));
       const idsOf = (field: string) => [...new Set(form.getAll(field).map((v) => Number(v)))];
       const everyId = [...REPRINT_GROUPS.map(([field]) => field), "specimen_blocked"].flatMap(idsOf);
-      // Nothing ticked, or not a list of ids: back to the listing, unchanged.
+      // Nothing ticked, or not a list of ids: back to where it began, unchanged.
       if (everyId.length === 0 || everyId.length > 10_000 || !everyId.every((id) => Number.isSafeInteger(id) && id > 0)) {
-        return `${back.pathname}${back.search}`;
+        return back;
       }
       const raw = String(form.get("reason") ?? "");
       const reason = REPRINT_REASONS.has(raw) ? (raw as ReprintReason) : null;
       // Every group's recipient is read and checked before anything is written,
       // so a name nobody has refuses the whole request, not the second half.
-      const groups: { ids: number[]; sendTo: ReprintSendTo }[] = [];
+      const groups: { target: { specimenIds: number[] }; sendTo: ReprintSendTo }[] = [];
       for (const [field, suffix] of REPRINT_GROUPS) {
         const ids = idsOf(field);
-        if (ids.length > 0) groups.push({ ids, sendTo: await sendToOf(form, personId, suffix) });
+        if (ids.length > 0) groups.push({ target: { specimenIds: ids }, sendTo: await sendToOf(form, personId, suffix) });
       }
-      let requested = 0;
-      let of = idsOf("specimen_blocked").length;
-      let toSomeoneElse = 0;
-      let refusal: PrintRunRefused | null = null;
-      // One write for each group, one after the other, each as its own
-      // statement: a group that has nothing left to mark by now (the page was
-      // open a while) is counted among the ones not marked.
-      for (const group of groups) {
-        try {
-          const done = await requestReprint(printWriter!, { specimenIds: group.ids }, { personId, reason, note, sendTo: group.sendTo });
-          requested += done.requested;
-          of += done.of;
-          toSomeoneElse += done.toSomeoneElse;
-        } catch (err) {
-          if (!(err instanceof PrintRunRefused)) throw err;
-          refusal = err;
-          of += group.ids.length;
-        }
+      const done = await requestReprints(printWriter!, groups, { personId, reason, note });
+      const next = new URLSearchParams({ at: done.requestedAt, back });
+      // What was not marked is not in the store, so the result page is told how many and why:
+      // the ones the writer found it could not mark, and the ones the deciding page already set apart.
+      const reasons: Record<string, number> = { unnumbered: done.unnumbered, asked: done.asked, printing: done.printing };
+      const setApart = idsOf("specimen_blocked");
+      if (setApart.length > 0) {
+        for (const r of (await reprintCandidates(db, setApart)).blocked) if (r.blocker !== null) reasons[r.blocker] = (reasons[r.blocker] ?? 0) + 1;
       }
-      if (requested === 0 && refusal !== null) throw refusal;
-      back.searchParams.set("reprinted", String(requested));
-      // How many of them go to someone other than their collector, for the outcome message.
-      if (toSomeoneElse > 0) back.searchParams.set("elsewhere", String(toSomeoneElse));
-      back.searchParams.set("of", String(of));
-      return `${back.pathname}${back.search}`;
+      for (const [k, v] of Object.entries(reasons)) if (v > 0) next.set(k, String(v));
+      return `/specimens/reprint/done?${next}`;
     }),
   );
+  app.get("/specimens/reprint/done", async (c) => {
+    if (!c.get("admin")) return c.text("Admins only.", 403);
+    const m = c.get("m");
+    const back = reprintBack(c.req.query("back") ?? "");
+    const at = new Date(c.req.query("at") ?? "");
+    if (Number.isNaN(at.getTime())) return c.redirect(back);
+    const result = await reprintResult(db, c.get("session").personId, at.toISOString());
+    if (result.labels.length === 0) return c.redirect(back);
+    const count = (name: string) => {
+      const v = Number(c.req.query(name) ?? 0);
+      return Number.isSafeInteger(v) && v > 0 ? v : 0;
+    };
+    return c.html(
+      await page(
+        c,
+        m.listings.specimens.bulk.result.title(result.labels.length),
+        <ReprintDone
+          m={m}
+          result={result}
+          notMarked={{ unnumbered: count("unnumbered"), asked: count("asked"), printing: count("printing") }}
+          back={back}
+          backTo={/^\/specimens\/\d+/.test(back) ? "specimen" : "listing"}
+        />,
+      ),
+    );
+  });
 
   // --- People: the roster, its binding evidence, and the staff decisions
   // that change any of it. Admin-gated like /jobs. Every write goes to the

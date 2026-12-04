@@ -1,5 +1,5 @@
 import type { Messages } from "../messages/index.js";
-import type { ReprintCandidate } from "../print-runs.js";
+import type { ReprintCandidate, ReprintResult } from "../print-runs.js";
 import { Button, Card, Combobox, Meta, PageHeader, Progress, SelectField, TextField } from "./components/index.js";
 
 /**
@@ -17,10 +17,10 @@ import { Button, Card, Combobox, Meta, PageHeader, Progress, SelectField, TextFi
 /** One group's fields are named by this key: `specimen_active`, `send_to_active`, `send_to_person_name_active`. */
 type GroupKey = "active" | "settled";
 
-function SendTo({ m, group, people, byDefault }: { m: Messages; group: GroupKey; people: readonly string[]; byDefault: "collector" | "me" }) {
+function SendTo({ m, group, people, byDefault, single }: { m: Messages; group: GroupKey; people: readonly string[]; byDefault: "collector" | "me"; single: boolean }) {
   const t = m.listings.specimens.bulk.decide;
   const choices = [
-    ["collector", t.toCollectors],
+    ["collector", single ? t.toCollector : t.toCollectors],
     ["me", t.toMe],
     ["person", t.toPerson],
   ] as const;
@@ -47,17 +47,21 @@ function SendTo({ m, group, people, byDefault }: { m: Messages; group: GroupKey;
   );
 }
 
+/** How many labels of a group are listed; the rest are counted. */
+const LISTED = 8;
+
 /** The labels of one group, compactly: the field number and who collected it. Open only when short. */
-function Labels({ m, rows }: { m: Messages; rows: readonly ReprintCandidate[] }) {
+function Labels({ m, rows, single }: { m: Messages; rows: readonly ReprintCandidate[]; single: boolean }) {
   return (
-    <details open={rows.length <= 8}>
-      <summary>{m.listings.specimens.bulk.decide.showLabels}</summary>
+    <details open={rows.length <= LISTED}>
+      <summary>{single ? m.listings.specimens.bulk.decide.showLabel : m.listings.specimens.bulk.decide.showLabels}</summary>
       <ul class="compact">
-        {rows.map((r) => (
+        {rows.slice(0, LISTED).map((r) => (
           <li>
             <span class="mono">{r.field_number ?? m.listings.specimens.noFieldNumber}</span> <Meta>{m.format.list(r.collectors)}</Meta>
           </li>
         ))}
+        {rows.length > LISTED && <li>{m.listings.specimens.bulk.decide.andMore(rows.length - LISTED)}</li>}
       </ul>
     </details>
   );
@@ -86,23 +90,29 @@ export function ReprintDecide({
   const b = m.listings.specimens.bulk;
   const markable = active.length + settled.length;
   const reasons = m.printRuns.reprintReason;
+  const heading = (rows: readonly ReprintCandidate[]) => {
+    const years = rows.map((r) => r.season);
+    return t.group(rows.length, Math.min(...years), Math.max(...years));
+  };
   const groups = [
-    { key: "active" as const, rows: active, heading: t.groupActive(active.length), byDefault: "collector" as const },
-    { key: "settled" as const, rows: settled, heading: t.groupSettled(settled.length), byDefault: "me" as const },
-  ].filter((g) => g.rows.length > 0);
+    { key: "active" as const, rows: active, byDefault: "collector" as const },
+    { key: "settled" as const, rows: settled, byDefault: "me" as const },
+  ]
+    .filter((g) => g.rows.length > 0)
+    .map((g) => ({ ...g, heading: heading(g.rows) }));
   const backLink = <a href={back}>{backTo === "listing" ? t.backToListing : t.backToSpecimen}</a>;
   return (
     <>
-      <Progress label={t.progress} steps={t.steps} current={1} />
-      <PageHeader title={t.title(markable)} />
+      <Progress label={t.progress} steps={backTo === "specimen" ? t.stepsOne : t.steps} current={backTo === "specimen" ? 0 : 1} />
+      <PageHeader title={backTo === "specimen" ? t.titleOne : t.title(markable)} />
       {markable === 0 && <p>{t.nothingToMark}</p>}
       <form method="post" action="/specimens/reprint" class="form-column">
         <input type="hidden" name="back" value={back} />
         {groups.map((g) => (
           <Card as="section">
             <h2>{g.heading}</h2>
-            <SendTo m={m} group={g.key} people={people} byDefault={g.byDefault} />
-            <Labels m={m} rows={g.rows} />
+            <SendTo m={m} group={g.key} people={people} byDefault={g.byDefault} single={backTo === "specimen"} />
+            <Labels m={m} rows={g.rows} single={backTo === "specimen"} />
             {g.rows.map((r) => (
               <input type="hidden" name={`specimen_${g.key}`} value={String(r.specimen_id)} />
             ))}
@@ -144,6 +154,63 @@ export function ReprintDecide({
           {backLink}
         </p>
       </form>
+    </>
+  );
+}
+
+/**
+ * The last step: what a confirmed request did, read back from the store by
+ * the instant it was written (reprintResult). Nothing here writes, so a
+ * reload shows the same page.
+ */
+export function ReprintDone({
+  m,
+  result,
+  notMarked,
+  back,
+  backTo,
+}: {
+  m: Messages;
+  result: ReprintResult;
+  /** The labels asked for that were not marked, by reason, as the confirm counted them. */
+  notMarked: { unnumbered: number; asked: number; printing: number };
+  /** The listing or the specimen page the flow began on, ticks and all. */
+  back: string;
+  backTo: "listing" | "specimen";
+}) {
+  const t = m.listings.specimens.bulk.decide;
+  const r = m.listings.specimens.bulk.result;
+  const one = result.labels.length === 1;
+  const single = backTo === "specimen";
+  const skipped = notMarked.unnumbered + notMarked.asked + notMarked.printing;
+  const [only] = result.labels;
+  // The listing is told to drop the ticks the marking used up (its bulk-select script reads `reprinted`).
+  const listing = `${back}${back.includes("?") ? "&" : "?"}reprinted=1`;
+  return (
+    <>
+      <Progress label={t.progress} steps={single ? t.stepsOne : t.steps} current={(single ? t.stepsOne : t.steps).length - 1} />
+      <PageHeader title={single ? r.titleOne : r.title(result.labels.length)} />
+      <ul class="compact">
+        {result.toCollectors > 0 && <li>{one ? r.toCollectorOne : r.toCollectors(result.toCollectors)}</li>}
+        {result.toMe > 0 && <li>{one ? r.toMeOne : r.toMe(result.toMe)}</li>}
+        {result.toPeople.map((p) => (
+          <li>{one ? r.toPersonOne(p.name) : r.toPerson(p.labels, p.name)}</li>
+        ))}
+      </ul>
+      {skipped > 0 && (
+        <Card as="section">
+          <h2>{r.notMarked(skipped)}</h2>
+          <ul class="compact">
+            {notMarked.unnumbered > 0 && <li>{r.unnumbered(notMarked.unnumbered)}</li>}
+            {notMarked.asked > 0 && <li>{r.asked(notMarked.asked)}</li>}
+            {notMarked.printing > 0 && <li>{r.printing(notMarked.printing)}</li>}
+          </ul>
+        </Card>
+      )}
+      <p class="row">
+        <a href={backTo === "listing" ? listing : back}>{backTo === "listing" ? t.backToListing : t.backToSpecimen}</a>
+        {one && !single && only !== undefined && <a href={`/specimens/${only.specimen_id}`}>{r.viewSpecimen}</a>}
+      </p>
     </>
   );
 }

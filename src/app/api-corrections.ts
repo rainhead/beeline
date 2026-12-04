@@ -189,7 +189,7 @@ const REFUSALS = {
   request_printing: {
     status: 409,
     error: "printing",
-    message: "Labels for an earlier request for this sample are in a print run that has not printed yet. Ask again once it has. Nothing was done.",
+    message: "Some of this sample's new labels are in a print run that has not printed yet. Ask again once it has. Nothing was done.",
   },
   request_in_run: {
     status: 409,

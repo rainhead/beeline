@@ -33,9 +33,10 @@ export type AdditionalRequestRefusal =
   /** A request for this sample is open already: change that one. */
   | { ok: false; refusal: "already_asked" }
   /**
-   * An earlier request's labels are in a run that has not printed: ask once
-   * it has. Otherwise cancelling that run would leave two requests open over
-   * the same places.
+   * Some of the sample's labels are new in a run that has not printed, an
+   * earlier request's or the declared ones': ask once it has. Cancelling that
+   * run would otherwise leave two requests open over the same places, or the
+   * request's specimens above places nothing numbers.
    */
   | { ok: false; refusal: "printing" }
   /** Not a whole number of 1 or more, or it would number past 999999. */
@@ -96,8 +97,11 @@ export async function additionalRequestBlocker(
     `SELECT s.kind, s.specimen_count, t.specimen_total AS total,
             EXISTS (SELECT 1 FROM additional_specimen_request_state q
                      WHERE q.sample_id = s.entity_id AND q.state = 'open') AS asked,
-            EXISTS (SELECT 1 FROM additional_specimen_request_state q
-                     WHERE q.sample_id = s.entity_id AND q.state = 'printing') AS printing
+            EXISTS (SELECT 1 FROM specimen sp
+                      JOIN printed_label pl ON pl.specimen_id = sp.entity_id
+                      JOIN minted_field_number m ON m.print_run_id = pl.print_run_id AND m.field_number = pl.number_text
+                      JOIN print_run r ON r.entity_id = pl.print_run_id
+                     WHERE sp.sample_id = s.entity_id AND r.canceled_at IS NULL AND r.printed_at IS NULL) AS printing
      FROM sample s JOIN sample_specimen_total t ON t.sample_id = s.entity_id
      WHERE s.entity_id = $1`,
     [sampleId],
@@ -128,7 +132,7 @@ export async function additionalRequestBlocker(
 const wholeQuantity = (quantity: number, seen: number) =>
   Number.isSafeInteger(quantity) && quantity >= 1 && seen + quantity <= MAX_PLACE;
 
-/** Ask for labels for `quantity` additional specimens, through place `seen + quantity`. */
+/** Ask for labels for `quantity` additional specimens, places `seen + 1` through `seen + quantity`. */
 export const requestAdditionalSpecimens = (conn: DuckDBConnection, input: AdditionalRequestInput): Promise<AdditionalRequestResult> =>
   withPrintRunLock(async () => {
     const { blocker, total } = await additionalRequestBlocker(conn, input.sampleId);

@@ -8,6 +8,7 @@ import {
 import type { AdditionalSpecimenRequestState, Database } from "../model.js";
 import { mayEnterTrapSamples } from "../trap-sample.js";
 import type { Messages } from "./messages/index.js";
+import { withPromotionLock } from "./promotion-lock.js";
 import type { Actor, CorrectionDeps } from "./sample-corrections.js";
 import { onSample } from "./sample-queue.js";
 
@@ -101,6 +102,8 @@ export async function askForAdditionalSpecimens(
   const conn = deps.printWriter ?? deps.conn!;
   const quantity = whole(input.quantity);
   return onSample(sampleId, async (): Promise<AdditionalAnswer> => {
+    // Asked again once the sample's turn comes: the nightly may have started while this waited.
+    if (deps.syncJobRunning()) return refused("busy");
     const invalid = (p: AdditionalProblem): Invalid => ({ ok: false, refusal: "invalid", problem: input.problemFor(p) });
     let result;
     if (input.replaces !== undefined) {
@@ -111,7 +114,9 @@ export async function askForAdditionalSpecimens(
       // No note sent keeps the one there: a reader the location is withheld
       // from is not shown it, so their form carries none (CodeRabbit).
       const note = input.note ?? of.rows[0].note;
-      result = await changeAdditionalSpecimens(conn, { requestId: input.replaces, quantity, note, personId: actor.signedInPersonId });
+      result = await withPromotionLock(() =>
+        changeAdditionalSpecimens(conn, { requestId: input.replaces!, quantity, note, personId: actor.signedInPersonId }),
+      );
     } else {
       const seen = whole(input.seen);
       if (seen === null) return refused("not_found");
@@ -123,7 +128,12 @@ export async function askForAdditionalSpecimens(
         if (blocker !== null) return invalid(blocker);
         return invalid("quantity");
       }
-      result = await requestAdditionalSpecimens(conn, { sampleId, quantity, seen, note: input.note, personId: actor.signedInPersonId });
+      // Behind the promotion lock, then the print runs' lock inside the
+      // writer, as setSpecimenCount is: a promotion changing the count cannot
+      // land between the writer's check of the count and its insert.
+      result = await withPromotionLock(() =>
+        requestAdditionalSpecimens(conn, { sampleId, quantity, seen, note: input.note, personId: actor.signedInPersonId }),
+      );
     }
     if (!result.ok) {
       switch (result.refusal) {
@@ -156,6 +166,7 @@ export async function withdrawAdditionalRequest(deps: CorrectionDeps, actor: Act
   const sampleId = Number(of.rows[0].sample_id);
   const conn = deps.printWriter ?? deps.conn!;
   return onSample(sampleId, async (): Promise<AdditionalAnswer> => {
+    if (deps.syncJobRunning()) return refused("busy");
     const result = await withdrawAdditionalSpecimens(conn, { requestId, personId: actor.signedInPersonId });
     if (!result.ok) {
       if (result.refusal === "in_run") return refused("request_in_run");

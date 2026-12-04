@@ -4,6 +4,8 @@ import { createKey, KEY_SCOPES } from "../src/app/api-keys.js";
 import type { InatClient } from "../src/app/auth.js";
 import { en } from "../src/app/messages/en.js";
 import { createApp } from "../src/app/server.js";
+import { withPromotionLock } from "../src/app/promotion-lock.js";
+import { onSample } from "../src/app/sample-queue.js";
 import { createKysely } from "../src/db.js";
 import { approveRun, cancelRun, markPrinted, prepareRun } from "../src/print-run.js";
 import { createMemoryDb, insertCleanSample, rows, scratchPaths, SETTLED_SEASON } from "./helpers.js";
@@ -40,7 +42,10 @@ async function setup() {
   // Alice traps, so she may enter trap samples; Bob only nets, so he may not.
   const trap = await insertCleanSample(conn, { collector_id: String(alice), sample_number: "'T-1'", kind: "'trap'", specimen_count: "2" });
   const net = await insertCleanSample(conn, { collector_id: String(bob), sample_number: "'N-1'", specimen_count: "1" });
-  await prepareRun(conn, { atlasId: null, personId: sam, now: T1 });
+  // The declared labels printed, so the sample can take a request.
+  const first = (await prepareRun(conn, { atlasId: null, personId: sam, now: T1 }))!.printRunId;
+  await approveRun(conn, first, { personId: sam, now: T1 });
+  await markPrinted(conn, first, { personId: sam, now: T1 });
   const base = await scratchPaths();
   const db = createKysely(instance);
   const appFor = (personId: number, login: string, uid: number) =>
@@ -318,6 +323,43 @@ describe("additional specimens through the API", () => {
       body: JSON.stringify({ quantity: 1, seen: 2 }),
     });
     expect(res.status).toBe(403);
+    expect(await requests(s)).toEqual([]);
+  });
+});
+
+// CodeRabbit's second round on beeline-3vs.10: each test fails if its concern is real.
+describe("questions from review, on the page", () => {
+  const settle = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  it("waits for a promotion in progress, so the count it checks is the one the promotion leaves (Q4)", async () => {
+    const s = await setup();
+    let asked!: Promise<Response>;
+    let doneEarly = false;
+    await withPromotionLock(async () => {
+      asked = Promise.resolve(post(s.apps.alice, `/samples/${s.trap}/additional-specimens`, { quantity: "1", seen: "2" }));
+      void asked.then(() => (doneEarly = true));
+      await settle(300);
+      // The promotion raises the count while the request waits: places 3 and 4 have no labels.
+      await s.conn.run(`UPDATE sample SET specimen_count = 4 WHERE entity_id = ${s.trap}`);
+    });
+    expect(doneEarly).toBe(false);
+    const res = await asked;
+    expect(res.status).toBe(400);
+    expect(await res.text()).toBe(t.problems.unnumbered);
+    expect(await requests(s)).toEqual([]);
+  });
+
+  it("answers busy when the nightly starts while the request waits its turn on the sample (b)", async () => {
+    const s = await setup();
+    let asked!: Promise<Response>;
+    await onSample(s.trap, async () => {
+      asked = Promise.resolve(post(s.apps.alice, `/samples/${s.trap}/additional-specimens`, { quantity: "1", seen: "2" }));
+      await settle(100);
+      s.setRunning("nightly-pipeline");
+    });
+    const res = await asked;
+    expect(res.status).toBe(409);
+    expect(await res.text()).toBe(t.problems.busy);
     expect(await requests(s)).toEqual([]);
   });
 });

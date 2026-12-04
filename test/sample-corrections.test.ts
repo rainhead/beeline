@@ -617,7 +617,10 @@ describe("setSpecimenCount", () => {
     const id = await trapSample(s, { specimen_count: "2" });
     const at = new Date("2026-09-21T16:00:00Z");
     const staffId = s.sam.signedInPersonId;
-    await prepareRun(s.conn, { atlasId: null, personId: staffId, now: at });
+    // The declared labels printed: a request waits while they are only in a run that has not printed.
+    const first = (await prepareRun(s.conn, { atlasId: null, personId: staffId, now: at }))!.printRunId;
+    await approveRun(s.conn, first, { personId: staffId, now: at });
+    await markPrinted(s.conn, first, { personId: staffId, now: at });
     expect(await requestAdditionalSpecimens(s.conn, { sampleId: id, quantity: 3, seen: 2, note: null, personId: staffId, now: at })).toMatchObject({
       ok: true,
     });

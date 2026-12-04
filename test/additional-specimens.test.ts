@@ -486,3 +486,58 @@ describe("the rules that hold whatever happens", () => {
     await broken("the fourth freeze");
   });
 });
+
+// CodeRabbit's second round on beeline-3vs.10: each test fails if its concern is real.
+describe("questions from review", () => {
+  it("a freeze takes every free place of a request at once, leaving none behind (Q1)", async () => {
+    const asked = (await ask(4, 2)) as { requestId: number };
+    // A canceled run's rows for some of the places, so the next freeze adopts some and inserts others.
+    const first = await prepareRun(conn, { atlasId: null, personId: ash, now: T3 });
+    await cancelRun(conn, first!.printRunId, by(T3));
+    const run = await prepareRun(conn, { atlasId: null, personId: ash, now: T4 });
+    expect(run).toMatchObject({ additional: 4 });
+    expect((await places(trap)).filter(([, req]) => req).map(([n]) => n)).toEqual([3, 4, 5, 6]);
+    expect(await rows(conn, `SELECT state, outstanding FROM additional_specimen_request_state WHERE request_id = ${asked.requestId}`)).toEqual([
+      ["printing", 0],
+    ]);
+  });
+
+  it("a request covered by an import is never opened again: only a cancel un-numbers places, and an import is in no run (Q2)", async () => {
+    const a = (await ask(2, 2)) as { requestId: number };
+    await conn.run(`INSERT INTO specimen (sample_id, specimen_number, field_number) VALUES (${trap}, 3, 'X-3'), (${trap}, 4, 'X-4')`);
+    expect(await stateOf(a.requestId)).toBe("covered");
+    // The imported places lie past the declared count, so no later request is taken over them.
+    expect(await ask(2, 2, T3)).toEqual({ ok: false, refusal: "past_count" });
+    // Raise the count over them and ask again from 4: the new request is 5 and 6.
+    await conn.run(`UPDATE sample SET specimen_count = 4 WHERE entity_id = ${trap}`);
+    const b = (await ask(2, 4, T3)) as { requestId: number };
+    const run = await prepareRun(conn, { atlasId: null, personId: ash, now: T4 });
+    await cancelRun(conn, run!.printRunId, by(T4));
+    expect(await stateOf(a.requestId)).toBe("covered");
+    expect(await stateOf(b.requestId)).toBe("open");
+    expect(await pending(trap)).toEqual([[2, 2]]);
+  });
+
+  it("a settled, unreleased trap sample with an open request for 2 has 2 pending, both for the request (Q3)", async () => {
+    const old = await settledSample(2, "'Q3'");
+    expect((await ask(2, 2, T2, old)).ok).toBe(true);
+    expect(await pending(old)).toEqual([[2, 2]]);
+  });
+
+  it("a sample with no request has additional_count 0, never NULL, and its declared labels freeze (Q5)", async () => {
+    const fresh = await insertCleanSample(conn, { collector_id: String(ash), kind: "'trap'", specimen_count: "2", sample_number: "'Q5'" });
+    expect(await pending(fresh)).toEqual([[2, 0]]);
+    expect(await rows(conn, `SELECT pending_count, additional_count FROM print_scope_sample WHERE sample_id = ${fresh}`)).toEqual([[2, 0]]);
+    const run = await prepareRun(conn, { atlasId: null, personId: ash, now: T3 });
+    expect(run).toMatchObject({ labels: 2, additional: 0 });
+  });
+
+  it("is refused while the declared labels are only in a run that has not printed, so cancelling it cannot leave a gap (Q6)", async () => {
+    const fresh = await insertCleanSample(conn, { collector_id: String(ash), kind: "'trap'", specimen_count: "2", sample_number: "'Q6'" });
+    const a = await prepareRun(conn, { atlasId: null, personId: ash, now: T2 });
+    expect(await ask(3, 2, T3, fresh)).toEqual({ ok: false, refusal: "printing" });
+    await approveRun(conn, a!.printRunId, by(T3));
+    await markPrinted(conn, a!.printRunId, by(T3));
+    expect((await ask(3, 2, T4, fresh)).ok).toBe(true);
+  });
+});

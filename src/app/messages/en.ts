@@ -1535,7 +1535,7 @@ export const en = {
           countChanged: (now: number) =>
             `The sample's number of specimens changed to ${n(now)} since this page was opened, so nothing was asked for. Look again before asking.`,
           alreadyAsked: "Labels for additional specimens of this sample are already asked for. Change that request instead.",
-          printing: "Labels for an earlier request for this sample are in a print run that has not printed yet. Ask again once it has.",
+          printing: "Some of this sample's labels are in a print run that has not printed yet. Ask again once it has.",
           busy: "Beeline is syncing with iNaturalist right now. Nothing was asked for. Try again once it has finished.",
           inRun: "A print run that has not printed yet holds these labels. To change them, cancel the run.",
           closed: "This request has been printed, taken back or included in the specimen count since this page was opened. Nothing was changed.",

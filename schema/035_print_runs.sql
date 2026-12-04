@@ -149,13 +149,14 @@ COMMENT ON COLUMN reprint_request.withdrawn_by IS 'Who took the request back bef
 -- Additional specimens (beeline-3vs.10): someone who may enter trap samples
 -- asks for labels for more specimens of a trap sample whose declared
 -- specimens (1..specimen_count) all have labels, for bees found in the
--- bottle after it was counted. A request means "labels through place
--- count_seen + quantity": the next print run fills the free places above the
--- declared count up to there, so a declared count that rises before the
--- labels print takes the request in (Peter, 2026-12-03), and the request
--- never writes specimen_count, which stays the count somebody declared. One
--- row per request, at most one open per sample (src/additional-specimens.ts
--- refuses a second). Whether it has been answered is derived, as for
+-- bottle after it was counted. A request covers places count_seen + 1
+-- through count_seen + quantity: the next print run labels the ones nothing
+-- has numbered as the request's, whatever the declared count does after it
+-- was asked, so a count that rises before the labels print takes the request
+-- in only in that nothing is numbered past its last place (Peter,
+-- 2026-12-03; the Fable review). The request never writes specimen_count,
+-- which stays the count somebody declared. One row per request, at most one
+-- open or printing per sample (src/additional-specimens.ts refuses another). Whether it has been answered is derived, as for
 -- reprint_request: additional_specimen_label below records which specimens a
 -- run made for it, and a canceled run puts it back with nothing written here.
 -- Withdrawal is the one UPDATE, its columns plain INTEGER and TIMESTAMPTZ as
@@ -177,9 +178,9 @@ CREATE TABLE additional_specimen_request (
   CHECK ((withdrawn_by IS NULL) = (withdrawn_at IS NULL)),
   CHECK (withdrawn_at IS NULL OR withdrawn_at >= requested_at)
 );
-COMMENT ON TABLE additional_specimen_request IS 'A request for labels for additional specimens of a trap sample (CONTEXT.md, Additional specimens; beeline-3vs.10): bees found after the sample was counted, labelled in the places above its declared count up to count_seen + quantity. Never changes sample.specimen_count. Its state (open, covered, printing, printed, withdrawn) is derived in additional_specimen_request_state.';
+COMMENT ON TABLE additional_specimen_request IS 'A request for labels for additional specimens of a trap sample (CONTEXT.md, Additional specimens; beeline-3vs.10): bees found after the sample was counted, labelled in places count_seen + 1 through count_seen + quantity, whatever the declared count does after it was asked. Never changes sample.specimen_count. Its state (open, covered, printing, printed, withdrawn) is derived in additional_specimen_request_state.';
 COMMENT ON COLUMN additional_specimen_request.quantity IS 'How many additional specimens need labels: 1 or more, with count_seen + quantity at most 999999, the most a specimen number can be.';
-COMMENT ON COLUMN additional_specimen_request.count_seen IS 'The sample''s number of specimens when the request was made, as the page showed it: the larger of its declared specimen_count and the highest place a specimen made for an earlier request holds (sample_specimen_total). The request asks for labels through place count_seen + quantity.';
+COMMENT ON COLUMN additional_specimen_request.count_seen IS 'The sample''s number of specimens when the request was made, as the page showed it: the larger of its declared specimen_count and the highest place a specimen made for an earlier request holds (sample_specimen_total). The request covers places count_seen + 1 through count_seen + quantity.';
 COMMENT ON COLUMN additional_specimen_request.note IS 'Free text from whoever asked, for the printer and the sample''s page.';
 COMMENT ON COLUMN additional_specimen_request.replaces_id IS 'The request this one changed, withdrawn in the same transaction, so the page can say "changed from 4 to 6". A plain INTEGER, not a foreign key.';
 COMMENT ON COLUMN additional_specimen_request.withdrawn_by IS 'Who took the request back before a run took it. A person entity_id, not a foreign key, so the withdrawing UPDATE touches no index.';

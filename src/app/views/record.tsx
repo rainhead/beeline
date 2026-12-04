@@ -238,12 +238,21 @@ export function SampleFacts({
             {protocolSaysMore(sample) && <Meta> · {sample.protocol}</Meta>}
           </span>
           {methodEdit !== false && <MethodEdit m={m} sample={sample} methods={methodChoices} kind={methodEdit} />}
-          {trapCountEdit && sample.kind === "trap" && <TrapCountEdit m={m} sample={sample} />}
         </>
       ),
     },
-    // How many traps (`sample_method.trap_count`), for a trap sample that has a count; staff correct it from the pencil on the Method row.
-    sample.trap_count === null ? null : { term: s.trapCountRow, value: String(sample.trap_count) },
+    // How many traps (`sample_method.trap_count`): shown to anyone where there is a count, and to staff on every trap sample, with the pencil to set or correct it.
+    sample.trap_count === null && !(trapCountEdit && sample.kind === "trap")
+      ? null
+      : {
+          term: s.trapCountRow,
+          value: (
+            <>
+              <span class="inline-edit-text">{orUnknown(m, sample.trap_count === null ? null : String(sample.trap_count))}</span>
+              {trapCountEdit && sample.kind === "trap" && <TrapCountEdit m={m} sample={sample} />}
+            </>
+          ),
+        },
     {
       term: s.place,
       value: (

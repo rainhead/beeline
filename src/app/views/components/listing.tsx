@@ -189,7 +189,7 @@ export function ColumnMenu({ label, spec }: { label: Child; spec: ColumnMenuSpec
             ) : (
               <a href={sort.ascHref}>{sort.ascLabel}</a>
             )}
-            {sort.current === "desc" || (sort.onlyDesc !== undefined && sort.current !== null) ? (
+            {sort.current === "desc" ? (
               <a href={sort.descHref} aria-current="true">
                 {sort.descLabel}
               </a>

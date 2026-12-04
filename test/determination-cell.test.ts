@@ -263,13 +263,16 @@ describe("an order the page no longer has a column for", () => {
     expect(byDeterminer.slice(-3).sort()).toEqual(["26000002", "26000004", "26000006"]);
   });
 
-  it("shows the one order as in force whichever direction the address gives", async () => {
+  it("shows the one order as in force only in the direction its row and hint describe", async () => {
     const { getText } = await setup();
-    for (const dir of ["asc", "desc"]) {
+    const menuOf = async (dir: string) => {
       const html = await getText(`/specimens?scope=all&sort=determined&dir=${dir}`);
       const menu = html.slice(html.indexOf(`aria-label="Determination: sort and filter"`));
-      expect(menu.slice(0, menu.indexOf("</details>")), dir).toContain(`aria-current="true">${copy.sortRecentlyDetermined}</a>`);
-    }
+      return menu.slice(0, menu.indexOf("</details>"));
+    };
+    expect(await menuOf("desc")).toContain(`aria-current="true">${copy.sortRecentlyDetermined}</a>`);
+    // Typed by hand, oldest first is honoured and the heading says ascending, but the row says newest first, so it is not marked.
+    expect(await menuOf("asc")).not.toContain(`aria-current="true">${copy.sortRecentlyDetermined}</a>`);
   });
 });
 

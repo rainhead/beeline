@@ -6,7 +6,7 @@ import { en } from "../src/app/messages/en.js";
 import { createApp } from "../src/app/server.js";
 import { createKysely } from "../src/db.js";
 import { approveRun, cancelRun, markPrinted, prepareRun } from "../src/print-run.js";
-import { createMemoryDb, insertCleanSample, rows, scratchPaths } from "./helpers.js";
+import { createMemoryDb, insertCleanSample, rows, scratchPaths, SETTLED_SEASON } from "./helpers.js";
 
 /**
  * Additional specimens from the sample page and the API (beeline-3vs.10): who
@@ -59,7 +59,7 @@ async function setup() {
     if ("problem" in made) throw new Error(made.problem);
     return made.key;
   };
-  return { conn, trap, net, alice, bob, sam, apps, keyFor, setRunning: (job: string | null) => (running = job) };
+  return { conn, trap, net, alice, bob, sam, apps, appAs: appFor, keyFor, setRunning: (job: string | null) => (running = job) };
 }
 type Setup = Awaited<ReturnType<typeof setup>>;
 
@@ -196,6 +196,25 @@ describe("what the page keeps from some readers and refuses at some times", () =
     expect((read as { additional_specimens: { note: string | null }[] }).additional_specimens).toMatchObject([{ note: null }]);
   });
 
+  it("keeps the note when someone the location is withheld from changes the request", async () => {
+    const s = await setup();
+    // Cara traps too, so she may enter trap samples, but the sample is Alice's.
+    const cara = await person(s.conn, "Cara Cole", "cara", 4);
+    await s.conn.run(`UPDATE sample SET taxon_geoprivacy = 'obscured' WHERE entity_id = ${s.trap}`);
+    await post(s.apps.alice, `/samples/${s.trap}/additional-specimens`, { quantity: "1", seen: "2", note: "under the oak by the gate" });
+    await insertCleanSample(s.conn, { collector_id: String(cara), sample_number: "'C-1'", kind: "'trap'", specimen_count: "1" });
+    const asCara = s.appAs(cara, "cara", 4);
+    const page = await pageOf(asCara, s.trap);
+    expect(page).toContain(t.change);
+    expect(page).not.toContain('id="additional-note-change"');
+    const id = await openId(s);
+    expect((await post(asCara, `/samples/${s.trap}/additional-specimens`, { quantity: "2", replaces: String(id) })).status).toBe(302);
+    expect(await requests(s)).toEqual([
+      [1, "withdrawn", "under the oak by the gate"],
+      [2, "open", "under the oak by the gate"],
+    ]);
+  });
+
   it("takes nothing while the nightly runs, from the page as from the API", async () => {
     const s = await setup();
     s.setRunning("nightly-pipeline");
@@ -219,6 +238,47 @@ describe("what the page keeps from some readers and refuses at some times", () =
     const again = await post(s.apps.alice, `/samples/${s.trap}/additional-specimens`, { quantity: "1", seen: "3" });
     expect(again.status).toBe(409);
     expect(await again.text()).toBe(t.problems.printing);
+  });
+});
+
+// "+ N pending" is what the next run prints for the request: pending_print_sample's
+// additional_count, on the page, in the listing and in the API (the Fable review).
+describe("what is pending, everywhere it is shown", () => {
+  const agree = async (s: Setup, sampleId: number, sampleNumber: string, expected: number) => {
+    const [[additional]] = (await rows(s.conn, `SELECT additional_count FROM pending_print_sample WHERE sample_id = ${sampleId}`)) as [[number]];
+    expect(additional).toBe(expected);
+    const [[total]] = (await rows(s.conn, `SELECT specimen_total FROM sample_specimen_total WHERE sample_id = ${sampleId}`)) as [[number]];
+    expect(await pageOf(s.apps.sam, sampleId)).toContain(en.record.sample.specimens.countPending(total, expected));
+    const listing = await (await s.apps.sam.request(`/samples?scope=all&q=${sampleNumber}`)).text();
+    expect(listing).toContain(en.listings.filters.specimensPending(expected));
+    const key = await s.keyFor(3, "staff");
+    const read = (await (await s.apps.sam.request(`/api/v1/samples/${sampleId}`, { headers: { authorization: `Bearer ${key}` } })).json()) as {
+      sample: { specimens_pending: number; specimen_total: number };
+    };
+    expect(read.sample).toMatchObject({ specimens_pending: expected, specimen_total: total });
+  };
+
+  it("agrees with the next run on a settled sample whose count rose over the whole request", async () => {
+    const s = await setup();
+    const old = await insertCleanSample(s.conn, {
+      collector_id: String(s.alice),
+      kind: "'trap'",
+      specimen_count: "2",
+      sample_number: "'OLD-7'",
+      date_start: `DATE '${SETTLED_SEASON}-07-14'`,
+      date_end: `DATE '${SETTLED_SEASON}-07-14'`,
+    });
+    await s.conn.run(`INSERT INTO specimen (sample_id, specimen_number, field_number) VALUES (${old}, 1, 'OLD-1'), (${old}, 2, 'OLD-2')`);
+    expect((await post(s.apps.alice, `/samples/${old}/additional-specimens`, { quantity: "3", seen: "2" })).status).toBe(302);
+    await s.conn.run(`UPDATE sample SET specimen_count = 5 WHERE entity_id = ${old}`);
+    await agree(s, old, "OLD-7", 3);
+  });
+
+  it("agrees with the next run on an active sample whose count rose past the request", async () => {
+    const s = await setup();
+    expect((await post(s.apps.alice, `/samples/${s.trap}/additional-specimens`, { quantity: "3", seen: "2" })).status).toBe(302);
+    await s.conn.run(`UPDATE sample SET specimen_count = 6 WHERE entity_id = ${s.trap}`);
+    await agree(s, s.trap, "T-1", 3);
   });
 });
 

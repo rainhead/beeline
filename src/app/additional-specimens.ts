@@ -54,7 +54,8 @@ export interface AskInput {
   quantity: string | number;
   /** The sample's number of specimens the form showed (sample_specimen_total). */
   seen: string | number;
-  note: string;
+  /** Null when the form carried no note, which on a change keeps the request's note. */
+  note: string | null;
   problemFor: (problem: AdditionalProblem) => string;
 }
 
@@ -105,9 +106,12 @@ export async function askForAdditionalSpecimens(
     if (input.replaces !== undefined) {
       if (quantity === null) return invalid("quantity");
       // The request changed must be this sample's.
-      const of = await sql<{ sample_id: number }>`SELECT sample_id FROM additional_specimen_request WHERE entity_id = ${input.replaces}`.execute(deps.db);
+      const of = await sql<{ sample_id: number; note: string | null }>`SELECT sample_id, note FROM additional_specimen_request WHERE entity_id = ${input.replaces}`.execute(deps.db);
       if (of.rows[0] === undefined || Number(of.rows[0].sample_id) !== sampleId) return refused("not_found");
-      result = await changeAdditionalSpecimens(conn, { requestId: input.replaces, quantity, note: input.note, personId: actor.signedInPersonId });
+      // No note sent keeps the one there: a reader the location is withheld
+      // from is not shown it, so their form carries none (CodeRabbit).
+      const note = input.note ?? of.rows[0].note;
+      result = await changeAdditionalSpecimens(conn, { requestId: input.replaces, quantity, note, personId: actor.signedInPersonId });
     } else {
       const seen = whole(input.seen);
       if (seen === null) return refused("not_found");
@@ -221,7 +225,7 @@ export interface SampleAdditionalRecord {
   requests: AdditionalRequestRow[];
   /** The sample's number of specimens as shown (sample_specimen_total). */
   total: number;
-  /** Labels open requests still ask for beyond the total: the "+ 3 pending". */
+  /** Labels the next run will print for the open request (its `outstanding`): the "+ 3 pending". */
   pending: number;
   /** An open request waits on a flag that blocks printing, or on the nightly placing the sample. */
   held: boolean;
@@ -260,12 +264,16 @@ export async function loadAdditionalRequests(db: Kysely<Database>, sampleId: num
   }));
 }
 
-/** A sample's total and the labels open requests still ask for beyond it. */
+/**
+ * A sample's total, and what the next print run will print for its open
+ * request (`outstanding`, which is pending_print_sample's additional_count
+ * while the sample is printable): the "+ 3 pending".
+ */
 export async function specimenTotal(db: Kysely<Database>, sampleId: number): Promise<{ total: number; pending: number }> {
   const found = await sql<{ total: number; pending: number }>`
     SELECT t.specimen_total AS total,
-           coalesce((SELECT max(q.through_place) FROM additional_specimen_request_state q
-                      WHERE q.sample_id = t.sample_id AND q.state = 'open'), t.specimen_total) - t.specimen_total AS pending
+           coalesce((SELECT sum(q.outstanding) FROM additional_specimen_request_state q
+                      WHERE q.sample_id = t.sample_id AND q.state = 'open'), 0) AS pending
     FROM sample_specimen_total t WHERE t.sample_id = ${sampleId}`.execute(db);
   const row = found.rows[0];
   return { total: Number(row?.total ?? 0), pending: Math.max(0, Number(row?.pending ?? 0)) };

@@ -1936,7 +1936,8 @@ export function createApp({
     const result = await askForAdditionalSpecimens(corrective, actorOf(c), id, {
       quantity: field("quantity"),
       seen: field("seen"),
-      note: field("note"),
+      // A change form without a note field keeps the request's note.
+      note: typeof body.note === "string" ? body.note : replaces === "" ? "" : null,
       problemFor: additionalProblemFor(m),
       ...(replaces === "" ? {} : { replaces: /^\d{1,10}$/.test(replaces) ? Number(replaces) : -1 }),
     });

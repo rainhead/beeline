@@ -653,7 +653,8 @@ export function registerCorrectionRoutes(api: Hono<ApiEnv>, corrections: { deps:
       return {
         quantity: b.quantity === undefined ? "" : text(b.quantity),
         seen: b.seen === undefined ? "" : text(b.seen),
-        note: (b.note as string | undefined) ?? "",
+        // Absent on a change keeps the request's note.
+        note: (b.note as string | undefined) ?? (replaces === undefined ? "" : null),
         problemFor: additionalProblemFor(corrections!.messages),
         ...(replaces === undefined ? {} : { replaces: Number(replaces) }),
       };

@@ -843,7 +843,7 @@ export interface SampleRow {
   specimen_count: number;
   /** The number of specimens as pages show it: the declared count, or the highest place a specimen a request made holds where higher (sample_specimen_total, beeline-3vs.10). */
   specimen_total: number;
-  /** Labels an open request for additional specimens still asks for beyond specimen_total: the "+ 3 pending". */
+  /** Labels the next print run will print for the open request for additional specimens (its `outstanding`): the "+ 3 pending". */
   specimens_pending: number;
   inat_observation_id: bigint | null;
   /** iNaturalist no longer has the observation (`observationGone`): nothing to link to. */
@@ -1937,8 +1937,9 @@ export async function listSamples(
         "smt.trap_count as trap_count",
         "s.specimen_count",
         sql<number>`${SPECIMEN_TOTAL}`.as("specimen_total"),
-        sql<number>`CAST(greatest(coalesce((SELECT max(q.through_place) FROM additional_specimen_request_state q
-                                            WHERE q.sample_id = s.entity_id AND q.state = 'open'), 0) - ${SPECIMEN_TOTAL}, 0) AS INTEGER)`.as(
+        // What the next run will print for the open request, as the sample page says (specimenTotal).
+        sql<number>`CAST(coalesce((SELECT sum(q.outstanding) FROM additional_specimen_request_state q
+                                   WHERE q.sample_id = s.entity_id AND q.state = 'open'), 0) AS INTEGER)`.as(
           "specimens_pending",
         ),
         "s.inat_observation_id",

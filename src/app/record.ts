@@ -95,7 +95,7 @@ export interface SampleDetail {
   specimen_count: number;
   /** The number of specimens as pages show it: the declared count, or the highest place a specimen a request for additional specimens made holds where higher (sample_specimen_total, beeline-3vs.10). */
   specimen_total: number;
-  /** Labels an open request for additional specimens still asks for beyond specimen_total: the "+ 3 pending". */
+  /** Labels the next print run will print for the open request for additional specimens (its `outstanding`): the "+ 3 pending". */
   specimens_pending: number;
   locality: string | null;
   county: string | null;

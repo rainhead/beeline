@@ -1160,7 +1160,8 @@ function AdditionalSpecimens({ m, sample, additional }: { m: Messages; sample: S
                 <form method="post" action={action} class="form-column">
                   <input type="hidden" name="replaces" value={String(r.request_id)} />
                   <QuantityField m={m} max={999999 - r.count_seen} value={r.quantity} />
-                  <TextField id="additional-note-change" name="note" label={t.note} value={r.note} />
+                  {/* Withheld from this reader, the note is not shown, and the change keeps it. */}
+                  {!sample.location_withheld && <TextField id="additional-note-change" name="note" label={t.note} value={r.note} />}
                   <p class="row">
                     <Button variant="outlined">{t.changeSave}</Button>
                     <a href={back} data-close-details="">

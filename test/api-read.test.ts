@@ -568,7 +568,7 @@ describe("one record", () => {
     for (const r of body.specimens.rows) expect(html).toContain(r.field_number);
   });
 
-  it("says where a reprint goes: on the waiting reprint, on the label and its request, and, for staff, on the sample's rows", async () => {
+  it("says where a reprint goes: on the waiting reprint, on the label and its request, and on the sample's rows", async () => {
     const w = await world();
     const rowsOf = async (key: string) => (await w.json(key, `/samples/${w.ids.a1}`)).specimens.rows;
     const id = (await rowsOf(w.keys.alice))[0].id;
@@ -576,9 +576,9 @@ describe("one record", () => {
     await w.conn.run(`INSERT INTO reprint_request (specimen_id, requested_by, send_to_person_id) VALUES (${id}, ${w.people.sam}, ${w.people.bob})`);
     const waiting = await w.json(w.keys.alice, `/specimens/${id}`);
     expect(waiting.reprint).toMatchObject({ settled: false, pending: { requested_by: "Sam Staff", send_to: "Bob Barnes" } });
-    // The sample's rows name the recipient to staff alone.
+    // The sample's rows name the recipient to every key that can read the sample, its collector included.
     expect((await rowsOf(w.keys.sam))[0].reprint_to).toBe("Bob Barnes");
-    expect((await rowsOf(w.keys.alice))[0].reprint_to).toBeNull();
+    expect((await rowsOf(w.keys.alice))[0].reprint_to).toBe("Bob Barnes");
 
     // Sent to Alice herself it is the collector's: no recipient named.
     await w.conn.run(`UPDATE reprint_request SET send_to_person_id = ${w.people.alice}`);

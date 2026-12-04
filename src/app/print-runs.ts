@@ -692,9 +692,13 @@ export async function reprintCandidates(
  * What one confirmed reprint request marked, found again from its instant:
  * every label of the request carries the same `requested_at`, so the page
  * that ends the flow asks for the rows this admin wrote at that instant and
- * writes nothing. Each label is sorted by where it goes: its sample's
- * primary collector (named as the collector whether the request said so or
- * named the collector themselves), the admin themselves, or another person.
+ * writes nothing. Each label is sorted by what the request said: no named
+ * person means each sample's own collectors, the admin themselves means
+ * "you", and any other named person is counted under their name. A named
+ * person counts under their name even for a sample they collected, so an
+ * admin who sent eleven labels to Dev Dunn reads "11 go to Dev Dunn". (The
+ * sheets and the front page still treat a recipient who collected the sample
+ * as its collector: `printed_label_recipient`.)
  */
 export interface ReprintResult {
   labels: { specimen_id: number; field_number: string | null }[];
@@ -705,9 +709,8 @@ export interface ReprintResult {
 }
 
 export async function reprintResult(db: Kysely<Database>, personId: number, at: string): Promise<ReprintResult> {
-  const found = await sql<{ specimen_id: number; field_number: string | null; to_person_id: number | null; to_collector: boolean; name: string | null }>`
+  const found = await sql<{ specimen_id: number; field_number: string | null; to_person_id: number | null; name: string | null }>`
     SELECT q.specimen_id, sp.field_number, q.send_to_person_id AS to_person_id,
-           EXISTS (SELECT 1 FROM sample_primary_collector pc WHERE pc.sample_id = sp.sample_id AND pc.person_id = q.send_to_person_id) AS to_collector,
            p.display_name AS name
     FROM reprint_request q
     JOIN specimen sp ON sp.entity_id = q.specimen_id
@@ -718,7 +721,7 @@ export async function reprintResult(db: Kysely<Database>, personId: number, at: 
   let toCollectors = 0;
   let toMe = 0;
   for (const r of found.rows) {
-    if (r.to_person_id === null || r.to_collector) toCollectors++;
+    if (r.to_person_id === null) toCollectors++;
     else if (Number(r.to_person_id) === personId) toMe++;
     else people.set(r.name ?? "", (people.get(r.name ?? "") ?? 0) + 1);
   }

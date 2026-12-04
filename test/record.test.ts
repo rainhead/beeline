@@ -330,15 +330,15 @@ describe("the sample page", () => {
     expect(page).toContain(en.listings.samples.placeEdit.printed.replaceAll("'", "&#39;"));
   });
 
-  it("tells staff, and not the collector, that a specimen's waiting reprint is going to someone else", async () => {
-    for (const [reader, told] of [["staffer", true], ["alice", false]] as const) {
+  it("tells staff and the collector alike that a specimen's waiting reprint is going to someone else", async () => {
+    for (const [reader, told] of [["staffer", true], ["alice", true]] as const) {
       const { app, conn, aliceSample, specimen, alice, bob, staffer } = await recordApp(reader);
       const ask = (to: number) =>
         conn.run(`INSERT INTO reprint_request (specimen_id, requested_by, send_to_person_id) VALUES (${specimen}, ${staffer}, ${to})`);
       await ask(bob);
       const going = await get(app, `/samples/${aliceSample}`);
       expect(going.includes(en.record.sample.specimens.label.reprintGoingTo("Bob Barnes")), reader).toBe(told);
-      // The collector is not told of a reprint that is not coming to them.
+      // It is not called a reprint requested, which would suggest it is coming to the collector.
       expect(going.includes(en.record.sample.specimens.label.reprintRequested), reader).toBe(false);
       // Sent to the collector, it is a reprint requested, as ever.
       await conn.run(`DELETE FROM reprint_request`);

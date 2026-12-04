@@ -1244,14 +1244,11 @@ function SampleSpecimens({
   sample,
   page,
   additional,
-  admin = false,
 }: {
   m: Messages;
   sample: SampleDetail;
   page: SampleSpecimenPage;
   additional?: SampleAdditional;
-  /** Staff are told where a reprint is going when it is not to the collector. */
-  admin?: boolean;
 }) {
   const c = m.record.sample.specimens;
   // The number people read: the declared count, or the highest place a specimen a request made holds where that is higher (sample_specimen_total).
@@ -1301,9 +1298,9 @@ function SampleSpecimens({
                   <>
                     <LabelState m={m} state={row.label_state} at={row.label_at} />
                     {row.from_request && <Meta block>{m.record.sample.additionalSpecimens.fromRequest}</Meta>}
-                    {/* Staff are told where a reprint is going when that is not the collector; the collector is not
-                        told of an envelope that is not theirs. */}
-                    {admin && row.reprint_to !== null ? (
+                    {/* Everyone who can see the page is told where a reprint is going when that is not the collector.
+                        The collector's front page still does not count it as labels on their way. */}
+                    {row.reprint_to !== null ? (
                       <Meta block>{c.label.reprintGoingTo(row.reprint_to)}</Meta>
                     ) : (
                       row.reprint_requested && row.reprint_to === null && <Meta block>{c.label.reprintRequested}</Meta>
@@ -1452,7 +1449,7 @@ export function SamplePage({
         />
       </Card>
       <Card>
-        <SampleSpecimens m={m} sample={sample} page={specimens} additional={additional} admin={admin} />
+        <SampleSpecimens m={m} sample={sample} page={specimens} additional={additional} />
       </Card>
       {/* Last, like the person page: history is what you read after acting. */}
       <Card>

@@ -326,8 +326,8 @@ export function sampleJson(record: SampleRecord, origin: string, staff: boolean,
         ? []
         : record.specimens.rows.map((r) => ({
             ...pick(r, SPECIMEN_ROW_PUBLISHED),
-            // Where a reprint is going is staff's to read, as on the page.
-            reprint_to: staff ? r.reprint_to : null,
+            // Where a reprint is going is told to every reader of the sample, as on the page.
+            reprint_to: r.reprint_to,
             id: r.specimen_id,
             url: `${origin}/specimens/${r.specimen_id}`,
           })),

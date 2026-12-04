@@ -999,8 +999,8 @@ export async function listSampleSpecimens(
         (SELECT rcp.display_name
          FROM pending_reprint pr
          JOIN person rcp ON rcp.entity_id = pr.send_to_person_id
-         LEFT JOIN sample_primary_collector pc ON pc.sample_id = sp.sample_id
-         WHERE pr.specimen_id = sp.entity_id AND pr.send_to_person_id IS DISTINCT FROM pc.person_id
+         WHERE pr.specimen_id = sp.entity_id
+           AND NOT EXISTS (SELECT 1 FROM sample_primary_collector pc WHERE pc.sample_id = sp.sample_id AND pc.person_id = pr.send_to_person_id)
          ORDER BY pr.requested_at DESC, pr.reprint_request_id DESC LIMIT 1),
         (SELECT rcp.display_name
          FROM printed_label_recipient lr

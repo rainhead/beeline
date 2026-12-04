@@ -297,6 +297,14 @@ describe("who a reprint goes to", () => {
     expect(await count("SELECT count(*) FROM reprint_request")).toBe(0);
   });
 
+  it("refuses a person id that is not a safe integer before looking anyone up", async () => {
+    const one = await specimenOf(ashSample, 1);
+    for (const personId of [Number.NaN, 1.5, 1e20]) {
+      await expect(requestReprint(conn, { specimenId: one }, { ...by(DAY_AFTER), sendTo: { personId } })).rejects.toThrow("no person");
+    }
+    expect(await count("SELECT count(*) FROM reprint_request")).toBe(0);
+  });
+
   it("writes several groups in one transaction with one instant, so a failure leaves none of them", async () => {
     const [one, two] = (await specimensOf(ashSample)).specimenIds as [number, number];
     const third = await specimenOf(coraSample, 1);
@@ -390,6 +398,58 @@ describe("who a reprint goes to", () => {
          WHERE pl.print_run_id = ${run!.printRunId}`,
       ),
     ).toEqual([[null]]);
+  });
+
+  it("takes a reprint going to a named person into a run scoped to one atlas", async () => {
+    const [[waba]] = (await rows(conn, `SELECT entity_id FROM program WHERE code = 'WaBA'`)) as [[number]];
+    await conn.run(`INSERT INTO atlas_printing (atlas_id) VALUES (${waba})`);
+    const inWaba = await insertCleanSample(conn, { collector_id: String(birch), atlas_id: String(waba), specimen_count: "1", sample_number: "'8'" });
+    const scoped = (await prepareRun(conn, { atlasId: waba, personId: ash, now: DAY_AFTER }))!;
+    await approveRun(conn, scoped.printRunId, by(DAY_AFTER));
+    await markPrinted(conn, scoped.printRunId, by(DAY_AFTER));
+    const specimen = await specimenOf(inWaba, 1);
+    await requestReprint(conn, { specimenId: specimen }, { personId: ash, now: new Date("2026-09-24T16:00:00Z"), sendTo: { personId: cora } });
+    // An unscoped run leaves it to its atlas; the atlas's own run takes it, and it goes to Cora.
+    expect(await prepareRun(conn, { atlasId: null, personId: ash, now: new Date("2026-09-24T17:00:00Z") })).toBeNull();
+    const run = (await prepareRun(conn, { atlasId: waba, personId: ash, now: new Date("2026-09-24T18:00:00Z") }))!;
+    expect(run).toMatchObject({ labels: 1, reprints: 1 });
+    expect(await rows(conn, `SELECT specimen_id, recipient_person_id FROM printed_label_recipient WHERE print_run_id = ${run.printRunId}`)).toEqual([
+      [specimen, cora],
+    ]);
+  });
+
+  it("puts a canceled run's label going to a named person back as pending, and the next run prints it for the same person", async () => {
+    const cora1 = await specimenOf(coraSample, 1);
+    await requestReprint(conn, { specimenId: cora1 }, { ...by(DAY_AFTER), sendTo: { personId: birch } });
+    const [[requestId]] = (await rows(conn, `SELECT entity_id FROM reprint_request WHERE specimen_id = ${cora1}`)) as [[number]];
+    const taken = (await prepareRun(conn, { atlasId: null, personId: ash, now: DAY_AFTER }))!;
+    expect(await count("SELECT count(*) FROM pending_reprint")).toBe(0);
+    await cancelRun(conn, taken.printRunId, by(DAY_AFTER));
+    expect(await rows(conn, `SELECT reprint_request_id, specimen_id, send_to_person_id FROM pending_reprint`)).toEqual([[requestId, cora1, birch]]);
+    const again = (await prepareRun(conn, { atlasId: null, personId: ash, now: new Date("2026-09-24T16:00:00Z") }))!;
+    expect(await rows(conn, `SELECT reprint_request_id, recipient_person_id FROM printed_label_recipient WHERE print_run_id = ${again.printRunId}`)).toEqual([
+      [requestId, birch],
+    ]);
+  });
+
+  it("leaves a blank cell between two recipients' groups", async () => {
+    const dale = await person("Di Dale", "Di", "Dale");
+    const [ash1, ash2] = (await specimensOf(ashSample)).specimenIds as [number, number];
+    const cora1 = await specimenOf(coraSample, 1);
+    await requestReprint(conn, { specimenId: ash1 }, { ...by(DAY_AFTER), sendTo: { personId: birch } });
+    await requestReprint(conn, { specimenIds: [ash2, cora1] }, { ...by(DAY_AFTER), sendTo: { personId: dale } });
+    const run = (await prepareRun(conn, { atlasId: null, personId: ash, now: new Date("2026-09-24T16:00:00Z") }))!;
+    const laid = (await rows(
+      conn,
+      `SELECT lr.recipient_person_id, pl.cell FROM printed_label pl
+       JOIN printed_label_recipient lr ON lr.print_run_id = pl.print_run_id AND lr.specimen_id = pl.specimen_id
+       WHERE pl.print_run_id = ${run.printRunId} ORDER BY pl.cell`,
+    )) as [number, number][];
+    expect(laid.map(([who]) => Number(who))).toEqual([birch, dale, dale]);
+    const cells = laid.map(([, cell]) => Number(cell));
+    // One blank cell lies between Birch's label and Dale's two, which sit together.
+    expect(cells[1]! - cells[0]!).toBe(2);
+    expect(cells[2]! - cells[1]!).toBe(1);
   });
 
   it("leaves a run's stored labels as they were: a first print and an old reprint go to the collector", async () => {

@@ -14,9 +14,19 @@
  * and the next admin's marking must not carry the last one's ticks under
  * the next one's name. A store that refuses (a private window, blocked site
  * data) leaves the page working as it does without the script. They are
- * cleared when the listing comes back from a marking (`reprinted` in its
- * query, which the marking's result page links with), not on submit, so a refused request leaves them for another try.
+ * cleared when the marking's result page loads (it carries the key in a
+ * `data-clear-ticks` attribute), not on submit, so a refused request leaves
+ * them for another try.
  */
+
+// The result page of a marking: the ticks it took are done with.
+for (const el of document.querySelectorAll<HTMLElement>("[data-clear-ticks]")) {
+  try {
+    sessionStorage.removeItem(el.dataset.clearTicks ?? "");
+  } catch {
+    // A store that refuses holds no ticks to clear.
+  }
+}
 
 const form = document.querySelector<HTMLFormElement>("form[data-bulk]");
 if (form !== null) {
@@ -38,15 +48,8 @@ if (form !== null) {
     }
   };
 
-  // Back from a marking: the ticks it took are done with. The marker is then
-  // taken out of the address, so a reload later on keeps ticks made since.
-  const url = new URL(location.href);
-  let ticked = url.searchParams.has("reprinted") ? new Set<string>() : load();
+  let ticked = load();
   save(ticked);
-  if (url.searchParams.has("reprinted")) {
-    url.searchParams.delete("reprinted");
-    history.replaceState(history.state, "", url);
-  }
   const rows = Array.from(document.querySelectorAll<HTMLInputElement>(`input[data-bulk-row][form="${form.id}"]`));
   const pageBox = document.querySelector<HTMLInputElement>("input[data-bulk-page]");
   const count = form.querySelector<HTMLElement>("[data-bulk-count]");

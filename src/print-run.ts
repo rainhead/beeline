@@ -322,10 +322,11 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
            SELECT specimen_id, sample_id, reprint_request_id, send_to_person_id
            FROM (SELECT p.*, row_number() OVER (
                    PARTITION BY p.specimen_id ORDER BY p.requested_at DESC, p.reprint_request_id DESC) AS rn
-                 FROM printable_reprint p
-                 JOIN sample_atlas sa ON sa.sample_id = p.sample_id
-                 WHERE sa.atlas_id = $1) t
-           WHERE rn = 1`,
+                 FROM printable_reprint p) t
+           -- The atlas filter comes after the window, which changes nothing (a specimen
+           -- has one sample) and avoids a DuckDB planning failure when the filter sits
+           -- beneath the window.
+           WHERE rn = 1 AND t.sample_id IN (SELECT sa.sample_id FROM sample_atlas sa WHERE sa.atlas_id = $1)`,
         [opts.atlasId],
       );
     }
@@ -975,8 +976,9 @@ export const requestReprints = (
     // A recipient nobody knows is refused before anything is written.
     for (const sendTo of sendTos) {
       if (typeof sendTo === "object") {
-        const [known] = await rows<{ n: bigint }>(conn, `SELECT count(*) AS n FROM person WHERE entity_id = $1`, [sendTo.personId]);
-        if (!Number.isSafeInteger(sendTo.personId) || Number(known?.n ?? 0) === 0) {
+        const safe = Number.isSafeInteger(sendTo.personId);
+        const [known] = safe ? await rows<{ n: bigint }>(conn, `SELECT count(*) AS n FROM person WHERE entity_id = $1`, [sendTo.personId]) : [];
+        if (!safe || Number(known?.n ?? 0) === 0) {
           throw new Error(`no person ${String(sendTo.personId)} to send the reprint to`);
         }
       } else if (sendTo !== "collector" && sendTo !== "by_season") {
@@ -1014,7 +1016,7 @@ export const requestReprints = (
                        WHEN CAST($6 AS TEXT) = 'by_season'
                          THEN CASE WHEN EXISTS (SELECT 1 FROM settled_sample ss WHERE ss.sample_id = sp.sample_id)
                                    THEN $2 END
-                       ELSE CAST($6 AS INTEGER) END
+                       ELSE TRY_CAST($6 AS INTEGER) END
            FROM specimen sp
            WHERE ${where.sql} AND (${REPRINT_BLOCKER}) IS NULL
            RETURNING entity_id`,
@@ -1036,10 +1038,9 @@ export const requestReprints = (
           `SELECT count(*) AS n
            FROM reprint_request q
            JOIN specimen sp ON sp.entity_id = q.specimen_id
-           LEFT JOIN sample_primary_collector pc ON pc.sample_id = sp.sample_id
            WHERE CAST(q.entity_id AS TEXT) IN (SELECT unnest(string_split($1, ',')))
              AND q.send_to_person_id IS NOT NULL
-             AND q.send_to_person_id IS DISTINCT FROM pc.person_id`,
+             AND NOT EXISTS (SELECT 1 FROM sample_primary_collector pc WHERE pc.sample_id = sp.sample_id AND pc.person_id = q.send_to_person_id)`,
           [ids],
         );
         sum.toSomeoneElse += Number(else_?.n ?? 0);

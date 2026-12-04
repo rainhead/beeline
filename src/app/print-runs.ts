@@ -590,11 +590,10 @@ async function reprintRequests(
   // primary collector, as printed_label_recipient has it for a stored label.
   const result = await sql<ReprintRequestRow>`
     SELECT q.entity_id AS reprint_request_id, p.display_name AS requested_by, q.requested_at, q.reason, q.note,
-           CASE WHEN q.send_to_person_id IS DISTINCT FROM pc.person_id THEN rcp.display_name END AS send_to
+           CASE WHEN NOT EXISTS (SELECT 1 FROM sample_primary_collector pc WHERE pc.sample_id = sp.sample_id AND pc.person_id = q.send_to_person_id) THEN rcp.display_name END AS send_to
     FROM ${from}
     JOIN person p ON p.entity_id = q.requested_by
     JOIN specimen sp ON sp.entity_id = q.specimen_id
-    LEFT JOIN sample_primary_collector pc ON pc.sample_id = sp.sample_id
     LEFT JOIN person rcp ON rcp.entity_id = q.send_to_person_id
     WHERE q.specimen_id = ${specimenId}
     ORDER BY q.requested_at DESC`.execute(db);
@@ -706,11 +705,12 @@ export interface ReprintResult {
 }
 
 export async function reprintResult(db: Kysely<Database>, personId: number, at: string): Promise<ReprintResult> {
-  const found = await sql<{ specimen_id: number; field_number: string | null; to_person_id: number | null; collector_id: number | null; name: string | null }>`
-    SELECT q.specimen_id, sp.field_number, q.send_to_person_id AS to_person_id, pc.person_id AS collector_id, p.display_name AS name
+  const found = await sql<{ specimen_id: number; field_number: string | null; to_person_id: number | null; to_collector: boolean; name: string | null }>`
+    SELECT q.specimen_id, sp.field_number, q.send_to_person_id AS to_person_id,
+           EXISTS (SELECT 1 FROM sample_primary_collector pc WHERE pc.sample_id = sp.sample_id AND pc.person_id = q.send_to_person_id) AS to_collector,
+           p.display_name AS name
     FROM reprint_request q
     JOIN specimen sp ON sp.entity_id = q.specimen_id
-    LEFT JOIN sample_primary_collector pc ON pc.sample_id = sp.sample_id
     LEFT JOIN person p ON p.entity_id = q.send_to_person_id
     WHERE q.requested_by = ${personId} AND q.requested_at = CAST(${at} AS TIMESTAMPTZ)
     ORDER BY sp.field_number NULLS LAST, q.specimen_id`.execute(db);
@@ -718,7 +718,7 @@ export async function reprintResult(db: Kysely<Database>, personId: number, at: 
   let toCollectors = 0;
   let toMe = 0;
   for (const r of found.rows) {
-    if (r.to_person_id === null || r.to_person_id === r.collector_id) toCollectors++;
+    if (r.to_person_id === null || r.to_collector) toCollectors++;
     else if (Number(r.to_person_id) === personId) toMe++;
     else people.set(r.name ?? "", (people.get(r.name ?? "") ?? 0) + 1);
   }

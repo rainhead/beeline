@@ -4032,6 +4032,7 @@ export function createApp({
           notMarked={{ unnumbered: count("unnumbered"), asked: count("asked"), printing: count("printing") }}
           back={back}
           backTo={/^\/specimens\/\d+/.test(back) ? "specimen" : "listing"}
+          owner={c.get("session").login}
         />,
       ),
     );

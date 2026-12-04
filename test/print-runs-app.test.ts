@@ -6,6 +6,7 @@ import type { DuckDBConnection } from "@duckdb/node-api";
 import { afterEach, describe, expect, it } from "vitest";
 import type { InatClient } from "../src/app/auth.js";
 import { createApp } from "../src/app/server.js";
+import { IMPERSONATING_COOKIE } from "../src/app/acting.js";
 import { createKysely } from "../src/db.js";
 import { sha256 } from "../src/label-pdf.js";
 import { runPdf, specimenLabels } from "../src/app/print-runs.js";
@@ -663,7 +664,7 @@ describe("reprints (gh-218)", () => {
     expect(oneDone).toContain("Marked 1 label for reprint");
     expect(oneDone).toContain("It goes to you.");
     // The listing no longer says anything of its own about a marking.
-    expect(await (await app.request("/specimens?scope=all&reprinted=1&of=1&elsewhere=5")).text()).not.toContain("for reprint.</");
+    expect(await (await app.request("/specimens?scope=all&of=1&elsewhere=5")).text()).not.toContain("for reprint.</");
   });
 
   describe("the deciding page", () => {
@@ -780,8 +781,9 @@ describe("reprints (gh-218)", () => {
       expect(html).toContain("3 go to their collectors.");
       expect(html).toContain("1 label was not marked");
       expect(html).toContain("1 was already waiting.");
-      // Back to the listing in its mode, with the ticks to be cleared.
-      expect(html).toContain(`href="/specimens?scope=all&amp;act=reprint&amp;reprinted=1">Back to the specimens`);
+      // Back to the listing in its mode; the page clears the stored ticks itself, under the key the island stores them by (the admin's login).
+      expect(html).toMatch(/<span hidden(="")? data-clear-ticks="beeline:ticks:reprint:[^"]+"><\/span>/);
+      expect(html).toContain(`href="/specimens?scope=all&amp;act=reprint">Back to the specimens`);
       expect(html).not.toContain("Open the specimen");
       // Reloading shows the same page and writes nothing; so does a visit with a made-up instant.
       expect(await (await app.request(location)).text()).toBe(html);
@@ -848,6 +850,30 @@ describe("reprints (gh-218)", () => {
       // Both groups to me, the admin, who collected neither: the result page says both go to me.
       const both = await post("/specimens/reprint", { back: "/specimens", send_to_active: "me", send_to_settled: "me", specimen_active: String(ash[1]), specimen_settled: String(settled) });
       expect(await (await app.request(both.headers.get("location")!)).text()).toContain("2 go to you.");
+    });
+
+    it("refuses an admin who is viewing as somebody else: the deciding page, the marking and the result", async () => {
+      const { app, ash, decide, conn } = await ticked();
+      const cookie = `${IMPERSONATING_COOKIE}=${encodeURIComponent("Ada Ash")}`;
+      const before = await rows(conn, "SELECT entity_id FROM reprint_request ORDER BY entity_id");
+      const getDecide = await app.request(`/specimens/reprint/decide?specimen=${ash[1]}&back=/specimens`, { headers: { cookie } });
+      expect(getDecide.status).toBe(403);
+      const body = new URLSearchParams({ back: "/specimens" });
+      body.append("specimen", String(ash[1]));
+      const postDecide = await app.request("/specimens/reprint/decide", { method: "POST", headers: { origin: ORIGIN, cookie }, body });
+      expect(postDecide.status).toBe(403);
+      const mark = new URLSearchParams({ back: "/specimens", send_to_active: "collector" });
+      mark.append("specimen_active", String(ash[1]));
+      const marked = await app.request("/specimens/reprint", { method: "POST", headers: { origin: ORIGIN, cookie }, body: mark });
+      expect(marked.status).toBe(403);
+      // Nothing was written, and the same requests without the cookie are not refused.
+      expect(await rows(conn, "SELECT entity_id FROM reprint_request ORDER BY entity_id")).toEqual(before);
+      expect((await decide([ash[1]!])).status).toBe(200);
+      // The result page of a marking made without the cookie is refused with it.
+      const done = await app.request("/specimens/reprint", { method: "POST", headers: { origin: ORIGIN }, body: mark });
+      const location = done.headers.get("location")!;
+      expect((await app.request(location)).status).toBe(200);
+      expect((await app.request(location, { headers: { cookie } })).status).toBe(403);
     });
   });
 
@@ -943,7 +969,7 @@ describe("reprints (gh-218)", () => {
     expect(marked.status).toBe(302);
     const after = await (await app.request(marked.headers.get("location")!)).text();
     expect(after).toContain("Marked 2 labels for reprint");
-    expect(await (await app.request("/specimens?scope=all")).text()).toContain("reprint requested");
+    expect((await (await app.request("/specimens?scope=all")).text()).match(/reprint requested/g)?.length).toBe(2);
     expect(await rows(conn, `SELECT reason FROM pending_reprint ORDER BY specimen_id`)).toEqual([
       ["never_received"],
       ["never_received"],
@@ -961,7 +987,7 @@ describe("reprints (gh-218)", () => {
     expect(partlyDone).toContain("Marked 1 label for reprint");
     expect(partlyDone).toContain("1 label was not marked");
     expect(partlyDone).toContain("1 was already waiting.");
-    expect(partlyDone).toContain(`href="/specimens?reprinted=1">Back to the specimens`);
+    expect(partlyDone).toContain(`href="/specimens">Back to the specimens`);
 
     // A volunteer sees the state, not the action, even by asking for its mode, and cannot post.
     const volunteer = appFor("ash");

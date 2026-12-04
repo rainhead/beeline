@@ -169,6 +169,7 @@ export function ReprintDone({
   notMarked,
   back,
   backTo,
+  owner,
 }: {
   m: Messages;
   result: ReprintResult;
@@ -177,6 +178,8 @@ export function ReprintDone({
   /** The listing or the specimen page the flow began on, ticks and all. */
   back: string;
   backTo: "listing" | "specimen";
+  /** The login of the admin signed in, which the listing's stored ticks are keyed by. */
+  owner: string;
 }) {
   const t = m.listings.specimens.bulk.decide;
   const r = m.listings.specimens.bulk.result;
@@ -184,10 +187,10 @@ export function ReprintDone({
   const single = backTo === "specimen";
   const skipped = notMarked.unnumbered + notMarked.asked + notMarked.printing;
   const [only] = result.labels;
-  // The listing is told to drop the ticks the marking used up (its bulk-select script reads `reprinted`).
-  const listing = `${back}${back.includes("?") ? "&" : "?"}reprinted=1`;
   return (
     <>
+      {/* The ticks this marking used up are cleared by the bulk-select script, under the key it stores them by. */}
+      <span hidden data-clear-ticks={`beeline:ticks:reprint:${owner}`}></span>
       <Progress label={t.progress} steps={single ? t.stepsOne : t.steps} current={(single ? t.stepsOne : t.steps).length - 1} />
       <PageHeader title={single ? r.titleOne : r.title(result.labels.length)} />
       <ul class="compact">
@@ -208,7 +211,7 @@ export function ReprintDone({
         </Card>
       )}
       <p class="row">
-        <a href={backTo === "listing" ? listing : back}>{backTo === "listing" ? t.backToListing : t.backToSpecimen}</a>
+        <a href={back}>{backTo === "listing" ? t.backToListing : t.backToSpecimen}</a>
         {one && !single && only !== undefined && <a href={`/specimens/${only.specimen_id}`}>{r.viewSpecimen}</a>}
       </p>
     </>

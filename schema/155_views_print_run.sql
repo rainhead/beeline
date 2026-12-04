@@ -56,15 +56,18 @@ COMMENT ON VIEW print_scope_sample IS 'The pending samples an unscoped print run
 -- the sheet layout, the address file, the front page and the pages that
 -- name a label's recipient; a label with no row goes to the collector,
 -- which is every first print and every label printed before requests named
--- a recipient.
+-- a recipient. A person who is any one of the sample's primary collectors
+-- counts as the collector; the join below is an anti-join on the person (not
+-- NOT EXISTS, which DuckDB fails to plan inside this view), so a sample with
+-- two primary collectors still gives a label at most one row.
 CREATE VIEW printed_label_recipient AS
 SELECT pl.print_run_id, pl.specimen_id, q.entity_id AS reprint_request_id, q.send_to_person_id AS recipient_person_id
 FROM printed_label pl
 JOIN reprint_request q ON q.entity_id = pl.reprint_request_id
 JOIN specimen sp ON sp.entity_id = pl.specimen_id
-LEFT JOIN sample_primary_collector pc ON pc.sample_id = sp.sample_id
+LEFT JOIN sample_primary_collector pc ON pc.sample_id = sp.sample_id AND pc.person_id = q.send_to_person_id
 WHERE q.send_to_person_id IS NOT NULL
-  AND q.send_to_person_id IS DISTINCT FROM pc.person_id;
+  AND pc.person_id IS NULL;
 COMMENT ON VIEW printed_label_recipient IS 'The labels that go to someone other than their sample''s collector: those that answered a reprint request naming a person (send_to_person_id) who is not the sample''s primary collector. recipient_person_id is that person. Every other label, including every first print, goes to the collector and has no row.';
 
 -- Labels on their way: per sample, how many are in a live print run that has

@@ -549,6 +549,63 @@ describe("labels that go to someone else", () => {
   });
 });
 
+describe("labels that go to someone else: the corners", () => {
+  /** Ash's two specimens printed; Cora's one waiting to print; invented people only. */
+  async function world() {
+    const { instance, conn } = await createMemoryDb();
+    const db = createKysely(instance);
+    const person = async (display: string, given: string, family: string) =>
+      ((await rows(
+        conn,
+        `INSERT INTO person (display_name, given_name, family_name) VALUES ('${display}', '${given}', '${family}') RETURNING entity_id`,
+      )) as [[number]])[0][0];
+    const ash = await person("Ada Ash", "Ada", "Ash");
+    const birch = await person("Bo Birch", "Bo", "Birch");
+    const dale = await person("Di Dale", "Di", "Dale");
+    const at = (day: number) => new Date(`2026-09-2${day}T16:00:00Z`);
+    const ashSample = await insertCleanSample(conn, { collector_id: String(ash), specimen_count: "2" });
+    const first = (await prepareRun(conn, { atlasId: null, personId: ash, now: at(1) }))!.printRunId;
+    await approveRun(conn, first, { personId: ash, now: at(1) });
+    await markPrinted(conn, first, { personId: ash, now: at(1) });
+    const specimen = async (n: number) =>
+      ((await rows(conn, `SELECT entity_id FROM specimen WHERE sample_id = ${ashSample} AND specimen_number = ${n}`)) as [[number]])[0][0];
+    return { conn, db, ash, birch, dale, at, ashSample, specimen };
+  }
+
+  it("counts a label once when its sample has two primary collectors, whoever it goes to", async () => {
+    const { conn, db, ash, birch, dale, at, ashSample, specimen } = await world();
+    // One specimen to Dale, one to Birch, who is about to become a second primary collector of the sample.
+    await requestReprint(conn, { specimenId: await specimen(1) }, { personId: ash, now: at(2), sendTo: { personId: dale } });
+    await requestReprint(conn, { specimenId: await specimen(2) }, { personId: ash, now: at(2), sendTo: { personId: birch } });
+    const run = (await prepareRun(conn, { atlasId: null, personId: ash, now: at(3) }))!;
+    expect(run).toMatchObject({ labels: 2, reprints: 2 });
+    // The store asserts this state cannot arise (a run's freeze refuses it); build it after the freeze.
+    await conn.run(`INSERT INTO sample_collector (sample_id, person_id, position) VALUES (${ashSample}, ${birch}, 1)`);
+    // Dale's label has one row. Birch is a primary collector now, so his is the collector's: no row.
+    expect(await rows(conn, `SELECT recipient_person_id FROM printed_label_recipient WHERE print_run_id = ${run.printRunId}`)).toEqual([[dale]]);
+    const found = await runCollectors(db, run.printRunId);
+    expect(found.totalLabels).toBe(2);
+    // Dale's label is counted for Dale once; the other belongs to a sample with two heads, so to nobody.
+    expect(found.collectors.map((c) => [c.displayName, c.labels])).toEqual([["Di Dale", 1]]);
+  });
+
+  it("gives a recipient whose labels are kept in the lab the keep-in-lab row", async () => {
+    const { conn, db, ash, dale, at, specimen } = await world();
+    await conn.run(`INSERT INTO person_mailing_event (person_id, instruction, decided_by) VALUES (${dale}, 'keep_in_lab', 'test')`);
+    await requestReprint(conn, { specimenId: await specimen(1) }, { personId: ash, now: at(2), sendTo: { personId: dale } });
+    const run = (await prepareRun(conn, { atlasId: null, personId: ash, now: at(3) }))!;
+    const found = await runCollectors(db, run.printRunId);
+    expect(found.collectors.map((c) => [c.displayName, c.labels, c.keptInLab])).toEqual([["Di Dale", 1, true]]);
+    const out = addressRows(found, []);
+    expect(out).toHaveLength(1);
+    expect(out[0]!.names).toEqual(["Di Dale"]);
+    expect(out[0]!.hasAddress).toBe(false);
+    expect(out[0]!.notes).toContainEqual({ code: "keepInLab" });
+    // Kept in the lab, so nothing is looked up for them.
+    expect(needsLookup(found)).toBe(false);
+  });
+});
+
 describe("which collectors share a row", () => {
   const collector = (id: number, name: string, ideal: string): RunCollector => ({
     personId: id,

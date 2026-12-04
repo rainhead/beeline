@@ -48,7 +48,6 @@ import {
   TextField,
   type Detail,
 } from "./components/index.js";
-import { Combobox } from "./components/combobox.js";
 
 /**
  * One record: the sample page and the specimen page (beeline-2c3.34).
@@ -1647,21 +1646,6 @@ export function Determinations({ m, events }: { m: Messages; events: readonly De
   );
 }
 
-/** The optional quick choice for why, with "no reason" first (Peter, 2026-10-30: a reason is optional). */
-function ReprintReasonField({ m, id }: { m: Messages; id: string }) {
-  const t = m.record.specimen.reprint;
-  const reasons = m.printRuns.reprintReason;
-  return (
-    <SelectField
-      id={id}
-      name="reason"
-      label={t.reason}
-      value=""
-      options={[["", t.noReason], ...Object.entries(reasons).map(([key, label]) => [key, label] as const)]}
-    />
-  );
-}
-
 /**
  * Asking for this specimen's label again (gh-218). Everyone sees a request
  * that is waiting, since it is their label coming; only staff get the form,
@@ -1672,14 +1656,11 @@ function SpecimenReprintBlock({
   specimenId,
   reprint,
   admin,
-  people,
 }: {
   m: Messages;
   specimenId: number;
   reprint: SpecimenReprint;
   admin: boolean;
-  /** The names the "another person" box offers. */
-  people: readonly string[];
 }) {
   const t = m.record.specimen.reprint;
   const action = `/specimens/${specimenId}/reprint`;
@@ -1705,29 +1686,10 @@ function SpecimenReprintBlock({
           )}
         </>
       ) : reprint.blocker === null ? (
-        <form method="post" action={action} class="form-column">
+        <form method="get" action="/specimens/reprint/decide" class="form-column">
           <Meta block>{t.hint}</Meta>
-          <ReprintReasonField m={m} id="reprint-reason" />
-          {/* The usual choice follows the season: a settled one's bees are in, so the label comes to the admin. */}
-          <SelectField
-            id="reprint-send-to"
-            name="send_to"
-            label={t.sendTo}
-            value={reprint.settled ? "me" : "collector"}
-            options={[
-              ["collector", t.sendToCollector],
-              ["me", t.sendToMe],
-              ["person", t.sendToPerson],
-            ]}
-          />
-          <Combobox
-            id="reprint-send-to-person"
-            name="send_to_person_name"
-            label={t.personName}
-            hint={t.personHint}
-            choices={people.map((value) => ({ value }))}
-          />
-          <TextField id="reprint-note" name="note" label={t.note} />
+          <input type="hidden" name="specimen" value={String(specimenId)} />
+          <input type="hidden" name="back" value={`/specimens/${specimenId}`} />
           <p class="row">
             <Button>{t.button}</Button>
           </p>
@@ -1819,7 +1781,6 @@ export function SpecimenPage({
   labels,
   reprint,
   admin,
-  people = [],
 }: {
   m: Messages;
   specimen: SpecimenDetail;
@@ -1830,8 +1791,6 @@ export function SpecimenPage({
   /** A reprint waiting, and whether staff may ask for one (gh-218). */
   reprint: SpecimenReprint;
   admin: boolean;
-  /** Who a reprint can be sent to by name; read only for staff, who alone get the form. */
-  people?: readonly string[];
 }) {
   const sample = specimen.sample;
   const c = m.record.specimen;
@@ -1887,7 +1846,6 @@ export function SpecimenPage({
           specimenId={specimen.specimen_id}
           reprint={reprint}
           admin={admin}
-          people={people}
         />
       </Card>
 

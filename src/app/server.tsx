@@ -87,6 +87,7 @@ import { legacyChangesPath, legacyExportPath, legacyProgramExportDir, legacyProg
 import { changedSince } from "../legacy-changed-since.js";
 import { CHANGES_FROM_DAY, pacificDayStart, parseDay } from "../legacy-export-history.js";
 import { PrintRun, PrintRuns } from "./views/print-runs.js";
+import { ReprintDecide } from "./views/reprint.js";
 import { addressRows, needsLookup, runCollectors, runHasRegistration, type RunCollectors } from "./print-run-addresses.js";
 import { IdealLogicError, type Registrant } from "../ideal-logic.js";
 import { UploadPreview, UploadProblem, UploadUndo, Uploads, uploadHref, type UploadDetail, type UploadListRow } from "./views/uploads.js";
@@ -115,6 +116,7 @@ import { keptName, type UploadArchive } from "./upload-archive.js";
 import {
   listRuns,
   loadRun,
+  reprintCandidates,
   reprintRecipientNames,
   runLabels,
   runPdf,
@@ -1351,7 +1353,6 @@ export function createApp({
           admin={admin}
           homeAtlas={homeAtlas}
           reprinted={admin ? reprintedOutcome(c) : null}
-          people={admin && query.act === "reprint" ? await reprintRecipientNames(db) : []}
           bulkOwner={c.get("session").login}
         />,
       ),
@@ -1488,8 +1489,7 @@ export function createApp({
         c,
         title,
         <SpecimenPage m={m} specimen={specimen} events={events} findings={findings}
-          labels={labels} reprint={reprint} admin={c.get("admin")}
-          people={c.get("admin") && reprint.pending === null && reprint.blocker === null ? await reprintRecipientNames(db) : []} />,
+          labels={labels} reprint={reprint} admin={c.get("admin")} />,
       ),
     );
   });
@@ -3803,15 +3803,15 @@ export function createApp({
    * signed-in admin is `me`. An unknown value, or a missing or unknown person,
    * is refused.
    */
-  const sendToOf = async (form: FormData, personId: number): Promise<ReprintSendTo> => {
-    const raw = String(form.get("send_to") ?? "");
+  const sendToOf = async (form: FormData, personId: number, suffix = ""): Promise<ReprintSendTo> => {
+    const raw = String(form.get(`send_to${suffix}`) ?? "");
     if (raw === "" || raw === "by_season") return "by_season";
     if (raw === "collector") return "collector";
     if (raw === "me") return { personId };
     if (raw === "person") {
       // The person is an id, or the name typed into the form's box: one person must have exactly that name.
-      const named = String(form.get("send_to_person") ?? "").trim() === "" ? String(form.get("send_to_person_name") ?? "").trim() : "";
-      let id = Number(form.get("send_to_person"));
+      const named = String(form.get(`send_to_person${suffix}`) ?? "").trim() === "" ? String(form.get(`send_to_person_name${suffix}`) ?? "").trim() : "";
+      let id = Number(form.get(`send_to_person${suffix}`));
       if (named !== "") {
         const found = await db.selectFrom("person").select("entity_id").where("display_name", "=", named).execute();
         if (found.length === 0) throw new BadReprintChoice(`Nobody is called ${named}. Choose a name from the list.`);
@@ -3942,27 +3942,87 @@ export function createApp({
     if (id === null) return errorResponse(c, "notFound");
     return reprintWrite(c, { specimenId: id }, `/specimens/${id}`);
   });
-  // The specimens ticked on the listing (beeline-1kb.23), back to the same
-  // listing with what was marked. `back` is the listing the form was drawn
-  // on; anything that is not a path under /specimens goes to the listing
-  // itself, so the field cannot send anyone elsewhere.
+  // Step two of marking the ticked specimens (beeline-k039): where each group
+  // of labels goes. The ticks come from the listing's bar (a POST, since there
+  // can be thousands) or from one specimen's page (a GET); nothing is kept.
+  // The way back is a path under /specimens, so the field cannot send anyone
+  // elsewhere.
+  const reprintBack = (raw: string) => (/^\/specimens(\/\d+)?(\?|$)/.test(raw) ? raw : "/specimens");
+  const decideReprint = async (c: Context<AppEnv>, form: URLSearchParams | FormData) => {
+    if (!c.get("admin")) return c.text("Admins only.", 403);
+    const m = c.get("m");
+    const back = reprintBack(String(form.get("back") ?? ""));
+    const ids = [...new Set(form.getAll("specimen").map((v) => Number(v)))];
+    if (ids.length === 0 || ids.length > 10_000 || !ids.every((id) => Number.isSafeInteger(id) && id > 0)) return c.redirect(back);
+    const { active, settled, blocked } = await reprintCandidates(db, ids);
+    return c.html(
+      await page(
+        c,
+        m.listings.specimens.bulk.decide.title(active.length + settled.length),
+        <ReprintDecide
+          m={m}
+          active={active}
+          settled={settled}
+          blocked={blocked}
+          people={await reprintRecipientNames(db)}
+          back={back}
+          backTo={/^\/specimens\/\d+/.test(back) ? "specimen" : "listing"}
+        />,
+      ),
+    );
+  };
+  app.get("/specimens/reprint/decide", (c) => decideReprint(c, new URL(c.req.url).searchParams));
+  app.post("/specimens/reprint/decide", async (c) => decideReprint(c, await c.req.formData()));
+  // Marking the specimens ticked on the listing (beeline-1kb.23), back to the
+  // same listing with what was marked. The deciding page sends its groups as
+  // `specimen_active` and `specimen_settled`, each with its own `send_to_*`
+  // fields, and the ticked specimens that cannot be marked as
+  // `specimen_blocked`, which only the outcome counts. A plain `specimen`
+  // list with one `send_to` is the single-group form it replaced.
+  const REPRINT_GROUPS = [
+    ["specimen", ""],
+    ["specimen_active", "_active"],
+    ["specimen_settled", "_settled"],
+  ] as const;
   app.post("/specimens/reprint", (c) =>
     printWrite(c, async (personId, note) => {
       const form = await c.req.formData();
-      const backRaw = String(form.get("back") ?? "");
-      const back = new URL(/^\/specimens(\?|$)/.test(backRaw) ? backRaw : "/specimens", "http://listing");
-      const ids = [...new Set(form.getAll("specimen").map((v) => Number(v)))];
+      const back = new URL(reprintBack(String(form.get("back") ?? "")), "http://listing");
+      const idsOf = (field: string) => [...new Set(form.getAll(field).map((v) => Number(v)))];
+      const everyId = [...REPRINT_GROUPS.map(([field]) => field), "specimen_blocked"].flatMap(idsOf);
       // Nothing ticked, or not a list of ids: back to the listing, unchanged.
-      if (ids.length === 0 || ids.length > 10_000 || !ids.every((id) => Number.isSafeInteger(id) && id > 0)) {
+      if (everyId.length === 0 || everyId.length > 10_000 || !everyId.every((id) => Number.isSafeInteger(id) && id > 0)) {
         return `${back.pathname}${back.search}`;
       }
       const raw = String(form.get("reason") ?? "");
       const reason = REPRINT_REASONS.has(raw) ? (raw as ReprintReason) : null;
-      const { requested, of, toSomeoneElse } = await requestReprint(
-        printWriter!,
-        { specimenIds: ids },
-        { personId, reason, note, sendTo: await sendToOf(form, personId) },
-      );
+      // Every group's recipient is read and checked before anything is written,
+      // so a name nobody has refuses the whole request, not the second half.
+      const groups: { ids: number[]; sendTo: ReprintSendTo }[] = [];
+      for (const [field, suffix] of REPRINT_GROUPS) {
+        const ids = idsOf(field);
+        if (ids.length > 0) groups.push({ ids, sendTo: await sendToOf(form, personId, suffix) });
+      }
+      let requested = 0;
+      let of = idsOf("specimen_blocked").length;
+      let toSomeoneElse = 0;
+      let refusal: PrintRunRefused | null = null;
+      // One write for each group, one after the other, each as its own
+      // statement: a group that has nothing left to mark by now (the page was
+      // open a while) is counted among the ones not marked.
+      for (const group of groups) {
+        try {
+          const done = await requestReprint(printWriter!, { specimenIds: group.ids }, { personId, reason, note, sendTo: group.sendTo });
+          requested += done.requested;
+          of += done.of;
+          toSomeoneElse += done.toSomeoneElse;
+        } catch (err) {
+          if (!(err instanceof PrintRunRefused)) throw err;
+          refusal = err;
+          of += group.ids.length;
+        }
+      }
+      if (requested === 0 && refusal !== null) throw refusal;
       back.searchParams.set("reprinted", String(requested));
       // How many of them go to someone other than their collector, for the outcome message.
       if (toSomeoneElse > 0) back.searchParams.set("elsewhere", String(toSomeoneElse));

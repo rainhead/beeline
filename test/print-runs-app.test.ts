@@ -523,34 +523,34 @@ describe("reprints (gh-218)", () => {
     expect(await sent()).toEqual([[null]]);
   });
 
-  it("offers Send to on the specimen page, with the collector chosen for an active season and the admin for a settled one", async () => {
-    const { app, appFor, conn, birch, specimenId } = await printed();
-    const active = await (await app.request(`/specimens/${specimenId}`)).text();
-    expect(active).toContain(`name="send_to"`);
-    expect(active).toContain(`<option value="collector" selected="">The collector</option>`);
-    expect(active).toContain(`<option value="me">Me</option>`);
-    expect(active).toContain(`<option value="person">Another person</option>`);
-    // The box for another person, offering everyone by name, and no placeholder.
-    expect(active).toContain(`name="send_to_person_name"`);
-    expect(active).toContain(`<option value="Bo Birch"`);
-    expect(active).not.toContain("placeholder=");
+  it("leads from the specimen page to the deciding page, with no Send to on the page itself", async () => {
+    const { app, appFor, specimenId } = await printed();
+    const page = await (await app.request(`/specimens/${specimenId}`)).text();
+    // The page has a button that goes on, not the choice of who receives the label.
+    expect(page).toContain(`action="/specimens/reprint/decide"`);
+    expect(page).toContain(`method="get"`);
+    expect(page).toContain(`<input type="hidden" name="specimen" value="${specimenId}"`);
+    expect(page).not.toContain(`name="send_to`);
+    expect(page).not.toContain(`<option value="Bo Birch"`);
 
-    const old = await insertCleanSample(conn, {
-      collector_id: String(birch),
-      specimen_count: "1",
-      sample_number: "'7'",
-      date_start: `DATE '${SETTLED_SEASON}-06-02'`,
-      date_end: `DATE '${SETTLED_SEASON}-06-02'`,
-    });
-    await conn.run(`INSERT INTO specimen (sample_id, specimen_number, field_number) VALUES (${old}, 1, '25000001')`);
-    const [[oldSpecimen]] = (await rows(conn, `SELECT entity_id FROM specimen WHERE sample_id = ${old}`)) as [[number]];
-    const settled = await (await app.request(`/specimens/${oldSpecimen}`)).text();
-    expect(settled).toContain(`<option value="me" selected="">Me</option>`);
-    expect(settled).toContain(`<option value="collector">The collector</option>`);
-    // A volunteer gets no form, and no list of names.
+    // The deciding page for that one specimen: an active season, so one group, to its collector.
+    const decide = await (await app.request(`/specimens/reprint/decide?specimen=${specimenId}&back=/specimens/${specimenId}`)).text();
+    expect(decide).toContain("Reprint 1 label");
+    expect(decide).toContain("1 label from an active season");
+    expect(decide).not.toContain("from a settled season");
+    expect(decide).toContain(`<input type="radio" name="send_to_active" value="collector" checked=""/>`);
+    expect(decide).toContain(`href="/specimens/${specimenId}">Back to the specimen`);
+    // The steps, with the second marked.
+    expect(decide).toContain(`<li aria-current="step">Decide where they go</li>`);
+    // The name box offers everyone by name, no placeholder.
+    expect(decide).toContain(`name="send_to_person_name_active"`);
+    expect(decide).toContain(`<option value="Bo Birch"`);
+    expect(decide).not.toContain("placeholder=");
+
+    // A volunteer gets no form on the page, and no deciding page.
     const volunteer = await (await appFor("ash").request(`/specimens/${specimenId}`)).text();
-    expect(volunteer).not.toContain(`name="send_to"`);
-    expect(volunteer).not.toContain(`<option value="Bo Birch"`);
+    expect(volunteer).not.toContain("/specimens/reprint/decide");
+    expect((await appFor("ash").request(`/specimens/reprint/decide?specimen=${specimenId}`)).status).toBe(403);
   });
 
   it("takes the person by the name typed in the box, and refuses a name nobody has or two people share", async () => {
@@ -631,35 +631,131 @@ describe("reprints (gh-218)", () => {
     expect(old!.recipient).toBeNull();
   });
 
-  it("takes Send to in the bulk form and says how many labels go to someone other than their collector", async () => {
+  it("takes each group's recipient from the deciding page and says how many labels go to someone other than their collector", async () => {
     const { app, appFor, conn, post, ashSample } = await printed();
     const ids = ((await rows(conn, `SELECT entity_id FROM specimen WHERE sample_id = ${ashSample} ORDER BY specimen_number`)) as [
       number,
     ][]).map(([id]) => id);
-    // The bar offers the choices, the per-label default first.
+    // The bar has a count, Untick all and one button that goes on, and none of the choices.
     const bar = await (await app.request("/specimens?scope=all&act=reprint")).text();
-    expect(bar).toContain(`name="send_to"`);
-    expect(bar).toContain(`<option value="by_season" selected="">The collector, or me for a past season</option>`);
-    for (const label of ["The collector, for all", "Me, for all", "Another person, for all"]) expect(bar).toContain(label);
-    expect(bar).toContain(`name="send_to_person_name"`);
-    expect(bar).toContain(`<option value="Bo Birch"`);
-    // Outside the marking mode the names are not carried.
-    expect(await (await app.request("/specimens?scope=all")).text()).not.toContain(`<option value="Bo Birch"`);
-    expect(await (await appFor("ash").request("/specimens?scope=all&act=reprint")).text()).not.toContain(`name="send_to"`);
+    expect(bar).toContain(`action="/specimens/reprint/decide"`);
+    expect(bar).toContain("Continue");
+    expect(bar).toContain("Untick all");
+    expect(bar).not.toContain(`name="send_to`);
+    expect(bar).not.toContain(`name="reason"`);
+    expect(await (await appFor("ash").request("/specimens?scope=all&act=reprint")).text()).not.toContain("/specimens/reprint/decide");
 
+    // Marked with one group's answer, the plain form still reads: two for Bo Birch.
     const body = new URLSearchParams({ back: "/specimens?scope=all", send_to: "person", send_to_person_name: "Bo Birch" });
     for (const id of ids.slice(0, 2)) body.append("specimen", String(id));
     const marked = await app.request("/specimens/reprint", { method: "POST", headers: { origin: ORIGIN }, body });
     expect(marked.headers.get("location")).toBe("/specimens?scope=all&reprinted=2&elsewhere=2&of=2");
     const after = await (await app.request(marked.headers.get("location")!)).text();
     expect(after).toContain("Marked 2 labels for reprint. 2 go to someone other than their collector.");
-    // One for the collector, one for me (the admin): only the second goes elsewhere.
-    const some = new URLSearchParams({ back: "/specimens?scope=all", send_to: "me", specimen: String(ids[2]) });
-    const one = await post("/specimens/reprint", Object.fromEntries(some));
+    // One for me (the admin), who is not its collector.
+    const one = await post("/specimens/reprint", { back: "/specimens?scope=all", send_to: "me", specimen: String(ids[2]) });
     expect(one.headers.get("location")).toBe("/specimens?scope=all&reprinted=1&elsewhere=1&of=1");
     expect(await (await app.request(one.headers.get("location")!)).text()).toContain("Marked 1 label for reprint. 1 goes to someone other than its collector.");
     // Nothing elsewhere, nothing said; a made-up count is not believed.
     expect(await (await app.request("/specimens?scope=all&reprinted=1&of=1&elsewhere=5")).text()).toContain("Marked 1 label for reprint.</");
+  });
+
+  describe("the deciding page", () => {
+    /** An active-season specimen (Ada Ash's, one already waiting so it is blocked), and a settled-season one for Bo Birch. */
+    async function ticked() {
+      const env = await printed();
+      const { conn, post, birch, ashSample } = env;
+      const ash = ((await rows(conn, `SELECT entity_id FROM specimen WHERE sample_id = ${ashSample} ORDER BY specimen_number`)) as [number][]).map(([id]) => id);
+      const old = await insertCleanSample(conn, {
+        collector_id: String(birch),
+        specimen_count: "1",
+        sample_number: "'7'",
+        date_start: `DATE '${SETTLED_SEASON}-06-02'`,
+        date_end: `DATE '${SETTLED_SEASON}-06-02'`,
+      });
+      await conn.run(`INSERT INTO specimen (sample_id, specimen_number, field_number) VALUES (${old}, 1, '25000001')`);
+      const [[settled]] = (await rows(conn, `SELECT entity_id FROM specimen WHERE sample_id = ${old}`)) as [[number]];
+      // The first active specimen is already waiting: it cannot be marked again.
+      await post(`/specimens/${ash[0]}/reprint`, {});
+      const decide = (specimens: number[]) => {
+        const body = new URLSearchParams({ back: "/specimens?scope=all&act=reprint" });
+        for (const id of specimens) body.append("specimen", String(id));
+        return env.app.request("/specimens/reprint/decide", { method: "POST", headers: { origin: ORIGIN }, body });
+      };
+      return { ...env, ash, settled, decide };
+    }
+
+    it("groups the labels by season, sets the unmarkable apart with the listing's reason, and shows the name box only for another person", async () => {
+      const { ash, settled, decide } = await ticked();
+      const html = await (await decide([ash[0]!, ash[1]!, ash[2]!, settled])).text();
+      expect(html).toContain("Reprint 3 labels");
+      expect(html).toContain("2 labels from an active season");
+      expect(html).toContain("1 label from a settled season");
+      // Defaults: collectors for the active season, me for the settled one.
+      expect(html).toContain(`name="send_to_active" value="collector" checked=""`);
+      expect(html).toContain(`name="send_to_settled" value="me" checked=""`);
+      // Each group's ids travel as hidden fields of their own, and the blocked one is carried only to be counted.
+      expect(html).toContain(`name="specimen_active" value="${ash[1]}"`);
+      expect(html).toContain(`name="specimen_settled" value="${settled}"`);
+      expect(html).toContain(`name="specimen_blocked" value="${ash[0]}"`);
+      expect(html).not.toContain(`name="specimen_active" value="${ash[0]}"`);
+      // The blocked specimen is listed with the reason the listing gives.
+      expect(html).toContain("1 specimen cannot be marked");
+      expect(html).toContain("already waiting");
+      // The name box is in the page for each group, hidden by the stylesheet unless another person is chosen.
+      expect(html).toContain(`name="send_to_person_name_active"`);
+      expect(html).toContain(`name="send_to_person_name_settled"`);
+      expect(html).toContain(`class="send-to-person"`);
+      expect(html).toContain(`<li aria-current="step">Decide where they go</li>`);
+      expect(html).toContain(`href="/specimens?scope=all&amp;act=reprint">Back to the specimens`);
+      // A group with nothing in it is not shown.
+      const onlyActive = await (await decide([ash[1]!])).text();
+      expect(onlyActive).not.toContain("settled season");
+      expect(onlyActive).not.toContain("send_to_settled");
+      // Nothing that can be marked: no button to mark, and the way back.
+      const none = await (await decide([ash[0]!])).text();
+      expect(none).toContain("None of the ticked specimens can be marked.");
+      expect(none).not.toContain(`<button>Mark for reprint</button>`);
+    });
+
+    it("writes what the page said: collectors for one group, another person for the other, and counts both in the outcome", async () => {
+      const { app, conn, ash, settled, birch, post } = await ticked();
+      const body = new URLSearchParams({
+        back: "/specimens?scope=all&act=reprint",
+        reason: "damaged",
+        note: "asked by email",
+        send_to_active: "collector",
+        send_to_settled: "person",
+        send_to_person_name_settled: "Bo Birch",
+      });
+      body.append("specimen_active", String(ash[1]));
+      body.append("specimen_active", String(ash[2]));
+      body.append("specimen_settled", String(settled));
+      body.append("specimen_blocked", String(ash[0]));
+      const marked = await app.request("/specimens/reprint", { method: "POST", headers: { origin: ORIGIN }, body });
+      // Bo Birch is the collector of the settled specimen, so that label goes to its collector too: nothing is "elsewhere".
+      expect(marked.headers.get("location")).toBe("/specimens?scope=all&act=reprint&reprinted=3&of=4");
+      expect(await (await app.request(marked.headers.get("location")!)).text()).toContain("Marked 3 of 4 labels for reprint.");
+      const written = (await rows(
+        conn,
+        `SELECT specimen_id, send_to_person_id, reason, note FROM reprint_request WHERE specimen_id <> ${ash[0]}`,
+      )) as [number, number | null, string, string][];
+      expect(new Map(written.map(([id, to]) => [id, to]))).toEqual(new Map([[ash[1]!, null], [ash[2]!, null], [settled, birch]]));
+      expect(written.every(([, , reason, note]) => reason === "damaged" && note === "asked by email")).toBe(true);
+
+      // A settled group sent to me, and a name nobody has for the active one: refused, and nothing at all is written.
+      await conn.run("DELETE FROM reprint_request");
+      const bad = new URLSearchParams({ back: "/specimens", send_to_active: "person", send_to_person_name_active: "Nobody Atall", send_to_settled: "me" });
+      bad.append("specimen_active", String(ash[1]));
+      bad.append("specimen_settled", String(settled));
+      const refused = await app.request("/specimens/reprint", { method: "POST", headers: { origin: ORIGIN }, body: bad });
+      expect(refused.status).toBe(400);
+      expect(await rows(conn, "SELECT count(*) FROM reprint_request")).toEqual([[0n]]);
+
+      // Both groups to me, the admin, who collected neither: the outcome counts both as going elsewhere.
+      const both = await post("/specimens/reprint", { back: "/specimens", send_to_active: "me", send_to_settled: "me", specimen_active: String(ash[1]), specimen_settled: String(settled) });
+      expect(both.headers.get("location")).toBe("/specimens?reprinted=2&elsewhere=2&of=2");
+    });
   });
 
   it("asks specimen by specimen, never for a whole sample from its page, and the next run prints the reprints after the new labels", async () => {
@@ -728,7 +824,7 @@ describe("reprints (gh-218)", () => {
     const marking = await (await app.request("/specimens?scope=all&act=reprint")).text();
     expect(marking).toContain("Marking labels for reprint.");
     expect(marking).toContain(`href="/specimens?scope=all">Stop marking`);
-    expect(marking).toContain("Mark for reprint");
+    expect(marking).toContain("Continue");
     expect(marking).toContain(`value="${ids[1]}" form="reprint-bulk"`);
     expect(marking).not.toContain(`value="${ids[0]}" form="reprint-bulk"`);
     expect(marking).toContain("already waiting");

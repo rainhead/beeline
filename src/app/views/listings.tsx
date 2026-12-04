@@ -56,7 +56,6 @@ import {
   PlaceEdit,
   FlagChips,
 } from "./components/index.js";
-import { Combobox } from "./components/combobox.js";
 
 /**
  * Browsing the collection: the sample and specimen listings.
@@ -1009,14 +1008,13 @@ function BulkModeNote({ m, path, query }: { m: Messages; path: string; query: Li
  * ticked on this page; the bulk-select island keeps ticks across pages and
  * filters, counts them, and holds the button until something is ticked.
  */
-function BulkReprint({ m, back, owner, people }: { m: Messages; back: string; owner: string; people: readonly string[] }) {
+function BulkReprint({ m, back, owner }: { m: Messages; back: string; owner: string }) {
   const b = m.listings.specimens.bulk;
-  const reasons = m.printRuns.reprintReason;
   return (
     <form
       id={BULK_FORM}
       method="post"
-      action="/specimens/reprint"
+      action="/specimens/reprint/decide"
       class="card bulk-bar"
       data-bulk="reprint"
       data-bulk-owner={owner}
@@ -1028,35 +1026,7 @@ function BulkReprint({ m, back, owner, people }: { m: Messages; back: string; ow
       {/* One row, so the bar covers as few of the rows being ticked as it can. */}
       <div class="bulk-fields">
         <strong data-bulk-count=""></strong>
-        <SelectField
-          id="bulk-reason"
-          name="reason"
-          label={m.record.specimen.reprint.reason}
-          value=""
-          options={[["", m.record.specimen.reprint.noReason], ...Object.entries(reasons).map(([k, v]) => [k, v] as const)]}
-        />
-        {/* The ticks can span seasons, so the first choice settles each label by its own season. */}
-        <SelectField
-          id="bulk-send-to"
-          name="send_to"
-          label={m.record.specimen.reprint.sendTo}
-          value="by_season"
-          options={[
-            ["by_season", b.sendToEach],
-            ["collector", b.sendToCollector],
-            ["me", b.sendToMe],
-            ["person", b.sendToPerson],
-          ]}
-        />
-        <Combobox
-          id="bulk-send-to-person"
-          name="send_to_person_name"
-          label={m.record.specimen.reprint.personName}
-          hint={m.record.specimen.reprint.personHint}
-          choices={people.map((value) => ({ value }))}
-        />
-        <TextField id="bulk-note" name="note" label={m.record.specimen.reprint.note} />
-        <Button>{b.button}</Button>
+        <Button>{b.continue}</Button>
         <button type="button" class="outlined" data-bulk-clear="" hidden>
           {b.clear}
         </button>
@@ -1070,13 +1040,11 @@ export function SpecimenListing(
   props: ListingProps<SpecimenRow> & {
     /** What the last bulk marking did, read back off its redirect. */
     reprinted?: { requested: number; of: number; elsewhere: number } | null;
-    /** The names the bulk bar's "another person" box offers; empty for anyone but staff. */
-    people?: readonly string[];
     /** Who is signed in, which keys the island's stored ticks: a tab outlives a sign-out. */
     bulkOwner?: string;
   },
 ) {
-  const { m, query, page, atlases, admin, reprinted = null, bulkOwner = "", people = [] } = props;
+  const { m, query, page, atlases, admin, reprinted = null, bulkOwner = "" } = props;
   const copy = m.listings.specimens;
   const f = m.listings.filters;
   const path = "/specimens";
@@ -1270,7 +1238,7 @@ export function SpecimenListing(
       )}
       {/* Drawn on an empty listing too: ticks kept from other pages can
           still be marked or cleared from a filter that matches nothing. */}
-      {marking && <BulkReprint m={m} back={listingHref(path, query)} owner={bulkOwner} people={people} />}
+      {marking && <BulkReprint m={m} back={listingHref(path, query)} owner={bulkOwner} />}
     </>
   );
 }

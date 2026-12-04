@@ -769,14 +769,32 @@ export const en = {
         countNone: "Nothing ticked yet",
         countOne: "1 specimen ticked",
         countOther: "{n} specimens ticked",
-        /** The choice of who the labels go to: the first applies the usual choice to each label, the rest answer for all of them. */
-        sendToEach: "The collector, or me for a past season",
-        sendToCollector: "The collector, for all",
-        sendToMe: "Me, for all",
-        sendToPerson: "Another person, for all",
-        hint: "Their labels go into the next print run under the field numbers they already have, after that run's new labels. A reason is optional.",
+        hint: "Their labels go into the next print run under the field numbers they already have. Next you choose who receives them.",
+        /** The bar's one button: on to deciding where the labels go. */
+        continue: "Continue",
         button: "Mark for reprint",
         clear: "Untick all",
+        /** The page after the bar: where each group of labels goes, once for the whole request (beeline-k039). */
+        decide: {
+          /** The steps of marking labels for reprint, in the Progress component. */
+          progress: "Marking labels for reprint",
+          steps: ["Choose specimens", "Decide where they go", "Done"] as readonly string[],
+          title: (labels: number) => `Reprint ${n(labels)} ${labels === 1 ? "label" : "labels"}`,
+          groupActive: (labels: number) => `${n(labels)} ${labels === 1 ? "label" : "labels"} from an active season`,
+          groupSettled: (labels: number) => `${n(labels)} ${labels === 1 ? "label" : "labels"} from a settled season`,
+          /** The summary of the closed list of a group's labels. */
+          showLabels: "Show the labels",
+          sendTo: "Send to",
+          toCollectors: "Their collectors",
+          toMe: "Me",
+          toPerson: "Another person",
+          personName: "Name of the person",
+          /** Specimens ticked that cannot be marked, each with the reason in `blocker`. */
+          blockedHeading: (count: number) => `${n(count)} ${count === 1 ? "specimen" : "specimens"} cannot be marked`,
+          nothingToMark: "None of the ticked specimens can be marked.",
+          backToListing: "Back to the specimens",
+          backToSpecimen: "Back to the specimen",
+        },
         /** After the marking, back on the listing. */
         done: (requested: number, of: number, elsewhere = 0) =>
           (requested === of
@@ -1802,20 +1820,13 @@ export const en = {
         noteSaid: (note: string) => `Note: ${note}`,
         /** Under a waiting request that goes to someone other than the sample's collector. */
         sendsTo: (name: string) => `It goes to ${name} instead of the collector.`,
-        /** The form's choice of who the label goes to; the person is named in a box under it. */
-        sendTo: "Send to",
-        sendToCollector: "The collector",
-        sendToMe: "Me",
-        sendToPerson: "Another person",
-        personName: "Name of the person",
-        personHint: "Used only when you choose another person.",
         /** A flag no waiver can set aside stops it, as it would stop a new label: a hold, a missing field, a hidden point. */
         waiting: "It will wait while the sample has a flag that blocks printing (shown beside the sample below).",
-        hint: "For staff. The label is printed in the next print run, after that run's new labels, with the field number it already has and the record as it stands then.",
+        hint: "For staff. The label is printed in the next print run, after that run's new labels, with the field number it already has and the record as it stands then. The next page asks who receives it.",
         reason: "Reason",
         noReason: "No reason given",
         note: "Note (optional)",
-        button: "Reprint this label",
+        button: "Reprint this label…",
         withdraw: "Take back the reprint",
         /** Why there is no form: there is nothing to print, or a run is about to print it. */
         cannotUnnumbered: "This specimen has no field number, so there is no label to reprint.",

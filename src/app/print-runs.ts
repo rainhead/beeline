@@ -5,6 +5,7 @@ import type { Database, OutOfDateField, PrintRunState, ReprintReason } from "../
 import { sha256, type LabelRow } from "../label-pdf.js";
 import { renderLabelsPdfOffThread } from "../label-pdf-worker.js";
 import { REPRINT_BLOCKER, type ReprintBlocker } from "../print-run.js";
+import { collectorsOf } from "./listings.js";
 
 /**
  * The print-run screens' reads (beeline-1kb.2, beeline-1kb.4). Writes —
@@ -636,5 +637,50 @@ export async function specimenReprint(db: Kysely<Database>, specimenId: number):
     pending: pending === undefined ? null : { ...pending, waiting: !f?.printable },
     blocker: f?.blocker ?? null,
     settled: Boolean(f?.settled),
+  };
+}
+
+/** A ticked specimen as the reprint decision page lists it. */
+export interface ReprintCandidate {
+  specimen_id: number;
+  field_number: string | null;
+  /** The collector line as a listing shows it (labelName for each, in recordedBy order). */
+  collectors: string[];
+  /** Why it cannot be marked now (REPRINT_BLOCKER), or null. */
+  blocker: ReprintBlocker | null;
+  /** Whether its sample's season has settled (settled_sample). */
+  settled: boolean;
+}
+
+/**
+ * The specimens ticked for reprint, sorted into where the label goes by
+ * default: those of an active season go to their collectors, those of a
+ * settled season to the admin who marks them (the rule `requestReprint`
+ * applies to `by_season`), and those that cannot be marked are set apart.
+ * Nothing is stored: the page carries the ids and asks this again.
+ */
+export async function reprintCandidates(
+  db: Kysely<Database>,
+  specimenIds: readonly number[],
+): Promise<{ active: ReprintCandidate[]; settled: ReprintCandidate[]; blocked: ReprintCandidate[] }> {
+  const csv = specimenIds.join(",");
+  const found = await sql<{ specimen_id: number; sample_id: number; field_number: string | null; blocker: ReprintBlocker | null; settled: boolean }>`
+    SELECT sp.entity_id AS specimen_id, sp.sample_id, sp.field_number, ${sql.raw(REPRINT_BLOCKER)} AS blocker,
+           EXISTS (SELECT 1 FROM settled_sample ss WHERE ss.sample_id = sp.sample_id) AS settled
+    FROM specimen sp
+    WHERE CAST(sp.entity_id AS TEXT) IN (SELECT unnest(string_split(${csv}, ',')))
+    ORDER BY sp.field_number NULLS LAST, sp.entity_id`.execute(db);
+  const collectors = await collectorsOf(db, found.rows.map((r) => Number(r.sample_id)));
+  const all = found.rows.map((r) => ({
+    specimen_id: Number(r.specimen_id),
+    field_number: r.field_number,
+    collectors: (collectors.get(Number(r.sample_id)) ?? []).map((c) => c.label),
+    blocker: r.blocker,
+    settled: Boolean(r.settled),
+  }));
+  return {
+    active: all.filter((r) => r.blocker === null && !r.settled),
+    settled: all.filter((r) => r.blocker === null && r.settled),
+    blocked: all.filter((r) => r.blocker !== null),
   };
 }

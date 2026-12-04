@@ -43,11 +43,11 @@ beforeEach(async () => {
   b = await specimen(2, "2303967");
 });
 
-/** One occurrence of the fixture's: [catalog number, recordID, name, identifiedBy, dateIdentified, qualifier, sex, caste]. */
-type Occ = [string, string, string, string, string, string?, string?, string?];
+/** One occurrence of the fixture's: [catalog number, recordID, name, identifiedBy, dateIdentified, qualifier, sex, caste, family]. */
+type Occ = [string, string, string, string, string, string?, string?, string?, string?];
 const header = "id,catalogNumber,recordID,scientificName,identifiedBy,dateIdentified,identificationQualifier,sex,reproductiveCondition,identificationRemarks,family,modified\n";
 const occurrenceLine = (o: Occ, n: number, modified: string) =>
-  `${n},${o[0]},${o[1]},${o[2]},${o[3]},${o[4]},${o[5] ?? ""},${o[6] ?? ""},${o[7] ?? ""},,,${modified}`;
+  `${n},${o[0]},${o[1]},${o[2]},${o[3]},${o[4]},${o[5] ?? ""},${o[6] ?? ""},${o[7] ?? ""},,${o[8] ?? ""},${modified}`;
 
 /** A flat export: the records alone. */
 async function flat(occurrences: Occ[], modified = "2026-11-20 10:00:00"): Promise<string> {
@@ -57,12 +57,19 @@ async function flat(occurrences: Occ[], modified = "2026-11-20 10:00:00"): Promi
   return path;
 }
 
-/** An archive: the records, and each occurrence's history as [recordID, name, identifiedBy, dateIdentified, enteredAt]. */
-async function archive(occurrences: Occ[], history: Record<string, Array<[string, string, string, string, string]>>, modified = "2026-11-20 10:00:00"): Promise<string> {
+/**
+ * One row of an occurrence's identification history: [recordID, name,
+ * identifiedBy, dateIdentified, enteredAt, flagged current]. The flag is 0
+ * unless given; the loader decides nothing by it.
+ */
+type HistoryRow = [string, string, string, string, string, (0 | 1)?];
+
+/** An archive: the records, and each occurrence's history. */
+async function archive(occurrences: Occ[], history: Record<string, HistoryRow[]>, modified = "2026-11-20 10:00:00"): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "ecdysis-record-archive-"));
   await writeFile(join(dir, "occurrences.csv"), header + occurrences.map((o, i) => occurrenceLine(o, 100 + i, modified)).join("\n") + "\n");
   const lines = occurrences.flatMap((o, i) =>
-    (history[o[1]] ?? []).map(([id, name, by, date, entered]) => `${100 + i},${by},${date},,${name},0,,${id},${entered}`),
+    (history[o[1]] ?? []).map(([id, name, by, date, entered, current]) => `${100 + i},${by},${date},,${name},${current ?? 0},,${id},${entered}`),
   );
   await writeFile(join(dir, "identifications.csv"), "coreid,identifiedBy,dateIdentified,identificationQualifier,scientificName,identificationIsCurrent,identificationRemarks,recordID,modified\n" + lines.join("\n") + "\n");
   return dir;
@@ -169,8 +176,7 @@ describe("the record's name against the history", () => {
 });
 
 describe("which history rows state the record", () => {
-  type Hist = Array<[string, string, string, string, string]>;
-  const tristella = (id: string, entered: string): Hist[number] => [id, "Osmia tristella", "Ellen Expert", "2026", entered];
+  const tristella = (id: string, entered: string): HistoryRow => [id, "Osmia tristella", "Ellen Expert", "2026", entered];
   const recordEvents = () =>
     rows(conn, `SELECT e.record_id, e.source, CAST(e.entered_at AS VARCHAR) FROM ecdysis_identification e JOIN determination d ON d.entity_id = e.determination_id WHERE d.specimen_id = ${a} ORDER BY d.recorded_at, d.entity_id`);
 
@@ -346,7 +352,7 @@ describe("a confirmation, a qualifier and inherited sex", () => {
 
   test("a confirmation whose history row is older than the event it follows is recorded under the record's own key, once", async () => {
     // A, then B, then A again by the same person: the history row for A is the first event's.
-    const hist = (rec: string): Record<string, Array<[string, string, string, string, string]>> => ({ "occ-a": [["h1", "Osmia tristella", "Ellen Expert", "2026-05-01", "2026-05-01 10:00:00"] as [string, string, string, string, string], ...(rec === "B" ? [["h2", "Andrena sladeni", "Ellen Expert", "2026-06-01", "2026-06-01 10:00:00"] as [string, string, string, string, string]] : [])] });
+    const hist = (rec: string): Record<string, HistoryRow[]> => ({ "occ-a": [["h1", "Osmia tristella", "Ellen Expert", "2026-05-01", "2026-05-01 10:00:00"], ...(rec === "B" ? [["h2", "Andrena sladeni", "Ellen Expert", "2026-06-01", "2026-06-01 10:00:00"] as HistoryRow] : [])] });
     await load(await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026-05-01"]], hist("A")), "2026-11-20T10:00:00Z");
     await load(await archive([[A, "occ-a", "Andrena sladeni", "Ellen Expert", "2026-06-01"]], hist("B")), "2026-11-21T10:00:00Z");
     const third = await load(await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026-05-01"]], hist("B")), "2026-11-22T10:00:00Z");
@@ -391,5 +397,25 @@ describe("a confirmation, a qualifier and inherited sex", () => {
       ["Osmia", "female"],
       ["Osmia tristella", null],
     ]);
+  });
+});
+
+describe("Ecdysis's times, as instants", () => {
+  test("the occurrence's modified stamp is stored as a UTC instant: 10:00 Pacific in November is 18:00 UTC", async () => {
+    await load(await flat([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]], "2026-11-20 10:00:00"), "2026-11-20T20:00:00Z");
+    expect(await rows(conn, `SELECT CAST(occurrence_modified AS VARCHAR) FROM ecdysis_identification`)).toEqual([["2026-11-20 18:00:00"]]);
+  });
+
+  test("an export taken two hours after a flat one loads: its Pacific times are compared as instants", async () => {
+    await load(await flat([[A, "occ-a", "Osmia", "Ellen Expert", "2026"]], "2026-11-20 10:00:00"), "2026-11-20T20:00:00Z");
+    const later = await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]], { "occ-a": [["h1", "Osmia tristella", "Ellen Expert", "2026", "2026-11-20 12:00:00", 1]] }, "2026-11-20 12:00:00");
+    expect(await load(later, "2026-11-21T10:00:00Z")).toMatchObject({ fromRecord: 1 });
+  });
+
+  test("an export taken before an identification already loaded was entered is refused, comparing the entry time as an instant", async () => {
+    // The history row was entered at noon Pacific (20:00 UTC); the occurrence's stamp says 08:00 Pacific.
+    await load(await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]], { "occ-a": [["h1", "Osmia tristella", "Ellen Expert", "2026", "2026-11-20 12:00:00", 1]] }, "2026-11-20 08:00:00"), "2026-11-21T10:00:00Z");
+    // Taken at 11:00 Pacific, before the entry: refused.
+    await expect(load(await flat([[A, "occ-a", "Osmia lignaria", "Ellen Expert", "2026"]], "2026-11-20 11:00:00"), "2026-11-22T10:00:00Z")).rejects.toThrow(/load exports in the order they were taken/);
   });
 });

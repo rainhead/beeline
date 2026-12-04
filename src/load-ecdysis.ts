@@ -171,6 +171,14 @@ const sameStatement = (x: string, y: string) =>
  */
 const pacificInstant = (timestamp: string) => `(${timestamp} AT TIME ZONE 'America/Los_Angeles')`;
 
+/**
+ * The same Pacific wall time as a TIMESTAMP holding UTC, which is what a
+ * TIMESTAMP column means in Beeline (AGENTS.md), for a column written as an
+ * instant: `occurrence_modified`. A history row's `entered_at` is stored as
+ * Ecdysis wrote it and converted where it is read.
+ */
+const pacificToUtc = (timestamp: string) => `(${pacificInstant(timestamp)} AT TIME ZONE 'UTC')`;
+
 export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptions): Promise<LoadEcdysisResult> {
   const files = locate(opts.path);
   const aliases = opts.determinerAliases ?? DEFAULT_DETERMINER_ALIASES;
@@ -534,7 +542,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     // revisions. The export's newest entry timestamp against the newest
     // already recorded from Ecdysis is the check; --force is the override,
     // for a first load of history behind a flat export somebody loaded first.
-    const [[newestInExport, newestLoaded]] = (await rows(
+    const [[newestInExport, newestLoaded, older]] = (await rows(
       conn,
       // To the minute: a flat export stamps entries to the minute and the
       // archive to the second, and the same moment must not read as older.
@@ -547,14 +555,17 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
       // and the number is replaced above, before this runs.
       // greatest() ignores a NULL argument in DuckDB and in Postgres, and is NULL
       // only where both are: an event with no entry time and no occurrence stamp
-      // says nothing about order.
-      `SELECT date_trunc('minute', max(entered_at)),
-              (SELECT date_trunc('minute', max(greatest(e.entered_at, e.occurrence_modified)))
-                 FROM ecdysis_identification e
-                WHERE e.occurrence_id IN (SELECT occurrence_record_id FROM ecd_occurrence))
-       FROM ecd_candidate`,
-    )) as [[Date | null, Date | null]];
-    if (!opts.force && newestInExport !== null && newestLoaded !== null && newestInExport < newestLoaded) {
+      // says nothing about order. Both sides are instants: the export's entry
+      // times and a stored entry time are Pacific wall time and are converted,
+      // and occurrence_modified was stored as an instant.
+      `SELECT CAST(export_newest AS VARCHAR), CAST(loaded_newest AS VARCHAR), coalesce(export_newest < loaded_newest, false)
+       FROM (SELECT date_trunc('minute', max(${pacificInstant("entered_at")})) AS export_newest,
+                    (SELECT date_trunc('minute', max(greatest(${pacificInstant("e.entered_at")}, e.occurrence_modified AT TIME ZONE 'UTC')))
+                       FROM ecdysis_identification e
+                      WHERE e.occurrence_id IN (SELECT occurrence_record_id FROM ecd_occurrence)) AS loaded_newest
+             FROM ecd_candidate)`,
+    )) as [[string | null, string | null, boolean]];
+    if (!opts.force && older) {
       throw new Error(
         `${opts.path}: this export's newest identification was entered ${String(newestInExport)}, ` +
           `before the newest already loaded (${String(newestLoaded)}); load exports in the order they were taken, or pass force`,
@@ -766,7 +777,11 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     );
     const recordBefore = await scalar(conn, `SELECT coalesce(max(entity_id), 0) FROM determination`);
     await conn.run(insertEvents("ecd_record_insert"));
-    await conn.run(provenance("ecd_record_insert", "event_key", "i.history_entered_at", "i.entered_at", "occurrence"), [now.toISOString(), recordBefore]);
+    // The occurrence's modified stamp, stored as an instant (pacificToUtc).
+    await conn.run(
+      provenance("ecd_record_insert", "event_key", "i.history_entered_at", pacificToUtc("i.entered_at"), "occurrence"),
+      [now.toISOString(), recordBefore],
+    );
     const fromRecord = await scalar(conn, `SELECT count(*) FROM ecd_record_insert`);
     // The history row that waited to key the record's event and could not (it
     // was not entered after the event it follows, or the record agreed with the

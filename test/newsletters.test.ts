@@ -9,6 +9,8 @@ import { createKey } from "../src/app/api-keys.js";
 import { MAX_IMAGE_BYTES, MAX_ISSUE_BODY_BYTES, MAX_ISSUE_IMAGES } from "../src/app/api-newsletters.js";
 import { sha256Hex } from "../src/app/newsletter-files.js";
 import { mayReadNewsletter, pacificDay } from "../src/app/newsletters.js";
+import { IMPERSONATING_COOKIE } from "../src/app/acting.js";
+import { en } from "../src/app/messages/en.js";
 import { createApp } from "../src/app/server.js";
 import { createMemoryDb, rows, scratchPaths } from "./helpers.js";
 
@@ -117,6 +119,8 @@ const get = async (f: Fixture, path: string) => {
 };
 
 const COMMUNIQUE = "/programs/MM/communique";
+/** What the app answers anyone signed out. */
+const SIGNED_OUT_STATUS = 401;
 
 describe("the API: who may send", () => {
   it("needs a key, and a staff key held by someone who is staff", async () => {
@@ -177,7 +181,7 @@ describe("the API: storing an issue", () => {
     expect(res.status).toBe(201);
     expect(body.created).toBe(true);
     expect(body.issue).toMatchObject({ newsletter: "communique", message_id: "<one@example.org>", issue_date: "2026-12-01", subject: "Weekly communique, 1 December", withdrawn: false, images: 0 });
-    expect(body.issue.page).toBe("/programs/MM/communique/archive/2026-12-01");
+    expect(body.issue.page).toBe(`/programs/MM/communique/archive/2026-12-01/${body.issue.id}`);
     expect(body.issue.sent_at).toBe("2026-12-01T16:30:00.000Z");
     expect(await count("newsletter_issue")).toBe(1);
     const stored = (await rows(conn, "SELECT CAST(issue_date AS TEXT), source_html, source_text FROM newsletter_issue")) as string[][];
@@ -384,26 +388,6 @@ describe("the Pacific date of an issue", () => {
 });
 
 describe("the pages: who may read", () => {
-  it("shows nothing to someone signed out", async () => {
-    const f = await fixture();
-    const { body } = await post(f, { subject: "Weekly communique secret subject" });
-    who.current = null;
-    for (const path of [
-      COMMUNIQUE,
-      `${COMMUNIQUE}/archive`,
-      `${COMMUNIQUE}/archive/2026-12-01`,
-      `${COMMUNIQUE}/archive/2026-12-01/${body.issue.id}`,
-      `${COMMUNIQUE}/archive/2026-12-01/${body.issue.id}/images/${"0".repeat(64)}`,
-    ]) {
-      const { res, html } = await get(f, path);
-      expect(html, path).not.toContain("secret subject");
-      expect(html, path).not.toContain("Hello from issue");
-      expect(res.status, path).not.toBe(404);
-    }
-    // Signed out, a page is not served: a sign-in page or a refusal, never the issue.
-    expect([200, 302, 401]).toContain((await f.app.request(`${COMMUNIQUE}/archive`, { redirect: "manual" })).status);
-  });
-
   it("shows every page to someone signed in, volunteer or staff", async () => {
     const f = await fixture();
     const { body } = await post(f, { subject: "Weekly communique visible subject", images: [image("a", PNG)] });
@@ -547,8 +531,8 @@ describe("the pages: the latest issue, the archive and a day", () => {
     const f = await fixture();
     await post(f, { html: "<script>x()</script>", text: "First paragraph.\n\nSecond paragraph." });
     const { html } = await get(f, COMMUNIQUE);
-    expect(html).toContain("<p>First paragraph.</p>");
-    expect(html).toContain("<p>Second paragraph.</p>");
+    expect(html).toContain("<p class=\"newsletter-text\">First paragraph.</p>");
+    expect(html).toContain("<p class=\"newsletter-text\">Second paragraph.</p>");
   });
 });
 
@@ -671,5 +655,200 @@ describe("the front page and the program page", () => {
     const f = await fixture();
     expect((await get(f, "/programs/MM")).html).toContain(`href="${COMMUNIQUE}"`);
     expect((await get(f, "/programs/OBA")).html).not.toContain("/communique");
+  });
+});
+
+/** A second newsletter of the Master Melittology program, with an accepted sender. */
+async function addNewsletter(f: Fixture, slug: string, name: string) {
+  await conn.run(`INSERT INTO newsletter (slug, program_id, name, readers) SELECT '${slug}', entity_id, '${name}', 'signed_in' FROM program WHERE code = 'MM'`);
+  await f.api(f.keys.staff.key, "PUT", `/newsletters/${slug}/senders`, { addresses: [SENDER] });
+}
+
+describe("a message id belongs to one newsletter", () => {
+  it("lets the same message be an issue of two newsletters, and answers each with its own", async () => {
+    const f = await fixture();
+    await addNewsletter(f, "buzz", "BUZZ");
+    await f.senders([SENDER]);
+    const same = issue({ message_id: "<shared@example.org>" });
+    const one = await f.send(same);
+    const two = await f.api(f.keys.staff.key, "POST", "/newsletters/buzz/issues", same);
+    expect(one.status).toBe(201);
+    expect(two.status).toBe(201);
+    expect(((await one.json()) as any).issue.id).not.toBe(((await two.json()) as any).issue.id);
+    expect(await count("newsletter_issue")).toBe(2);
+    // Each newsletter still keeps its own message once.
+    expect((await f.send(same)).status).toBe(200);
+    expect(await count("newsletter_issue")).toBe(2);
+  });
+});
+
+describe("sending an issue again", () => {
+  it("works after its sender has left the list, and lists the files still missing", async () => {
+    const f = await fixture();
+    const first = await post(f, { message_id: "<left@example.org>", images: [image("a", PNG), image("b", JPEG)] });
+    await f.senders([]);
+    await rm(join(f.paths.newsletterFilesDir, sha256Hex(PNG)));
+    // Other bytes than the issue holds: nothing is written, and the lost file is named.
+    const again = await f.send(issue({ message_id: "<left@example.org>", images: [image("a", GIF)] }));
+    expect(again.status).toBe(200);
+    const body = (await again.json()) as any;
+    expect(body).toMatchObject({ created: false, files_written: 0, files_missing: [sha256Hex(PNG)] });
+    expect(body.issue.id).toBe(first.body.issue.id);
+    // A new message from that sender is still refused.
+    expect((await f.send(issue())).status).toBe(403);
+    // Sent with the right bytes, the file comes back and nothing is missing.
+    const fixed = await f.send(issue({ message_id: "<left@example.org>", images: [image("a", PNG)] }));
+    expect(((await fixed.json()) as any)).toMatchObject({ files_written: 1, files_missing: [] });
+  });
+
+  it("leaves one row when the same message is sent twice at once, and answers both well", async () => {
+    const f = await fixture();
+    await f.senders([SENDER]);
+    const same = issue({ message_id: "<race@example.org>", images: [image("a", PNG)] });
+    const [a, b] = await Promise.all([f.send(same), f.send(same)]);
+    expect([a.status, b.status].sort()).toEqual([200, 201]);
+    expect(((await a.json()) as any).issue.id).toBe(((await b.json()) as any).issue.id);
+    expect(await count("newsletter_issue")).toBe(1);
+    expect(await count("newsletter_issue_image")).toBe(1);
+  });
+
+  it("holds the caps: 12 MB of request, 8 MB of images between them", async () => {
+    const f = await fixture();
+    await f.senders([SENDER]);
+    // Nine pictures of 920 KB are 8.1 MB, under the request's size and over the images' own.
+    const bytes = Buffer.concat([PNG, Buffer.alloc(920 * 1024 - PNG.length)]);
+    const nine = await f.send(issue({ images: Array.from({ length: 9 }, (_, i) => image(`c${i}`, bytes)) }));
+    expect(nine.status).toBe(413);
+    expect(((await nine.json()) as any).message).toContain("8 MB");
+    expect(await count("newsletter_issue")).toBe(0);
+    const eight = await f.send(issue({ images: Array.from({ length: 8 }, (_, i) => image(`c${i}`, bytes)) }));
+    expect(eight.status).toBe(201);
+  });
+});
+
+describe("withdrawing twice at once", () => {
+  it("answers both well and leaves one row", async () => {
+    const f = await fixture();
+    const { body } = await post(f);
+    const path = `/newsletters/communique/issues/${body.issue.id}/withdrawal`;
+    const [a, b] = await Promise.all([f.api(f.keys.staff.key, "POST", path, {}), f.api(f.keys.staff.key, "POST", path, {})]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect(await count("newsletter_issue_withdrawal")).toBe(1);
+  });
+});
+
+describe("the senders endpoint", () => {
+  it("takes 50 addresses and refuses 51", async () => {
+    const f = await fixture();
+    const many = (n: number) => Array.from({ length: n }, (_, i) => `sender${i}@example.org`);
+    expect((await f.senders(many(50))).status).toBe(200);
+    expect(await count("newsletter_sender")).toBe(50);
+    const over = await f.senders(many(51));
+    expect(over.status).toBe(400);
+    expect(((await over.json()) as any).message).toContain("50");
+  });
+});
+
+describe("the pages, one more look", () => {
+  it("answers 404 for a date that is not a date, instead of failing", async () => {
+    const f = await fixture();
+    await post(f);
+    for (const date of ["2026-13-45", "2026-00-10", "2026-12-00", "9999-99-99"]) {
+      expect((await get(f, `${COMMUNIQUE}/archive/${date}`)).res.status, date).toBe(404);
+    }
+  });
+
+  it("does not let a newsletter called data take the Data tab's address", async () => {
+    const f = await fixture();
+    await addNewsletter(f, "data", "Data letter");
+    // A volunteer has no Data tab: the tab's own answer is not found, where the newsletter's page would be 200.
+    expect((await get(f, "/programs/MM/data")).res.status).toBe(404);
+    who.current = "sam";
+    const tab = await get(f, "/programs/MM/data");
+    expect(tab.res.status).toBe(200);
+    expect(tab.html).not.toContain("Data letter");
+  });
+
+  it("keeps the single line breaks of a message that is only text", async () => {
+    const f = await fixture();
+    await post(f, { html: "", text: "First line\nSecond line\n\nNext paragraph" });
+    const html = (await get(f, COMMUNIQUE)).html;
+    expect(html).toContain('<p class="newsletter-text">First line\nSecond line</p>');
+    expect(html).toContain('<p class="newsletter-text">Next paragraph</p>');
+  });
+
+  it("names an issue in the API answer by its own address, which tells two of one day apart", async () => {
+    const f = await fixture();
+    const { body } = await post(f, { sent_at: "2026-12-01T16:00:00Z" });
+    expect(body.issue.page).toBe(`${COMMUNIQUE}/archive/2026-12-01/${body.issue.id}`);
+  });
+});
+
+describe("the pictures of an issue", () => {
+  const imagePathOf = (issueId: number, bytes: Buffer) => `${COMMUNIQUE}/archive/2026-12-01/${issueId}/images/${sha256Hex(bytes)}`;
+
+  it("asks the browser to check each time, answers 304 to a match, and stops serving once the issue is withdrawn", async () => {
+    const f = await fixture();
+    const { body } = await post(f, { images: [image("a", PNG)] });
+    const path = imagePathOf(body.issue.id, PNG);
+    const first = await f.app.request(path);
+    expect(first.status).toBe(200);
+    expect(first.headers.get("cache-control")).toBe("private, no-cache");
+    expect(first.headers.get("etag")).toBe(`"${sha256Hex(PNG)}"`);
+    expect(first.headers.get("content-type")).toBe("image/png");
+    const same = await f.app.request(path, { headers: { "if-none-match": `"${sha256Hex(PNG)}"` } });
+    expect(same.status).toBe(304);
+    expect(await same.text()).toBe("");
+    expect((await f.app.request(path, { headers: { "if-none-match": '"other"' } })).status).toBe(200);
+    // Withdrawn: the matching request is not answered 304 either.
+    await f.api(f.keys.staff.key, "POST", `/newsletters/communique/issues/${body.issue.id}/withdrawal`, {});
+    expect((await f.app.request(path)).status).toBe(404);
+    expect((await f.app.request(path, { headers: { "if-none-match": `"${sha256Hex(PNG)}"` } })).status).toBe(404);
+  });
+
+  it("serves only a type on the allowlist, whatever a row says", async () => {
+    const f = await fixture();
+    const { body } = await post(f, { images: [image("a", PNG)] });
+    await conn.run(`UPDATE newsletter_issue_image SET content_type = 'image/svg+xml' WHERE issue_id = ${body.issue.id}`);
+    expect((await f.app.request(imagePathOf(body.issue.id, PNG))).status).toBe(404);
+  });
+});
+
+describe("withdrawing while viewing as somebody else, and signed out", () => {
+  it("is refused with the app's own sentence while an admin views Beeline as another person", async () => {
+    const f = await fixture();
+    const { body } = await post(f);
+    who.current = "sam";
+    const cookie = `${IMPERSONATING_COOKIE}=${encodeURIComponent("Ada Volunteer")}`;
+    const res = await f.app.request(`${COMMUNIQUE}/withdraw/${body.issue.id}`, { method: "POST", headers: { cookie }, redirect: "manual" });
+    expect(res.status).toBe(403);
+    expect(await res.text()).toBe(en.errors.readOnlyImpersonating);
+    expect(await count("newsletter_issue_withdrawal")).toBe(0);
+    // The page is drawn as the person being viewed would see it: no withdraw button.
+    const page = await f.app.request(COMMUNIQUE, { headers: { cookie } });
+    expect(page.status).toBe(200);
+    expect(await page.text()).not.toContain("Withdraw this issue");
+  });
+
+  it("gives someone signed out the same answer as any other page, and nothing of the issue", async () => {
+    const f = await fixture();
+    const { body } = await post(f, { subject: "Weekly communique secret subject" });
+    who.current = null;
+    const elsewhere = (await f.app.request("/programs/MM", { redirect: "manual" })).status;
+    for (const path of [
+      COMMUNIQUE,
+      `${COMMUNIQUE}/archive`,
+      `${COMMUNIQUE}/archive/2026-12-01`,
+      `${COMMUNIQUE}/archive/2026-12-01/${body.issue.id}`,
+      `${COMMUNIQUE}/archive/2026-12-01/${body.issue.id}/images/${"0".repeat(64)}`,
+    ]) {
+      const res = await f.app.request(path, { redirect: "manual" });
+      expect(res.status, path).toBe(elsewhere);
+      const text = await res.text();
+      expect(text, path).not.toContain("secret subject");
+      expect(text, path).not.toContain("Hello from issue");
+    }
+    expect((await f.app.request(`${COMMUNIQUE}/withdraw/${body.issue.id}`, { method: "POST", redirect: "manual" })).status).toBe(elsewhere);
+    expect(elsewhere).toBe(SIGNED_OUT_STATUS);
   });
 });

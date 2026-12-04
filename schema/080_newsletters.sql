@@ -44,19 +44,20 @@ COMMENT ON COLUMN newsletter_sender.added_at IS 'When the address was added, in 
 CREATE TABLE newsletter_issue (
   entity_id   INTEGER PRIMARY KEY DEFAULT nextval('entity_id_seq'),
   newsletter  TEXT NOT NULL REFERENCES newsletter(slug),
-  message_id  TEXT NOT NULL UNIQUE,
+  message_id  TEXT NOT NULL,
   sent_at     TIMESTAMP NOT NULL,
   issue_date  DATE NOT NULL,
   subject     TEXT NOT NULL,
   source_html TEXT NOT NULL,
   source_text TEXT NOT NULL,
   received_at TIMESTAMP NOT NULL DEFAULT current_timestamp,
-  CHECK (message_id <> '')
+  CHECK (message_id <> ''),
+  UNIQUE (newsletter, message_id)
 );
 COMMENT ON TABLE newsletter_issue IS 'One emailed issue of a newsletter (an entity, ADR 0002). Never updated: a corrected resend is a second issue with the same issue_date, and the pages show the one sent last. Withdrawing one is a row of newsletter_issue_withdrawal. It may carry Zoom links with passcodes and staff phone numbers, so it is read only by people signed in, and no API answer carries source_html.';
 COMMENT ON COLUMN newsletter_issue.entity_id IS 'The issue''s identity (ADR 0002), drawn from entity_id_seq.';
 COMMENT ON COLUMN newsletter_issue.newsletter IS 'The newsletter it is an issue of: newsletter.slug.';
-COMMENT ON COLUMN newsletter_issue.message_id IS 'The email''s Message-ID header, which makes a repeated POST of one message change nothing. Unique across newsletters.';
+COMMENT ON COLUMN newsletter_issue.message_id IS 'The email''s Message-ID header, which makes a repeated POST of one message change nothing. Unique within a newsletter: the same message may be an issue of two newsletters.';
 COMMENT ON COLUMN newsletter_issue.sent_at IS 'When the message was sent, in UTC: the mailbox''s own record of its arrival, which the program that reads the mailbox sends, not the Date header a sender can set.';
 COMMENT ON COLUMN newsletter_issue.issue_date IS 'The calendar day of sent_at in Pacific time (America/Los_Angeles), which the pages call the issue''s date. A DATE with no zone. An issue sent at 07:30 UTC belongs to the previous day.';
 COMMENT ON COLUMN newsletter_issue.subject IS 'The subject line as sent.';

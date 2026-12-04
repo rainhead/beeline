@@ -369,7 +369,7 @@ const ENDPOINTS: Endpoint[] = [
     method: "POST",
     route: "/newsletters/:slug/issues",
     summary:
-      "Send one emailed issue of a newsletter, such as the communique (slug communique), to be shown on the site. Refused (403 `sender_refused`) unless the sender is one the newsletter accepts. Sending a message_id that is already kept changes nothing and answers with the issue kept, after writing any image file that has gone missing, so sending every issue again restores the images. Each image's type is found from its first bytes (PNG, JPEG, GIF or WebP; never SVG), whatever content_type says. The request may be up to 4 MB, with at most 40 images of at most 1 MB each. The answer never carries the issue's text.",
+      "Send one emailed issue of a newsletter, such as the communique (slug communique), to be shown on the site. Refused (403 `sender_refused`) unless the sender is one the newsletter accepts. Sending a message_id that is already kept changes nothing and answers with the issue kept. A message already kept is not checked against the sender list, so an issue can be sent again after its sender has left it. Any image file that has gone missing is written first, so sending every issue again restores the images. files_missing lists the SHA-256 names of the files the kept issue names that are still absent from disk after the request. Each image's type is found from its first bytes (PNG, JPEG, GIF or WebP; never SVG), whatever content_type says. The request may be up to 12 MB, with at most 40 images of at most 1 MB each and at most 8 MB of images (decoded) between them. The answer never carries the issue's text.",
     needs: "staff key",
     body: {
       message_id: "the email's Message-ID header, which makes a repeat harmless",
@@ -381,7 +381,7 @@ const ENDPOINTS: Endpoint[] = [
       images: "a list of { cid, content_type, base64 }: the Content-ID the HTML refers to without cid:, the type the sender states, and the bytes in base64",
       reference: REFERENCE,
     },
-    answers: "201 { created: true, files_written, issue } for a new issue, 200 { created: false, files_written, issue } for one already kept, where issue is { id, newsletter, message_id, sent_at, issue_date, subject, withdrawn, images, page }",
+    answers: "201 { created: true, files_written, files_missing, issue } for a new issue, 200 { created: false, files_written, files_missing, issue } for one already kept, where issue is { id, newsletter, message_id, sent_at, issue_date, subject, withdrawn, images, page }",
   },
   {
     method: "POST",

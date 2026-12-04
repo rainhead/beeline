@@ -101,7 +101,7 @@ export function NewsletterIssuePage({
           ))}
         </p>
       )}
-      <div class="newsletter-body">{textOnly ? body.split(/\n{2,}/).map((paragraph) => <p>{paragraph}</p>) : raw(body)}</div>
+      <div class="newsletter-body">{textOnly ? body.split(/\n{2,}/).map((paragraph) => <p class="newsletter-text">{paragraph}</p>) : raw(body)}</div>
       <Links m={m} newsletter={newsletter} here={here} />
       {withdraw && (
         <form method="post" action={withdrawHref(newsletter, issue)} class="form-column">

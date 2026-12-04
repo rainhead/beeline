@@ -155,6 +155,17 @@ describe("cleaning an issue", () => {
     expect(clean("<p>a<span></span>b</p>")).toBe("<p>ab</p>");
   });
 
+  it("keeps a picture however deep in its wrappers, and drops the empty ones round nothing", () => {
+    // Outlook wraps a lone picture in a span and an `<o:p>`; a link or a division may wrap it too.
+    expect(clean('<p class="MsoNormal"><span><img src="cid:photo002"></span><o:p></o:p></p>')).toBe('<p><span><img src="/img/photo" /></span></p>');
+    expect(clean('<p><a href="https://x.org"><img src="cid:photo002"></a></p>')).toBe('<p><a href="https://x.org"><img src="/img/photo" /></a></p>');
+    expect(clean('<div><p><img src="cid:photo002"></p></div>')).toBe('<div><p><img src="/img/photo" /></p></div>');
+    expect(clean('<div><div><p><span><span><img src="cid:photo002"></span></span></p></div></div>')).toContain('<img src="/img/photo" />');
+    // A picture that is dropped does not keep its wrappers alive.
+    expect(clean('<p><span><img src="cid:unknown"></span></p><p>a</p>')).toBe("<p>a</p>");
+    expect(clean('<div><p><span>&nbsp;</span></p><p><img src="cid:photo002"></p></div>')).toBe('<div><p><img src="/img/photo" /></p></div>');
+  });
+
   it("leaves line breaks, table cells and list items alone, empty or not", () => {
     expect(clean("<p>a<br>b</p><br>")).toBe("<p>a<br />b</p><br />");
     expect(clean("<table><tr><td>&nbsp;</td><td>x</td></tr></table>")).toBe("<table><tr><td>\u00a0</td><td>x</td></tr></table>");

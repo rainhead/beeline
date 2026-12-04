@@ -81,8 +81,32 @@ function cidOf(src: string): string | null {
   return cid.replace(/^<|>$/g, "");
 }
 
+/**
+ * Outlook follows every paragraph with an empty one (`<p>&nbsp;</p>`, often with an empty span or `<o:p>` in it).
+ * A paragraph or division with only spaces in it and no picture anywhere beneath it goes, and so does a span with
+ * nothing in it at all. A span holding one space stays, since it may be the space between two words
+ * (`bold</b><span> </span>text`); a paragraph made of such spans is empty and goes whole. A break, a table cell and a
+ * list item are never dropped.
+ *
+ * This works on the cleaned text, where these three tags have no attributes, and not in the sanitizer's filter, which
+ * sees only the pictures that are direct children of an element and so dropped a picture wrapped in a span or a link.
+ * The innermost elements are judged first and the pass is repeated until nothing changes, so a division of empty
+ * paragraphs goes too.
+ */
+function dropEmptyWrappers(html: string): string {
+  const empty = /<(p|div)>((?:(?!<\/?(?:p|div)>)[\s\S])*?)<\/\1>/g;
+  for (;;) {
+    const next = html.replaceAll("<span></span>", "").replace(empty, (whole: string, _tag: string, inner: string) => {
+      const words = inner.replace(/<[^>]*>/g, "").replace(/[\s\u00a0]/g, "");
+      return words === "" && !/<img\b/.test(inner) ? "" : whole;
+    });
+    if (next === html) return html;
+    html = next;
+  }
+}
+
 export function cleanNewsletterHtml(dirty: string, { imageHref }: CleanOptions): string {
-  return sanitizeHtml(dirty, {
+  return dropEmptyWrappers(sanitizeHtml(dirty, {
     allowedTags: [
       "h1", "h2", "h3", "h4", "h5", "h6",
       "p", "div", "span", "blockquote", "hr", "br",
@@ -126,17 +150,6 @@ export function cleanNewsletterHtml(dirty: string, { imageHref }: CleanOptions):
         return { tagName, attribs: next };
       },
     },
-    exclusiveFilter: (frame) => {
-      if (frame.tag === "img") return frame.attribs.src === undefined;
-      // Outlook follows every paragraph with an empty one (`<p>&nbsp;</p>`, often with an empty span or `<o:p>` in it).
-      // A paragraph, division or span with only spaces in it, and no picture, goes; a break, a table cell and a list item stay.
-      // The text of an element that was itself dropped does not count towards its parent's.
-      // A span is the exception: one holding a single space may be the space between two words
-      // (`bold</b><span> </span>text`), so only a span with nothing at all in it goes. A paragraph
-      // made of such spans is empty and goes whole.
-      if (frame.mediaChildren.length > 0) return false;
-      if (frame.tag === "span") return frame.text === "";
-      return (frame.tag === "p" || frame.tag === "div") && frame.text.replace(/[\s ]/g, "") === "";
-    },
-  });
+    exclusiveFilter: (frame) => frame.tag === "img" && frame.attribs.src === undefined,
+  }));
 }

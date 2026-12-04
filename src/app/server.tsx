@@ -1001,7 +1001,7 @@ export function createApp({
           skipped={dashboard.skipped}
           toName={dashboard.toName}
           identifications={dashboard.identifications}
-          newsletters={await frontPageIssues(db, c.get("session").personId)}
+          newsletters={await frontPageIssues(db, dataPersonOf(c))}
           check={check}
         />,
       ),
@@ -2353,19 +2353,9 @@ export function createApp({
     // Each newsletter this person may read, asked through the one rule (src/app/newsletters.ts).
     const readable: Newsletter[] = [];
     for (const newsletter of await newslettersOf(db, program.code)) {
-      if (await mayReadNewsletter(db, newsletter, c.get("session").personId)) readable.push(newsletter);
+      if (await mayReadNewsletter(db, newsletter, dataPersonOf(c))) readable.push(newsletter);
     }
     return c.html(await page(c, program.name, <ProgramPage m={m} program={program} admin={c.get("admin")} dataTab={dataTab} newsletters={readable} />));
-  });
-
-  // The program's newsletters (beeline-2zej.7): the latest issue, the archive,
-  // one day's issue and its images. They fall through where the address names
-  // no newsletter, so the program's other pages are unaffected.
-  registerNewsletterPages(app, {
-    db,
-    page,
-    notFound: (c, message) => errorResponse(c, "notFound", { message }),
-    filesDir: newsletterFiles,
   });
 
   // Staff set the address a program gives for questions. Admin-gated, and
@@ -3617,6 +3607,19 @@ export function createApp({
     // Named as the whole file is, with the program's code, so a script that picks "the newest" by name still does; the
     // time is the opened file's own, so the name and the bytes are of one file.
     return sendFile(c, path, "text/csv; charset=utf-8", (written) => `occurrences_${gate.program.code}_${year}_${written.toISOString().slice(0, 19).replaceAll(":", ".")}.csv`);
+  });
+
+  // The program's newsletters (beeline-2zej.7): the latest issue, the archive,
+  // one day's issue and its images. Registered after every route of the form
+  // /programs/:code/<word>, the Data tab's included, so a newsletter whose slug
+  // is `data` cannot take the Data tab's address over: the first route that
+  // matches answers. They fall through where the address names no newsletter.
+  registerNewsletterPages(app, {
+    db,
+    page,
+    notFound: (c, message) => errorResponse(c, "notFound", { message }),
+    filesDir: newsletterFiles,
+    viewerOf: dataPersonOf,
   });
 
   app.get("/exports/occurrences.csv", async (c) => {

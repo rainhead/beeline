@@ -231,8 +231,8 @@ export async function imagesOf(db: Kysely<Database>, issueId: number): Promise<I
 }
 
 /** An issue as it is, withdrawn or not, without its body: for the API's answers about one. */
-export async function findIssueByMessageId(db: Kysely<Database>, messageId: string): Promise<IssueSummary | null> {
-  const row = await db.selectFrom("newsletter_issue as i").select(summaryColumns).where("i.message_id", "=", messageId).executeTakeFirst();
+export async function findIssueByMessageId(db: Kysely<Database>, slug: string, messageId: string): Promise<IssueSummary | null> {
+  const row = await db.selectFrom("newsletter_issue as i").select(summaryColumns).where("i.newsletter", "=", slug).where("i.message_id", "=", messageId).executeTakeFirst();
   return row === undefined ? null : summaryOf(row);
 }
 
@@ -264,11 +264,11 @@ export interface NewIssue {
  * case the issue the winner kept is read and answered.
  */
 export async function storeIssue(db: Kysely<Database>, input: NewIssue): Promise<{ issue: IssueSummary; created: boolean }> {
-  const known = await findIssueByMessageId(db, input.messageId);
+  const known = await findIssueByMessageId(db, input.newsletter, input.messageId);
   if (known !== null) return { issue: known, created: false };
   try {
     const id = await db.transaction().execute(async (trx) => {
-      const existing = await findIssueByMessageId(trx, input.messageId);
+      const existing = await findIssueByMessageId(trx, input.newsletter, input.messageId);
       if (existing !== null) return null;
       const row = await trx
         .insertInto("newsletter_issue")
@@ -294,10 +294,16 @@ export async function storeIssue(db: Kysely<Database>, input: NewIssue): Promise
     });
     if (id !== null) return { issue: (await findIssue(db, input.newsletter, id))!, created: true };
   } catch (err) {
-    // The unique message id lost a race with an identical request. Anything else is not ours to settle.
-    if (!/duplicate key|unique constraint/i.test((err as Error).message ?? "")) throw err;
+    // An identical request got in first and the unique message id refused this one as it committed. DuckDB then ends
+    // the transaction itself, so Kysely's rollback fails with "cannot rollback - no transaction is active" and hides
+    // the key error (seen when two identical requests ran at once); matching the error's words would never see it. So what the store holds
+    // decides: where the issue is there, it is the winner's and is answered. Where it is not, the failure was
+    // something else (a write conflict is retried by the caller) and is thrown.
+    const winner = await findIssueByMessageId(db, input.newsletter, input.messageId);
+    if (winner === null) throw err;
+    return { issue: winner, created: false };
   }
-  const winner = await findIssueByMessageId(db, input.messageId);
+  const winner = await findIssueByMessageId(db, input.newsletter, input.messageId);
   if (winner === null) throw new Error("the issue was neither stored nor found");
   return { issue: winner, created: false };
 }
@@ -312,13 +318,23 @@ export async function withdrawIssue(
   issueId: number,
   personId: number,
 ): Promise<{ outcome: "withdrawn" | "unchanged" } | null> {
-  return db.transaction().execute(async (trx) => {
-    const issue = await findIssue(trx, slug, issueId);
-    if (issue === null) return null;
-    if (issue.withdrawn) return { outcome: "unchanged" as const };
-    await trx.insertInto("newsletter_issue_withdrawal").values({ issue_id: issueId, withdrawn_by: personId }).execute();
-    return { outcome: "withdrawn" as const };
-  });
+  try {
+    return await db.transaction().execute(async (trx) => {
+      const issue = await findIssue(trx, slug, issueId);
+      if (issue === null) return null;
+      if (issue.withdrawn) return { outcome: "unchanged" as const };
+      await trx.insertInto("newsletter_issue_withdrawal").values({ issue_id: issueId, withdrawn_by: personId }).execute();
+      return { outcome: "withdrawn" as const };
+    });
+  } catch (err) {
+    // Two withdrawals at once: the other one's row broke the primary key as this one committed. DuckDB then ends the
+    // transaction itself, so Kysely's own rollback fails with "cannot rollback - no transaction is active" and hides
+    // the key error (seen when two identical requests ran at once), which is why this reads what the store holds and does not match the
+    // error's words. It is read outside the transaction. An issue that is not withdrawn means it was something else.
+    const now = await findIssue(db, slug, issueId);
+    if (now === null || !now.withdrawn) throw err;
+    return { outcome: "unchanged" };
+  }
 }
 
 // --- Who may send ------------------------------------------------------------

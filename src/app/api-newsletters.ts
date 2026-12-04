@@ -5,9 +5,10 @@ import type { Database } from "../model.js";
 import { retryOnWriteConflict } from "../write-conflict.js";
 import { apiError, type ApiEnv } from "./api.js";
 import { BadBody, check, parseObject, referenceOf, smallBody } from "./api-corrections.js";
-import { sha256Hex, sniffImageType, writeImageIfMissing, type ImageType } from "./newsletter-files.js";
+import { imageFileExists, sha256Hex, sniffImageType, writeImageIfMissing, type ImageType } from "./newsletter-files.js";
 import {
-  dayHref,
+  issueHref,
+  findIssueByMessageId,
   imagesOf,
   isAcceptedSender,
   loadNewsletterBySlug,
@@ -30,8 +31,10 @@ import {
  * an answer has, and neither is one of them.
  */
 
-/** The whole request, images included: a base64 image is a third larger than its bytes. */
-export const MAX_ISSUE_BODY_BYTES = 4 * 1024 * 1024;
+/** The whole request, images included: a base64 image is a third larger than its bytes, so 8 MB of pictures take about 10.7 MB and the text of the issue the rest. */
+export const MAX_ISSUE_BODY_BYTES = 12 * 1024 * 1024;
+/** The most bytes all of an issue's images may have once decoded. To be checked against the largest back issue once the mailbox reader exists. */
+export const MAX_IMAGES_TOTAL_BYTES = 8 * 1024 * 1024;
 /** Most images an issue may carry. */
 export const MAX_ISSUE_IMAGES = 40;
 /** The most bytes one image may have once decoded. The sender shrinks images to page width, so a real one is far smaller. */
@@ -64,7 +67,7 @@ const describeIssue = (n: Newsletter, issue: IssueSummary, images: number) => ({
   subject: issue.subject,
   withdrawn: issue.withdrawn,
   images,
-  page: dayHref(n, issue.date),
+  page: issueHref(n, issue),
 });
 
 interface ParsedImage {
@@ -82,6 +85,7 @@ function parseImages(value: unknown): ParsedImage[] {
   if (!Array.isArray(value)) throw new BadBody('"images" must be a list.');
   if (value.length > MAX_ISSUE_IMAGES) throw new BadBody(`"images" may have at most ${MAX_ISSUE_IMAGES} entries.`);
   const seen = new Set<string>();
+  let total = 0;
   return value.map((entry, i) => {
     const label = `Image ${i + 1}`;
     if (typeof entry !== "object" || entry === null || Array.isArray(entry)) throw new BadBody(`${label} must be an object.`);
@@ -102,6 +106,8 @@ function parseImages(value: unknown): ParsedImage[] {
     const bytes = Buffer.from(base64, "base64");
     if (bytes.length === 0) throw new BadBody(`${label} has no bytes.`);
     if (bytes.length > MAX_IMAGE_BYTES) throw new ImageProblem(413, "too large", `${label} may be at most ${MAX_IMAGE_BYTES / 1024} KB.`);
+    total += bytes.length;
+    if (total > MAX_IMAGES_TOTAL_BYTES) throw new ImageProblem(413, "too large", `The images may have at most ${MAX_IMAGES_TOTAL_BYTES / 1024 / 1024} MB between them.`);
     const contentType = sniffImageType(bytes);
     if (contentType === null) throw new ImageProblem(422, "invalid", `${label} is not a PNG, JPEG, GIF or WebP image, which are the only kinds kept. An SVG never is.`);
     return { cid, bytes, sha256: sha256Hex(bytes), contentType };
@@ -187,8 +193,12 @@ export function registerNewsletterRoutes(api: Hono<ApiEnv>, db: Kysely<Database>
 
     // Judged by the sender the program found in the message, which it takes
     // from the headers it trusts; this list says whose messages count.
+    // A message already kept is not judged again: sending it once more has to work after its sender has left the
+    // list (the point of sending every issue again is to restore files). It changes no row and can write only the
+    // files the kept issue names.
+    const alreadyKept = (await findIssueByMessageId(db, newsletter.slug, parsed.messageId)) !== null;
     const address = senderAddress(parsed.sender);
-    if (address === null || !(await isAcceptedSender(db, newsletter.slug, address))) {
+    if (!alreadyKept && (address === null || !(await isAcceptedSender(db, newsletter.slug, address)))) {
       c.set("outcome", "sender_refused");
       return apiError(c, 403, "sender_refused", "This message is not from a sender this newsletter accepts. Nothing was stored.");
     }
@@ -213,8 +223,17 @@ export function registerNewsletterRoutes(api: Hono<ApiEnv>, db: Kysely<Database>
       if (!named.has(image.sha256)) continue;
       if (await writeImageIfMissing(deps.filesDir(), image.bytes)) written += 1;
     }
+    // What the issue names that is still not on disk, whatever this request carried: the caller sees what to send again.
+    const missing: string[] = [];
+    for (const sha256 of named) {
+      if (!(await imageFileExists(deps.filesDir(), sha256))) missing.push(sha256);
+    }
+    missing.sort();
     c.set("outcome", value.created ? "saved" : written > 0 ? "files_restored" : "unchanged");
-    return c.json({ created: value.created, files_written: written, issue: describeIssue(newsletter, value.issue, kept.length) }, value.created ? 201 : 200);
+    return c.json(
+      { created: value.created, files_written: written, files_missing: missing, issue: describeIssue(newsletter, value.issue, kept.length) },
+      value.created ? 201 : 200,
+    );
   });
 
   // Take an issue off the site.
@@ -256,7 +275,7 @@ export function registerNewsletterRoutes(api: Hono<ApiEnv>, db: Kysely<Database>
     if (newsletter === null) return unknownNewsletter(c);
     let addresses: string[];
     try {
-      const body = check(parseObject(await c.req.text()), { addresses: "string_list", reference: "string" }, ["addresses"]);
+      const body = check(parseObject(await c.req.text()), { addresses: "string_list", reference: "string" }, ["addresses"], MAX_SENDERS);
       c.set("reference", referenceOf(body));
       const given = body.addresses as string[];
       if (given.length > MAX_SENDERS) throw new BadBody(`"addresses" may have at most ${MAX_SENDERS} entries.`);

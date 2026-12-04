@@ -3,7 +3,7 @@ import type { Child } from "hono/jsx";
 import type { Kysely } from "kysely";
 import type { Database } from "../model.js";
 import { cleanNewsletterHtml } from "./newsletter-clean.js";
-import { readImage } from "./newsletter-files.js";
+import { IMAGE_TYPES, readImage } from "./newsletter-files.js";
 import {
   archiveHref,
   archiveLinks,
@@ -48,17 +48,24 @@ export interface NewsletterPageDeps {
   notFound: (c: Context<AppEnv>, message: string) => Promise<Response>;
   /** The folder of image files; read when an image is asked for. */
   filesDir: () => string;
+  /** The person the page is drawn for: the signed-in person, or the one an admin is viewing Beeline as. */
+  viewerOf: (c: Context<AppEnv>) => number | null;
 }
 
 /** A `YYYY-MM-DD` that is a real day. */
-const isDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && new Date(`${text}T00:00:00Z`).toISOString().startsWith(text);
+const isDay = (text: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const when = new Date(`${text}T00:00:00Z`);
+  // 2026-13-45 is no date at all, and toISOString throws on one; 2026-02-30 rolls over into March.
+  return !Number.isNaN(when.getTime()) && when.toISOString().startsWith(text);
+};
 
-export function registerNewsletterPages(app: Hono<AppEnv>, { db, page, notFound, filesDir }: NewsletterPageDeps): void {
+export function registerNewsletterPages(app: Hono<AppEnv>, { db, page, notFound, filesDir, viewerOf }: NewsletterPageDeps): void {
   /** The newsletter at the address if this person may read it. Null where there is none or they may not, which look the same. */
   const readable = async (c: Context<AppEnv>): Promise<Newsletter | null> => {
     const newsletter = await loadNewsletter(db, c.req.param("code")!, c.req.param("slug")!);
     if (newsletter === null) return null;
-    return (await mayReadNewsletter(db, newsletter, c.get("session").personId ?? null)) ? newsletter : null;
+    return (await mayReadNewsletter(db, newsletter, viewerOf(c))) ? newsletter : null;
   };
 
   /** The cleaned body of an issue, drawn now and not stored. Where the email had no HTML worth showing, its text. */
@@ -76,7 +83,9 @@ export function registerNewsletterPages(app: Hono<AppEnv>, { db, page, notFound,
 
   const showIssue = async (c: Context<AppEnv>, newsletter: Newsletter, summary: IssueSummary, here: "latest" | "archive") => {
     const m = c.get("m");
-    const issue = (await loadIssue(db, newsletter.slug, summary.id))!;
+    // Withdrawn between the caller's read and this one: it is gone.
+    const issue = await loadIssue(db, newsletter.slug, summary.id);
+    if (issue === null) return notFound(c, m.newsletters.notFound);
     const day = await issuesOnDay(db, newsletter.slug, issue.date);
     const position = day.findIndex((d) => d.id === issue.id);
     const later = position > 0 ? day[0]! : null;
@@ -156,13 +165,19 @@ export function registerNewsletterPages(app: Hono<AppEnv>, { db, page, notFound,
     const found = await loadIssue(db, newsletter.slug, Number(c.req.param("id")));
     if (found === null || found.date !== c.req.param("date")) return notFound(c, c.get("m").newsletters.notFound);
     const image = (await imagesOf(db, found.id)).find((i) => i.sha256 === c.req.param("sha"));
-    const bytes = image === undefined ? null : await readImage(filesDir(), image.sha256);
-    if (image === undefined || bytes === null) return notFound(c, c.get("m").newsletters.notFound);
-    return c.body(bytes as unknown as Uint8Array<ArrayBuffer>, 200, {
-      "content-type": image.contentType,
+    // Only a type the issue was accepted with: a row that says anything else is not served.
+    if (image === undefined || !(IMAGE_TYPES as readonly string[]).includes(image.contentType)) return notFound(c, c.get("m").newsletters.notFound);
+    // The access check above has run, so a withdrawn issue's picture is gone at once: the browser may keep the file
+    // but must ask each time, and a 304 is given only to a reader who may still read it.
+    const headers = {
       "x-content-type-options": "nosniff",
-      "cache-control": "private, max-age=3600",
-    });
+      "cache-control": "private, no-cache",
+      etag: `"${image.sha256}"`,
+    };
+    if (c.req.header("if-none-match")?.split(",").some((t) => t.trim().replace(/^W\//, "") === headers.etag)) return c.body(null, 304, headers);
+    const bytes = await readImage(filesDir(), image.sha256);
+    if (bytes === null) return notFound(c, c.get("m").newsletters.notFound);
+    return c.body(bytes as unknown as Uint8Array<ArrayBuffer>, 200, { ...headers, "content-type": image.contentType });
   });
 
   // Staff take an issue off the site. Refused while viewing as somebody else,

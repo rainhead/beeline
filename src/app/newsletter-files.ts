@@ -61,3 +61,14 @@ export async function readImage(dir: string, sha256: string): Promise<Buffer | n
     throw err;
   }
 }
+
+/** Whether the file for a hash is on disk. */
+export async function imageFileExists(dir: string, sha256: string): Promise<boolean> {
+  try {
+    await stat(imagePath(dir, sha256));
+    return true;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw err;
+  }
+}

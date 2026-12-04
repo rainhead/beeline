@@ -37,6 +37,23 @@ describe("what a subject says beyond the standing title", () => {
     expect(extra("[Melittologist] Field day moved")).toBe("Field day moved");
   });
 
+  it("ignores accents when it looks for the name, and keeps the accents it leaves", () => {
+    expect(extra("[Melittologist] Master Melittologist: Weekly communiqué")).toBe("");
+    expect(extra("Weekly communiqué (édition spéciale)")).toBe("édition spéciale");
+    expect(extraSubject("Café newsletter, hiver", "Cafe newsletter", "Master Melittology")).toBe("hiver");
+  });
+
+  it("finds the cut-short name anywhere, not only at the end", () => {
+    expect(extra("[Melittologist] Master Melittologist: Weekly communiqu (special edition)")).toBe("special edition");
+    expect(extra("Weekly communiqu - extra")).toBe("extra");
+  });
+
+  it("takes brackets off only where one pair wraps everything that is left", () => {
+    expect(extra("Weekly communique - conference (Zoom link)")).toBe("conference (Zoom link)");
+    expect(extra("Weekly communique (Zoom link) and more (soon)")).toBe("(Zoom link) and more (soon)");
+    expect(extra("Weekly communique ((nested))")).toBe("nested");
+  });
+
   it("takes both from the newsletter, so another program reads the same way", () => {
     expect(extraSubject("[BUZZ] Washington Bee Atlas: BUZZ newsletter", "BUZZ newsletter", "Washington Bee Atlas")).toBe("");
   });

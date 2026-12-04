@@ -869,6 +869,8 @@ export const en = {
         "In what Beeline last read from Ecdysis. For Washington that is the Washington Bee Atlas dataset, not the whole collection. Expected means it has a printed label, is not marked missing, and Ecdysis already holds bees of its program from the same year.",
       /** Beside a sample's specimen count. */
       labelsWaitingCount: (count: number) => `${n(count)} waiting on labels`,
+      /** Beside a sample's number of specimens while a request for additional specimens is open (beeline-3vs.10). */
+      specimensPending: (count: number) => `+ ${n(count)} pending`,
       method: "Method",
       methodAny: "Any",
       methodNet: "Net",
@@ -1487,6 +1489,57 @@ export const en = {
           numbered: (highest: number) => `This sample's specimens up to number ${highest} already have field numbers, so the count cannot be less than ${highest}.`,
         },
       },
+      /**
+       * Labels for additional specimens of a trap sample (beeline-3vs.10): bees
+       * found after the sample was counted. Staff call them "additional
+       * specimens", which keeps them apart from reprinting labels that exist
+       * (Peter, 2026-12-03). Asked for under the Specimens heading by anyone
+       * who may enter trap samples.
+       */
+      additionalSpecimens: {
+        /** The button that opens the form. */
+        open: "Add additional specimens",
+        hint: "For bees found after the sample was counted. The next print run prints a label for each, numbered after the sample's last specimen.",
+        quantity: "How many additional specimens",
+        note: "Note (optional)",
+        save: "Ask for labels",
+        /** The open request, as everyone sees it. */
+        pending: (quantity: number, name: string, when: string) =>
+          `${name} asked on ${when} for labels for ${n(quantity)} additional ${quantity === 1 ? "specimen" : "specimens"}. They go into the next print run.`,
+        changedFrom: (from: number, to: number) => `Changed from ${n(from)} to ${n(to)}.`,
+        noteSaid: (note: string) => `Note: ${note}`,
+        /** As a reprint waits: a flag that blocks printing stops these labels too. */
+        waiting: "They will wait while the sample has a flag that blocks printing (shown beside the sample above).",
+        change: "Change",
+        changeSave: "Save",
+        withdraw: "Take back the request",
+        /** The folded list of earlier requests. */
+        history: (count: number) => `Earlier requests (${n(count)})`,
+        /** One earlier request: how many, who and when, and what came of it. */
+        historyLine: (quantity: number, name: string, when: string) =>
+          `${n(quantity)} additional ${quantity === 1 ? "specimen" : "specimens"}, asked for by ${name} on ${when}.`,
+        state: {
+          printing: (prepared: string) => `In the print run prepared ${prepared}, which has not printed yet. To change these labels, cancel the run.`,
+          printed: (when: string) => `Printed ${when}.`,
+          covered: "The sample's specimen count was raised to include them, so they print with its other labels.",
+          withdrawn: (name: string, when: string) => `Taken back by ${name} on ${when}.`,
+        },
+        /** In the Label column, for a specimen whose first label a request made. */
+        fromRequest: "additional specimen",
+        problems: {
+          quantity: "The number of additional specimens must be a whole number of 1 or more, and the last of them numbered at most 999999.",
+          not_trap: "Additional specimens can be asked for only on a trap sample. Change this sample's specimen count instead.",
+          no_count: "This sample has no specimens yet. Change its specimen count instead.",
+          unnumbered: "Some of this sample's specimens are still waiting for their labels. Change its specimen count instead, and they will all print together.",
+          countChanged: (now: number) =>
+            `The sample's number of specimens changed to ${n(now)} since this page was opened, so nothing was asked for. Look again before asking.`,
+          alreadyAsked: "Labels for additional specimens of this sample are already asked for. Change that request instead.",
+          inRun: "A print run that has not printed yet holds these labels. To change them, cancel the run.",
+          closed: "This request has been printed, taken back or included in the specimen count since this page was opened. Nothing was changed.",
+          mayNot: "Only staff and people who enter trap samples may ask for labels for additional specimens.",
+          notFound: "No such sample or request.",
+        },
+      },
       staffCoordinates: {
         setBy: (name: string) => `Coordinates set in Beeline by ${name}.`,
         setByStaff: "Coordinates set in Beeline by staff.",
@@ -1630,6 +1683,8 @@ export const en = {
       specimens: {
         heading: "Specimens",
         count: (total: number) => `${n(total)} ${total === 1 ? "specimen" : "specimens"}`,
+        /** The sample's number of specimens while labels for additional specimens are asked for and not yet numbered (beeline-3vs.10). */
+        countPending: (total: number, pending: number) => `${n(total)} ${total === 1 ? "specimen" : "specimens"} + ${n(pending)} pending`,
         none: "No specimens yet. A specimen becomes its own record when its label is printed.",
         /** The working count and the printed rows can honestly disagree. */
         counted: (expected: number, printed: number) =>

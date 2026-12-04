@@ -146,10 +146,10 @@ const ENDPOINTS: Endpoint[] = [
     method: "GET",
     route: "/samples/:id",
     summary:
-      "One sample as its page shows it to this reader: its fields, findings (flags), hold, waivers, one page of its specimens, and its history. Where the location is withheld from this reader the sample says location_withheld: true and carries nothing below its county or state.",
+      "One sample as its page shows it to this reader: its fields, findings (flags), hold, waivers, its requests for additional specimens, one page of its specimens, and its history. `specimen_count` is the declared count; `specimen_total` is the number of specimens pages show, the larger of that and the highest place a specimen holds, and `specimens_pending` is how many labels an open request for additional specimens still asks for beyond it. Each request says how many, the total it was asked from, who, when, the note, what it changed from, and its state: open, covered (the count rose to include it), printing, printed or withdrawn. A specimen row's `from_request` says a request for additional specimens made its label. Where the location is withheld from this reader the sample says location_withheld: true and carries nothing below its county or state.",
     needs: "any key",
     parameters: parametersOf(SAMPLE_RECORD_PARAMETERS),
-    answers: "{ sample, findings, hold, waivers, specimens: { total, page, pages, page_size, rows }, history }. page selects the page of specimens.",
+    answers: "{ sample, additional_specimens, findings, hold, waivers, specimens: { total, page, pages, page_size, rows }, history }. page selects the page of specimens.",
   },
   {
     method: "GET",
@@ -287,6 +287,24 @@ const ENDPOINTS: Endpoint[] = [
     needs: "staff key",
     body: { note: "string, the reason", withdraw: "true to take a release away", reference: REFERENCE },
     answers: "{ sample_id, outcome, pending, released, awaiting_place }",
+  },
+  {
+    method: "POST",
+    route: "/samples/:id/additional-specimens",
+    summary:
+      "Ask for labels for additional specimens of a trap sample: bees found after it was counted. The next print run prints a label for each, numbered after the sample's last specimen, whatever its season, once nothing blocks printing; the declared `specimen_count` is not changed. `seen` is the sample's `specimen_total` as last read, and a request is refused (`count_changed`) when it is no longer that, which also stops the same request being sent twice. A sample has one open request at a time (`already_asked`); send `replaces` with that request's id, and no `seen`, to change how many it asks for, which takes it back and asks again. Refused (422) for a sample that is not a trap sample, that declares no specimens, or whose declared specimens are not all numbered yet: change its specimen count instead. If the specimen count rises to cover the request before a run takes it, the declared labels are its labels. Open to staff and anyone who may enter trap samples. `pending` is how many labels the next run would print for the sample.",
+    needs: "edit key",
+    body: { quantity: "whole number, 1 or more", seen: "the sample's specimen_total, as a number", note: "string", replaces: "the id of the open request to change", reference: REFERENCE },
+    answers: "{ sample_id, outcome, request_id, pending }",
+  },
+  {
+    method: "POST",
+    route: "/additional-specimens/:id/withdraw",
+    summary:
+      "Take back an open request for additional specimens. Refused (`in_print_run`) once a print run that has not printed holds its labels: cancel the run, which puts the request back. A request already printed, taken back or included in the specimen count answers `closed`.",
+    needs: "edit key",
+    body: { reference: REFERENCE },
+    answers: "{ sample_id, request_id, outcome, pending }",
   },
   {
     method: "POST",

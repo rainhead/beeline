@@ -1,3 +1,4 @@
+import { loadSampleAdditional, specimenTotal, type SampleAdditionalRecord } from "./additional-specimens.js";
 import { sql, type Kysely } from "kysely";
 import type { DeterminedOnPrecision,
   PrintRunState,
@@ -90,7 +91,12 @@ export interface SampleDetail {
   sample_number: string;
   date_start: Date;
   date_end: Date;
+  /** The declared count: what a collector, a samples file or staff said. */
   specimen_count: number;
+  /** The number of specimens as pages show it: the declared count, or the highest place a specimen holds where higher (sample_specimen_total, beeline-3vs.10). */
+  specimen_total: number;
+  /** Labels an open request for additional specimens still asks for beyond specimen_total: the "+ 3 pending". */
+  specimens_pending: number;
   locality: string | null;
   county: string | null;
   state_province: string | null;
@@ -388,6 +394,8 @@ export interface SampleSpecimenRow {
   label_at: Date | null;
   /** Someone has asked for this label again and no run has taken it yet (gh-218). */
   reprint_requested: boolean;
+  /** Its first label was made for a request for additional specimens (specimen_from_request, beeline-3vs.10). */
+  from_request: boolean;
   rank: string | null;
   scientific_name: string | null;
   authorship: string | null;
@@ -672,6 +680,7 @@ async function hydrate(db: Kysely<Database>, raw: RawSample): Promise<SampleDeta
     ...(await printReleaseOf(db, Number(row.sample_id), Number(row.specimen_count))),
     sample_id: Number(row.sample_id),
     specimen_count: Number(row.specimen_count),
+    ...(await specimenTotal(db, Number(row.sample_id)).then(({ total, pending }) => ({ specimen_total: total, specimens_pending: pending }))),
     ...(hidden
       ? {
           latitude: null,
@@ -974,6 +983,7 @@ export async function listSampleSpecimens(
       // and a canceled one carries no date at all (views/record.tsx).
       sql<Date | null>`coalesce(lbl.mailed_at, lbl.printed_at, lbl.prepared_at)`.as("label_at"),
       sql<boolean>`EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id)`.as("reprint_requested"),
+      sql<boolean>`EXISTS (SELECT 1 FROM specimen_from_request fr WHERE fr.specimen_id = sp.entity_id)`.as("from_request"),
       "an.rank",
       "an.scientific_name",
       "an.authorship",
@@ -992,6 +1002,7 @@ export async function listSampleSpecimens(
       specimen_id: Number(r.specimen_id),
       specimen_number: Number(r.specimen_number),
       reprint_requested: Boolean(r.reprint_requested),
+      from_request: Boolean(r.from_request),
       is_expert: r.is_expert === null ? null : Boolean(r.is_expert),
     })),
     total,
@@ -1135,6 +1146,8 @@ export interface SampleRecord {
   specimens: SampleSpecimenPage;
   /** The sample's history, without the entries that would say where it was where the location is withheld. */
   history: SampleChange[];
+  /** Its requests for additional specimens and its number of specimens as shown (beeline-3vs.10). */
+  additional: SampleAdditionalRecord;
 }
 
 /**
@@ -1153,13 +1166,14 @@ export async function gatherSample(
 ): Promise<SampleRecord | null> {
   const sample = await loadSample(deps.db, sampleId, personId, reader);
   if (sample === null) return null;
-  const [findings, decisions, specimens, history] = await Promise.all([
+  const [findings, decisions, specimens, history, additional] = await Promise.all([
     recordFindings(deps.db, sample.sample_id).then((f) => visibleFindings(f, sample)),
     recordQcDecisions(deps.db, sample.sample_id),
     listSampleSpecimens(deps.db, sample.sample_id, specimenPage),
     sampleChangeHistory(deps.db, deps.changesPath, sample.sample_id).then((h) => visibleHistory(h, sample)),
+    loadSampleAdditional(deps.db, sample.sample_id),
   ]);
-  return { sample, findings, hold: decisions.hold, waivers: decisions.waivers, specimens, history };
+  return { sample, findings, hold: decisions.hold, waivers: decisions.waivers, specimens, history, additional };
 }
 
 /** Everything the specimen page shows about one specimen to one reader. */

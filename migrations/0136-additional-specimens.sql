@@ -25,7 +25,7 @@ CREATE TABLE additional_specimen_request (
 COMMENT ON TABLE additional_specimen_request IS 'A request for labels for additional specimens of a trap sample (CONTEXT.md, Additional specimens; beeline-3vs.10): bees found after the sample was counted, labelled in places count_seen + 1 through count_seen + quantity, whatever the declared count does after it was asked. Never changes sample.specimen_count. Its state (open, covered, printing, printed, withdrawn) is derived in additional_specimen_request_state.';
 COMMENT ON COLUMN additional_specimen_request.quantity IS 'How many additional specimens need labels: 1 or more, with count_seen + quantity at most 999999, the most a specimen number can be.';
 COMMENT ON COLUMN additional_specimen_request.count_seen IS 'The sample''s number of specimens when the request was made, as the page showed it: the larger of its declared specimen_count and the highest place a specimen made for an earlier request holds (sample_specimen_total). The request covers places count_seen + 1 through count_seen + quantity.';
-COMMENT ON COLUMN additional_specimen_request.note IS 'Free text from whoever asked, for the printer and the sample''s page.';
+COMMENT ON COLUMN additional_specimen_request.note IS 'Free text from whoever asked, shown with the request on the sample''s page and in the API''s sample; withheld, like a hold''s note, from a reader the sample''s location is withheld from. No print page reads it.';
 COMMENT ON COLUMN additional_specimen_request.replaces_id IS 'The request this one changed, withdrawn in the same transaction, so the page can say "changed from 4 to 6". A plain INTEGER, not a foreign key.';
 COMMENT ON COLUMN additional_specimen_request.withdrawn_by IS 'Who took the request back before a run took it. A person entity_id, not a foreign key, so the withdrawing UPDATE touches no index.';
 
@@ -215,3 +215,40 @@ FROM counted
 WHERE waiting > 0;
 COMMENT ON VIEW sample_labels_waiting IS 'Samples with specimens whose labels are not on paper yet, and how many: the declared ones in an active season or a settled one staff have released for printing, and in any season the additional specimens of a request that is open or in a run that has not printed. Printable or held back by a flag, and including specimens in a run that has not printed. The listings'' "waiting on labels" filter (beeline-3v33).';
 
+CREATE VIEW sample_awaiting_place_pending AS
+WITH request AS (
+  SELECT sample_id, min(count_seen) AS req_from, max(through_place) AS req_through
+  FROM additional_specimen_request_state
+  WHERE state = 'open'
+  GROUP BY sample_id
+),
+scope AS (
+  -- Released, so its declared places print once placed.
+  SELECT s.entity_id AS sample_id, s.specimen_count AS declared_through,
+         coalesce(rq.req_from, 0) AS req_from, coalesce(rq.req_through, 0) AS req_through
+  FROM sample_awaiting_place w
+  JOIN sample s ON s.entity_id = w.sample_id
+  LEFT JOIN request rq ON rq.sample_id = s.entity_id
+),
+held AS (
+  SELECT i.sample_id,
+         count(*) FILTER (WHERE i.specimen_number <= sc.declared_through
+                            AND NOT (i.specimen_number > sc.req_from AND i.specimen_number <= sc.req_through)) AS declared,
+         count(*) FILTER (WHERE i.specimen_number > sc.req_from AND i.specimen_number <= sc.req_through) AS additional
+  FROM individuated_specimen i
+  JOIN scope sc ON sc.sample_id = i.sample_id
+  GROUP BY i.sample_id
+),
+counted AS (
+  SELECT sc.sample_id,
+         sc.declared_through
+           - greatest(least(sc.declared_through, sc.req_through) - least(sc.declared_through, sc.req_from), 0)
+           - coalesce(h.declared, 0)
+           + sc.req_through - sc.req_from - coalesce(h.additional, 0) AS pending
+  FROM scope sc
+  LEFT JOIN held h ON h.sample_id = sc.sample_id
+)
+SELECT sample_id, CAST(pending AS INTEGER) AS pending_count
+FROM counted
+WHERE pending > 0;
+COMMENT ON VIEW sample_awaiting_place_pending IS 'Samples waiting for the nightly to place them (sample_awaiting_place) that have labels to print once placed, and how many, counted as pending_print_sample counts: the declared places no individuated specimen holds, and an open additional-specimens request''s places nothing numbers, a declared place among them counted once. The Prepare screen''s and the front page''s count of labels on their way.';

@@ -1181,7 +1181,9 @@ export async function gatherSample(
     recordQcDecisions(deps.db, sample.sample_id),
     listSampleSpecimens(deps.db, sample.sample_id, specimenPage),
     sampleChangeHistory(deps.db, deps.changesPath, sample.sample_id).then((h) => visibleHistory(h, sample)),
-    loadSampleAdditional(deps.db, sample.sample_id).then((a) => visibleAdditional(a, sample)),
+    loadSampleAdditional(deps.db, sample.sample_id, { total: sample.specimen_total, pending: sample.specimens_pending }).then((a) =>
+      visibleAdditional(a, sample),
+    ),
   ]);
   return { sample, findings, hold: decisions.hold, waivers: decisions.waivers, specimens, history, additional };
 }

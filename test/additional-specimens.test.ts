@@ -5,7 +5,10 @@ import {
   requestAdditionalSpecimens,
   withdrawAdditionalSpecimens,
 } from "../src/additional-specimens.js";
+import { readFileSync } from "node:fs";
 import { specimenTotal } from "../src/app/additional-specimens.js";
+import { loadDashboard } from "../src/app/dashboard.js";
+import { scopeCounts } from "../src/app/print-runs.js";
 import { createKysely } from "../src/db.js";
 import { approveRun, cancelRun, markPrinted, prepareRun, requestReprint } from "../src/print-run.js";
 import { createMemoryDb, insertCleanSample, rows, SETTLED_SEASON } from "./helpers.js";
@@ -539,5 +542,62 @@ describe("questions from review", () => {
     await approveRun(conn, a!.printRunId, by(T3));
     await markPrinted(conn, a!.printRunId, by(T3));
     expect((await ask(3, 2, T4, fresh)).ok).toBe(true);
+  });
+});
+
+// The Fable merge review of beeline-3vs.10.
+describe("counts that read a sample waiting for the nightly to place it", () => {
+  it("count a released sample's request while it awaits its place, on the Prepare screen and the front page", async () => {
+    // A settled trap sample whose point staff set, released: it follows its point, so it waits for the nightly.
+    const old = await settledSample(2, "'AW-1'");
+    await conn.run(
+      `INSERT INTO sample_location_override (sample_id, latitude, longitude, set_by) SELECT sample_id, latitude, longitude, ${ash} FROM sample_location WHERE sample_id = ${old}`,
+    );
+    expect((await ask(2, 2, T2, old)).ok).toBe(true);
+    await conn.run(`INSERT INTO sample_print_release_event (sample_id, action, person_id) VALUES (${old}, 'release', ${ash})`);
+    expect(await rows(conn, `SELECT sample_id FROM sample_awaiting_place WHERE sample_id = ${old}`)).toEqual([[old]]);
+    expect(await pending(old)).toEqual([]);
+    const db = createKysely(instance);
+    expect((await scopeCounts(db)).awaiting_place).toBe(1);
+    const row = (await loadDashboard(db, ash)).rows.find((r) => r.sample_id === old);
+    expect(row?.pending_count).toBe(2);
+  });
+});
+
+describe("the copy of individuated_specimen's rule in additional_specimen_request_state", () => {
+  it("picks out the same specimens as the view itself", async () => {
+    // Every kind of row: imported, printed, in a run not printed, left by a canceled run, and a canceled reprint.
+    await ask(3, 2);
+    const first = await prepareRun(conn, { atlasId: null, personId: ash, now: T3 });
+    await cancelRun(conn, first!.printRunId, by(T3));
+    await conn.run(`INSERT INTO specimen (sample_id, specimen_number, field_number) VALUES (${trap}, 9, 'IMP-9')`);
+    const second = await prepareRun(conn, { atlasId: null, personId: ash, now: T4 });
+    expect(second).not.toBeNull();
+    const one2 = await one<number>(`SELECT entity_id FROM specimen WHERE sample_id = ${trap} AND specimen_number = 1`);
+    await requestReprint(conn, { specimenId: one2 }, { personId: ash, now: T4 });
+    await approveRun(conn, second!.printRunId, by(T4));
+    await markPrinted(conn, second!.printRunId, by(T5));
+    const third = await prepareRun(conn, { atlasId: null, personId: ash, now: T5 });
+    await cancelRun(conn, third!.printRunId, by(T6));
+    const fresh = await insertCleanSample(conn, { collector_id: String(ash), kind: "'trap'", specimen_count: "2", sample_number: "'IND'" });
+    await prepareRun(conn, { atlasId: null, personId: ash, now: T6 });
+    await conn.run(`INSERT INTO specimen (sample_id, specimen_number) VALUES (${fresh}, 7)`);
+    // And the rows a canceled run leaves behind.
+    const left = await insertCleanSample(conn, { collector_id: String(ash), kind: "'trap'", specimen_count: "2", sample_number: "'LEFT'" });
+    const leaving = await prepareRun(conn, { atlasId: null, personId: ash, now: T6 });
+    await cancelRun(conn, leaving!.printRunId, by(T6));
+    expect(await rows(conn, `SELECT count(*) FROM specimen WHERE sample_id = ${left}`)).toEqual([[2n]]);
+
+    const text = readFileSync(new URL("../schema/117_views_additional_specimens.sql", import.meta.url), "utf8");
+    const start = text.indexOf("    AND (NOT EXISTS (SELECT 1 FROM printed_label pl");
+    const end = text.indexOf(") h ON h.request_id = q.entity_id");
+    expect(start).toBeGreaterThan(0);
+    const rule = text.slice(start + "    AND ".length, text.lastIndexOf("GROUP BY", end)).trim();
+    const copy = await rows(conn, `SELECT sp.entity_id FROM specimen sp WHERE ${rule} ORDER BY 1`);
+    const view = await rows(conn, `SELECT specimen_id FROM individuated_specimen ORDER BY 1`);
+    expect(copy.length).toBeGreaterThan(3);
+    expect(copy).toEqual(view);
+    // And the rows it leaves out are there to leave out.
+    expect(Number(await one(`SELECT count(*) FROM specimen`))).toBeGreaterThan(copy.length);
   });
 });

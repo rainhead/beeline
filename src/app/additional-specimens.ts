@@ -102,7 +102,9 @@ export async function askForAdditionalSpecimens(
   const conn = deps.printWriter ?? deps.conn!;
   const quantity = whole(input.quantity);
   return onSample(sampleId, async (): Promise<AdditionalAnswer> => {
-    // Asked again once the sample's turn comes: the nightly may have started while this waited.
+    // Asked again once the sample's turn in its queue comes, since the nightly
+    // may have started during that wait. Not again after the waits on the
+    // promotion and print-run locks below: the nightly takes neither.
     if (deps.syncJobRunning()) return refused("busy");
     const invalid = (p: AdditionalProblem): Invalid => ({ ok: false, refusal: "invalid", problem: input.problemFor(p) });
     let result;
@@ -291,8 +293,13 @@ export async function specimenTotal(db: Kysely<Database>, sampleId: number): Pro
 }
 
 /** The requests and the number of specimens shown, for every reader (the sample page and the API's sample). */
-export async function loadSampleAdditional(db: Kysely<Database>, sampleId: number): Promise<SampleAdditionalRecord> {
-  const [requests, counted] = await Promise.all([loadAdditionalRequests(db, sampleId), specimenTotal(db, sampleId)]);
+export async function loadSampleAdditional(
+  db: Kysely<Database>,
+  sampleId: number,
+  /** The sample's total and pending when the caller has read them already (the sample page's SampleDetail). */
+  known?: { total: number; pending: number },
+): Promise<SampleAdditionalRecord> {
+  const [requests, counted] = await Promise.all([loadAdditionalRequests(db, sampleId), known ?? specimenTotal(db, sampleId)]);
   // Asked only while a request is open, so a sample with none never reads printability for this.
   const held =
     requests.some((r) => r.state === "open") &&

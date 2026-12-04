@@ -2067,6 +2067,12 @@ export interface PendingPrintSampleView {
   additional_count: number;
 }
 
+/** A sample waiting for the nightly to place it, and the labels it will print once placed, counted as pending_print_sample counts (schema/150). */
+export interface SampleAwaitingPlacePendingView {
+  sample_id: number;
+  pending_count: number;
+}
+
 // schema/155_views_print_run.sql
 
 export type PrintRunState = "prepared" | "approved" | "printed" | "mailed" | "canceled";
@@ -2459,6 +2465,7 @@ export interface Database {
   sample_place_disagreement: SamplePlaceDisagreementView;
   printable_sample: PrintableSampleView;
   pending_print_sample: PendingPrintSampleView;
+  sample_awaiting_place_pending: SampleAwaitingPlacePendingView;
   print_run: PrintRunTable;
   minted_field_number: MintedFieldNumberTable;
   printed_label: PrintedLabelTable;

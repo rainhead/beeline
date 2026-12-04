@@ -64,7 +64,7 @@ async function setup() {
     if ("problem" in made) throw new Error(made.problem);
     return made.key;
   };
-  return { conn, trap, net, alice, bob, sam, apps, appAs: appFor, keyFor, setRunning: (job: string | null) => (running = job) };
+  return { instance, conn, trap, net, alice, bob, sam, apps, appAs: appFor, keyFor, setRunning: (job: string | null) => (running = job) };
 }
 type Setup = Awaited<ReturnType<typeof setup>>;
 
@@ -361,5 +361,39 @@ describe("questions from review, on the page", () => {
     expect(res.status).toBe(409);
     expect(await res.text()).toBe(t.problems.busy);
     expect(await requests(s)).toEqual([]);
+  });
+});
+
+// The Fable merge review: the page's reads stay off the print writer, which a freeze holds a transaction open on.
+describe("the sample page and the print writer", () => {
+  it("asks nothing of the print connection when it shows the button to someone who may ask", async () => {
+    const s = await setup();
+    const { instance } = s;
+    const raw = await instance.connect();
+    const used: string[] = [];
+    const printConn = new Proxy(raw, {
+      get(target, prop, receiver) {
+        const value = Reflect.get(target, prop, receiver);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) => {
+          used.push(String(prop));
+          return (value as (...a: unknown[]) => unknown).apply(target, args);
+        };
+      },
+    });
+    const app = createApp({
+      ...(await scratchPaths()),
+      db: createKysely(instance),
+      config: { environment: "sandbox" as const, origin: ORIGIN },
+      inat: unusedInat,
+      resolveSession: async () => ({ personId: s.alice, login: "alice", inatUserId: 1n, iconUrl: null }),
+      conn: s.conn,
+      printConn,
+    });
+    expect(await pageOf(app, s.trap)).toContain(t.open);
+    expect(used).toEqual([]);
+    // The write does use it.
+    expect((await post(app, `/samples/${s.trap}/additional-specimens`, { quantity: "1", seen: "2" })).status).toBe(302);
+    expect(used.length).toBeGreaterThan(0);
   });
 });

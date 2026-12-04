@@ -60,18 +60,44 @@ COMMENT ON VIEW sample_awaiting_place IS 'Settled samples staff have released fo
 -- freeze cannot disagree. A specimen numbered above the count stays
 -- individuated and is qc_rule_count_below_printed's to name.
 CREATE VIEW pending_print_sample AS
-SELECT s.entity_id AS sample_id,
-       -- CAST because count() is 64-bit: the app reads this as a plain number.
-       CAST(s.specimen_count - coalesce(printed.n, 0) AS INTEGER) AS pending_count
-FROM printable_sample p
-JOIN sample s ON s.entity_id = p.sample_id
-LEFT JOIN (
-  SELECT i.sample_id, count(*) AS n
+WITH scope AS (
+  SELECT s.entity_id AS sample_id, s.specimen_count,
+         -- The declared places print in an active season, or once released.
+         CASE WHEN st.sample_id IS NULL THEN s.specimen_count ELSE 0 END AS declared_through,
+         -- The places above the count an open request asks for (none: the count).
+         greatest(coalesce(rq.through_place, 0), s.specimen_count) AS additional_through
+  FROM printable_sample p
+  JOIN sample s ON s.entity_id = p.sample_id
+  LEFT JOIN settled_unreleased_sample st ON st.sample_id = s.entity_id
+  LEFT JOIN (
+    SELECT sample_id, max(through_place) AS through_place
+    FROM additional_specimen_request_state
+    WHERE state = 'open'
+    GROUP BY sample_id
+  ) rq ON rq.sample_id = s.entity_id
+  WHERE (st.sample_id IS NULL OR rq.sample_id IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM sample_awaiting_place w WHERE w.sample_id = s.entity_id)
+),
+held AS (
+  SELECT i.sample_id,
+         count(*) FILTER (WHERE i.specimen_number <= sc.declared_through) AS declared,
+         count(*) FILTER (WHERE i.specimen_number > sc.specimen_count
+                            AND i.specimen_number <= sc.additional_through) AS additional
   FROM individuated_specimen i
-  JOIN sample held ON held.entity_id = i.sample_id
-  WHERE i.specimen_number <= held.specimen_count
+  JOIN scope sc ON sc.sample_id = i.sample_id
   GROUP BY i.sample_id
-) printed ON printed.sample_id = s.entity_id
-WHERE s.specimen_count > coalesce(printed.n, 0)
-  AND NOT EXISTS (SELECT 1 FROM settled_unreleased_sample st WHERE st.sample_id = s.entity_id)
-  AND NOT EXISTS (SELECT 1 FROM sample_awaiting_place w WHERE w.sample_id = s.entity_id);
+),
+counted AS (
+  SELECT sc.sample_id,
+         sc.declared_through - coalesce(h.declared, 0) AS declared,
+         sc.additional_through - sc.specimen_count - coalesce(h.additional, 0) AS additional
+  FROM scope sc
+  LEFT JOIN held h ON h.sample_id = sc.sample_id
+)
+-- CAST because count() is 64-bit: the app reads these as plain numbers.
+SELECT sample_id,
+       CAST(declared + additional AS INTEGER) AS pending_count,
+       CAST(additional AS INTEGER) AS additional_count
+FROM counted
+WHERE declared + additional > 0;
+COMMENT ON VIEW pending_print_sample IS 'Printable samples with labels still to print, and how many (pending_count): the places 1..specimen_count no individuated specimen holds, in an active season or once a settled one is released and placed, plus the places above the count up to an open additional-specimens request''s place (additional_count of them), in any season. What the freeze takes and the Prepare screen counts.';

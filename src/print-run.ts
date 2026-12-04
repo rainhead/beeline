@@ -110,6 +110,8 @@ export interface PrepareResult {
   /** Every label in the run, reprints included. */
   labels: number;
   reprints: number;
+  /** Of the new labels, those for additional specimens a request asked for (beeline-3vs.10). */
+  additional: number;
   samples: number;
   sheets: number;
   /**
@@ -276,7 +278,7 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
     await conn.run(`DROP TABLE IF EXISTS freeze_scope`);
     if (opts.atlasId === null) {
       await conn.run(
-        `CREATE TEMP TABLE freeze_scope AS SELECT sample_id, pending_count FROM print_scope_sample`,
+        `CREATE TEMP TABLE freeze_scope AS SELECT sample_id, pending_count, additional_count FROM print_scope_sample`,
       );
     } else {
       // Checked here rather than only in the scope picker, so no caller can
@@ -291,7 +293,7 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
       }
       await conn.run(
         `CREATE TEMP TABLE freeze_scope AS
-           SELECT p.sample_id, p.pending_count
+           SELECT p.sample_id, p.pending_count, p.additional_count
            FROM pending_print_sample p
            JOIN sample_atlas sa ON sa.sample_id = p.sample_id
            WHERE sa.atlas_id = $1`,
@@ -334,13 +336,14 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
     if (headless?.sample_id !== null && headless?.sample_id !== undefined) {
       throw new PrintRunRefused({ code: "no_primary_collector", sampleId: Number(headless.sample_id) });
     }
-    const samplesInRun = await rows<PendingRow & { pending: boolean }>(
+    const samplesInRun = await rows<PendingRow & { pending: boolean; declared_pending: number }>(
       conn,
       `SELECT s.entity_id AS sample_id, s.kind, s.sample_number, s.date_start, s.date_end,
               s.specimen_count, s.country, s.state_province, s.county, s.locality, md.label_word AS method_label_word,
               loc.latitude, loc.longitude, loc.elevation_m,
               pc.person_id AS primary_id,
-              (scope.sample_id IS NOT NULL) AS pending
+              (scope.sample_id IS NOT NULL) AS pending,
+              coalesce(scope.pending_count - scope.additional_count, 0) AS declared_pending
        FROM freeze_samples fs
        JOIN sample s ON s.entity_id = fs.sample_id
        LEFT JOIN sample_method sm ON sm.sample_id = s.entity_id
@@ -428,6 +431,25 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
         orphans.get(sampleId)!.set(Number(e.specimen_number), Number(e.specimen_id));
       }
     }
+    // The open requests for additional specimens of the samples in scope
+    // (beeline-3vs.10), lowest place first: each fills the free places above
+    // the declared count up to its place that an earlier one has not filled.
+    // Two are open together only when a canceled run put one back after the
+    // next was asked for.
+    const requests = await rows<{ request_id: number; sample_id: number; through_place: number }>(
+      conn,
+      `SELECT q.request_id, q.sample_id, q.through_place
+       FROM additional_specimen_request_state q
+       JOIN freeze_scope fs ON fs.sample_id = q.sample_id
+       WHERE q.state = 'open'
+       ORDER BY q.through_place, q.request_id`,
+    );
+    const requestsOf = new Map<number, Array<{ request_id: number; through_place: number }>>();
+    for (const q of requests) {
+      const id = Number(q.sample_id);
+      if (!requestsOf.has(id)) requestsOf.set(id, []);
+      requestsOf.get(id)!.push({ request_id: Number(q.request_id), through_place: Number(q.through_place) });
+    }
     const collectors = await rows<CollectorRow>(
       conn,
       `SELECT sc.sample_id, sc.position, p.display_name, p.given_name, p.family_name, p.label_name
@@ -480,6 +502,8 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
       specimen_id: number | null;
       /** A reprint: the number it already carries, and the lines that read differently from its last label. */
       reprint: { field_number: string; differs: string[] } | null;
+      /** The request for additional specimens this label answers, or null for a declared place or a reprint. */
+      request_id: number | null;
     };
     const toMint: Pending[] = [];
     // Nothing is left to print, but only because every sample was held: say
@@ -489,8 +513,7 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
     }
     for (const sample of pending) {
       const have = taken.get(Number(sample.sample_id)) ?? new Set<number>();
-      for (let n = 1; n <= Number(sample.specimen_count); n++) {
-        if (have.has(n)) continue;
+      const place = (n: number, requestId: number | null) => {
         const input = inputFor(sample, n);
         // The collector line is composed once here and reused for the sort;
         // composeLabel below recomputes it identically for the snapshot.
@@ -499,9 +522,24 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
           input,
           specimen_number: n,
           collector: composeLabel(input, "").collector,
+          // A row a canceled run left behind is re-adopted, above the count too.
           specimen_id: orphans.get(Number(sample.sample_id))?.get(n) ?? null,
           reprint: null,
+          request_id: requestId,
         });
+        have.add(n);
+      };
+      // The declared places, 1..count, unless only a request brings the
+      // sample here (a settled season's sample nobody released).
+      const count = Number(sample.specimen_count);
+      if (Number(sample.declared_pending) > 0) {
+        for (let n = 1; n <= count; n++) if (!have.has(n)) place(n, null);
+      }
+      // Then the places above the count that open requests ask for
+      // (beeline-3vs.10). A declared count that rose before this run has
+      // taken the places at or below it already.
+      for (const q of requestsOf.get(Number(sample.sample_id)) ?? []) {
+        for (let n = count + 1; n <= q.through_place; n++) if (!have.has(n)) place(n, q.request_id);
       }
     }
     // A reprint is composed from the record as it stands, as a new label is
@@ -529,6 +567,7 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
         collector: text.collector,
         specimen_id: Number(r.specimen_id),
         reprint: { field_number: r.field_number, differs },
+        request_id: null,
       };
     });
     const sheetOrder = (a: Pending, b: Pending) =>
@@ -572,6 +611,7 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
     const adoptRows: unknown[][] = [];
     const registryRows: unknown[][] = [];
     const labelRows: unknown[][] = [];
+    const additionalRows: unknown[][] = [];
     for (const { label, sheet, cell } of laidOut) {
       // A reprint carries the number it has; only a first print mints one,
       // and having no registry row in this run is what makes a label a
@@ -596,6 +636,7 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
         adoptRows.push([specimenId, fieldNumber]);
       }
       if (label.reprint === null) registryRows.push([fieldNumber, printRunId, specimenId, nowSql]);
+      if (label.request_id !== null) additionalRows.push([label.request_id, printRunId, specimenId]);
       labelRows.push([
         printRunId,
         specimenId,
@@ -651,6 +692,14 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
       ["", "", "", "", "", "", "", "", "", "", "", "", "INTEGER", "DATE", "DATE", "TEXT", "TEXT", "TEXT", "TEXT", "TEXT"],
       labelRows,
     );
+    // Which specimens each request made, so the request reads as answered
+    // while this run is live (additional_specimen_request_state, schema/117).
+    await insertMany(
+      conn,
+      `INSERT INTO additional_specimen_label (request_id, print_run_id, specimen_id)`,
+      ["", "", ""],
+      additionalRows,
+    );
     await conn.run(`DROP TABLE IF EXISTS freeze_scope`);
     await conn.run(`DROP TABLE IF EXISTS freeze_reprint`);
     await conn.run(`DROP TABLE IF EXISTS freeze_samples`);
@@ -660,6 +709,7 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
       printRunId,
       labels: laidOut.length,
       reprints: reprints.length,
+      additional: additionalRows.length,
       samples: samples.size,
       sheets,
       heldForElevation: heldIds.size,

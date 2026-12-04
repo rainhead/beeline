@@ -478,7 +478,10 @@ WHERE NOT EXISTS (SELECT 1 FROM observation_field f WHERE f.inat_id = s.inat_obs
 
 -- Post-print trouble: count fell below the number of specimens already frozen
 -- — individuated ones (schema/117), so a canceled run's leftovers do not
--- raise it; a prepared run's do, which is the proofer's signal.
+-- raise it; a prepared run's do, which is the proofer's signal. Specimens a
+-- request for additional specimens made (specimen_from_request, schema/117)
+-- are not declared ones, so they do not count against the declared count
+-- (beeline-3vs.10).
 CREATE VIEW qc_rule_count_below_printed AS
 SELECT s.entity_id AS sample_id,
        CAST(NULL AS INTEGER) AS specimen_id,
@@ -486,9 +489,13 @@ SELECT s.entity_id AS sample_id,
        concat(printed.n, ' specimens printed but count is ', s.specimen_count) AS details
 FROM sample s
 JOIN (
-  SELECT sample_id, count(*) AS n FROM individuated_specimen GROUP BY sample_id
+  SELECT i.sample_id, count(*) AS n
+  FROM individuated_specimen i
+  WHERE NOT EXISTS (SELECT 1 FROM specimen_from_request r WHERE r.specimen_id = i.specimen_id)
+  GROUP BY i.sample_id
 ) printed ON printed.sample_id = s.entity_id
 WHERE printed.n > s.specimen_count;
+COMMENT ON VIEW qc_rule_count_below_printed IS 'A sample whose declared specimen count is below the number of its specimens that hold a place (individuated_specimen), leaving out those a request for additional specimens made. A warning: the count was lowered after labels were frozen.';
 
 -- An unprinted sample whose one day is not its observation's (beeline-qu2c).
 -- The date follow in ingest/mint-samples.sql moves an unprinted one-day

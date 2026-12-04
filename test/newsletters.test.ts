@@ -460,10 +460,10 @@ describe("the pages: the latest issue, the archive and a day", () => {
     await f.send(issue({ subject: "Weekly communique new", sent_at: "2026-12-02T07:30:00Z" }));
     const { res, html } = await get(f, COMMUNIQUE);
     expect(res.status).toBe(200);
-    expect(html).toContain("Weekly communique new");
-    expect(html).not.toContain("Weekly communique old");
+    expect(html).toContain("<p>new</p>");
+    expect(html).not.toContain("<p>old</p>");
     // 07:30 UTC on 2 December is the evening of 1 December in Pacific time.
-    expect(html).toContain("Sent Dec 1, 2026");
+    expect(html).toContain("<h1>Weekly communique, Dec 1, 2026</h1>");
     expect(html).toContain(`href="${COMMUNIQUE}/archive"`);
   });
 
@@ -481,7 +481,7 @@ describe("the pages: the latest issue, the archive and a day", () => {
     await f.send(issue({ subject: "Weekly communique C", sent_at: "2026-12-01T16:00:00Z" }));
     await f.send(issue({ subject: "Weekly communique B", sent_at: "2026-11-24T16:00:00Z" }));
     const { html } = await get(f, `${COMMUNIQUE}/archive`);
-    const order = ["Weekly communique C", "Weekly communique B", "Weekly communique A"].map((s) => html.indexOf(s));
+    const order = [">C</a>", ">B</a>", ">A</a>"].map((s) => html.indexOf(s));
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(html).toContain(`href="${COMMUNIQUE}/archive/2026-12-01"`);
@@ -491,7 +491,7 @@ describe("the pages: the latest issue, the archive and a day", () => {
   it("shows the issue of a date, and 404 for a date with none or one that is not a day", async () => {
     const f = await fixture();
     await post(f, { subject: "Weekly communique dated", sent_at: "2026-11-24T16:00:00Z" });
-    expect((await get(f, `${COMMUNIQUE}/archive/2026-11-24`)).html).toContain("Weekly communique dated");
+    expect((await get(f, `${COMMUNIQUE}/archive/2026-11-24`)).html).toContain("<p>dated</p>");
     expect((await get(f, `${COMMUNIQUE}/archive/2026-11-25`)).res.status).toBe(404);
     expect((await get(f, `${COMMUNIQUE}/archive/2026-02-30`)).res.status).toBe(404);
     expect((await get(f, `${COMMUNIQUE}/archive/yesterday`)).res.status).toBe(404);
@@ -506,7 +506,7 @@ describe("the pages: the latest issue, the archive and a day", () => {
     expect(day).toContain("corrected body");
     expect(day).not.toContain("first body");
     expect(day).toContain(`href="${COMMUNIQUE}/archive/2026-12-01/${first.body.issue.id}"`);
-    expect(day).toContain("Weekly communique first try");
+    expect(day).toContain("8:00 AM PST, first try");
     // The earlier one has an address of its own, and points to the later.
     const earlier = await get(f, `${COMMUNIQUE}/archive/2026-12-01/${first.body.issue.id}`);
     expect(earlier.res.status).toBe(200);
@@ -607,7 +607,7 @@ describe("withdrawing an issue", () => {
     await f.api(f.keys.staff.key, "POST", `/newsletters/communique/issues/${wrongBody.issue.id}/withdrawal`, {});
 
     const latest = (await get(f, COMMUNIQUE)).html;
-    expect(latest).toContain("Weekly communique stays");
+    expect(latest).toContain("<p>stays</p>");
     expect(latest).not.toContain("withdrawn one");
     expect((await get(f, `${COMMUNIQUE}/archive`)).html).not.toContain("withdrawn one");
     expect((await get(f, `${COMMUNIQUE}/archive/2026-12-01`)).res.status).toBe(404);

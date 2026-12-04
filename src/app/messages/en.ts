@@ -2403,15 +2403,20 @@ export const en = {
     programNote: "Each issue the program emailed, to read again here.",
     /** The title of a newsletter's page; the issue's own subject heads the issue. */
     latestTitle: (name: string) => `${name}, latest issue`,
-    /** Under the subject: when the issue was sent, as a day in Pacific time. */
-    sent: (day: string) => `Sent ${day}`,
+    /** The heading of an issue: the newsletter and the day it was sent, as a day in Pacific time. The email subject shows under it only where it says more. */
+    heading: (name: string, day: string) => `${name}, ${day}`,
+    /** An earlier issue of the same day, in the list on a later one: the time it was sent, then what its subject adds. */
+    earlierLink: (sentAt: Date, extra: string) =>
+      `${sentAt.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit", timeZone: ZONE, timeZoneName: "short" })}${extra === "" ? "" : `, ${extra}`}`,
     allIssues: "All issues",
     latestIssue: "Latest issue",
     nothingYet: (name: string) => `No issue of the ${name.toLowerCase()} has been added yet.`,
     archiveTitle: (name: string) => `${name}, all issues`,
     archiveIntro: "Every issue, newest first.",
     colDate: "Date",
-    colSubject: "Subject",
+    colSubject: "Details",
+    /** The link in the archive for an issue whose subject adds nothing to the standing title. */
+    openIssue: "Read this issue",
     /** Said on an issue sent after another one on the same day, which links to each earlier one. */
     earlierSameDay: "Also sent that day, earlier:",
     /** Said on an issue that is not the last of its day, linking to the one the day's address shows. */

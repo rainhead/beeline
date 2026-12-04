@@ -1,6 +1,7 @@
 import { raw } from "hono/html";
 import type { Messages } from "../messages/index.js";
 import { archiveHref, dayHref, issueHref, newsletterHref, withdrawHref, type IssueSummary, type Newsletter } from "../newsletters.js";
+import { extraSubject } from "../newsletter-subject.js";
 import { programHref } from "../programs.js";
 import { Breadcrumbs, Button, DataTable, EmptyState, Meta, PageHeader } from "./components/index.js";
 
@@ -80,7 +81,10 @@ export function NewsletterIssuePage({
   return (
     <>
       <Trail m={m} newsletter={newsletter} programName={programName} archive={here === "archive"} />
-      <PageHeader title={issue.subject} meta={t.sent(dayText(m, issue.date))} />
+      <PageHeader
+        title={t.heading(newsletter.name, dayText(m, issue.date))}
+        lede={extraSubject(issue.subject, newsletter.name, programName) || undefined}
+      />
       {later !== null && (
         <p>
           {t.laterSameDay} <a href={dayHref(newsletter, later.date)}>{t.laterLink}</a>
@@ -92,7 +96,7 @@ export function NewsletterIssuePage({
           {earlier.map((e, i) => (
             <>
               {i > 0 && ", "}
-              <a href={issueHref(newsletter, e)}>{e.subject}</a>
+              <a href={issueHref(newsletter, e)}>{t.earlierLink(e.sentAt, extraSubject(e.subject, newsletter.name, programName))}</a>
             </>
           ))}
         </p>
@@ -137,7 +141,7 @@ export function NewsletterArchivePage({
           rows={issues}
           columns={[
             { label: t.colDate, cell: (issue) => dayText(m, issue.date) },
-            { label: t.colSubject, cell: (issue) => <a href={links.get(issue.id)}>{issue.subject}</a> },
+            { label: t.colSubject, cell: (issue) => <a href={links.get(issue.id)}>{extraSubject(issue.subject, newsletter.name, programName) || m.newsletters.openIssue}</a> },
           ]}
         />
       )}

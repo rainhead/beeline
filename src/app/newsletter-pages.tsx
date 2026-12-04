@@ -87,7 +87,7 @@ export function registerNewsletterPages(app: Hono<AppEnv>, { db, page, notFound,
     return c.html(
       await page(
         c,
-        issue.subject,
+        m.newsletters.heading(newsletter.name, m.format.day(new Date(`${issue.date}T12:00:00Z`))),
         <NewsletterIssuePage
           m={m}
           newsletter={newsletter}

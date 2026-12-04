@@ -407,6 +407,155 @@ describe("a confirmation, a qualifier and inherited sex", () => {
   });
 });
 
+describe("each history row's fate", () => {
+  /** Vespidae in the tree, and the record of specimen A naming Eumeninae, which only its family places. */
+  const vespidae = () => conn.run(`INSERT INTO animal (rank, scientific_name) VALUES ('family', 'Vespidae')`);
+  const eumeninaeArrives = () =>
+    conn.run(`INSERT INTO animal (rank, scientific_name, parent_id) SELECT 'subfamily', 'Eumeninae', entity_id FROM animal WHERE scientific_name = 'Vespidae'`);
+  const eumeninae = (sex = ""): Occ => [A, "occ-a", "Eumeninae", "Ellen Expert", "2026", "", sex, "", "Vespidae"];
+  const fates = () => rows(conn, `SELECT record_id, fate FROM ecd_fate ORDER BY record_id`);
+
+  test("every history row of a load gets exactly one fate, decided in one table", async () => {
+    const c = Number(((await rows(conn, `INSERT INTO specimen (sample_id, specimen_number, field_number) SELECT sample_id, 3, '2303968' FROM specimen WHERE entity_id = ${a} RETURNING entity_id`)) as [[number]])[0][0]);
+    const C = "WSDA_2303968";
+    const occs: Occ[] = [
+      [A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"],
+      [B, "occ-b", "Andrena sladeni", "Ellen Expert", "2026"],
+      [C, "occ-c", "Bombus vosnesenskii", "Ellen Expert", "2026"],
+    ];
+    // First: A's history row keys its record's event; C has no history yet, so its record's event has the occurrence's own key.
+    await load(await archive([occs[0]!, occs[2]!], { "occ-a": [["h-a1", "Osmia tristella", "Ellen Expert", "2026", "2026-01-10 09:00:00"]] }), "2026-11-20T20:00:00Z");
+    const second = await archive(
+      occs,
+      {
+        "occ-a": [
+          ["h-a0", "undetermined", "Ellen Expert", "2026", "2026-01-01 09:00:00"],
+          ["h-a1", "Osmia tristella", "Ellen Expert", "2026", "2026-01-10 09:00:00"],
+          // A re-entry of the same identification: the record agreed already, so it points at the record's event.
+          ["h-a2", "Osmia tristella", "Ellen Expert", "2026", "2026-03-10 09:00:00", 1],
+        ],
+        "occ-b": [
+          ["h-b3", "Nomada", "Ellen Expert", "2026", "2026-01-05 09:00:00"],
+          ["h-b1", "Osmia lignaria", "Ellen Expert", "2026", "2026-02-10 09:00:00"],
+          ["h-b2", "Andrena sladeni", "Ellen Expert", "2026", "2026-03-10 09:00:00", 1],
+        ],
+        "occ-c": [["h-c1", "Bombus vosnesenskii", "Ellen Expert", "2026", "2026-02-10 09:00:00", 1]],
+      },
+      "2026-11-21 10:00:00",
+    );
+    await load(second, "2026-11-22T10:00:00Z");
+    expect(await rows(conn, `SELECT (SELECT count(*) FROM ecd_candidate WHERE kind = 'history'), count(*), count(DISTINCT record_id) FROM ecd_fate`)).toEqual([[7n, 7n, 7n]]);
+    expect(await fates()).toEqual([
+      ["h-a0", "placeholder"],
+      ["h-a1", "already"],
+      ["h-a2", "link"],
+      ["h-b1", "insert"],
+      ["h-b2", "key_record"],
+      ["h-b3", "unresolved"],
+      ["h-c1", "adopt"],
+    ]);
+    // C's record event, made under the occurrence's key, now carries the history row too.
+    expect(await rows(conn, `SELECT count(DISTINCT e.determination_id), count(*) FROM ecdysis_identification e JOIN determination d ON d.entity_id = e.determination_id WHERE d.specimen_id = ${c}`)).toEqual([[1n, 2n]]);
+    await load(second, "2026-11-23T10:00:00Z");
+    expect(await fates()).toEqual([
+      ["h-a0", "placeholder"],
+      ["h-a1", "already"],
+      ["h-a2", "already"],
+      ["h-b1", "already"],
+      ["h-b2", "already"],
+      ["h-b3", "unresolved"],
+      ["h-c1", "already"],
+    ]);
+  });
+
+  test("adoption needs the same adjustment status: a person's blank determiner is not Symbiota's renaming", async () => {
+    await load(await flat([[A, "occ-a", "Panurginus", "", "2026-01-05"]], "2026-11-20 10:00:00"), "2026-11-20T20:00:00Z");
+    const [[flatEvent]] = (await rows(conn, `SELECT entity_id FROM determination WHERE specimen_id = ${a}`)) as [[number]];
+    const adjusted = await archive([[A, "occ-a", "Panurginus", "Nomenclatural Adjustment", "2026-01-05"]], {
+      "occ-a": [["h1", "Panurginus", "Nomenclatural Adjustment", "2026-01-05", "2026-11-21 09:00:00", 1]],
+    }, "2026-11-21 09:00:00");
+    expect(await load(adjusted, "2026-11-22T10:00:00Z")).toMatchObject({ fromRecord: 1, loaded: 1 });
+    expect(await rows(conn, `SELECT record_id LIKE 'occ:%', nomenclatural_adjustment, determination_id = ${flatEvent} FROM ecdysis_identification ORDER BY record_id`)).toEqual([
+      [false, true, false],
+      [true, false, true],
+    ]);
+  });
+
+  test("at most one history row adopts an event: the newest, and an earlier entry of it is a past identification", async () => {
+    await load(await flat([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]], "2026-11-20 10:00:00"), "2026-11-20T20:00:00Z");
+    const [[flatEvent]] = (await rows(conn, `SELECT entity_id FROM determination WHERE specimen_id = ${a}`)) as [[number]];
+    const dir = await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]], {
+      "occ-a": [
+        ["h-jan", "Osmia tristella", "Ellen Expert", "2026", "2026-01-10 09:00:00"],
+        ["h-feb", "Andrena sladeni", "Ellen Expert", "2026", "2026-02-10 09:00:00"],
+        ["h-mar", "Osmia tristella", "Ellen Expert", "2026", "2026-03-10 09:00:00", 1],
+      ],
+    }, "2026-11-21 10:00:00");
+    expect(await load(dir, "2026-11-22T10:00:00Z")).toMatchObject({ loaded: 2, fromRecord: 0 });
+    expect(await fates()).toEqual([["h-feb", "insert"], ["h-jan", "insert"], ["h-mar", "adopt"]]);
+    expect(await rows(conn, `SELECT record_id, determination_id = ${flatEvent} FROM ecdysis_identification WHERE record_id LIKE 'h-%' ORDER BY record_id`)).toEqual([
+      ["h-feb", false],
+      ["h-jan", false],
+      ["h-mar", true],
+    ]);
+    expect((await names(a)).map((n) => n[0])).toEqual(["Osmia tristella", "Andrena sladeni", "Osmia tristella"]);
+    expect(await shown(a)).toBe("Osmia tristella");
+  });
+
+  test("an earlier row the tree cannot name is not linked to the record's event, and is recorded once the tree can", async () => {
+    await vespidae();
+    // Only the record is placed by the occurrence's family: both rows state it, the newer keys its event, the older waits for its name.
+    const dir = await archive([eumeninae()], {
+      "occ-a": [
+        ["h-old", "Eumeninae", "Ellen Expert", "2026", "2026-01-10 09:00:00"],
+        ["h-new", "Eumeninae", "Ellen Expert", "2026", "2026-03-10 09:00:00", 1],
+      ],
+    });
+    await load(dir, "2026-11-21T10:00:00Z");
+    expect(await fates()).toEqual([["h-new", "key_record"], ["h-old", "unresolved"]]);
+    expect(await rows(conn, `SELECT record_id FROM ecdysis_identification ORDER BY record_id`)).toEqual([["h-new"]]);
+    await eumeninaeArrives();
+    await load(dir, "2026-11-22T10:00:00Z");
+    expect(await rows(conn, `SELECT e.record_id, e.source, an.scientific_name FROM ecdysis_identification e JOIN determination d ON d.entity_id = e.determination_id JOIN animal an ON an.entity_id = d.animal_id WHERE e.record_id LIKE 'h-%' ORDER BY e.record_id`)).toEqual([
+      ["h-new", "occurrence", "Vespidae"],
+      ["h-old", "history", "Eumeninae"],
+    ]);
+  });
+
+  test("where the record is blocked, the row that states it is a past identification, and the superseded event gains no sex", async () => {
+    await vespidae();
+    await load(await flat([eumeninae()], "2026-11-20 10:00:00"), "2026-11-20T20:00:00Z");
+    // A later expert determination made outside Ecdysis is the determination of record.
+    await conn.run(
+      `INSERT INTO determination (specimen_id, animal_id, is_expert, channel, verbatim_identification, determiner_name, recorded_at)
+       SELECT ${a}, entity_id, true, 'worksheet_import', 'Vespidae', 'Sheet Expert', TIMESTAMPTZ '2026-11-21 00:00:00Z' FROM animal WHERE scientific_name = 'Vespidae'`,
+    );
+    await eumeninaeArrives();
+    const dir = await archive([eumeninae("female")], { "occ-a": [["h1", "Eumeninae", "Ellen Expert", "2026", "2026-11-20 08:00:00", 1]] }, "2026-11-20 08:00:00");
+    // --force: the archive was taken before the flat export, which is beside the point here.
+    expect(await loadEcdysis(conn, { path: dir, catalogPrefix: "WSDA_", determinerAliases: ALIASES, now: new Date("2026-11-22T10:00:00Z"), force: true })).toMatchObject({ fromRecord: 0, loaded: 1 });
+    expect(await fates()).toEqual([["h1", "insert"]]);
+    expect(await rows(conn, `SELECT an.scientific_name, d.sex, e.source FROM determination d JOIN animal an ON an.entity_id = d.animal_id JOIN ecdysis_identification e ON e.determination_id = d.entity_id WHERE d.specimen_id = ${a} ORDER BY e.record_id`)).toEqual([
+      ["Eumeninae", null, "history"],
+      ["Vespidae", null, "occurrence"],
+    ]);
+  });
+
+  test("a specimen two occurrences reach: the rows of the one whose record is not recorded are past identifications", async () => {
+    const dir = await archive(
+      [[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"], [A, "occ-a2", "Osmia lignaria", "Ellen Expert", "2026"]],
+      {
+        "occ-a": [["h1", "Osmia tristella", "Ellen Expert", "2026", "2026-01-10 09:00:00", 1]],
+        "occ-a2": [["h2", "Osmia lignaria", "Ellen Expert", "2026", "2026-02-10 09:00:00", 1]],
+      },
+    );
+    await load(dir, "2026-11-21T10:00:00Z");
+    expect(await fates()).toEqual([["h1", "key_record"], ["h2", "insert"]]);
+    expect(await rows(conn, `SELECT record_id, source FROM ecdysis_identification ORDER BY record_id`)).toEqual([["h1", "occurrence"], ["h2", "history"]]);
+    expect(await load(dir, "2026-11-22T10:00:00Z")).toMatchObject({ loaded: 0 });
+  });
+});
+
 describe("Ecdysis's times, as instants", () => {
   test("the occurrence's modified stamp is stored as a UTC instant: 10:00 Pacific in November is 18:00 UTC", async () => {
     await load(await flat([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]], "2026-11-20 10:00:00"), "2026-11-20T20:00:00Z");

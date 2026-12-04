@@ -106,7 +106,7 @@ export interface LoadEcdysisResult {
   filedUnder: Array<{ name: string; under: string; rows: number }>;
   /** Records whose name Ecdysis emptied (none, or 'undetermined') on a specimen it had named: Beeline keeps the name, since a name is never withdrawn. */
   emptied: number;
-  /** Events recorded because the name on the record differed from the newest event Ecdysis gave the specimen (beeline-uhx1); part of `loaded`. */
+  /** Events recorded because the record differed from the newest event Ecdysis gave the specimen, in its name, determiner, date, qualifier or remarks (beeline-uhx1); part of `loaded`. */
   fromRecord: number;
   loaded: number;
   /** The determiners seen, and whether each reached a person. */
@@ -688,23 +688,25 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     // is risky). The record is compared with the newest event Ecdysis gave the
     // specimen once this load's past identifications are in, and recorded
     // again, at load time, as a new event where its name differs (the node or
-    // the verbatim name) or where it names another determiner or date: a
-    // confirmation by somebody else is an event. Nothing is written yet, so the
+    // the verbatim name), where it names another determiner or date (a
+    // confirmation by somebody else is an event), or where its qualifier or
+    // remarks differ, as the loader writes them into qualifier and notes. Nothing is written yet, so the
     // newest event is found among the events the store holds and the rows this
     // load will insert whatever the record does (every insertable row but the
     // one that states the record and those that adopt). One of those never
     // counts as agreeing, whatever it says: it is backdated to its entry time,
     // and a record taken for settled by it would leave an expert determination
     // from another channel, recorded since, as the specimen's determination of
-    // record (beeline-9ut.6). A qualifier alone is not compared: a record that
-    // differs from the newest event only in its qualifier records nothing in
-    // this change (Peter, 2026-12-01; a later step). An empty name or
+    // record (beeline-9ut.6). A record that differs only in its qualifier or
+    // remarks is recorded only where the event it follows is the specimen's
+    // determination of record, as for a name that reaches the tree later
+    // (Peter, 2026-12-04). An empty name or
     // 'undetermined' says nothing (a name is never withdrawn).
     await conn.run(
       `CREATE OR REPLACE TEMP TABLE ecd_newest AS
        WITH events AS (
          SELECT specimen_id, entity_id, CAST(NULL AS VARCHAR) AS history_record_id, animal_id, verbatim_identification, recorded_at,
-                determiner_name, determined_on, determined_on_precision,
+                determiner_name, determined_on, determined_on_precision, qualifier, notes,
                 -- When the event's identification happened as far as Beeline can
                 -- tell: Ecdysis's entry time where it has one, counting a row
                 -- this load adopts it with, else the load.
@@ -721,7 +723,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
          -- determination of record if no expert determination is recorded
          -- after it (schema/110), since its id will be the greatest.
          SELECT h.specimen_id, NULL, h.record_id, h.animal_id, h.scientific_name, h.recorded_at,
-                CASE WHEN h.by_text IS NULL OR h.by_text = '' THEN NULL ELSE h.identified_by END, h.determined_on, h.precision,
+                CASE WHEN h.by_text IS NULL OR h.by_text = '' THEN NULL ELSE h.identified_by END, h.determined_on, h.precision, h.qualifier, h.notes,
                 coalesce(${pacificInstant("h.entered_at")}, h.recorded_at), h.is_adjustment,
                 NOT EXISTS (SELECT 1 FROM determination x WHERE x.specimen_id = h.specimen_id AND x.is_expert AND x.recorded_at > h.recorded_at)
          FROM ecd_history h
@@ -735,14 +737,21 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
       `CREATE OR REPLACE TEMP TABLE ecd_record AS
        WITH compared AS (
          SELECT c.*, n.entity_id AS newest_id, n.history_record_id AS newest_history_id,
-                n.recorded_at AS newest_at, n.evidence_at AS newest_evidence_at,
+                n.recorded_at AS newest_at, n.evidence_at AS newest_evidence_at, n.is_of_record AS n_is_of_record,
                 coalesce(n.entity_id IS NOT NULL AND n.animal_id = c.animal_id
                          AND n.verbatim_identification IS NOT DISTINCT FROM c.scientific_name
                          AND n.determiner_name IS NOT DISTINCT FROM CASE WHEN c.by_text IS NULL OR c.by_text = '' THEN NULL ELSE c.identified_by END
                          AND n.determined_on IS NOT DISTINCT FROM c.determined_on
                          AND n.determined_on_precision IS NOT DISTINCT FROM c.precision
                          -- A blank determiner and the adjustment both leave the name NULL.
-                         AND n.is_adjustment = c.is_adjustment, false) AS agrees,
+                         AND n.is_adjustment = c.is_adjustment, false) AS names_same,
+                -- The qualifier and the notes as the loader writes them for the
+                -- record: a qualifier it does not keep as one (c.f., near, a
+                -- genus with a qualified epithet) and the remarks are in the
+                -- notes, so a change to either is a change to what was said
+                -- (Peter, 2026-12-04). Empty and missing alike.
+                coalesce(n.qualifier IS NOT DISTINCT FROM c.qualifier
+                         AND coalesce(n.notes, '') = coalesce(c.notes, ''), false) AS said_same,
                 -- Ecdysis's name is the one Beeline already holds, and only the
                 -- node it resolves to has changed (a name that has since reached
                 -- the tree): it is recorded again only where the event it
@@ -750,7 +759,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                 -- expert determination made in Beeline is not set aside by it
                 -- (beeline-stoi).
                 coalesce(n.animal_id <> c.animal_id AND n.verbatim_identification IS NOT DISTINCT FROM c.scientific_name
-                         AND NOT n.is_of_record, false) AS blocked,
+                         AND NOT n.is_of_record, false) AS blocked_node,
                 -- The history row that states what the record states (ecd_history),
                 -- where it was entered after the event it follows: its recordID
                 -- keys the record's event.
@@ -762,8 +771,16 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
          WHERE c.kind = 'record' AND NOT c.placeholder AND c.animal_id IS NOT NULL
          -- One record per specimen: where two occurrences reach it, the first.
          QUALIFY row_number() OVER (PARTITION BY c.specimen_id ORDER BY c.occ_id) = 1
+       ),
+       judged AS (
+         SELECT compared.*, names_same AND said_same AS agrees,
+                -- Likewise a record that changes only its qualifier or remarks
+                -- refines the event Ecdysis gave, and is not recorded over a
+                -- later expert determination made outside Ecdysis.
+                blocked_node OR coalesce(names_same AND NOT said_same AND NOT n_is_of_record, false) AS blocked
+         FROM compared
        )
-       SELECT compared.*, agrees OR blocked AS unchanged,
+       SELECT judged.*, agrees OR blocked AS unchanged,
               -- The key of the record's event: the history row's recordID where
               -- one keys it; else one made of the occurrence and what the record
               -- says, with the event it follows, so that going from A to B and
@@ -771,8 +788,8 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
               coalesce(history_key, concat('occ:', occurrence_record_id, ':',
                 md5(concat_ws('|', coalesce(scientific_name, ''), coalesce(identified_by, ''), coalesce(date_identified, ''),
                                    coalesce(qualifier_text, ''),
-                                   coalesce(CAST(newest_id AS VARCHAR), concat('h:', newest_history_id), ''))))) AS event_key
-       FROM compared`,
+                                   coalesce(CAST(newest_id AS VARCHAR), concat('h:', newest_history_id), ''), coalesce(remarks, ''))))) AS event_key
+       FROM judged`,
     );
     await conn.run(
       `CREATE OR REPLACE TEMP TABLE ecd_fate AS

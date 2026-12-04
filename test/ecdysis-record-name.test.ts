@@ -43,11 +43,11 @@ beforeEach(async () => {
   b = await specimen(2, "2303967");
 });
 
-/** One occurrence of the fixture's: [catalog number, recordID, name, identifiedBy, dateIdentified, qualifier, sex, caste, family]. */
-type Occ = [string, string, string, string, string, string?, string?, string?, string?];
+/** One occurrence of the fixture's: [catalog number, recordID, name, identifiedBy, dateIdentified, qualifier, sex, caste, family, remarks]. */
+type Occ = [string, string, string, string, string, string?, string?, string?, string?, string?];
 const header = "id,catalogNumber,recordID,scientificName,identifiedBy,dateIdentified,identificationQualifier,sex,reproductiveCondition,identificationRemarks,family,modified\n";
 const occurrenceLine = (o: Occ, n: number, modified: string) =>
-  `${n},${o[0]},${o[1]},${o[2]},${o[3]},${o[4]},${o[5] ?? ""},${o[6] ?? ""},${o[7] ?? ""},,${o[8] ?? ""},${modified}`;
+  `${n},${o[0]},${o[1]},${o[2]},${o[3]},${o[4]},${o[5] ?? ""},${o[6] ?? ""},${o[7] ?? ""},${o[9] ?? ""},${o[8] ?? ""},${modified}`;
 
 /** A flat export: the records alone. */
 async function flat(occurrences: Occ[], modified = "2026-11-20 10:00:00"): Promise<string> {
@@ -59,17 +59,17 @@ async function flat(occurrences: Occ[], modified = "2026-11-20 10:00:00"): Promi
 
 /**
  * One row of an occurrence's identification history: [recordID, name,
- * identifiedBy, dateIdentified, enteredAt, flagged current]. The flag is 0
- * unless given; the loader decides nothing by it.
+ * identifiedBy, dateIdentified, enteredAt, flagged current, qualifier]. The
+ * flag is 0 unless given; the loader decides nothing by it.
  */
-type HistoryRow = [string, string, string, string, string, (0 | 1)?];
+type HistoryRow = [string, string, string, string, string, (0 | 1)?, string?];
 
 /** An archive: the records, and each occurrence's history. */
 async function archive(occurrences: Occ[], history: Record<string, HistoryRow[]>, modified = "2026-11-20 10:00:00"): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "ecdysis-record-archive-"));
   await writeFile(join(dir, "occurrences.csv"), header + occurrences.map((o, i) => occurrenceLine(o, 100 + i, modified)).join("\n") + "\n");
   const lines = occurrences.flatMap((o, i) =>
-    (history[o[1]] ?? []).map(([id, name, by, date, entered, current]) => `${100 + i},${by},${date},,${name},${current ?? 0},,${id},${entered}`),
+    (history[o[1]] ?? []).map(([id, name, by, date, entered, current, qualifier]) => `${100 + i},${by},${date},${qualifier ?? ""},${name},${current ?? 0},,${id},${entered}`),
   );
   await writeFile(join(dir, "identifications.csv"), "coreid,identifiedBy,dateIdentified,identificationQualifier,scientificName,identificationIsCurrent,identificationRemarks,recordID,modified\n" + lines.join("\n") + "\n");
   return dir;
@@ -370,13 +370,6 @@ describe("a confirmation, a qualifier and inherited sex", () => {
     expect(await load(await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026-05-01"]], hist("B")), "2026-11-23T10:00:00Z")).toMatchObject({ loaded: 0, fromRecord: 0 });
   });
 
-  test("a qualifier alone records nothing", async () => {
-    await load(await flat([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026-05-01"]]));
-    const cf = await load(await flat([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026-05-01", "cf. tristella"]], "2026-11-21 10:00:00"));
-    expect(cf).toMatchObject({ loaded: 0, fromRecord: 0 });
-    expect(await names(a)).toHaveLength(1);
-  });
-
   test("sex and caste carry over only a finer or coarser name of an export with no such column, never across genera", async () => {
     const noColumns = async (name: string, modified: string) => {
       const dir = await mkdtemp(join(tmpdir(), "ecdysis-record-nosex-"));
@@ -404,6 +397,89 @@ describe("a confirmation, a qualifier and inherited sex", () => {
       ["Osmia", "female"],
       ["Osmia tristella", null],
     ]);
+  });
+});
+
+describe("a qualifier or remarks change", () => {
+  const tristella = (qualifier = "", remarks = ""): Occ => [A, "occ-a", "Osmia tristella", "Ellen Expert", "2026-05-01", qualifier, "", "", "", remarks];
+  /** Specimen A's Ecdysis events in order: qualifier and notes. */
+  const said = () => rows(conn, `SELECT qualifier, notes FROM determination WHERE specimen_id = ${a} AND channel = 'ecdysis_import' ORDER BY recorded_at, entity_id`);
+
+  test("a qualifier added is a new event, and a reload records nothing", async () => {
+    await load(await flat([tristella()], "2026-11-20 10:00:00"));
+    const cf = await flat([tristella("cf. tristella")], "2026-11-21 10:00:00");
+    expect(await load(cf)).toMatchObject({ loaded: 1, fromRecord: 1 });
+    expect(await said()).toEqual([[null, null], ["cf.", null]]);
+    expect(await load(cf)).toMatchObject({ loaded: 0, fromRecord: 0 });
+  });
+
+  test("a qualifier dropped is a new event", async () => {
+    await load(await flat([tristella("cf. tristella")], "2026-11-20 10:00:00"));
+    expect(await load(await flat([tristella()], "2026-11-21 10:00:00"))).toMatchObject({ loaded: 1, fromRecord: 1 });
+    expect(await said()).toEqual([["cf.", null], [null, null]]);
+  });
+
+  test("cf. to aff. and back is three events", async () => {
+    await load(await flat([tristella("cf. tristella")], "2026-11-20 10:00:00"));
+    await load(await flat([tristella("aff. tristella")], "2026-11-21 10:00:00"));
+    const back = await flat([tristella("cf. tristella")], "2026-11-22 10:00:00");
+    expect(await load(back)).toMatchObject({ loaded: 1, fromRecord: 1 });
+    expect(await said()).toEqual([["cf.", null], ["aff.", null], ["cf.", null]]);
+    expect(await load(back)).toMatchObject({ loaded: 0 });
+  });
+
+  test("qualifier text the loader keeps in the notes is compared too: c.f. dropped is a new event", async () => {
+    await load(await flat([tristella("c.f. tristella")], "2026-11-20 10:00:00"));
+    const dropped = await flat([tristella()], "2026-11-21 10:00:00");
+    expect(await load(dropped)).toMatchObject({ loaded: 1, fromRecord: 1 });
+    expect(await said()).toEqual([[null, "c.f. tristella"], [null, null]]);
+    expect(await load(dropped)).toMatchObject({ loaded: 0 });
+  });
+
+  test("remarks alone are a new event", async () => {
+    await load(await flat([tristella()], "2026-11-20 10:00:00"));
+    const remarked = await flat([tristella("", "light hairs on T4")], "2026-11-21 10:00:00");
+    expect(await load(remarked)).toMatchObject({ loaded: 1, fromRecord: 1 });
+    expect(await said()).toEqual([[null, null], [null, "light hairs on T4"]]);
+    expect(await load(remarked)).toMatchObject({ loaded: 0 });
+  });
+
+  test("a history row that states the new qualifier keys the event, with its entry time", async () => {
+    const h1: HistoryRow = ["h1", "Osmia tristella", "Ellen Expert", "2026-05-01", "2026-05-01 10:00:00"];
+    await load(await archive([tristella()], { "occ-a": [h1] }), "2026-11-25T10:00:00Z");
+    const later = await archive(
+      [tristella("cf. tristella")],
+      { "occ-a": [h1, ["h2", "Osmia tristella", "Ellen Expert", "2026-05-01", "2026-11-28 09:30:00", 1, "cf. tristella"]] },
+      "2026-11-28 09:30:00",
+    );
+    expect(await load(later, "2026-12-02T10:00:00Z")).toMatchObject({ loaded: 1, fromRecord: 1 });
+    expect(await rows(conn, `SELECT e.record_id, e.source, CAST(e.entered_at AS VARCHAR), d.qualifier FROM ecdysis_identification e JOIN determination d ON d.entity_id = e.determination_id ORDER BY d.recorded_at`)).toEqual([
+      ["h1", "occurrence", "2026-05-01 10:00:00", null],
+      ["h2", "occurrence", "2026-11-28 09:30:00", "cf."],
+    ]);
+    expect(await load(later, "2026-12-03T10:00:00Z")).toMatchObject({ loaded: 0 });
+  });
+
+  test("an export with no sex column keeps the sex of the event a qualifier change follows", async () => {
+    const noSex = async (qualifier: string, modified: string) => {
+      const dir = await mkdtemp(join(tmpdir(), "ecdysis-record-qualifier-"));
+      await writeFile(join(dir, "export.csv"), `id,catalogNumber,recordID,scientificName,identifiedBy,dateIdentified,identificationQualifier,identificationRemarks,modified\n100,${A},occ-a,Osmia tristella,Ellen Expert,2026,${qualifier},,${modified}\n`);
+      return join(dir, "export.csv");
+    };
+    await load(await noSex("", "2026-11-20 10:00:00"));
+    await conn.run(`UPDATE determination SET sex = 'female'`);
+    expect(await load(await noSex("cf. tristella", "2026-11-21 10:00:00"))).toMatchObject({ fromRecord: 1 });
+    expect(await rows(conn, `SELECT qualifier, sex FROM determination ORDER BY recorded_at`)).toEqual([[null, "female"], ["cf.", "female"]]);
+  });
+
+  test("a newer expert determination made in Beeline keeps winning over a qualifier change", async () => {
+    await load(await flat([tristella()], "2026-11-20 10:00:00"), "2026-11-20T20:00:00Z");
+    await conn.run(
+      `INSERT INTO determination (specimen_id, animal_id, is_expert, channel, verbatim_identification, determiner_id, recorded_at)
+       SELECT ${a}, entity_id, true, 'in_app', 'Osmia lignaria', ${ada}, TIMESTAMPTZ '2026-11-21 00:00:00Z' FROM animal WHERE scientific_name = 'Osmia lignaria'`,
+    );
+    expect(await load(await flat([tristella("cf. tristella")], "2026-11-21 10:00:00"), "2026-11-22T10:00:00Z")).toMatchObject({ loaded: 0, fromRecord: 0 });
+    expect(await shown(a)).toBe("Osmia lignaria");
   });
 });
 

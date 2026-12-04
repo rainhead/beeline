@@ -432,7 +432,7 @@ describe("the pages: who may read", () => {
     }
     const program = (await get(f, "/programs/MM")).html;
     expect(program).not.toContain(COMMUNIQUE);
-    expect((await get(f, "/")).html).not.toContain("latest weekly communique");
+    expect((await get(f, "/")).html).not.toContain("weekly communique</a> was sent");
     expect((await f.app.request(`${COMMUNIQUE}/withdraw/${body.issue.id}`, { method: "POST" })).status).toBe(404);
     // And the rule itself.
     const db = createKysely(instance);
@@ -619,7 +619,7 @@ describe("withdrawing an issue", () => {
 
     // With every issue withdrawn the front page says nothing and the newsletter's page says none is there.
     await f.api(f.keys.staff.key, "POST", `/newsletters/communique/issues/${old.body.issue.id}/withdrawal`, {});
-    expect((await get(f, "/")).html).not.toContain("latest weekly communique");
+    expect((await get(f, "/")).html).not.toContain("weekly communique</a> was sent");
     expect((await get(f, COMMUNIQUE)).html).toContain("No issue of the weekly communique has been added yet.");
     // Withdrawn on the same day, the earlier one of a day is shown instead.
   });
@@ -661,10 +661,10 @@ describe("withdrawing an issue", () => {
 describe("the front page and the program page", () => {
   it("says on the front page when the latest issue was sent, linked, and says nothing when there is none", async () => {
     const f = await fixture();
-    expect((await get(f, "/")).html).not.toContain("latest weekly communique");
+    expect((await get(f, "/")).html).not.toContain("weekly communique</a> was sent");
     await post(f, { sent_at: "2026-12-02T07:30:00Z" });
     const front = (await get(f, "/")).html;
-    expect(front).toContain(`The <a href="${COMMUNIQUE}/archive/2026-12-01">latest weekly communique</a> was sent on Dec 1, 2026.`);
+    expect(front).toContain(`The <a href="${COMMUNIQUE}/archive/2026-12-01">latest Master Melittology weekly communique</a> was sent on Dec 1, 2026.`);
   });
 
   it("links to the communique from the Master Melittology page, and not from another program's", async () => {

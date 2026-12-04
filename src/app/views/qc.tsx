@@ -513,7 +513,7 @@ export function QcHome(props: {
         </Callout>
       )}
       {(props.newsletters ?? []).map(({ newsletter, issue }) => {
-        const line = m.newsletters.front(newsletter.name, dayText(m, issue.date));
+        const line = m.newsletters.front(newsletter.programName, newsletter.name, dayText(m, issue.date));
         return (
           <Callout>
             <Meta block>

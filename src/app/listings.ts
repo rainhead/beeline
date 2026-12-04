@@ -390,8 +390,12 @@ export const SORTS: { [K in SortKey]: SortDef } = {
     needs: ["determination", "determiner"],
     order: (dir) => sql`lower(coalesce(det.display_name, d.determiner_name)) ${dirSql(dir)} ${NULLS_LAST}`,
   },
-  // How recently the expert's determination reached Beeline (`recorded_at`, not the date identified, which most
-  // determinations lack). The name of record is an expert's whenever the specimen has one (schema/110), so the
+  // How recently the expert's determination arrived: `recorded_at` is when it crossed into Beeline, except that a
+  // row from Ecdysis's identification history is recorded at the time Ecdysis entered it (src/load-ecdysis.ts,
+  // beeline-9ut). The name of record from Ecdysis is always the record's own event, written at load time (on
+  // production's backup of 2026-12-04 none of the 45,884 was recorded more than two days before its load), so in
+  // practice this is arrival time; were a history row ever the name of record, it would sort by Ecdysis's entry
+  // time. It is not the date identified, which most determinations lack. The name of record is an expert's whenever the specimen has one (schema/110), so the
   // expert's recorded_at is the name of record's where it is an expert's, and nothing where it is a volunteer's:
   // those specimens, and the undetermined, come last in either direction.
   determined: {
@@ -1924,7 +1928,9 @@ const RETIRED_SPECIMEN_PAGE_SORTS: readonly SortKey[] = ["determination", "deter
  * is written out here so the heading shows the order really in force; the API keeps its own list and is unchanged.
  */
 export function specimenPageQuery(query: ListingQuery): ListingQuery {
-  return RETIRED_SPECIMEN_PAGE_SORTS.includes(query.sort) ? { ...query, sort: "date" } : query;
+  // The direction is reset too: it was resolved from the retired key's kind (text, so ascending), and a bookmark of
+  // "Determined by, A to Z" is exactly `?sort=determiner`. The page then shows what /specimens shows with no sort.
+  return RETIRED_SPECIMEN_PAGE_SORTS.includes(query.sort) ? { ...query, sort: DEFAULT_SORT, dir: defaultDirection(DEFAULT_SORT) } : query;
 }
 
 export async function listSamples(

@@ -1334,6 +1334,7 @@ export function createApp({
     const listed = await listingRequest(c);
     const { personId, admin, reader, atlases, programs, homeAtlas } = listed;
     // The page has no column for the orders that belonged to Determined by and to the determination's name.
+    // The usage counter below deliberately records the sort as asked (listed.query), not as rewritten.
     const query = specimenPageQuery(listed.query);
     countListingView(listingAttributes("specimens", "page", listed.query, viewer(c)));
     const results = await listSpecimens(db, query, personId, reader, { hostNames: "common", withDeterminations: true });

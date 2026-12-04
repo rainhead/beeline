@@ -1236,7 +1236,10 @@ export function SpecimenListing(
                   ),
                 }),
                 cell: (row) => {
-                  const lines = page.determinations?.get(row.specimen_id);
+                  // The route always asks for them (withDeterminations); a page without them would claim every
+                  // specimen has no determination, so absence is a programming error, not a cell.
+                  if (page.determinations === undefined) throw new Error("SpecimenListing needs page.determinations (listSpecimens withDeterminations)");
+                  const lines = page.determinations.get(row.specimen_id);
                   return (
                     <>
                       <DeterminationLine m={m} det={lines?.volunteer ?? null} prefix={copy.volunteerPrefix} missing={copy.noVolunteerDetermination} />

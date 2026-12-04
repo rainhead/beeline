@@ -1342,8 +1342,8 @@ describe("the method column", () => {
   });
 });
 
-describe("the determination date column", () => {
-  it("shows when the determination of record was made, and orders by it", async () => {
+describe("the date in the Determination cell", () => {
+  it("shows when the determination was made, and the file carries the same date", async () => {
     const fx = await listingApp("staffer");
     const { app, conn } = fx;
     // The date the file carries, on the one specimen determined as Bombus cf. vosnesenskii.
@@ -1355,10 +1355,7 @@ describe("the determination date column", () => {
     const body = await get(app, "/specimens?scope=all");
     expect(body).not.toContain("<span>Determined</span>");
     expect(body).toContain("Apr 28, 2025");
-    // Newest determination first by default; undated and undetermined last.
-    const sorted = await get(app, "/specimens?scope=all&sort=determined");
-    expect(sorted.indexOf("OBA00001")).toBeLessThan(sorted.indexOf("WABA0001"));
-    expect(sorted).toContain('aria-sort="descending"');
+    // The order of that column no longer reads this date (test/determination-cell.test.ts).
     expect((await specimenTable(fx, "scope=all"))[0]!.join(",")).toContain("identifiedBy,identifiedByID,dateIdentified");
     expect(await dateIdentified()).toBe("2025-04-28");
 

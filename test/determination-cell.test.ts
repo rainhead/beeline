@@ -5,7 +5,7 @@ import type { Dialect } from "kysely";
 import type { InatClient } from "../src/app/auth.js";
 import { createApp } from "../src/app/server.js";
 import { en } from "../src/app/messages/en.js";
-import { ALL, EMPTY_QUERY, STAFF_READER, listSpecimens, nameDeterminations, specimenPageQuery, type ListingQuery } from "../src/app/listings.js";
+import { ALL, EMPTY_QUERY, STAFF_READER, SPECIMEN_SORT_KEYS, listSpecimens, nameDeterminations, specimenPageQuery, type ListingQuery } from "../src/app/listings.js";
 import type { Database } from "../src/model.js";
 import { SETTLED_SEASON, createMemoryDb, insertCleanSample, rows, scratchPaths } from "./helpers.js";
 
@@ -36,7 +36,7 @@ const dayText = (month: number, dayOfMonth: number) => en.format.date(day(month,
  *  5. two volunteers and two experts: the newer of each is shown
  * Expert determinations were recorded at 1: five days ago, 3: one day ago, 5: two days ago (and ten days ago).
  */
-async function setup() {
+async function setup(readAs: "staff" | "volunteer" = "staff") {
   const { instance, conn } = await createMemoryDb();
   const events: string[] = [];
   const db = new Kysely<Database>({
@@ -57,7 +57,16 @@ async function setup() {
   await conn.run(`INSERT INTO animal (rank, scientific_name) VALUES ('genus', 'Andrena')`);
   await conn.run(`INSERT INTO animal (rank, scientific_name) VALUES ('genus', 'Osmia')`);
 
-  const sampleId = await insertCleanSample(conn, { sample_number: "'A-1'", specimen_count: "5", locality: "'Corvallis'" });
+  const sampleId = await insertCleanSample(conn, { collector_id: String(vera), sample_number: "'A-1'", specimen_count: "5", locality: "'Corvallis'" });
+  // An older sample, so that the date order runs one way and the other (specimen 6, no determinations).
+  const olderId = await insertCleanSample(conn, {
+    collector_id: String(vera),
+    sample_number: "'A-0'",
+    specimen_count: "1",
+    date_start: `DATE '${SETTLED_SEASON}-01-05'`,
+    date_end: `DATE '${SETTLED_SEASON}-01-05'`,
+  });
+  await conn.run(`INSERT INTO specimen (sample_id, specimen_number, field_number) VALUES (${olderId}, 1, '26000006')`);
   const specimen: number[] = [];
   for (let n = 1; n <= 5; n++) {
     specimen.push(
@@ -90,14 +99,14 @@ async function setup() {
     db,
     config: { environment: "sandbox" as const, origin: "http://localhost:3054" },
     inat: unusedInat,
-    resolveSession: async () => ({ personId: staff, login: "staff", iconUrl: null }),
+    resolveSession: async () => (readAs === "staff" ? { personId: staff, login: "staff", iconUrl: null } : { personId: vera, login: "vera", iconUrl: null }),
   });
   const get = async (path: string) => {
     const res = await app.request(path);
     expect(res.status, path).toBe(200);
     return res;
   };
-  return { app, db, events, specimen, get, getText: async (path: string) => (await get(path)).text() };
+  return { app, db, conn, events, specimen, staff, vera, get, getText: async (path: string) => (await get(path)).text() };
 }
 
 /** What a person reads in the Determination cell of one row: the hidden prefixes are read aloud, so they are kept. */
@@ -194,34 +203,109 @@ describe("the Determination column's menu", () => {
     const { getText } = await setup();
     const html = await getText("/specimens?scope=all&sort=determined&dir=desc");
     // 3 (a day ago), 5 (two), 1 (five); then 2 (a volunteer's, though recorded last of all) and 4, which have none.
-    expect(fieldOrder(html)).toEqual(["26000003", "26000005", "26000001", "26000002", "26000004"]);
+    expect(fieldOrder(html)).toEqual(["26000003", "26000005", "26000001", "26000002", "26000004", "26000006"]);
     expect(html).toContain('aria-sort="descending"');
   });
 
   it("puts the specimens with no expert determination last in the other direction too", async () => {
     const { getText } = await setup();
     const html = await getText("/specimens?scope=all&sort=determined&dir=asc");
-    expect(fieldOrder(html)).toEqual(["26000001", "26000005", "26000003", "26000002", "26000004"]);
+    expect(fieldOrder(html)).toEqual(["26000001", "26000005", "26000003", "26000002", "26000004", "26000006"]);
   });
 });
 
 describe("an order the page no longer has a column for", () => {
-  it("falls back to the date order without an error, and the heading says which order is in force", async () => {
+  it("gives what /specimens gives with no sort, whatever direction the address carries", async () => {
     const { getText } = await setup();
-    const byDate = await getText("/specimens?scope=all&sort=date&dir=desc");
+    const plain = await getText("/specimens?scope=all");
+    // Newest sample first: the default date order, so 26000006 (the older sample) is last.
+    expect(fieldOrder(plain).at(-1)).toBe("26000006");
     for (const key of ["determiner", "determination"]) {
-      const html = await getText(`/specimens?scope=all&sort=${key}&dir=desc`);
-      expect(fieldOrder(html), key).toEqual(fieldOrder(byDate));
-      expect(html.match(/<th[^>]* aria-sort=/g), key).toHaveLength(1);
+      for (const dir of ["", "&dir=asc", "&dir=desc"]) {
+        const html = await getText(`/specimens?scope=all&sort=${key}${dir}`);
+        expect(fieldOrder(html), key + dir).toEqual(fieldOrder(plain));
+        expect(html.match(/<th[^>]* aria-sort="descending"/g), key + dir).toHaveLength(1);
+        expect(html.match(/<th[^>]* aria-sort="ascending"/g), key + dir).toBeNull();
+      }
     }
   });
 
+  it("writes paging links in the order in force, not the retired key", async () => {
+    const { getText } = await setup();
+    const html = await getText("/specimens?scope=all&sort=determiner");
+    expect(html).not.toContain("sort=determiner");
+  });
+
   it("is rewritten by the page's query alone: the keys stay valid for the API", () => {
-    const query = (sort: ListingQuery["sort"]): ListingQuery => ({ ...EMPTY_QUERY, scope: ALL, sort });
-    expect(specimenPageQuery(query("determiner")).sort).toBe("date");
-    expect(specimenPageQuery(query("determination")).sort).toBe("date");
+    const query = (sort: ListingQuery["sort"], dir: ListingQuery["dir"] = "asc"): ListingQuery => ({ ...EMPTY_QUERY, scope: ALL, sort, dir });
+    expect(specimenPageQuery(query("determiner"))).toMatchObject({ sort: "date", dir: "desc" });
+    expect(specimenPageQuery(query("determination"))).toMatchObject({ sort: "date", dir: "desc" });
     expect(specimenPageQuery(query("determined")).sort).toBe("determined");
     expect(specimenPageQuery(query("field")).sort).toBe("field");
+    expect(SPECIMEN_SORT_KEYS).toContain("determiner");
+    expect(SPECIMEN_SORT_KEYS).toContain("determination");
+  });
+
+  it("still orders by the name and by the determiner where the API asks, which does not go through the page's rewrite", async () => {
+    const { db } = await setup();
+    const fields = async (sort: "determination" | "determiner", dir: "asc" | "desc") =>
+      (await listSpecimens(db, { ...EMPTY_QUERY, scope: ALL, sort, dir }, 0, STAFF_READER, { hostNames: new Map() })).rows.map((r) => r.field_number);
+    // Names of record: 1, 3 and 5 are Bombus, 2 is Andrena, 4 and 6 have none (last either way).
+    const byName = await fields("determination", "asc");
+    expect(byName[0]).toBe("26000002");
+    expect(byName.slice(-2).sort()).toEqual(["26000004", "26000006"]);
+    const byNameDesc = await fields("determination", "desc");
+    expect(byNameDesc.slice(0, 3).sort()).toEqual(["26000001", "26000003", "26000005"]);
+    expect(byNameDesc.slice(-2).sort()).toEqual(["26000004", "26000006"]);
+    // Determiners of record: Ed Marlowe on 1, 3 and 5; 2 has none (last, with 4 and 6).
+    const byDeterminer = await fields("determiner", "asc");
+    expect(byDeterminer.slice(0, 3).sort()).toEqual(["26000001", "26000003", "26000005"]);
+    expect(byDeterminer.slice(-3).sort()).toEqual(["26000002", "26000004", "26000006"]);
+  });
+
+  it("shows the one order as in force whichever direction the address gives", async () => {
+    const { getText } = await setup();
+    for (const dir of ["asc", "desc"]) {
+      const html = await getText(`/specimens?scope=all&sort=determined&dir=${dir}`);
+      const menu = html.slice(html.indexOf(`aria-label="Determination: sort and filter"`));
+      expect(menu.slice(0, menu.indexOf("</details>")), dir).toContain(`aria-current="true">${copy.sortRecentlyDetermined}</a>`);
+    }
+  });
+});
+
+describe("the cell's parts and readers", () => {
+  it("writes a month-only date as the month and year", async () => {
+    const { getText, conn } = await setup();
+    await conn.run(`UPDATE determination SET determined_on_precision = 'month' WHERE determined_on = DATE '${SETTLED_SEASON}-06-03'`);
+    const html = await getText("/specimens?scope=all");
+    expect(cellOf(html, "26000001")[1]).toBe(`Expert: Bombus vosnesenskii (Ed Marlowe, ${en.format.datePrecise(day(6, 3), "month")})`);
+  });
+
+  it("writes a determiner with no date, and a date with no determiner, each alone in the parentheses", async () => {
+    const { getText, conn } = await setup();
+    await conn.run(`UPDATE determination SET determined_on = NULL WHERE is_expert = false AND determined_on = DATE '${SETTLED_SEASON}-05-02'`);
+    await conn.run(`UPDATE determination SET determiner_id = NULL, determiner_name = NULL WHERE is_expert AND determined_on = DATE '${SETTLED_SEASON}-06-03'`);
+    const html = await getText("/specimens?scope=all");
+    expect(cellOf(html, "26000001")).toEqual([`Volunteer: Andrena (Vera Quillfeather)`, `Expert: Bombus vosnesenskii (${dayText(6, 3)})`]);
+  });
+
+  it("is the same for a reader who is not staff", async () => {
+    const { getText } = await setup("volunteer");
+    const html = await getText("/specimens");
+    expect(cellOf(html, "26000001")).toEqual([
+      `Volunteer: Andrena (Vera Quillfeather, ${dayText(5, 2)})`,
+      `Expert: Bombus vosnesenskii (Ed Marlowe, ${dayText(6, 3)})`,
+    ]);
+    expect(cellOf(html, "26000004")).toEqual([`Volunteer: ${copy.noVolunteerDetermination}`, `Expert: ${copy.noExpertDetermination}`]);
+  });
+
+  it("refuses to draw the cell without the page's determinations, rather than claiming there are none", async () => {
+    const { SpecimenListing } = await import("../src/app/views/listings.js");
+    const { db } = await setup();
+    const page = await listSpecimens(db, { ...EMPTY_QUERY, scope: ALL }, 0, STAFF_READER, { hostNames: new Map() });
+    expect(() =>
+      String(SpecimenListing({ m: en, query: { ...EMPTY_QUERY, scope: ALL }, page, years: [], currentYear: 2026, atlases: [], programs: [], admin: true, homeAtlas: null } as never)),
+    ).toThrow(/determinations/);
   });
 });
 

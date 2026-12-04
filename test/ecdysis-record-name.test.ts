@@ -541,6 +541,24 @@ describe("each history row's fate", () => {
     expect(await load(dir, "2026-11-23T10:00:00Z")).toMatchObject({ loaded: 0, fromRecord: 0 });
   });
 
+  test("the unresolved names reported are the rows whose fate is unresolved, and a record no such row names", async () => {
+    await vespidae();
+    // h-old states the record, which only the occurrence's family places, so h-old waits; B's record and history both name Nomada, which the tree lacks.
+    const result = await load(
+      await archive([eumeninae(), [B, "occ-b", "Nomada", "Ellen Expert", "2026"]], {
+        "occ-a": [
+          ["h-old", "Eumeninae", "Ellen Expert", "2026", "2026-01-10 09:00:00"],
+          ["h-new", "Eumeninae", "Ellen Expert", "2026", "2026-03-10 09:00:00", 1],
+        ],
+        "occ-b": [["h-b1", "Nomada", "Ellen Expert", "2026", "2026-02-10 09:00:00", 1]],
+      }),
+      "2026-11-21T10:00:00Z",
+    );
+    expect(await fates()).toEqual([["h-b1", "unresolved"], ["h-new", "key_record"], ["h-old", "unresolved"]]);
+    // Each unresolved history row once, and B's record not again, since h-b1 names it.
+    expect(result.unresolvedNames).toEqual([{ name: "Eumeninae", rows: 1 }, { name: "Nomada", rows: 1 }]);
+  });
+
   test("an already recorded row that is the newest to state the record leaves an older one a past identification", async () => {
     const tristella = (id: string, entered: string): HistoryRow => [id, "Osmia tristella", "Ellen Expert", "2026", entered];
     const record: Occ = [A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"];

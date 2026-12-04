@@ -921,8 +921,18 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     const unresolvedNames = (
       await rows(
         conn,
-        `SELECT scientific_name, count(*) FROM ecd_candidate
-         WHERE NOT placeholder AND NOT already AND animal_id IS NULL AND NOT echoed_by_record GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT ${REPORTED_NAMES}`,
+        // The history rows whose fate is unresolved, read from ecd_fate so the
+        // report and the fates cannot disagree, and a record whose name the
+        // tree cannot place where no such row of its occurrence names it too,
+        // so one name is reported once.
+        `SELECT scientific_name, count(*) FROM (
+           SELECT scientific_name FROM ecd_fate WHERE fate = 'unresolved'
+           UNION ALL
+           SELECT c.scientific_name FROM ecd_candidate c
+           WHERE c.kind = 'record' AND NOT c.placeholder AND c.animal_id IS NULL
+             AND NOT EXISTS (SELECT 1 FROM ecd_fate f WHERE f.fate = 'unresolved' AND f.occ_id = c.occ_id
+                               AND f.scientific_name IS NOT DISTINCT FROM c.scientific_name))
+         GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT ${REPORTED_NAMES}`,
       )
     ).map((r) => ({ name: String(r[0]), rows: Number(r[1]) }));
     const filedUnder = (

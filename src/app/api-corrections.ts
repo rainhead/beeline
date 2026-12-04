@@ -1,3 +1,10 @@
+import {
+  additionalProblemFor,
+  askForAdditionalSpecimens,
+  withdrawAdditionalRequest,
+  type AdditionalAnswer,
+  type AskInput,
+} from "./additional-specimens.js";
 import type { Context, Hono, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -163,6 +170,37 @@ const REFUSALS = {
     message: "Beeline could not reach iNaturalist to check that plant. Nothing was done. Try again in a minute.",
   },
   unavailable: { status: 503, error: "unavailable", message: "This Beeline cannot make this correction." },
+  // Additional specimens (beeline-3vs.10).
+  may_not_enter: {
+    status: 403,
+    error: "forbidden",
+    message: "Only staff and people who may enter trap samples may ask for labels for additional specimens.",
+  },
+  already_asked: {
+    status: 409,
+    error: "already_asked",
+    message: "Labels for additional specimens of this sample are already asked for, and a sample has one open request at a time. Change that request with `replaces`, or take it back. Nothing was done.",
+  },
+  count_changed: {
+    status: 409,
+    error: "count_changed",
+    message: "The sample's number of specimens (`specimen_total` on the sample) is not the `seen` that was sent, so nothing was asked for. Read the sample again before asking.",
+  },
+  request_printing: {
+    status: 409,
+    error: "printing",
+    message: "Some of this sample's new labels are in a print run that has not printed yet. Ask again once it has. Nothing was done.",
+  },
+  request_in_run: {
+    status: 409,
+    error: "in_print_run",
+    message: "A print run that has not printed yet holds these labels. Cancel the run first, which puts the request back. Nothing was done.",
+  },
+  request_closed: {
+    status: 409,
+    error: "closed",
+    message: "This request has been printed, taken back, or its places were all numbered already. Nothing was done.",
+  },
 } as const satisfies Record<string, { status: ContentfulStatusCode; error: string; message: string }>;
 
 // Every refusal a correction can make. `adoptLocality` has no endpoint of its
@@ -180,7 +218,8 @@ export type AnyFailure = Extract<
   | ReleaseLabelsResult
   | TakeObservationLocationCorrectionResult
   | QcDecisionCorrectionResult
-  | StaffHostCorrectionResult,
+  | StaffHostCorrectionResult
+  | AdditionalAnswer,
   { ok: false }
 >;
 
@@ -217,7 +256,13 @@ function refusalResponse(c: Context<ApiEnv>, failure: AnyFailure) {
     case "labels_in_run":
     case "no_host_key":
     case "inat_unreachable":
-    case "unavailable": {
+    case "unavailable":
+    case "may_not_enter":
+    case "already_asked":
+    case "count_changed":
+    case "request_printing":
+    case "request_in_run":
+    case "request_closed": {
       const r = REFUSALS[failure.refusal];
       return apiError(c, r.status, r.error, "says" in failure && typeof failure.says === "string" ? failure.says : r.message);
     }
@@ -597,6 +642,58 @@ export function registerCorrectionRoutes(api: Hono<ApiEnv>, corrections: { deps:
     releaseLabels,
     (r) => ({ outcome: r.outcome, pending: r.pending, released: r.released, awaiting_place: r.awaiting_place }),
   );
+
+  // Labels for additional specimens of a trap sample (beeline-3vs.10): ask, or with `replaces` change an open request.
+  endpoint(
+    "additional-specimens",
+    (b): AskInput & { replaces?: number } => {
+      const replaces = b.replaces === undefined ? undefined : text(b.replaces).trim();
+      if (replaces !== undefined && !/^[1-9]\d{0,9}$/.test(replaces)) throw new BadBody('"replaces" must be the id of a request.');
+      if (replaces === undefined && b.seen === undefined) throw new BadBody('"seen" is required: the sample\'s specimen_total as last read.');
+      return {
+        quantity: b.quantity === undefined ? "" : text(b.quantity),
+        seen: b.seen === undefined ? "" : text(b.seen),
+        // Absent on a change keeps the request's note.
+        note: (b.note as string | undefined) ?? (replaces === undefined ? "" : null),
+        problemFor: additionalProblemFor(corrections!.messages),
+        ...(replaces === undefined ? {} : { replaces: Number(replaces) }),
+      };
+    },
+    { quantity: "text_or_number", seen: "text_or_number", note: "string", replaces: "text_or_number" },
+    ["quantity"],
+    askForAdditionalSpecimens,
+    (r) => ({ outcome: r.outcome, request_id: r.request_id, pending: r.pending }),
+  );
+
+  // Taking back an open request for additional specimens, by the request's own id (from the sample's
+  // `additional_specimens`). The body may be empty, or carry `reference`.
+  api.post("/additional-specimens/:id/withdraw", mayCorrect, smallBody, async (c) => {
+    const raw = c.req.param("id");
+    if (!/^[1-9]\d{0,9}$/.test(raw) || Number(raw) > 2_147_483_647) {
+      c.set("outcome", "not_found");
+      return apiError(c, 404, "not found", "No such request.");
+    }
+    if (deps === undefined) {
+      c.set("outcome", "unavailable");
+      return apiError(c, 503, "unavailable", REFUSALS.unavailable.message);
+    }
+    try {
+      const text = await c.req.text();
+      const body = check(text.trim() === "" ? {} : parseObject(text), { reference: "string" }, []);
+      c.set("reference", referenceOf(body));
+    } catch (err) {
+      if (err instanceof BadBody) {
+        c.set("outcome", "invalid_request");
+        return apiError(c, 400, "invalid_request", err.message);
+      }
+      throw err;
+    }
+    if (deps.syncJobRunning()) return refusalResponse(c, { ok: false, refusal: "busy" });
+    const result = await withdrawAdditionalRequest(deps, actorOf(c), Number(raw));
+    if (!result.ok) return refusalResponse(c, result);
+    c.set("outcome", result.outcome);
+    return done(c, result.sample_id, { request_id: Number(raw), outcome: result.outcome, pending: result.pending });
+  });
 
   endpoint(
     "take-observation-location",

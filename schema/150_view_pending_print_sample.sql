@@ -59,19 +59,98 @@ COMMENT ON VIEW sample_awaiting_place IS 'Settled samples staff have released fo
 -- open places 1, 2 and 3, and schema/155 promises the Prepare screen and the
 -- freeze cannot disagree. A specimen numbered above the count stays
 -- individuated and is qc_rule_count_below_printed's to name.
+--
+-- An open request for additional specimens (beeline-3vs.10) adds its places,
+-- count_seen + 1 .. through_place, that nothing numbers, in any season and
+-- whatever the declared count says now (additional_count); a declared place
+-- that lies among them is the request's, not counted twice. A sample has at
+-- most one open request (src/additional-specimens.ts refuses a second while
+-- one is open or printing), so one range per sample.
 CREATE VIEW pending_print_sample AS
-SELECT s.entity_id AS sample_id,
-       -- CAST because count() is 64-bit: the app reads this as a plain number.
-       CAST(s.specimen_count - coalesce(printed.n, 0) AS INTEGER) AS pending_count
-FROM printable_sample p
-JOIN sample s ON s.entity_id = p.sample_id
-LEFT JOIN (
-  SELECT i.sample_id, count(*) AS n
+WITH request AS (
+  SELECT sample_id, min(count_seen) AS req_from, max(through_place) AS req_through
+  FROM additional_specimen_request_state
+  WHERE state = 'open'
+  GROUP BY sample_id
+),
+scope AS (
+  SELECT s.entity_id AS sample_id,
+         -- The declared places print in an active season, or once released.
+         CASE WHEN st.sample_id IS NULL THEN s.specimen_count ELSE 0 END AS declared_through,
+         coalesce(rq.req_from, 0) AS req_from,
+         coalesce(rq.req_through, 0) AS req_through
+  FROM printable_sample p
+  JOIN sample s ON s.entity_id = p.sample_id
+  LEFT JOIN settled_unreleased_sample st ON st.sample_id = s.entity_id
+  LEFT JOIN request rq ON rq.sample_id = s.entity_id
+  WHERE (st.sample_id IS NULL OR rq.sample_id IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM sample_awaiting_place w WHERE w.sample_id = s.entity_id)
+),
+held AS (
+  SELECT i.sample_id,
+         count(*) FILTER (WHERE i.specimen_number <= sc.declared_through
+                            AND NOT (i.specimen_number > sc.req_from AND i.specimen_number <= sc.req_through)) AS declared,
+         count(*) FILTER (WHERE i.specimen_number > sc.req_from AND i.specimen_number <= sc.req_through) AS additional
   FROM individuated_specimen i
-  JOIN sample held ON held.entity_id = i.sample_id
-  WHERE i.specimen_number <= held.specimen_count
+  JOIN scope sc ON sc.sample_id = i.sample_id
   GROUP BY i.sample_id
-) printed ON printed.sample_id = s.entity_id
-WHERE s.specimen_count > coalesce(printed.n, 0)
-  AND NOT EXISTS (SELECT 1 FROM settled_unreleased_sample st WHERE st.sample_id = s.entity_id)
-  AND NOT EXISTS (SELECT 1 FROM sample_awaiting_place w WHERE w.sample_id = s.entity_id);
+),
+counted AS (
+  SELECT sc.sample_id,
+         -- The declared places 1..declared_through outside the request's places.
+         sc.declared_through
+           - greatest(least(sc.declared_through, sc.req_through) - least(sc.declared_through, sc.req_from), 0)
+           - coalesce(h.declared, 0) AS declared,
+         sc.req_through - sc.req_from - coalesce(h.additional, 0) AS additional
+  FROM scope sc
+  LEFT JOIN held h ON h.sample_id = sc.sample_id
+)
+-- CAST because count() is 64-bit: the app reads these as plain numbers.
+SELECT sample_id,
+       CAST(declared + additional AS INTEGER) AS pending_count,
+       CAST(additional AS INTEGER) AS additional_count
+FROM counted
+WHERE declared + additional > 0;
+COMMENT ON VIEW pending_print_sample IS 'Printable samples with labels still to print, and how many (pending_count): the places 1..specimen_count no individuated specimen holds, in an active season or once a settled one is released and placed, plus, in any season, the places an open additional-specimens request asks for (count_seen + 1 .. through_place) that nothing numbers (additional_count of them; a declared place among them is counted once, as the request''s). What the freeze takes and the Prepare screen counts.';
+
+-- What a sample waiting to be placed will print once placed (beeline-3vs.10;
+-- the Fable merge review): pending_print_sample leaves such a sample out, so
+-- the Prepare screen and the front page read this, which counts its labels
+-- the same way, an open request's included.
+CREATE VIEW sample_awaiting_place_pending AS
+WITH request AS (
+  SELECT sample_id, min(count_seen) AS req_from, max(through_place) AS req_through
+  FROM additional_specimen_request_state
+  WHERE state = 'open'
+  GROUP BY sample_id
+),
+scope AS (
+  -- Released, so its declared places print once placed.
+  SELECT s.entity_id AS sample_id, s.specimen_count AS declared_through,
+         coalesce(rq.req_from, 0) AS req_from, coalesce(rq.req_through, 0) AS req_through
+  FROM sample_awaiting_place w
+  JOIN sample s ON s.entity_id = w.sample_id
+  LEFT JOIN request rq ON rq.sample_id = s.entity_id
+),
+held AS (
+  SELECT i.sample_id,
+         count(*) FILTER (WHERE i.specimen_number <= sc.declared_through
+                            AND NOT (i.specimen_number > sc.req_from AND i.specimen_number <= sc.req_through)) AS declared,
+         count(*) FILTER (WHERE i.specimen_number > sc.req_from AND i.specimen_number <= sc.req_through) AS additional
+  FROM individuated_specimen i
+  JOIN scope sc ON sc.sample_id = i.sample_id
+  GROUP BY i.sample_id
+),
+counted AS (
+  SELECT sc.sample_id,
+         sc.declared_through
+           - greatest(least(sc.declared_through, sc.req_through) - least(sc.declared_through, sc.req_from), 0)
+           - coalesce(h.declared, 0)
+           + sc.req_through - sc.req_from - coalesce(h.additional, 0) AS pending
+  FROM scope sc
+  LEFT JOIN held h ON h.sample_id = sc.sample_id
+)
+SELECT sample_id, CAST(pending AS INTEGER) AS pending_count
+FROM counted
+WHERE pending > 0;
+COMMENT ON VIEW sample_awaiting_place_pending IS 'Samples waiting for the nightly to place them (sample_awaiting_place) that have labels to print once placed, and how many, counted as pending_print_sample counts: the declared places no individuated specimen holds, and an open additional-specimens request''s places nothing numbers, a declared place among them counted once. The Prepare screen''s and the front page''s count of labels on their way.';

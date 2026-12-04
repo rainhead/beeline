@@ -228,7 +228,7 @@ export async function predictRefusals(env: PredictEnv, facts: SampleFacts, chang
         if (kind !== "trap") refusal = specimenCountProblemFor(messages)("net");
         else if (facts.hasObservation && !(await isPrinted(db, facts.id))) refusal = specimenCountProblemFor(messages)("follows");
         else {
-          const highest = Number((await sql<{ h: number | null }>`SELECT max(specimen_number) AS h FROM individuated_specimen WHERE sample_id = ${facts.id}`.execute(db)).rows[0]?.h ?? 0);
+          const highest = Number((await sql<{ h: number | null }>`SELECT max(i.specimen_number) AS h FROM individuated_specimen i WHERE i.sample_id = ${facts.id} AND NOT EXISTS (SELECT 1 FROM specimen_from_request r WHERE r.specimen_id = i.specimen_id)`.execute(db)).rows[0]?.h ?? 0);
           if (Number(change.count) < highest) refusal = specimenCountProblemFor(messages)("numbered", highest);
         }
         break;

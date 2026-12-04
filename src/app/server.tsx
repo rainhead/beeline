@@ -1,3 +1,11 @@
+import {
+  additionalProblemFor,
+  additionalRefusalText,
+  askForAdditionalSpecimens,
+  sampleAdditional,
+  withdrawAdditionalRequest,
+  type AdditionalAnswer,
+} from "./additional-specimens.js";
 import { createHash } from "node:crypto";
 import { bodyLimit } from "hono/body-limit";
 import { mkdir, open, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -1414,6 +1422,8 @@ export function createApp({
     if (record === null) return errorResponse(c, "notFound");
     const { sample, findings, specimens, history } = record;
     const decisions = { hold: record.hold, waivers: record.waivers };
+    // What this reader may do about additional specimens (beeline-3vs.10): the button, and Take back and Change.
+    const additional = await sampleAdditional(corrective, actorOf(c), sample.sample_id, record.additional);
     // A locality this person set is theirs to change again (beeline-7i6).
     const ownsLocality =
       sample.locality_override !== null &&
@@ -1454,6 +1464,7 @@ export function createApp({
           placePending={c.get("admin") && c.req.query("place") === "pending"}
           mayChangeCollectors={mayChangeCollectorsHere}
           collectorsSaved={c.req.query("collectors") === "saved"}
+          additional={additional}
         />,
       ),
     );
@@ -1902,6 +1913,40 @@ export function createApp({
       default:
         return unreachable(result);
     }
+  });
+
+  // Labels for additional specimens of a trap sample (beeline-3vs.10), from
+  // the sample page: anyone who may enter trap samples asks, or changes an
+  // open request (`replaces`), or takes one back. The rules are in
+  // src/app/additional-specimens.ts and src/additional-specimens.ts.
+  const additionalAnswer = (c: Context<AppEnv>, result: AdditionalAnswer, sampleId: number | null) => {
+    const m = c.get("m");
+    if (result.ok) return c.redirect(sampleHref(result.sample_id));
+    const status = result.refusal === "impersonating" || result.refusal === "may_not_enter" ? 403 : result.refusal === "not_found" ? 404 : result.refusal === "invalid" ? 400 : 409;
+    if (result.refusal === "not_found" && sampleId === null) return errorResponse(c, "notFound");
+    return c.text(additionalRefusalText(m, result), status);
+  };
+  app.post("/samples/:id/additional-specimens", async (c) => {
+    const m = c.get("m");
+    const id = Number(c.req.param("id"));
+    if (!Number.isSafeInteger(id) || id <= 0) return errorResponse(c, "notFound");
+    const body = await c.req.parseBody();
+    const field = (name: string) => (typeof body[name] === "string" ? (body[name] as string) : "");
+    const replaces = field("replaces").trim();
+    const result = await askForAdditionalSpecimens(corrective, actorOf(c), id, {
+      quantity: field("quantity"),
+      seen: field("seen"),
+      // A change form without a note field keeps the request's note.
+      note: typeof body.note === "string" ? body.note : replaces === "" ? "" : null,
+      problemFor: additionalProblemFor(m),
+      ...(replaces === "" ? {} : { replaces: /^\d{1,10}$/.test(replaces) ? Number(replaces) : -1 }),
+    });
+    return additionalAnswer(c, result, id);
+  });
+  app.post("/additional-specimens/:id/withdraw", async (c) => {
+    const id = Number(c.req.param("id"));
+    if (!Number.isSafeInteger(id) || id <= 0) return errorResponse(c, "notFound");
+    return additionalAnswer(c, await withdrawAdditionalRequest(corrective, actorOf(c), id), null);
   });
 
   // Staff changing who collected a sample (beeline-v0j), from the Change link

@@ -41,7 +41,7 @@ COMMENT ON VIEW print_run_state IS 'Per print run: its state (prepared, approved
 -- Prepare screen's counts and the freeze itself both read this view, so they
 -- cannot disagree.
 CREATE VIEW print_scope_sample AS
-SELECT p.sample_id, p.pending_count
+SELECT p.sample_id, p.pending_count, p.additional_count
 FROM pending_print_sample p
 LEFT JOIN sample_atlas sa ON sa.sample_id = p.sample_id
 LEFT JOIN atlas_printing ap ON ap.atlas_id = sa.atlas_id
@@ -261,18 +261,47 @@ COMMENT ON VIEW printed_label_out_of_date IS 'Labels in a run not yet printed (a
 -- released it, as it is from printing (schema/102, sample_print_release): what
 -- never prints is not waiting.
 -- Specimens numbered above the count do not count against it, as in
--- pending_print_sample (qc_rule_count_below_printed names them).
+-- pending_print_sample (qc_rule_count_below_printed names them), except up
+-- to the place of a request for additional specimens that is open or in a
+-- run that has not printed (beeline-3vs.10): those labels are waiting too,
+-- in any season.
 CREATE VIEW sample_labels_waiting AS
-SELECT s.entity_id AS sample_id,
-       CAST(s.specimen_count - coalesce(paper.n, 0) AS INTEGER) AS waiting
-FROM sample s
-LEFT JOIN (
-  SELECT o.sample_id, count(*) AS n
+WITH request AS (
+  -- At most one open or printing request per sample (src/additional-specimens.ts).
+  SELECT sample_id, min(count_seen) AS req_from, max(through_place) AS req_through
+  FROM additional_specimen_request_state
+  WHERE state IN ('open', 'printing')
+  GROUP BY sample_id
+),
+base AS (
+  SELECT s.entity_id AS sample_id,
+         CASE WHEN st.sample_id IS NULL THEN s.specimen_count ELSE 0 END AS declared_through,
+         coalesce(rq.req_from, 0) AS req_from,
+         coalesce(rq.req_through, 0) AS req_through
+  FROM sample s
+  LEFT JOIN settled_unreleased_sample st ON st.sample_id = s.entity_id
+  LEFT JOIN request rq ON rq.sample_id = s.entity_id
+  WHERE st.sample_id IS NULL OR rq.sample_id IS NOT NULL
+),
+paper AS (
+  SELECT o.sample_id,
+         count(*) FILTER (WHERE o.specimen_number <= b.declared_through
+                            AND NOT (o.specimen_number > b.req_from AND o.specimen_number <= b.req_through)) AS declared,
+         count(*) FILTER (WHERE o.specimen_number > b.req_from AND o.specimen_number <= b.req_through) AS additional
   FROM specimen_on_paper o
-  JOIN sample held ON held.entity_id = o.sample_id
-  WHERE o.specimen_number <= held.specimen_count
+  JOIN base b ON b.sample_id = o.sample_id
   GROUP BY o.sample_id
-) paper ON paper.sample_id = s.entity_id
-WHERE s.specimen_count > coalesce(paper.n, 0)
-  AND NOT EXISTS (SELECT 1 FROM settled_unreleased_sample st WHERE st.sample_id = s.entity_id);
-COMMENT ON VIEW sample_labels_waiting IS 'Samples in an active season, or a settled one staff have released for printing, with specimens whose labels are not on paper yet, and how many: printable or held back by a flag, and including specimens in a run that has not printed. The listings'' "waiting on labels" filter (beeline-3v33).';
+),
+counted AS (
+  SELECT b.sample_id,
+         b.declared_through
+           - greatest(least(b.declared_through, b.req_through) - least(b.declared_through, b.req_from), 0)
+           - coalesce(p.declared, 0)
+           + b.req_through - b.req_from - coalesce(p.additional, 0) AS waiting
+  FROM base b
+  LEFT JOIN paper p ON p.sample_id = b.sample_id
+)
+SELECT sample_id, CAST(waiting AS INTEGER) AS waiting
+FROM counted
+WHERE waiting > 0;
+COMMENT ON VIEW sample_labels_waiting IS 'Samples with specimens whose labels are not on paper yet, and how many: the declared ones in an active season or a settled one staff have released for printing, and in any season the additional specimens of a request that is open or in a run that has not printed. Printable or held back by a flag, and including specimens in a run that has not printed. The listings'' "waiting on labels" filter (beeline-3v33).';

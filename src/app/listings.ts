@@ -343,6 +343,9 @@ const NULLS_LAST = sql`NULLS LAST`;
  * first and then the collector's own numbering, is `date` descending, and stays out of the URL. A new column that
  * sorts adds an entry here, its key to SortKey and SORT_KEYS, and to the listing's list of keys below.
  */
+/** A sample's number of specimens as pages show it (sample_specimen_total, beeline-3vs.10), for the column and its sort. */
+const SPECIMEN_TOTAL = sql<number>`(SELECT t.specimen_total FROM sample_specimen_total t WHERE t.sample_id = s.entity_id)`;
+
 export const SORTS: { [K in SortKey]: SortDef } = {
   date: {
     kind: "date",
@@ -365,7 +368,8 @@ export const SORTS: { [K in SortKey]: SortDef } = {
       sql`lower(${p.locality}) ${dirSql(dir)} ${NULLS_LAST}, lower(${p.county}) ${dirSql(dir)} ${NULLS_LAST}, s.state_province ${dirSql(dir)} ${NULLS_LAST}`,
   },
   host: { kind: "text", grains: BOTH, order: (dir) => sql`lower(s.host_name_as_observed) ${dirSql(dir)} ${NULLS_LAST}` },
-  specimens: { kind: "number", grains: ["sample"], order: (dir) => sql`s.specimen_count ${dirSql(dir)}` },
+  // The number of specimens as pages show it (sample_specimen_total, beeline-3vs.10), not only the declared count.
+  specimens: { kind: "number", grains: ["sample"], order: (dir) => sql`${SPECIMEN_TOTAL} ${dirSql(dir)}` },
   flags: {
     kind: "number",
     grains: ["sample"],
@@ -835,7 +839,12 @@ export interface SampleRow {
   near_trap: boolean;
   /** How many traps (`sample_method.trap_count`); the samples file's trapCount column. */
   trap_count: number | null;
+  /** The declared count: what the samples file's count column carries and an upload sets. */
   specimen_count: number;
+  /** The number of specimens as pages show it: the declared count, or the highest place a specimen a request made holds where higher (sample_specimen_total, beeline-3vs.10). */
+  specimen_total: number;
+  /** Labels the next print run will print for the open request for additional specimens (its `outstanding`): the "+ 3 pending". */
+  specimens_pending: number;
   inat_observation_id: bigint | null;
   /** iNaturalist no longer has the observation (`observationGone`): nothing to link to. */
   observation_gone: boolean;
@@ -1734,14 +1743,17 @@ const SAMPLE_WHERE: WhereTable<SampleCond> = {
   // "Printed" is every label on paper, counted against the specimen count in any season: a settled sample printed
   // only in part is not waiting unless staff released it, since a settled sample staff have not released never
   // prints, and is not all printed either (CodeRabbit). A settled sample that never printed and was not released is
-  // neither.
+  // neither. Nor is a sample whose request for additional specimens is open or in a run that has not printed
+  // (beeline-3vs.10): those labels are waiting.
   labels: (v) =>
     v === "waiting"
       ? [sql<boolean>`EXISTS (SELECT 1 FROM sample_labels_waiting w WHERE w.sample_id = s.entity_id)`]
       : [
           sql<boolean>`s.specimen_count > 0
                    AND (SELECT count(*) FROM specimen_on_paper op
-                        WHERE op.sample_id = s.entity_id AND op.specimen_number <= s.specimen_count) >= s.specimen_count`,
+                        WHERE op.sample_id = s.entity_id AND op.specimen_number <= s.specimen_count) >= s.specimen_count
+                   AND NOT EXISTS (SELECT 1 FROM additional_specimen_request_state q
+                                   WHERE q.sample_id = s.entity_id AND q.state IN ('open', 'printing'))`,
         ],
   ecdysis: (v) => [
     sql<boolean>`EXISTS (SELECT 1 FROM specimen xsp WHERE xsp.sample_id = s.entity_id AND ${ecdysisPredicate(v as Exclude<EcdysisFilter, "any">, "xsp", "s", "a.code")})`,
@@ -1924,6 +1936,12 @@ export async function listSamples(
         sql<boolean>`coalesce(mth.is_trap, false)`.as("near_trap"),
         "smt.trap_count as trap_count",
         "s.specimen_count",
+        sql<number>`${SPECIMEN_TOTAL}`.as("specimen_total"),
+        // What the next run will print for the open request, as the sample page says (specimenTotal).
+        sql<number>`CAST(coalesce((SELECT sum(q.outstanding) FROM additional_specimen_request_state q
+                                   WHERE q.sample_id = s.entity_id AND q.state = 'open'), 0) AS INTEGER)`.as(
+          "specimens_pending",
+        ),
         "s.inat_observation_id",
         observationGone.as("observation_gone"),
         sql<string | null>`coalesce(pab.abbreviation, a.code)`.as("atlas_abbreviation"),

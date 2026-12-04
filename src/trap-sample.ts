@@ -759,10 +759,11 @@ export const DELETED_WITH_SAMPLE = [
 
 /**
  * The tables that name a sample and are never deleted from: a sample with a row in one is not deleted, and says so
- * (`has_other_records`). Specimens are the first, with their own refusal; the other two are records of promotion, which
- * a sample entered in Beeline does not have.
+ * (`has_other_records`). Specimens are the first, with their own refusal; the next two are records of promotion, which
+ * a sample entered in Beeline does not have; and requests for additional specimens are history, which a sample can
+ * have only once its specimens have labels (beeline-3vs.10).
  */
-export const NEVER_DELETED = ["specimen", "sample_legacy_observation", "sample_promotion_finding"] as const;
+export const NEVER_DELETED = ["specimen", "sample_legacy_observation", "sample_promotion_finding", "additional_specimen_request"] as const;
 
 /**
  * Delete a trap sample entered in Beeline that has never been printed, is in no print run and has no specimens, with

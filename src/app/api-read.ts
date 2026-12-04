@@ -1,3 +1,4 @@
+import type { AdditionalRequestRow } from "./additional-specimens.js";
 import type { Context, Hono } from "hono";
 import type { Kysely } from "kysely";
 import type { Database } from "../model.js";
@@ -212,6 +213,8 @@ const pick = <T extends object>(row: T, spec: Publish<T>) =>
 
 export const SAMPLE_PUBLISHED: Publish<SampleDetail> = {
   sample_id: true, kind: true, sample_number: true, date_start: true, date_end: true, specimen_count: true,
+  // The number of specimens as pages show it, and the labels an open request for additional specimens still asks for (beeline-3vs.10).
+  specimen_total: true, specimens_pending: true,
   locality: true, county: true, state_province: true, country: true, protocol: true, sampling_effort: true, method: true, trap_count: true,
   inat_observation_id: true, observation_gone_since: true, host_inat_taxon_id: true, host_name_as_observed: true,
   host_rank: true, observation_place_guess: true, observation_notes: true, geoprivacy: true, taxon_geoprivacy: true,
@@ -240,7 +243,7 @@ export const SPECIMEN_PUBLISHED: Publish<Omit<SpecimenDetail, "sample">> = {
 };
 export const SPECIMEN_ROW_PUBLISHED: Publish<SampleSpecimenRow> = {
   specimen_id: true, specimen_number: true, field_number: true, label_state: true, label_at: true, reprint_requested: true,
-  rank: true, scientific_name: true, authorship: true, qualifier: true, sex: true, determiner: true, is_expert: true,
+  from_request: true, rank: true, scientific_name: true, authorship: true, qualifier: true, sex: true, determiner: true, is_expert: true,
 };
 export const FINDING_PUBLISHED: Publish<RecordFinding> = {
   rule_name: true, details: true, detail_taxon_name: true, detail_taxon_rank: true, severity: true, specimen_id: true,
@@ -254,6 +257,11 @@ export const DETERMINATION_PUBLISHED: Publish<DeterminationEvent> = {
 export const LABEL_PUBLISHED: Publish<SpecimenLabelRow> = {
   print_run_id: false, number_text: true, state: true, sheet: true, cell: true, prepared_at: true, printed_at: true,
   mailed_at: true, canceled_at: true, atlas_abbreviation: true, reprint: true, request: true,
+};
+export const ADDITIONAL_PUBLISHED: Publish<AdditionalRequestRow> = {
+  request_id: true, quantity: true, count_seen: true, through_place: true, state: true, requested_by: true, requested_at: true,
+  note: true, replaced_quantity: true, withdrawn_by: true, withdrawn_at: true, print_run_id: false, prepared_at: true,
+  printed_at: true,
 };
 export const HISTORY_PUBLISHED: Publish<SampleChange> = {
   at: true, collector: false, sample_number: false, date_start: false, field: true, old_value: true, new_value: true,
@@ -291,6 +299,7 @@ export function sampleJson(record: SampleRecord, origin: string, staff: boolean,
   const pastEnd = requestedPage > record.specimens.pages;
   return {
     sample: sampleOf(record.sample, origin),
+    additional_specimens: record.additional.requests.map((r) => pick(r, ADDITIONAL_PUBLISHED)),
     findings: record.findings.map((f) => pick(f, FINDING_PUBLISHED)),
     hold:
       record.hold === null

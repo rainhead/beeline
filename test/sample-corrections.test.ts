@@ -22,6 +22,7 @@ import {
 import { withPromotionLock } from "../src/app/promotion-lock.js";
 import { onSample } from "../src/app/sample-queue.js";
 import { approveRun, cancelRun, markPrinted, prepareRun } from "../src/print-run.js";
+import { requestAdditionalSpecimens } from "../src/additional-specimens.js";
 import { createMemoryDb, insertCleanSample, rows, scratchPaths, SETTLED_SEASON } from "./helpers.js";
 
 /**
@@ -609,6 +610,25 @@ describe("setSpecimenCount", () => {
     expect(await countOf(s, id)).toBe(8);
     expect(await set(s, id, "5")).toMatchObject({ ok: true, outcome: "saved", specimen_count: 5, pending: 3 });
     expect(await countOf(s, id)).toBe(5);
+  });
+
+  it("does not count specimens a request for additional specimens made in its floor (beeline-3vs.10)", async () => {
+    const s = await setup();
+    const id = await trapSample(s, { specimen_count: "2" });
+    const at = new Date("2026-09-21T16:00:00Z");
+    const staffId = s.sam.signedInPersonId;
+    // The declared labels printed: a request waits while they are only in a run that has not printed.
+    const first = (await prepareRun(s.conn, { atlasId: null, personId: staffId, now: at }))!.printRunId;
+    await approveRun(s.conn, first, { personId: staffId, now: at });
+    await markPrinted(s.conn, first, { personId: staffId, now: at });
+    expect(await requestAdditionalSpecimens(s.conn, { sampleId: id, quantity: 3, seen: 2, note: null, personId: staffId, now: at })).toMatchObject({
+      ok: true,
+    });
+    await prepareRun(s.conn, { atlasId: null, personId: staffId, now: new Date("2026-09-22T16:00:00Z") });
+    // Places 3 to 5 are the request's: the declared count may stay at 2, and is refused only below it.
+    expect(await set(s, id, "1")).toEqual({ ok: false, refusal: "invalid", problem: "problem: numbered 2" });
+    expect(await set(s, id, "3")).toMatchObject({ ok: true, outcome: "saved", specimen_count: 3, pending: 0 });
+    expect(await set(s, id, "2")).toMatchObject({ ok: true, outcome: "saved", specimen_count: 2 });
   });
 
   it("reports the labels the next run would print, a settled season's included once the count is changed", async () => {

@@ -832,7 +832,7 @@ describe("what the API publishes of a record, field by field", () => {
         "host_current_name", "host_family", "host_inat_taxon_id", "host_name_as_observed", "host_override", "host_rank", "id", "inat_observation_id", "kind", "label_diverged", "latitude", "locality",
         "locality_alternatives", "locality_override", "locality_suggestion", "location_override", "location_source",
         "location_withheld", "longitude", "mine", "observation_gone_since", "observation_notes", "observation_place_guess", "place_disagreement", "printed",
-        "program_code", "program_name", "protocol", "sample_id", "sample_number", "sampling_effort", "specimen_count", "state_province", "method", "trap_count",
+        "program_code", "program_name", "protocol", "sample_id", "sample_number", "sampling_effort", "specimen_count", "specimen_total", "specimens_pending", "state_province", "method", "trap_count",
         "taxon_geoprivacy", "url", "wildernesses",
       ].sort(),
     );
@@ -840,9 +840,9 @@ describe("what the API publishes of a record, field by field", () => {
     expect([sample.sample.method, sample.sample.protocol, sample.sample.trap_count]).toEqual(["aerial net", "net", null]);
     // A collector as a listing names them; where the page links them for staff is the page's (beeline-3ugg).
     expect(Object.keys(sample.sample.collectors[0]).sort()).toEqual(["display", "label", "orcid"]);
-    expect(Object.keys(sample).sort()).toEqual(["findings", "history", "hold", "sample", "specimens", "waivers"]);
+    expect(Object.keys(sample).sort()).toEqual(["additional_specimens", "findings", "history", "hold", "sample", "specimens", "waivers"]);
     expect(Object.keys(sample.specimens.rows[0]).sort()).toEqual(
-      ["authorship", "determiner", "field_number", "id", "is_expert", "label_at", "label_state", "qualifier", "rank", "reprint_requested", "scientific_name", "sex", "specimen_id", "specimen_number", "url"].sort(),
+      ["authorship", "determiner", "field_number", "from_request", "id", "is_expert", "label_at", "label_state", "qualifier", "rank", "reprint_requested", "scientific_name", "sex", "specimen_id", "specimen_number", "url"].sort(),
     );
     const specimen = await w.json(w.keys.alice, `/specimens/${sample.specimens.rows[0].id}`);
     expect(Object.keys(specimen.specimen).sort()).toEqual(

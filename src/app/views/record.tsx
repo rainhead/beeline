@@ -20,6 +20,7 @@ import {
 import { programHref } from "../programs.js";
 import { plantNameKey } from "../../plant-name-key.js";
 import type { ListedFlag } from "../listings.js";
+import type { SampleAdditional } from "../additional-specimens.js";
 import {
   Absent,
   AtlasMark,
@@ -237,12 +238,21 @@ export function SampleFacts({
             {protocolSaysMore(sample) && <Meta> · {sample.protocol}</Meta>}
           </span>
           {methodEdit !== false && <MethodEdit m={m} sample={sample} methods={methodChoices} kind={methodEdit} />}
-          {trapCountEdit && sample.kind === "trap" && <TrapCountEdit m={m} sample={sample} />}
         </>
       ),
     },
-    // How many traps (`sample_method.trap_count`), for a trap sample that has a count; staff correct it from the pencil on the Method row.
-    sample.trap_count === null ? null : { term: s.trapCountRow, value: String(sample.trap_count) },
+    // How many traps (`sample_method.trap_count`): shown to anyone where there is a count, and to staff on every trap sample, with the pencil to set or correct it.
+    sample.trap_count === null && !(trapCountEdit && sample.kind === "trap")
+      ? null
+      : {
+          term: s.trapCountRow,
+          value: (
+            <>
+              <span class="inline-edit-text">{orUnknown(m, sample.trap_count === null ? null : String(sample.trap_count))}</span>
+              {trapCountEdit && sample.kind === "trap" && <TrapCountEdit m={m} sample={sample} />}
+            </>
+          ),
+        },
     {
       term: s.place,
       value: (
@@ -1128,22 +1138,140 @@ function LabelState({ m, state, at }: { m: Messages; state: PrintRunState | null
   return <>{c.printing(m.format.day(at))}</>;
 }
 
-function SampleSpecimens({ m, sample, page }: { m: Messages; sample: SampleDetail; page: SampleSpecimenPage }) {
+/**
+ * Labels for additional specimens of a trap sample (beeline-3vs.10), under
+ * the Specimens heading: the open request with Take back and Change for whoever
+ * may ask, the button and its form where the sample can take a request, and
+ * the earlier requests folded. Kept apart in words from reprinting, which
+ * prints labels that exist again.
+ */
+function AdditionalSpecimens({ m, sample, additional }: { m: Messages; sample: SampleDetail; additional: SampleAdditional }) {
+  const t = m.record.sample.additionalSpecimens;
+  const back = sampleHref(sample.sample_id);
+  const action = `/samples/${sample.sample_id}/additional-specimens`;
+  const open = additional.requests.filter((r) => r.state === "open");
+  const earlier = additional.requests.filter((r) => r.state !== "open");
+  const who = (name: string | null) => name ?? m.absence.notRecorded;
+  return (
+    <>
+      {open.map((r) => (
+        <div class="additional-request">
+          <Meta block>
+            {t.pending(r.quantity, who(r.requested_by), m.format.day(r.requested_at))}
+            {r.replaced_quantity !== null && <> {t.changedFrom(r.replaced_quantity, r.quantity)}</>}
+          </Meta>
+          {r.note !== null && <Meta block>{t.noteSaid(r.note)}</Meta>}
+          {additional.held && <Meta block>{t.waiting}</Meta>}
+          {additional.mayAsk && (
+            <div class="row">
+              <details class="more-specimens">
+                <summary class="button outlined">{t.change}</summary>
+                <form method="post" action={action} class="form-column">
+                  <input type="hidden" name="replaces" value={String(r.request_id)} />
+                  <QuantityField m={m} max={999999 - r.count_seen} value={r.quantity} />
+                  {/* Withheld from this reader, the note is not shown, and the change keeps it. */}
+                  {!sample.location_withheld && <TextField id="additional-note-change" name="note" label={t.note} value={r.note} />}
+                  <p class="row">
+                    <Button variant="outlined">{t.changeSave}</Button>
+                    <a href={back} data-close-details="">
+                      {m.listings.samples.placeEdit.cancel}
+                    </a>
+                  </p>
+                </form>
+              </details>
+              <form method="post" action={`/additional-specimens/${r.request_id}/withdraw`}>
+                <Button variant="outlined">{t.withdraw}</Button>
+              </form>
+            </div>
+          )}
+        </div>
+      ))}
+      {additional.offered && (
+        <details class="more-specimens">
+          <summary class="button outlined">{t.open}</summary>
+          <form method="post" action={action} class="form-column">
+            <input type="hidden" name="seen" value={String(additional.total)} />
+            <Meta block>{t.hint}</Meta>
+            <QuantityField m={m} max={999999 - additional.total} />
+            <TextField id="additional-note" name="note" label={t.note} />
+            <p class="row">
+              <Button variant="outlined">{t.save}</Button>
+              <a href={back} data-close-details="">
+                {m.listings.samples.placeEdit.cancel}
+              </a>
+            </p>
+          </form>
+        </details>
+      )}
+      {earlier.length > 0 && (
+        <details class="additional-history">
+          <summary>{t.history(earlier.length)}</summary>
+          <ul>
+            {earlier.map((r) => (
+              <li>
+                {t.historyLine(r.quantity, who(r.requested_by), m.format.day(r.requested_at))}
+                {r.replaced_quantity !== null && <> {t.changedFrom(r.replaced_quantity, r.quantity)}</>}{" "}
+                {r.state === "withdrawn"
+                  ? t.state.withdrawn(who(r.withdrawn_by), m.format.day(r.withdrawn_at!))
+                  : r.state === "covered"
+                    ? t.state.covered
+                    : r.state === "printed"
+                      ? t.state.printed(m.format.day(r.printed_at!))
+                      : t.state.printing(m.format.day(r.prepared_at!))}
+                {r.note !== null && <Meta block>{t.noteSaid(r.note)}</Meta>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
+  );
+}
+
+/** How many additional specimens: a whole number from 1, with the browser's own floor and cap; the server checks again. */
+function QuantityField({ m, max, value }: { m: Messages; max: number; value?: number }) {
+  const t = m.record.sample.additionalSpecimens;
+  const id = value === undefined ? "additional-quantity" : "additional-quantity-change";
+  return (
+    <Field id={id} label={t.quantity}>
+      <input id={id} name="quantity" type="number" step="1" min="1" max={String(max)} value={value === undefined ? "" : String(value)} required />
+    </Field>
+  );
+}
+
+function SampleSpecimens({
+  m,
+  sample,
+  page,
+  additional,
+}: {
+  m: Messages;
+  sample: SampleDetail;
+  page: SampleSpecimenPage;
+  additional?: SampleAdditional;
+}) {
   const c = m.record.sample.specimens;
+  // The number people read: the declared count, or the highest place a specimen a request made holds where that is higher (sample_specimen_total).
+  const total = additional?.total ?? sample.specimen_count;
+  const pending = additional?.pending ?? 0;
   return (
     <>
       <h2>{c.heading}</h2>
       {page.total === 0 ? (
-        <EmptyState>{c.none}</EmptyState>
+        <>
+          <EmptyState>{c.none}</EmptyState>
+          {additional !== undefined && <AdditionalSpecimens m={m} sample={sample} additional={additional} />}
+        </>
       ) : (
         <>
           <Meta block>
-            {c.count(page.total)}
+            {pending > 0 ? c.countPending(total, pending) : c.count(total)}
             {/* The working count is free to move until printing freezes
                 specimens (schema/030), so the two numbers can honestly
                 disagree and the page says so rather than picking one. */}
-            {page.total !== sample.specimen_count && <> {c.counted(sample.specimen_count, page.total)}</>}
+            {page.total !== total && <> {c.counted(total, page.total)}</>}
           </Meta>
+          {additional !== undefined && <AdditionalSpecimens m={m} sample={sample} additional={additional} />}
           <DataTable
             rows={page.rows}
             columns={[
@@ -1169,6 +1297,7 @@ function SampleSpecimens({ m, sample, page }: { m: Messages; sample: SampleDetai
                 cell: (row) => (
                   <>
                     <LabelState m={m} state={row.label_state} at={row.label_at} />
+                    {row.from_request && <Meta block>{m.record.sample.additionalSpecimens.fromRequest}</Meta>}
                     {row.reprint_requested && <Meta block>{c.label.reprintRequested}</Meta>}
                   </>
                 ),
@@ -1223,6 +1352,7 @@ export function SamplePage({
   placePending = false,
   collectorsSaved = false,
   mayChangeCollectors = false,
+  additional,
 }: {
   m: Messages;
   sample: SampleDetail;
@@ -1243,6 +1373,8 @@ export function SamplePage({
   trapEditHref?: string;
   /** Where staff delete the sample, when it was entered in Beeline and nothing has been done with it (beeline-kgyd.4.10). */
   deleteHref?: string;
+  /** Additional specimens (beeline-3vs.10): the requests, the number of specimens shown, and what this reader may do. */
+  additional?: SampleAdditional;
   /** Entered in Beeline, and its labels printed or frozen, so its own form no longer opens (beeline-0wbq). */
   enteredPastItsForm?: boolean;
   /** Whether the sample was entered in Beeline rather than imported (beeline-3vs.2). */
@@ -1311,7 +1443,7 @@ export function SamplePage({
         />
       </Card>
       <Card>
-        <SampleSpecimens m={m} sample={sample} page={specimens} />
+        <SampleSpecimens m={m} sample={sample} page={specimens} additional={additional} />
       </Card>
       {/* Last, like the person page: history is what you read after acting. */}
       <Card>

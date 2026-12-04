@@ -866,7 +866,9 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
                 align: "number",
                 cell: (row) => (
                   <>
-                    {m.format.number(row.specimen_count)}
+                    {/* The number as pages show it (sample_specimen_total), and "+ 3 pending" while a request for additional specimens is open (beeline-3vs.10). */}
+                    {m.format.number(row.specimen_total)}
+                    {row.specimens_pending > 0 && <> {f.specimensPending(row.specimens_pending)}</>}
                     {row.labels_waiting > 0 && <Meta block>{f.labelsWaitingCount(row.labels_waiting)}</Meta>}
                   </>
                 ),

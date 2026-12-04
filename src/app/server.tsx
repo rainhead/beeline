@@ -115,6 +115,7 @@ import { keptName, type UploadArchive } from "./upload-archive.js";
 import {
   listRuns,
   loadRun,
+  reprintRecipientNames,
   runLabels,
   runPdf,
   scopeCounts,
@@ -1325,8 +1326,9 @@ export function createApp({
   const reprintedOutcome = (c: Context<AppEnv>) => {
     const requested = Number(c.req.query("reprinted"));
     const of = Number(c.req.query("of"));
+    const elsewhere = Number(c.req.query("elsewhere") ?? 0);
     return Number.isSafeInteger(requested) && Number.isSafeInteger(of) && requested > 0 && of >= requested
-      ? { requested, of }
+      ? { requested, of, elsewhere: Number.isSafeInteger(elsewhere) && elsewhere > 0 && elsewhere <= requested ? elsewhere : 0 }
       : null;
   };
   app.get("/specimens", async (c) => {
@@ -1349,6 +1351,7 @@ export function createApp({
           admin={admin}
           homeAtlas={homeAtlas}
           reprinted={admin ? reprintedOutcome(c) : null}
+          people={admin && query.act === "reprint" ? await reprintRecipientNames(db) : []}
           bulkOwner={c.get("session").login}
         />,
       ),
@@ -1485,7 +1488,8 @@ export function createApp({
         c,
         title,
         <SpecimenPage m={m} specimen={specimen} events={events} findings={findings}
-          labels={labels} reprint={reprint} admin={c.get("admin")} />,
+          labels={labels} reprint={reprint} admin={c.get("admin")}
+          people={c.get("admin") && reprint.pending === null && reprint.blocker === null ? await reprintRecipientNames(db) : []} />,
       ),
     );
   });
@@ -3805,7 +3809,15 @@ export function createApp({
     if (raw === "collector") return "collector";
     if (raw === "me") return { personId };
     if (raw === "person") {
-      const id = Number(form.get("send_to_person"));
+      // The person is an id, or the name typed into the form's box: one person must have exactly that name.
+      const named = String(form.get("send_to_person") ?? "").trim() === "" ? String(form.get("send_to_person_name") ?? "").trim() : "";
+      let id = Number(form.get("send_to_person"));
+      if (named !== "") {
+        const found = await db.selectFrom("person").select("entity_id").where("display_name", "=", named).execute();
+        if (found.length === 0) throw new BadReprintChoice(`Nobody is called ${named}. Choose a name from the list.`);
+        if (found.length > 1) throw new BadReprintChoice(`More than one person is called ${named}.`);
+        id = Number(found[0]!.entity_id);
+      }
       if (!Number.isSafeInteger(id) || id <= 0) throw new BadReprintChoice("Choose who the label goes to.");
       const [known] = await db.selectFrom("person").select("entity_id").where("entity_id", "=", id).execute();
       if (known === undefined) throw new BadReprintChoice("That person is not known to Beeline.");

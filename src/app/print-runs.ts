@@ -367,6 +367,8 @@ export interface RunLabelRow extends LabelRow {
   warnings: string | null;
   /** A second print under a number minted before (gh-218); the reprints follow the new labels. */
   reprint: boolean;
+  /** Who the label goes to, when that is someone other than the sample's collector (printed_label_recipient); null otherwise. */
+  sent_to: string | null;
 }
 
 /** The run's labels in sheet order — the proofing surface, and the renderer's input. */
@@ -378,6 +380,10 @@ export async function runLabels(db: Kysely<Database>, printRunId: number): Promi
     .leftJoin("printed_label_reprint as rp", (join) =>
       join.onRef("rp.print_run_id", "=", "pl.print_run_id").onRef("rp.specimen_id", "=", "pl.specimen_id"),
     )
+    .leftJoin("printed_label_recipient as lr", (join) =>
+      join.onRef("lr.print_run_id", "=", "pl.print_run_id").onRef("lr.specimen_id", "=", "pl.specimen_id"),
+    )
+    .leftJoin("person as rcp", "rcp.entity_id", "lr.recipient_person_id")
     .where("pl.print_run_id", "=", printRunId)
     .select([
       "pl.specimen_id",
@@ -393,6 +399,7 @@ export async function runLabels(db: Kysely<Database>, printRunId: number): Promi
       "pl.number_text",
       "pl.warnings",
       sql<boolean>`rp.specimen_id IS NOT NULL`.as("reprint"),
+      "rcp.display_name as sent_to",
     ])
     .orderBy("pl.sheet")
     .orderBy("pl.cell")
@@ -404,6 +411,7 @@ export async function runLabels(db: Kysely<Database>, printRunId: number): Promi
     sheet: Number(r.sheet),
     cell: Number(r.cell),
     reprint: Boolean(r.reprint),
+    sent_to: r.sent_to ?? null,
   }));
 }
 
@@ -498,11 +506,17 @@ export interface SpecimenLabelRow {
   /** A reprint, with the request it answered where one can be found (gh-218). */
   reprint: boolean;
   request: ReprintRequestRow | null;
+  /** Who the label went to, when that is someone other than the sample's collector (printed_label_recipient); null otherwise. */
+  recipient: string | null;
 }
 
 /** Who asked for a label again, and why: the reason and note are both optional. */
 export interface ReprintRequestRow {
+  /** The request's id: a label that answered it carries the same id (printed_label.reprint_request_id). */
+  reprint_request_id: number;
   requested_by: string;
+  /** Who the reprint goes to, when that is someone other than the sample's collector; null when it goes to the collector. */
+  send_to: string | null;
   requested_at: Date;
   reason: ReprintReason | null;
   note: string | null;
@@ -514,6 +528,13 @@ export async function specimenLabels(db: Kysely<Database>, specimenId: number): 
     .innerJoin("print_run as r", "r.entity_id", "l.print_run_id")
     .leftJoin("program as a", "a.entity_id", "r.atlas_id")
     .leftJoin("program_abbreviation as ab", "ab.program_id", "a.entity_id")
+    .leftJoin("printed_label as pl", (join) =>
+      join.onRef("pl.print_run_id", "=", "l.print_run_id").onRef("pl.specimen_id", "=", "l.specimen_id"),
+    )
+    .leftJoin("printed_label_recipient as lr", (join) =>
+      join.onRef("lr.print_run_id", "=", "l.print_run_id").onRef("lr.specimen_id", "=", "l.specimen_id"),
+    )
+    .leftJoin("person as rcp", "rcp.entity_id", "lr.recipient_person_id")
     .where("l.specimen_id", "=", specimenId)
     .select([
       "l.print_run_id",
@@ -527,21 +548,32 @@ export async function specimenLabels(db: Kysely<Database>, specimenId: number): 
       "l.canceled_at",
       sql<string | null>`coalesce(ab.abbreviation, a.code)`.as("atlas_abbreviation"),
       "l.reprint",
+      "pl.reprint_request_id as answered_request_id",
+      "rcp.display_name as recipient",
     ])
     .orderBy("l.prepared_at", "desc")
     .orderBy("l.print_run_id", "desc")
     .execute();
   const requests = rows.some((r) => r.reprint) ? await reprintRequests(db, specimenId, false) : [];
-  return rows.map((r) => ({
-    ...r,
-    print_run_id: Number(r.print_run_id),
-    sheet: Number(r.sheet),
-    cell: Number(r.cell),
-    reprint: Boolean(r.reprint),
-    // The request a reprint answered is the latest not withdrawn before the
-    // run was prepared: pending_reprint's rule read the other way round.
-    request: r.reprint ? (requests.find((q) => q.requested_at.getTime() <= new Date(r.prepared_at).getTime()) ?? null) : null,
-  }));
+  return rows.map(({ answered_request_id, ...r }) => {
+    // A label records the request it answered, which is the one to show. A
+    // label printed before it did is matched as it always was: the request
+    // is the latest not withdrawn before the run was prepared, pending_reprint's
+    // rule read the other way round. That request's recipient is not shown,
+    // since such a label went to the collector.
+    const byId = answered_request_id === null ? undefined : requests.find((q) => q.reprint_request_id === Number(answered_request_id));
+    const byTime = requests.find((q) => q.requested_at.getTime() <= new Date(r.prepared_at).getTime());
+    const request = !r.reprint ? null : byId !== undefined ? byId : answered_request_id === null && byTime !== undefined ? { ...byTime, send_to: null } : null;
+    return {
+      ...r,
+      print_run_id: Number(r.print_run_id),
+      sheet: Number(r.sheet),
+      cell: Number(r.cell),
+      reprint: Boolean(r.reprint),
+      request,
+      recipient: r.recipient ?? null,
+    };
+  });
 }
 
 /** A specimen's requests not withdrawn, newest first; with `pendingOnly`, the one no run has taken yet. */
@@ -551,15 +583,21 @@ async function reprintRequests(
   pendingOnly: boolean,
 ): Promise<ReprintRequestRow[]> {
   const from = pendingOnly
-    ? sql`pending_reprint q`
+    ? sql`(SELECT reprint_request_id AS entity_id, specimen_id, requested_by, requested_at, reason, note, send_to_person_id FROM pending_reprint) q`
     : sql`(SELECT * FROM reprint_request WHERE withdrawn_at IS NULL) q`;
+  // The recipient is named only when it is someone other than the sample's
+  // primary collector, as printed_label_recipient has it for a stored label.
   const result = await sql<ReprintRequestRow>`
-    SELECT p.display_name AS requested_by, q.requested_at, q.reason, q.note
+    SELECT q.entity_id AS reprint_request_id, p.display_name AS requested_by, q.requested_at, q.reason, q.note,
+           CASE WHEN q.send_to_person_id IS DISTINCT FROM pc.person_id THEN rcp.display_name END AS send_to
     FROM ${from}
     JOIN person p ON p.entity_id = q.requested_by
+    JOIN specimen sp ON sp.entity_id = q.specimen_id
+    LEFT JOIN sample_primary_collector pc ON pc.sample_id = sp.sample_id
+    LEFT JOIN person rcp ON rcp.entity_id = q.send_to_person_id
     WHERE q.specimen_id = ${specimenId}
     ORDER BY q.requested_at DESC`.execute(db);
-  return result.rows.map((r) => ({ ...r, requested_at: new Date(r.requested_at) }));
+  return result.rows.map((r) => ({ ...r, reprint_request_id: Number(r.reprint_request_id), requested_at: new Date(r.requested_at) }));
 }
 
 /**
@@ -572,17 +610,31 @@ export interface SpecimenReprint {
   pending: (ReprintRequestRow & { waiting: boolean }) | null;
   /** Why a new request cannot be made, or null when it can (REPRINT_BLOCKER). */
   blocker: ReprintBlocker | null;
+  /**
+   * Whether the sample's season has settled (settled_sample): the form then
+   * offers the admin who marks the reprint as its first choice, since the
+   * bees have already been turned in; otherwise the collector.
+   */
+  settled: boolean;
+}
+
+/** Everyone a reprint can be sent to, by the name the form's box takes, as the unclaimed screen's person box does. */
+export async function reprintRecipientNames(db: Kysely<Database>): Promise<string[]> {
+  const found = await sql<{ display_name: string }>`SELECT DISTINCT display_name FROM person ORDER BY display_name`.execute(db);
+  return found.rows.map((r) => r.display_name);
 }
 
 export async function specimenReprint(db: Kysely<Database>, specimenId: number): Promise<SpecimenReprint> {
   const [pending] = await reprintRequests(db, specimenId, true);
-  const facts = await sql<{ blocker: ReprintBlocker | null; printable: boolean }>`
+  const facts = await sql<{ blocker: ReprintBlocker | null; printable: boolean; settled: boolean }>`
     SELECT ${sql.raw(REPRINT_BLOCKER)} AS blocker,
-           EXISTS (SELECT 1 FROM printable_reprint p WHERE p.specimen_id = sp.entity_id) AS printable
+           EXISTS (SELECT 1 FROM printable_reprint p WHERE p.specimen_id = sp.entity_id) AS printable,
+           EXISTS (SELECT 1 FROM settled_sample ss WHERE ss.sample_id = sp.sample_id) AS settled
     FROM specimen sp WHERE sp.entity_id = ${specimenId}`.execute(db);
   const f = facts.rows[0];
   return {
     pending: pending === undefined ? null : { ...pending, waiting: !f?.printable },
     blocker: f?.blocker ?? null,
+    settled: Boolean(f?.settled),
   };
 }

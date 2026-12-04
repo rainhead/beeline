@@ -308,6 +308,7 @@ function LabelTable({ m, labels }: { m: Messages; labels: RunLabelRow[] }) {
                   <Chip>{r.reprint}</Chip>
                 </>
               )}
+              {l.sent_to !== null && <Meta block>{r.goesTo(l.sent_to)}</Meta>}
             </>
           ),
         },

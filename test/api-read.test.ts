@@ -568,6 +568,43 @@ describe("one record", () => {
     for (const r of body.specimens.rows) expect(html).toContain(r.field_number);
   });
 
+  it("says where a reprint goes: on the waiting reprint, on the label and its request, and, for staff, on the sample's rows", async () => {
+    const w = await world();
+    const rowsOf = async (key: string) => (await w.json(key, `/samples/${w.ids.a1}`)).specimens.rows;
+    const id = (await rowsOf(w.keys.alice))[0].id;
+    // Alice's own, asked for again by Sam to be sent to Bob: someone other than its collector.
+    await w.conn.run(`INSERT INTO reprint_request (specimen_id, requested_by, send_to_person_id) VALUES (${id}, ${w.people.sam}, ${w.people.bob})`);
+    const waiting = await w.json(w.keys.alice, `/specimens/${id}`);
+    expect(waiting.reprint).toMatchObject({ settled: false, pending: { requested_by: "Sam Staff", send_to: "Bob Barnes" } });
+    // The sample's rows name the recipient to staff alone.
+    expect((await rowsOf(w.keys.sam))[0].reprint_to).toBe("Bob Barnes");
+    expect((await rowsOf(w.keys.alice))[0].reprint_to).toBeNull();
+
+    // Sent to Alice herself it is the collector's: no recipient named.
+    await w.conn.run(`UPDATE reprint_request SET send_to_person_id = ${w.people.alice}`);
+    expect((await w.json(w.keys.alice, `/specimens/${id}`)).reprint.pending.send_to).toBeNull();
+    expect((await rowsOf(w.keys.sam))[0].reprint_to).toBeNull();
+    await w.conn.run(`UPDATE reprint_request SET send_to_person_id = ${w.people.bob}`);
+
+    // Taken by a run that has not printed: the label and its request carry the recipient, and the waiting reprint is gone.
+    await w.conn.run(`INSERT INTO print_run (prepared_by) VALUES (${w.people.sam})`);
+    await w.conn.run(
+      `INSERT INTO printed_label (print_run_id, specimen_id, sheet, cell, location_text, coordinates_text, date_text, collector_text,
+                                  method_text, number_text, latitude, longitude, date_start, date_end, reprint_request_id)
+       SELECT (SELECT max(entity_id) FROM print_run), ${id}, 1, 0, 'l', 'c', 'd', 'c', 'm', 'OBA00001', 46.0646, -118.343, s.date_start, s.date_end,
+              (SELECT entity_id FROM reprint_request)
+       FROM sample s WHERE s.entity_id = ${w.ids.a1}`,
+    );
+    const taken = await w.json(w.keys.alice, `/specimens/${id}`);
+    expect(taken.reprint.pending).toBeNull();
+    expect(taken.labels).toHaveLength(1);
+    expect(taken.labels[0]).toMatchObject({ reprint: true, recipient: "Bob Barnes", request: { requested_by: "Sam Staff", send_to: "Bob Barnes" } });
+    expect((await rowsOf(w.keys.sam))[0]).toMatchObject({ reprint_to: "Bob Barnes", label_state: null });
+    // The route's description says so.
+    const description = await w.json(w.keys.alice, "");
+    expect(JSON.stringify(description)).toContain("send_to");
+  });
+
   it("includes a specimen's determinations, labels and sample", async () => {
     const w = await world();
     const id = (await w.json(w.keys.alice, `/samples/${w.ids.a1}`)).specimens.rows[0].id;
@@ -842,7 +879,7 @@ describe("what the API publishes of a record, field by field", () => {
     expect(Object.keys(sample.sample.collectors[0]).sort()).toEqual(["display", "label", "orcid"]);
     expect(Object.keys(sample).sort()).toEqual(["additional_specimens", "findings", "history", "hold", "sample", "specimens", "waivers"]);
     expect(Object.keys(sample.specimens.rows[0]).sort()).toEqual(
-      ["authorship", "determiner", "field_number", "from_request", "id", "is_expert", "label_at", "label_state", "qualifier", "rank", "reprint_requested", "scientific_name", "sex", "specimen_id", "specimen_number", "url"].sort(),
+      ["authorship", "determiner", "field_number", "from_request", "id", "is_expert", "label_at", "label_state", "qualifier", "rank", "reprint_requested", "reprint_to", "scientific_name", "sex", "specimen_id", "specimen_number", "url"].sort(),
     );
     const specimen = await w.json(w.keys.alice, `/specimens/${sample.specimens.rows[0].id}`);
     expect(Object.keys(specimen.specimen).sort()).toEqual(

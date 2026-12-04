@@ -242,7 +242,7 @@ export const SPECIMEN_PUBLISHED: Publish<Omit<SpecimenDetail, "sample">> = {
   catalog_number: true, ecdysis_record_id: true,
 };
 export const SPECIMEN_ROW_PUBLISHED: Publish<SampleSpecimenRow> = {
-  specimen_id: true, specimen_number: true, field_number: true, label_state: true, label_at: true, reprint_requested: true,
+  specimen_id: true, specimen_number: true, field_number: true, label_state: true, label_at: true, reprint_requested: true, reprint_to: true,
   from_request: true, rank: true, scientific_name: true, authorship: true, qualifier: true, sex: true, determiner: true, is_expert: true,
 };
 export const FINDING_PUBLISHED: Publish<RecordFinding> = {
@@ -256,7 +256,7 @@ export const DETERMINATION_PUBLISHED: Publish<DeterminationEvent> = {
 };
 export const LABEL_PUBLISHED: Publish<SpecimenLabelRow> = {
   print_run_id: false, number_text: true, state: true, sheet: true, cell: true, prepared_at: true, printed_at: true,
-  mailed_at: true, canceled_at: true, atlas_abbreviation: true, reprint: true, request: true,
+  mailed_at: true, canceled_at: true, atlas_abbreviation: true, reprint: true, request: true, recipient: true,
 };
 export const ADDITIONAL_PUBLISHED: Publish<AdditionalRequestRow> = {
   request_id: true, quantity: true, count_seen: true, through_place: true, state: true, requested_by: true, requested_at: true,
@@ -326,6 +326,8 @@ export function sampleJson(record: SampleRecord, origin: string, staff: boolean,
         ? []
         : record.specimens.rows.map((r) => ({
             ...pick(r, SPECIMEN_ROW_PUBLISHED),
+            // Where a reprint is going is staff's to read, as on the page.
+            reprint_to: staff ? r.reprint_to : null,
             id: r.specimen_id,
             url: `${origin}/specimens/${r.specimen_id}`,
           })),

@@ -48,6 +48,7 @@ import {
   TextField,
   type Detail,
 } from "./components/index.js";
+import { Combobox } from "./components/combobox.js";
 
 /**
  * One record: the sample page and the specimen page (beeline-2c3.34).
@@ -1244,11 +1245,14 @@ function SampleSpecimens({
   sample,
   page,
   additional,
+  admin = false,
 }: {
   m: Messages;
   sample: SampleDetail;
   page: SampleSpecimenPage;
   additional?: SampleAdditional;
+  /** Staff are told where a reprint is going when it is not to the collector. */
+  admin?: boolean;
 }) {
   const c = m.record.sample.specimens;
   // The number people read: the declared count, or the highest place a specimen a request made holds where that is higher (sample_specimen_total).
@@ -1298,7 +1302,13 @@ function SampleSpecimens({
                   <>
                     <LabelState m={m} state={row.label_state} at={row.label_at} />
                     {row.from_request && <Meta block>{m.record.sample.additionalSpecimens.fromRequest}</Meta>}
-                    {row.reprint_requested && <Meta block>{c.label.reprintRequested}</Meta>}
+                    {/* Staff are told where a reprint is going when that is not the collector; the collector is not
+                        told of an envelope that is not theirs. */}
+                    {admin && row.reprint_to !== null ? (
+                      <Meta block>{c.label.reprintGoingTo(row.reprint_to)}</Meta>
+                    ) : (
+                      row.reprint_requested && row.reprint_to === null && <Meta block>{c.label.reprintRequested}</Meta>
+                    )}
                   </>
                 ),
               },
@@ -1443,7 +1453,7 @@ export function SamplePage({
         />
       </Card>
       <Card>
-        <SampleSpecimens m={m} sample={sample} page={specimens} additional={additional} />
+        <SampleSpecimens m={m} sample={sample} page={specimens} additional={additional} admin={admin} />
       </Card>
       {/* Last, like the person page: history is what you read after acting. */}
       <Card>
@@ -1662,11 +1672,14 @@ function SpecimenReprintBlock({
   specimenId,
   reprint,
   admin,
+  people,
 }: {
   m: Messages;
   specimenId: number;
   reprint: SpecimenReprint;
   admin: boolean;
+  /** The names the "another person" box offers. */
+  people: readonly string[];
 }) {
   const t = m.record.specimen.reprint;
   const action = `/specimens/${specimenId}/reprint`;
@@ -1682,6 +1695,7 @@ function SpecimenReprintBlock({
             {pending.reason !== null && <> {t.because(m.printRuns.reprintReason[pending.reason] ?? pending.reason)}</>}
           </Meta>
           {pending.note !== null && <Meta block>{t.noteSaid(pending.note)}</Meta>}
+          {pending.send_to !== null && <Meta block>{t.sendsTo(pending.send_to)}</Meta>}
           {pending.waiting && <Meta block>{t.waiting}</Meta>}
           {admin && (
             <form method="post" action={action}>
@@ -1694,6 +1708,25 @@ function SpecimenReprintBlock({
         <form method="post" action={action} class="form-column">
           <Meta block>{t.hint}</Meta>
           <ReprintReasonField m={m} id="reprint-reason" />
+          {/* The usual choice follows the season: a settled one's bees are in, so the label comes to the admin. */}
+          <SelectField
+            id="reprint-send-to"
+            name="send_to"
+            label={t.sendTo}
+            value={reprint.settled ? "me" : "collector"}
+            options={[
+              ["collector", t.sendToCollector],
+              ["me", t.sendToMe],
+              ["person", t.sendToPerson],
+            ]}
+          />
+          <Combobox
+            id="reprint-send-to-person"
+            name="send_to_person_name"
+            label={t.personName}
+            hint={t.personHint}
+            choices={people.map((value) => ({ value }))}
+          />
           <TextField id="reprint-note" name="note" label={t.note} />
           <p class="row">
             <Button>{t.button}</Button>
@@ -1752,6 +1785,7 @@ function SpecimenLabels({ m, labels, admin }: { m: Messages; labels: readonly Sp
                         )}
                       </Meta>
                     )}
+                    {l.recipient !== null && <Meta block>{c.sentTo(l.recipient)}</Meta>}
                   </>
                 ),
               },
@@ -1785,6 +1819,7 @@ export function SpecimenPage({
   labels,
   reprint,
   admin,
+  people = [],
 }: {
   m: Messages;
   specimen: SpecimenDetail;
@@ -1795,6 +1830,8 @@ export function SpecimenPage({
   /** A reprint waiting, and whether staff may ask for one (gh-218). */
   reprint: SpecimenReprint;
   admin: boolean;
+  /** Who a reprint can be sent to by name; read only for staff, who alone get the form. */
+  people?: readonly string[];
 }) {
   const sample = specimen.sample;
   const c = m.record.specimen;
@@ -1850,6 +1887,7 @@ export function SpecimenPage({
           specimenId={specimen.specimen_id}
           reprint={reprint}
           admin={admin}
+          people={people}
         />
       </Card>
 

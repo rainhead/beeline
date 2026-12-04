@@ -769,14 +769,20 @@ export const en = {
         countNone: "Nothing ticked yet",
         countOne: "1 specimen ticked",
         countOther: "{n} specimens ticked",
+        /** The choice of who the labels go to: the first applies the usual choice to each label, the rest answer for all of them. */
+        sendToEach: "The collector, or me for a past season",
+        sendToCollector: "The collector, for all",
+        sendToMe: "Me, for all",
+        sendToPerson: "Another person, for all",
         hint: "Their labels go into the next print run under the field numbers they already have, after that run's new labels. A reason is optional.",
         button: "Mark for reprint",
         clear: "Untick all",
         /** After the marking, back on the listing. */
-        done: (requested: number, of: number) =>
-          requested === of
+        done: (requested: number, of: number, elsewhere = 0) =>
+          (requested === of
             ? `Marked ${n(requested)} ${requested === 1 ? "label" : "labels"} for reprint.`
-            : `Marked ${n(requested)} of ${n(of)} ${of === 1 ? "label" : "labels"} for reprint. The rest were already waiting, are in a run that has not printed, or have no field number.`,
+            : `Marked ${n(requested)} of ${n(of)} ${of === 1 ? "label" : "labels"} for reprint. The rest were already waiting, are in a run that has not printed, or have no field number.`) +
+          (elsewhere === 0 ? "" : ` ${n(elsewhere)} ${elsewhere === 1 ? "goes" : "go"} to someone other than ${elsewhere === 1 ? "its" : "their"} collector.`),
       },
     },
 
@@ -1717,6 +1723,8 @@ export const en = {
           legacy: "printed before Beeline",
           /** Under the state: a reprint someone asked for that no run has taken yet (gh-218). */
           reprintRequested: "reprint requested",
+          /** Said to staff instead: the waiting reprint, or one in a print run not yet mailed, is going to someone other than the collector. */
+          reprintGoingTo: (name: string) => `reprint going to ${name}`,
         },
       },
     },
@@ -1783,6 +1791,8 @@ export const en = {
         reprint: "reprint",
         requestedBy: (name: string, reason: string | null, note: string | null) =>
           `Asked for by ${name}${reason === null ? "" : `: ${reason.toLowerCase()}`}${note === null ? "" : ` — ${note}`}.`,
+        /** Under a label that went to someone other than the sample's collector. */
+        sentTo: (name: string) => `Goes to ${name} instead of the collector.`,
       },
       /** Asking for this label again (gh-218): the form is for staff, the state for everyone. */
       reprint: {
@@ -1790,6 +1800,15 @@ export const en = {
         pending: (name: string, when: string) => `${name} asked on ${when} for this label to be printed again. It goes into the next print run, under the same field number.`,
         because: (reason: string) => `Reason: ${reason}.`,
         noteSaid: (note: string) => `Note: ${note}`,
+        /** Under a waiting request that goes to someone other than the sample's collector. */
+        sendsTo: (name: string) => `It goes to ${name} instead of the collector.`,
+        /** The form's choice of who the label goes to; the person is named in a box under it. */
+        sendTo: "Send to",
+        sendToCollector: "The collector",
+        sendToMe: "Me",
+        sendToPerson: "Another person",
+        personName: "Name of the person",
+        personHint: "Used only when you choose another person.",
         /** A flag no waiver can set aside stops it, as it would stop a new label: a hold, a missing field, a hidden point. */
         waiting: "It will wait while the sample has a flag that blocks printing (shown beside the sample below).",
         hint: "For staff. The label is printed in the next print run, after that run's new labels, with the field number it already has and the record as it stands then.",
@@ -3495,6 +3514,8 @@ export const en = {
           : ` ${n(reprints)} of the labels ${reprints === 1 ? "is a reprint" : "are reprints"}, after the new ones.`),
       /** Beside a label that is a second print under the number it already had. */
       reprint: "reprint",
+      /** Under the number of a label that goes to someone other than its sample's collector. */
+      goesTo: (name: string) => `goes to ${name}`,
       download: "Download the sheets (PDF)",
       /** The mailing addresses of the run's collectors, fetched from Ideal Logic as the file is made (beeline-w8ab.3). */
       addresses: {

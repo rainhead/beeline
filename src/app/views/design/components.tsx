@@ -19,6 +19,7 @@ import {
   Combobox,
   SelectField,
   Meta,
+  Quiet,
   PhotoCarousel,
   SuggestedLocality,
   TONES,
@@ -62,6 +63,23 @@ export function DesignComponents({ m }: { m: Messages }) {
           Sample 4 · Jul 15, 2026 <Meta>Alsea Falls, BentonCo, OR · 12 specimens</Meta>
         </h3>
         <Meta block>Data last synced from iNaturalist Aug 21, 2026, 2:50 AM.</Meta>
+      </Specimen>
+
+      <h2>Quiet</h2>
+      <p>
+        Supporting detail next to a value: the determiner and date after a name, a missing value written in words
+        where it repeats down a column and the words say which thing is missing, and hints in menus and panels. It is
+        the label size at regular weight in a lighter colour than <code>Meta</code>, which stays for headings, chips
+        and labels. See <a href="/design/type">Typography</a> for the rule.
+      </p>
+      <Specimen>
+        <p>
+          <i>Andrena prunorum</i> <Quiet>(Ana Bee, Mar 3, 2026)</Quiet>
+        </p>
+        <p>
+          <Quiet>no expert determination</Quiet>
+        </p>
+        <Quiet block>Holds the specimens these filters select, so filter first.</Quiet>
       </Specimen>
 
       <h2>Suggested locality</h2>

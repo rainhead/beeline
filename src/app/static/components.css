@@ -86,6 +86,18 @@
 }
 p.meta { margin: var(--space-1) 0; }
 
+/* Quiet: supporting detail next to a value (a determiner and date after a
+   name), a missing value written in words, and hints in menus and panels.
+   The label size at regular weight, in a colour lighter than Meta's. Its
+   colour is generated in src/app/theme/tokens.ts, which records the
+   contrast it keeps on the hovered table row. */
+.quiet {
+  font: var(--md-sys-typescale-label);
+  font-weight: 400;
+  color: var(--md-sys-color-on-surface-quiet);
+}
+p.quiet { margin: var(--space-1) 0; }
+
 /* Cards frame anything that isn't a table row. Outlined, never elevated:
    depth is not part of this design (/design/space). */
 .card {

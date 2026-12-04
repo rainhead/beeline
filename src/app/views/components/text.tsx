@@ -16,6 +16,17 @@ export function Meta({ children, block }: { children: Child; block?: boolean }) 
 }
 
 /**
+ * Quiet text: the label size at regular weight, in a colour lighter than
+ * `Meta`'s. It is for supporting detail next to a value (the determiner and
+ * date after a name), a missing value written in words where the words say
+ * which thing is missing, and hints in menus and panels. `Meta` stays for
+ * headings, chips and labels.
+ */
+export function Quiet({ children, block }: { children: Child; block?: boolean }) {
+  return block ? <p class="quiet">{children}</p> : <span class="quiet">{children}</span>;
+}
+
+/**
  * Every page opens the same way: a title, an optional sentence saying what
  * this screen is for, and optional meta beneath it.
  */
@@ -63,7 +74,9 @@ export function PageHeader({
  *   (`spelled`): "not determined" on a specimen, "obscured" for coordinates,
  *   "No account" on a person. **An em dash where the same absence repeats
  *   down a dense column** and the words would be noise: a job that breached
- *   nothing, a person with no membership recorded.
+ *   nothing, a person with no membership recorded. Where the words say which
+ *   thing is missing ("no expert determination"), they may be written in the
+ *   `Quiet` style instead of a dash.
  * - **Secondary text either way**, so an absence never reads as a value.
  *
  * What is *not* an absence stays a value: a count of 0 is a number, and a

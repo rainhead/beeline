@@ -63,6 +63,19 @@ export function DesignColor() {
       <h2>Roles</h2>
       <Swatches roles={COLOR_ROLES} />
 
+      <h2>Quiet text</h2>
+      <p>
+        <code>on-surface-quiet</code> is one role outside the Material 3 set: a mix of <code>on-surface-variant</code>{" "}
+        toward <code>outline</code>, lighter than the muted text and still at least 4.5 to 1 on the plain surface and
+        on a hovered table row. It is the colour of the <code>Quiet</code> text style (see{" "}
+        <a href="/design/type">Typography</a>). Only quiet text uses it.
+      </p>
+      <Specimen>
+        <p>
+          <span class="meta">on-surface-variant</span> <span class="quiet">on-surface-quiet</span>
+        </p>
+      </Specimen>
+
       <h2>Semantic states</h2>
       <p>
         MD3 generates <code>error</code> and stops. Beeline needs three more distinctions, so <code>warning</code> and{" "}

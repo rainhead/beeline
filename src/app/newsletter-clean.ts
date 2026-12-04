@@ -112,7 +112,12 @@ const ALLOWED: sanitizeHtml.IOptions = {
  * or a picture, which the first pass has made already. Applied to cleaned text it changes nothing, so cleaning is
  * done when this has run.
  */
-export const sanitizeCleaned = (html: string): string => sanitizeHtml(html, ALLOWED);
+export const sanitizeCleaned = (html: string): string =>
+  sanitizeHtml(html, {
+    ...ALLOWED,
+    // A picture stays only with the address of one of this site's own pictures, so this pass holds on its own.
+    exclusiveFilter: (frame) => frame.tag === "img" && !(frame.attribs.src ?? "").startsWith("/programs/"),
+  });
 
 export function cleanNewsletterHtml(dirty: string, { imageHref, imageAlt }: CleanOptions): string {
   const first = sanitizeHtml(dirty, {

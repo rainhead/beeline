@@ -6,8 +6,8 @@ import { cleanLink, cleanNewsletterHtml, sanitizeCleaned } from "../src/app/news
  */
 
 const images = new Map([
-  ["logo001@01DB.png", "/img/logo"],
-  ["photo002", "/img/photo"],
+  ["logo001@01DB.png", "/programs/MM/communique/archive/2026-01-01/1/images/logo"],
+  ["photo002", "/programs/MM/communique/archive/2026-01-01/1/images/photo"],
 ]);
 const clean = (html: string) => cleanNewsletterHtml(html, { imageHref: (cid) => images.get(cid) ?? null, imageAlt: "ALT" });
 
@@ -110,9 +110,9 @@ describe("cleaning an issue", () => {
   });
 
   it("points a cid image at the stored file, whatever the form of the cid", () => {
-    expect(clean(`<img src="cid:logo001@01DB.png" alt="Logo" width="400" style="x">`)).toBe('<img src="/img/logo" alt="Logo" />');
-    expect(clean(`<img src="CID:photo002">`)).toBe('<img src="/img/photo" alt="ALT" />');
-    expect(clean(`<img src="cid:%3Cphoto002%3E">`)).toBe('<img src="/img/photo" alt="ALT" />');
+    expect(clean(`<img src="cid:logo001@01DB.png" alt="Logo" width="400" style="x">`)).toBe('<img src="/programs/MM/communique/archive/2026-01-01/1/images/logo" alt="Logo" />');
+    expect(clean(`<img src="CID:photo002">`)).toBe('<img src="/programs/MM/communique/archive/2026-01-01/1/images/photo" alt="ALT" />');
+    expect(clean(`<img src="cid:%3Cphoto002%3E">`)).toBe('<img src="/programs/MM/communique/archive/2026-01-01/1/images/photo" alt="ALT" />');
   });
 
   it("drops an image the issue did not carry, a remote one and a data one", () => {
@@ -149,7 +149,7 @@ describe("cleaning an issue", () => {
 
   it("keeps a paragraph, division or span that holds words or a picture, and the words round it", () => {
     expect(clean("<p>a<span> </span>b</p>")).toBe("<p>a<span> </span>b</p>");
-    expect(clean('<p><span>&nbsp;</span><img src="cid:photo002"></p>')).toBe('<p><span>\u00a0</span><img src="/img/photo" alt="ALT" /></p>');
+    expect(clean('<p><span>&nbsp;</span><img src="cid:photo002"></p>')).toBe('<p><span>\u00a0</span><img src="/programs/MM/communique/archive/2026-01-01/1/images/photo" alt="ALT" /></p>');
     expect(clean("<div><p>words</p><p>&nbsp;</p></div>")).toBe("<div><p>words</p></div>");
     expect(clean("<p><b>&nbsp;</b></p>")).toBe("");
     expect(clean("<p>a<span></span>b</p>")).toBe("<p>ab</p>");
@@ -157,13 +157,13 @@ describe("cleaning an issue", () => {
 
   it("keeps a picture however deep in its wrappers, and drops the empty ones round nothing", () => {
     // Outlook wraps a lone picture in a span and an `<o:p>`; a link or a division may wrap it too.
-    expect(clean('<p class="MsoNormal"><span><img src="cid:photo002"></span><o:p></o:p></p>')).toBe('<p><span><img src="/img/photo" alt="ALT" /></span></p>');
-    expect(clean('<p><a href="https://x.org"><img src="cid:photo002"></a></p>')).toBe('<p><a href="https://x.org"><img src="/img/photo" alt="ALT" /></a></p>');
-    expect(clean('<div><p><img src="cid:photo002"></p></div>')).toBe('<div><p><img src="/img/photo" alt="ALT" /></p></div>');
-    expect(clean('<div><div><p><span><span><img src="cid:photo002"></span></span></p></div></div>')).toContain('<img src="/img/photo" alt="ALT" />');
+    expect(clean('<p class="MsoNormal"><span><img src="cid:photo002"></span><o:p></o:p></p>')).toBe('<p><span><img src="/programs/MM/communique/archive/2026-01-01/1/images/photo" alt="ALT" /></span></p>');
+    expect(clean('<p><a href="https://x.org"><img src="cid:photo002"></a></p>')).toBe('<p><a href="https://x.org"><img src="/programs/MM/communique/archive/2026-01-01/1/images/photo" alt="ALT" /></a></p>');
+    expect(clean('<div><p><img src="cid:photo002"></p></div>')).toBe('<div><p><img src="/programs/MM/communique/archive/2026-01-01/1/images/photo" alt="ALT" /></p></div>');
+    expect(clean('<div><div><p><span><span><img src="cid:photo002"></span></span></p></div></div>')).toContain('<img src="/programs/MM/communique/archive/2026-01-01/1/images/photo" alt="ALT" />');
     // A picture that is dropped does not keep its wrappers alive.
     expect(clean('<p><span><img src="cid:unknown"></span></p><p>a</p>')).toBe("<p>a</p>");
-    expect(clean('<div><p><span>&nbsp;</span></p><p><img src="cid:photo002"></p></div>')).toBe('<div><p><img src="/img/photo" alt="ALT" /></p></div>');
+    expect(clean('<div><p><span>&nbsp;</span></p><p><img src="cid:photo002"></p></div>')).toBe('<div><p><img src="/programs/MM/communique/archive/2026-01-01/1/images/photo" alt="ALT" /></p></div>');
   });
 
   it("keeps a division that holds only a rule or a table, and drops a paragraph of only line breaks", () => {
@@ -180,9 +180,30 @@ describe("cleaning an issue", () => {
     expect(Date.now() - started).toBeLessThan(5000);
   });
 
+  it("keeps a span of one space, which may be what joins two words, even alone inside another inline element", () => {
+    expect(clean("Hello<b><span> </span></b>world")).toBe("Hello<b><span> </span></b>world");
+    expect(clean("<p><span>a</span><span><span> </span></span><span>b</span></p>")).toBe("<p><span>a</span><span><span> </span></span><span>b</span></p>");
+    // A span with nothing in it, or only a line break's worth of nothing, is another matter.
+    expect(clean("<p>a<span><span></span></span>b</p>")).toBe("<p>ab</p>");
+    expect(clean("<p>a<span><br></span>b</p>")).toContain("<br />");
+  });
+
+  it("takes a hundred thousand empty sibling paragraphs out in one pass, not one at a time", () => {
+    const started = Date.now();
+    expect(clean("<p></p>".repeat(100_000) + "<p>kept</p>")).toBe("<p>kept</p>");
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+
+  it("lets the last allowlist pass keep only a picture at one of this site's own addresses", () => {
+    expect(sanitizeCleaned('<img src="https://tracker.example/x.gif"><img src="data:image/png;base64,AAAA"><img src="//t.example/x"><img src="relative.png"><img>')).toBe("");
+    expect(sanitizeCleaned('<p><img src="/programs/MM/communique/archive/2026-01-01/1/images/photo" alt="a"></p>')).toBe(
+      '<p><img src="/programs/MM/communique/archive/2026-01-01/1/images/photo" alt="a" /></p>',
+    );
+  });
+
   it("does not read text as markup, or an attribute's value as an element", () => {
     expect(clean("<p>&lt;p&gt;&lt;/p&gt;</p>")).toBe("<p>&lt;p&gt;&lt;/p&gt;</p>");
-    expect(clean('<p><img src="cid:photo002" alt="<p></p>"></p>')).toBe('<p><img src="/img/photo" alt="&lt;p&gt;&lt;/p&gt;" /></p>');
+    expect(clean('<p><img src="cid:photo002" alt="<p></p>"></p>')).toBe('<p><img src="/programs/MM/communique/archive/2026-01-01/1/images/photo" alt="&lt;p&gt;&lt;/p&gt;" /></p>');
     expect(clean('<p><a href="https://example.org/?q=<p></p>">go</a></p>')).toContain(">go</a></p>");
     expect(clean('<p><a href="https://example.org/?q=<p></p>">go</a></p>')).not.toMatch(/<p><\/p>/);
   });
@@ -196,9 +217,9 @@ describe("cleaning an issue", () => {
   });
 
   it("gives a picture the email described nothing the catalog's description, and keeps one it did describe, even with an empty one", () => {
-    expect(clean('<img src="cid:photo002">')).toBe('<img src="/img/photo" alt="ALT" />');
-    expect(clean('<img src="cid:photo002" alt="A flyer">')).toBe('<img src="/img/photo" alt="A flyer" />');
-    expect(clean('<img src="cid:photo002" alt="">')).toBe('<img src="/img/photo" alt="" />');
+    expect(clean('<img src="cid:photo002">')).toBe('<img src="/programs/MM/communique/archive/2026-01-01/1/images/photo" alt="ALT" />');
+    expect(clean('<img src="cid:photo002" alt="A flyer">')).toBe('<img src="/programs/MM/communique/archive/2026-01-01/1/images/photo" alt="A flyer" />');
+    expect(clean('<img src="cid:photo002" alt="">')).toBe('<img src="/programs/MM/communique/archive/2026-01-01/1/images/photo" alt="" />');
   });
 
   it("leaves line breaks, table cells and list items alone, empty or not", () => {

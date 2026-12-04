@@ -266,8 +266,9 @@ export interface NewIssue {
 export async function storeIssue(db: Kysely<Database>, input: NewIssue): Promise<{ issue: IssueSummary; created: boolean }> {
   const known = await findIssueByMessageId(db, input.newsletter, input.messageId);
   if (known !== null) return { issue: known, created: false };
+  let id: number | null;
   try {
-    const id = await db.transaction().execute(async (trx) => {
+    id = await db.transaction().execute(async (trx) => {
       const existing = await findIssueByMessageId(trx, input.newsletter, input.messageId);
       if (existing !== null) return null;
       const row = await trx
@@ -292,7 +293,6 @@ export async function storeIssue(db: Kysely<Database>, input: NewIssue): Promise
       }
       return issueId;
     });
-    if (id !== null) return { issue: (await findIssue(db, input.newsletter, id))!, created: true };
   } catch (err) {
     // An identical request got in first and the unique message id refused this one as it committed. DuckDB then ends
     // the transaction itself, so Kysely's rollback fails with "cannot rollback - no transaction is active" and hides
@@ -303,6 +303,8 @@ export async function storeIssue(db: Kysely<Database>, input: NewIssue): Promise
     if (winner === null) throw err;
     return { issue: winner, created: false };
   }
+  // Read outside the try: a failure here is not a lost race, and must not be answered as "already kept".
+  if (id !== null) return { issue: (await findIssue(db, input.newsletter, id))!, created: true };
   const winner = await findIssueByMessageId(db, input.newsletter, input.messageId);
   if (winner === null) throw new Error("the issue was neither stored nor found");
   return { issue: winner, created: false };

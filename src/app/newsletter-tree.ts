@@ -1,6 +1,5 @@
 import render from "dom-serializer";
-import { type AnyNode, type ChildNode, type Element, isTag, isText } from "domhandler";
-import { removeElement } from "domutils";
+import { type AnyNode, type ChildNode, type ParentNode, isTag, isText } from "domhandler";
 import { parseDocument } from "htmlparser2";
 
 /**
@@ -10,11 +9,13 @@ import { parseDocument } from "htmlparser2";
  * and a lone picture may sit in a span or a link. This is done on the tree the parser built from the already cleaned
  * text, never on the text with patterns, and the caller sanitizes what is serialized once more.
  *
- * A `p` or `div` goes when nothing in it is text other than spaces and non-breaking spaces and it holds no `img`,
- * `hr`, table, table cell or list item (a paragraph of only line breaks goes: Outlook writes spacers so). A span goes
- * when it holds nothing at all, or only spaces and has no neighbour with content (a span of one space between two
- * words stays). A line break, a table cell and a list item are never removed themselves. The walk takes children
- * before parents and keeps its own stack, since an email may nest hundreds of levels deep.
+ * A `p` or `div` goes, with everything in it, when nothing in it is text other than spaces and non-breaking spaces
+ * and it holds no `img`, `hr`, table, table cell or list item (a paragraph of only line breaks goes: Outlook writes
+ * spacers so). A `span` goes only when nothing in it is text, not even a space, and it holds no picture or line
+ * break: a span of one space may be what joins two words, even inside another inline element. A line break, a table
+ * cell and a list item are never removed themselves. The walk takes children before parents and keeps its own
+ * stack, since an email may nest hundreds of levels deep, and the nodes to remove are collected and taken out of
+ * each parent once, so many empty siblings cost no more than their number.
  */
 
 interface Held {
@@ -24,10 +25,11 @@ interface Held {
   text: boolean;
   /** An element that is content in itself. */
   solid: boolean;
+  /** A line break, which a paragraph may hold and still be empty, and a span may not. */
+  broken: boolean;
 }
 
 const SOLID = new Set(["img", "hr", "table", "thead", "tbody", "tfoot", "tr", "td", "th", "caption", "li", "ul", "ol"]);
-const WRAPPERS = new Set(["p", "div", "span"]);
 const NOT_SPACE = /[^\s ]/;
 
 export function dropEmptyWrappers(html: string): string {
@@ -41,37 +43,39 @@ export function dropEmptyWrappers(html: string): string {
     if ("children" in node) for (const child of node.children) stack.push(child);
   }
   const held = new Map<AnyNode, Held>();
-  const hasContent = (node: ChildNode | null): boolean => {
-    if (node === null) return false;
-    if (isText(node)) return node.data !== "";
-    const h = held.get(node);
-    return isTag(node) && (h === undefined ? true : h.text || h.solid || SOLID.has(node.name) || node.name === "br");
-  };
+  const gone = new Set<AnyNode>();
   for (let i = order.length - 1; i >= 0; i--) {
     const node = order[i]!;
     if (isText(node)) {
-      held.set(node, { words: NOT_SPACE.test(node.data), text: node.data !== "", solid: false });
+      held.set(node, { words: NOT_SPACE.test(node.data), text: node.data !== "", solid: false, broken: false });
       continue;
     }
     if (!("children" in node)) continue;
-    const here: Held = { words: false, text: false, solid: isTag(node) && SOLID.has(node.name) };
+    const here: Held = { words: false, text: false, solid: isTag(node) && SOLID.has(node.name), broken: isTag(node) && node.name === "br" };
     for (const child of node.children) {
       const h = held.get(child);
-      if (h === undefined) continue;
+      if (h === undefined || gone.has(child)) continue;
       here.words ||= h.words;
       here.text ||= h.text;
       here.solid ||= h.solid;
+      here.broken ||= h.broken;
     }
     held.set(node, here);
-    if (!isTag(node) || !WRAPPERS.has(node.name) || node.parent === null) continue;
-    const gone =
-      node.name === "span"
-        ? !here.solid && (!here.text || (!here.words && !hasContent(node.prev) && !hasContent(node.next)))
-        : !here.solid && !here.words;
-    if (gone) {
-      removeElement(node as Element);
-      held.delete(node);
+    if (!isTag(node) || node.parent === null) continue;
+    if (node.name === "span" ? !here.solid && !here.text && !here.broken : (node.name === "p" || node.name === "div") && !here.solid && !here.words) {
+      gone.add(node);
     }
+  }
+  // Each parent that lost a child is rebuilt once: its list of children, and the links between neighbours.
+  const parents = new Set<ParentNode>();
+  for (const node of gone) if (node.parent !== null && !gone.has(node.parent)) parents.add(node.parent);
+  for (const parent of parents) {
+    const kept: ChildNode[] = parent.children.filter((child) => !gone.has(child));
+    kept.forEach((child, i) => {
+      child.prev = i > 0 ? kept[i - 1]! : null;
+      child.next = i < kept.length - 1 ? kept[i + 1]! : null;
+    });
+    parent.children = kept;
   }
   return render(doc, { encodeEntities: "utf8" });
 }

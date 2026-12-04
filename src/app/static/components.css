@@ -97,6 +97,8 @@ p.meta { margin: var(--space-1) 0; }
   color: var(--md-sys-color-on-surface-quiet);
 }
 p.quiet { margin: var(--space-1) 0; }
+/* A hint under a row of a menu lines up with the row's words. */
+.menu-section > p.quiet { padding: 0 var(--space-4) var(--space-1); }
 
 /* Cards frame anything that isn't a table row. Outlined, never elevated:
    depth is not part of this design (/design/space). */

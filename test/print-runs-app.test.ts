@@ -806,6 +806,8 @@ describe("reprints (gh-218)", () => {
       expect(html).toContain("Marked this label for reprint");
       expect(html).toContain(`<li class="done">Decide where it goes</li><li aria-current="step">Done</li>`);
       expect(html).not.toContain("Choose specimens");
+      // No ticks were used, so the page must not clear the listing's stored ticks.
+      expect(html).not.toContain("data-clear-ticks");
       expect(html).toContain("It goes to Bo Birch.");
       expect(html).toContain(`href="/specimens/${ash[1]}">Back to the specimen`);
       expect(await rows(conn, `SELECT send_to_person_id FROM reprint_request WHERE specimen_id = ${ash[1]}`)).toEqual([[birch]]);

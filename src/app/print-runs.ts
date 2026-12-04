@@ -596,7 +596,7 @@ async function reprintRequests(
     JOIN specimen sp ON sp.entity_id = q.specimen_id
     LEFT JOIN person rcp ON rcp.entity_id = q.send_to_person_id
     WHERE q.specimen_id = ${specimenId}
-    ORDER BY q.requested_at DESC`.execute(db);
+    ORDER BY q.requested_at DESC, q.entity_id DESC`.execute(db);
   return result.rows.map((r) => ({ ...r, reprint_request_id: Number(r.reprint_request_id), requested_at: new Date(r.requested_at) }));
 }
 

@@ -189,8 +189,9 @@ export function ReprintDone({
   const [only] = result.labels;
   return (
     <>
-      {/* The ticks this marking used up are cleared by the bulk-select script, under the key it stores them by. */}
-      <span hidden data-clear-ticks={`beeline:ticks:reprint:${owner}`}></span>
+      {/* The ticks this marking used up are cleared by the bulk-select script, under the key it stores them by.
+          A flow that began on a specimen page used none, so the listing's ticks are left alone. */}
+      {!single && <span hidden data-clear-ticks={`beeline:ticks:reprint:${owner}`}></span>}
       <Progress label={t.progress} steps={single ? t.stepsOne : t.steps} current={(single ? t.stepsOne : t.steps).length - 1} />
       <PageHeader title={single ? r.titleOne : r.title(result.labels.length)} />
       <ul class="compact">

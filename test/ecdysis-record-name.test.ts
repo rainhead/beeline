@@ -321,7 +321,7 @@ describe("the migration's backfill", () => {
     await old.run(`INSERT INTO determination VALUES (1, 'Nomenclatural Adjustment', 'ecdysis_import'), (2, 'Ellen Expert', 'ecdysis_import'), (3, NULL, 'ecdysis_import'),
       (4, 'Nomenclatural Adjustment', 'worksheet_import'), (5, 'nomenclatural adjustment', 'legacy_import')`);
     await old.run(`INSERT INTO ecdysis_identification (record_id, determination_id) VALUES ('occ:occ-a:abc', 1), ('id-b', 2), ('occ:occ-c:def', 3)`);
-    const sql = readFileSync(new URL("../migrations/0136-ecdysis-record-name-and-its-source.sql", import.meta.url), "utf8");
+    const sql = readFileSync(new URL("../migrations/0137-ecdysis-record-name-and-its-source.sql", import.meta.url), "utf8");
     // Everything up to the view, which needs the rest of the schema and is run by the migrate test.
     const statements = sql.slice(0, sql.indexOf("CREATE OR REPLACE VIEW")).split(/;\s*\n/).map((x) => x.replace(/^(--.*\n)+/gm, "").trim()).filter((x) => x !== "" && !x.startsWith("COMMENT ON TABLE expert"));
     await old.run("BEGIN TRANSACTION");

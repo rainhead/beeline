@@ -47,7 +47,7 @@ CREATE TABLE ecdysis_identification (
   entered_at       TIMESTAMP,
   loaded_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
   -- A deployed store has no CHECK on source: DuckDB cannot add one to an
-  -- existing table (migrations/0136), so the loader is what keeps it.
+  -- existing table (migrations/0137), so the loader is what keeps it.
   source           TEXT CHECK (source IN ('history', 'occurrence')),
   nomenclatural_adjustment BOOLEAN DEFAULT false,
   occurrence_modified TIMESTAMP

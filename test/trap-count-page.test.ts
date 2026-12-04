@@ -103,3 +103,21 @@ describe("the trap count pencil on the Method row", () => {
     expect(await effort(s.conn, s.trap)).toBeNull();
   });
 });
+
+describe("the Traps row", () => {
+  it("is its own row, with the trap count pencil off the Method row, and is there for staff even with no count", async () => {
+    const s = await setup();
+    const page = await (await s.staff.request(`/samples/${s.trap}`)).text();
+    const method = /<dt[^>]*>(?:<[^>]+>)*Method[\s\S]*?<\/dd>/.exec(page)![0];
+    expect(method).not.toContain(`/trap-count`);
+    const traps = /<dt[^>]*>(?:<[^>]+>)*Number of traps[\s\S]*?<\/dd>/.exec(page)![0];
+    expect(traps).toContain(`/samples/${s.trap}/trap-count`);
+    await s.conn.run(`UPDATE sample_method SET trap_count = NULL WHERE sample_id = ${s.trap}`);
+    const empty = await (await s.staff.request(`/samples/${s.trap}`)).text();
+    const row = /<dt[^>]*>(?:<[^>]+>)*Number of traps[\s\S]*?<\/dd>/.exec(empty)![0];
+    expect(row).toContain(`/samples/${s.trap}/trap-count`);
+    expect(row).toContain(en.record.sample.unknown);
+    const reader = await (await s.collector.request(`/samples/${s.trap}`)).text();
+    expect(reader).not.toContain("Number of traps");
+  });
+});

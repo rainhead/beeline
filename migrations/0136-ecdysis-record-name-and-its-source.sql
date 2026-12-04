@@ -185,11 +185,12 @@ credited AS (
          -- Whether the stretch's earliest evidence is only a bound. An
          -- adjustment is left out of the dating where a person's
          -- identification of the same name shares its stretch: Symbiota
-         -- renamed the record, and the name was identified later.
+         -- renamed the record, and the name was identified later. Where
+         -- two moments tie, the exact one says when, and the bound only agrees.
          first_value(n.evidence_is_bound) OVER (
            PARTITION BY n.specimen_id, n.stretch
            ORDER BY CASE WHEN n.is_adjustment AND NOT n.stretch_is_all_adjustment THEN 1 ELSE 0 END,
-                    CASE WHEN n.evidence_at IS NULL THEN 1 ELSE 0 END, n.evidence_at, n.entity_id
+                    CASE WHEN n.evidence_at IS NULL THEN 1 ELSE 0 END, n.evidence_at, n.evidence_is_bound, n.entity_id
            ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING
          ) AS earliest_is_bound
   FROM (

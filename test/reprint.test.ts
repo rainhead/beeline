@@ -69,6 +69,8 @@ describe("asking for a reprint", () => {
     expect(await requestReprint(conn, { specimenId: second }, { ...by(NEXT_DAY), reason: "damaged" })).toEqual({
       requested: 1,
       of: 1,
+      toCollector: 1,
+      toSomeoneElse: 0,
     });
     expect(await rows(conn, `SELECT specimen_id, reason, note FROM pending_reprint`)).toEqual([[second, "damaged", null]]);
 
@@ -125,7 +127,7 @@ describe("asking for a reprint", () => {
     // The first is already asked for, so two of three are.
     expect(
       await requestReprint(conn, { specimenIds: [first, await specimenOf(ashSample, 2), imported] }, by(NEXT_DAY)),
-    ).toEqual({ requested: 2, of: 3 });
+    ).toEqual({ requested: 2, of: 3, toCollector: 2, toSomeoneElse: 0 });
     expect(await count("SELECT count(*) FROM pending_reprint")).toBe(3);
     // Only integers reach the store.
     await expect(requestReprint(conn, { specimenIds: [first, -1] }, by(NEXT_DAY))).rejects.toThrow("positive integers");
@@ -225,5 +227,138 @@ describe("asking for a reprint", () => {
     expect(await prepareRun(conn, { atlasId: null, personId: ash, now: DAY_AFTER })).toBeNull();
     await conn.run(`DELETE FROM sample_hold`);
     expect(await prepareRun(conn, { atlasId: null, personId: ash, now: DAY_AFTER })).toMatchObject({ reprints: 2 });
+  });
+});
+
+describe("who a reprint goes to", () => {
+  let cora: number;
+  let coraSample: number;
+  let secondRun: number;
+  const personOf = async (specimenId: number) =>
+    ((await rows(conn, `SELECT send_to_person_id FROM reprint_request WHERE specimen_id = ${specimenId}`)) as [number | null][]).map(
+      ([id]) => (id === null ? null : Number(id)),
+    );
+
+  /** Cora's sample joins Ash's in a second run, so both have labels to print again. */
+  beforeEach(async () => {
+    cora = await person("Cy Cora", "Cy", "Cora");
+    coraSample = await insertCleanSample(conn, { collector_id: String(cora), specimen_count: "1", sample_number: "'3'" });
+    secondRun = (await prepareRun(conn, { atlasId: null, personId: ash, now: NEXT_DAY }))!.printRunId;
+    await approveRun(conn, secondRun, by(NEXT_DAY));
+    await markPrinted(conn, secondRun, by(NEXT_DAY));
+  });
+
+  it("resolves by_season per specimen: the admin for a settled sample, the collector for an active one", async () => {
+    const legacy = await insertCleanSample(conn, {
+      collector_id: String(birch),
+      specimen_count: "1",
+      sample_number: "'4'",
+      date_start: `DATE '${SETTLED_SEASON}-06-02'`,
+      date_end: `DATE '${SETTLED_SEASON}-06-02'`,
+    });
+    await conn.run(`INSERT INTO specimen (sample_id, specimen_number, field_number) VALUES (${legacy}, 1, '25000001')`);
+    const imported = await specimenOf(legacy, 1);
+    const active = await specimenOf(ashSample, 1);
+    // The default, in one bulk request across both kinds of season.
+    expect(await requestReprint(conn, { specimenIds: [imported, active] }, by(DAY_AFTER))).toEqual({
+      requested: 2,
+      of: 2,
+      toCollector: 1,
+      toSomeoneElse: 1,
+    });
+    expect(await personOf(imported)).toEqual([ash]);
+    expect(await personOf(active)).toEqual([null]);
+  });
+
+  it("stores the collector as nothing, a named person as their id, and counts a person's own sample as the collector's", async () => {
+    const [one, two] = (await specimensOf(ashSample)).specimenIds as [number, number];
+    expect(await requestReprint(conn, { specimenId: one }, { ...by(DAY_AFTER), sendTo: { personId: birch } })).toMatchObject({
+      toCollector: 0,
+      toSomeoneElse: 1,
+    });
+    // Ash sends a label of Ash's own sample to Ash: stored as the person, counted as the collector's.
+    expect(await requestReprint(conn, { specimenId: two }, { ...by(DAY_AFTER), sendTo: { personId: ash } })).toMatchObject({
+      toCollector: 1,
+      toSomeoneElse: 0,
+    });
+    const third = await specimenOf(coraSample, 1);
+    await requestReprint(conn, { specimenId: third }, { ...by(DAY_AFTER), sendTo: "collector" });
+    expect(await personOf(one)).toEqual([birch]);
+    expect(await personOf(two)).toEqual([ash]);
+    expect(await personOf(third)).toEqual([null]);
+  });
+
+  it("refuses a person nobody knows before writing anything", async () => {
+    const one = await specimenOf(ashSample, 1);
+    await expect(requestReprint(conn, { specimenId: one }, { ...by(DAY_AFTER), sendTo: { personId: 999_999 } })).rejects.toThrow(
+      "no person",
+    );
+    expect(await count("SELECT count(*) FROM reprint_request")).toBe(0);
+  });
+
+  it("lays labels going to someone else out as a third group, one per recipient, and writes each label's request", async () => {
+    const birchNew = await insertCleanSample(conn, { collector_id: String(birch), specimen_count: "1", sample_number: "'9'" });
+    const [ash1, ash2] = (await specimensOf(ashSample)).specimenIds as [number, number];
+    const cora1 = await specimenOf(coraSample, 1);
+    await requestReprint(conn, { specimenId: ash2 }, { ...by(DAY_AFTER), sendTo: "collector" });
+    await requestReprint(conn, { specimenIds: [ash1, cora1] }, { ...by(DAY_AFTER), sendTo: { personId: birch } });
+    // Birch's own sample is sent to Birch: a collector's reprint, in the second group.
+    const run = await prepareRun(conn, { atlasId: null, personId: ash, now: new Date("2026-09-24T16:00:00Z") });
+    expect(run).toMatchObject({ labels: 4, reprints: 3 });
+    expect(
+      await rows(
+        conn,
+        `SELECT sp.sample_id, sp.specimen_number, pl.cell, pl.reprint_request_id IS NOT NULL
+         FROM printed_label pl JOIN specimen sp ON sp.entity_id = pl.specimen_id
+         WHERE pl.print_run_id = ${run!.printRunId} ORDER BY pl.cell`,
+      ),
+    ).toEqual([
+      [birchNew, 1, 0, false],
+      // Blank cell 1; then the reprints for their collectors; blank cell 3;
+      // then the labels going to Birch, Ash's before Cora's, with no blank between.
+      [ashSample, 2, 2, true],
+      [ashSample, 1, 4, true],
+      [coraSample, 1, 5, true],
+    ]);
+    expect(
+      await rows(conn, `SELECT specimen_id, recipient_person_id FROM printed_label_recipient WHERE print_run_id = ${run!.printRunId} ORDER BY specimen_id`),
+    ).toEqual([
+      [ash1, birch],
+      [cora1, birch],
+    ]);
+  });
+
+  it("treats a person who is the sample's collector as its collector in the layout", async () => {
+    const [ash1] = (await specimensOf(ashSample)).specimenIds as [number];
+    await requestReprint(conn, { specimenId: ash1 }, { ...by(DAY_AFTER), sendTo: "by_season" });
+    await requestReprint(conn, { specimenId: await specimenOf(coraSample, 1) }, { ...by(DAY_AFTER), sendTo: { personId: ash } });
+    const run = await prepareRun(conn, { atlasId: null, personId: ash, now: new Date("2026-09-24T16:00:00Z") });
+    expect(await rows(conn, `SELECT recipient_person_id FROM printed_label_recipient`)).toEqual([[ash]]);
+    expect(await count(`SELECT count(*) FROM printed_label WHERE print_run_id = ${run!.printRunId}`)).toBe(2);
+  });
+
+  it("answers a specimen with two waiting requests by its latest, as one label", async () => {
+    const one = await specimenOf(ashSample, 1);
+    await conn.run(
+      `INSERT INTO reprint_request (specimen_id, requested_by, requested_at, send_to_person_id)
+       VALUES (${one}, ${ash}, TIMESTAMPTZ '2026-09-22 20:00:00+00', ${birch}),
+              (${one}, ${ash}, TIMESTAMPTZ '2026-09-22 20:00:00+00', NULL)`,
+    );
+    const run = await prepareRun(conn, { atlasId: null, personId: ash, now: DAY_AFTER });
+    expect(run).toMatchObject({ labels: 1, reprints: 1 });
+    // Tied on the instant, the later row answers.
+    expect(await rows(conn, `SELECT count(*) FROM printed_label_recipient`)).toEqual([[0n]]);
+    expect(
+      await rows(
+        conn,
+        `SELECT q.send_to_person_id FROM printed_label pl JOIN reprint_request q ON q.entity_id = pl.reprint_request_id
+         WHERE pl.print_run_id = ${run!.printRunId}`,
+      ),
+    ).toEqual([[null]]);
+  });
+
+  it("leaves a run's stored labels as they were: a first print and an old reprint go to the collector", async () => {
+    expect(await rows(conn, `SELECT count(*) FROM printed_label_recipient`)).toEqual([[0n]]);
+    expect(await rows(conn, `SELECT DISTINCT reprint_request_id FROM printed_label`)).toEqual([[null]]);
   });
 });

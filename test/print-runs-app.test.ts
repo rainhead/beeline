@@ -492,6 +492,37 @@ describe("reprints (gh-218)", () => {
     expect(refused.status).toBe(403);
   });
 
+  it("takes who the label goes to: me, a named person, the collector or the season's default, and refuses what it cannot read", async () => {
+    const { conn, post, specimenId, ashSample } = await printed();
+    const sent = async () => (await rows(conn, "SELECT send_to_person_id FROM reprint_request")) as [number | null][];
+    const [[sam]] = (await rows(conn, "SELECT entity_id FROM person WHERE display_name = 'Sam Staff'")) as [[number]];
+    const [[other]] = (await rows(conn, `SELECT person_id FROM sample_collector WHERE sample_id = ${ashSample} AND position = 1`)) as [[number]];
+    const bad: Record<string, string>[] = [
+      { send_to: "everyone" },
+      { send_to: "person" },
+      { send_to: "person", send_to_person: "999999" },
+      { send_to: "person", send_to_person: "abc" },
+    ];
+    for (const body of bad) {
+      const refused = await post(`/specimens/${specimenId}/reprint`, body);
+      expect(refused.status).toBe(400);
+    }
+    expect(await sent()).toEqual([]);
+
+    expect((await post(`/specimens/${specimenId}/reprint`, { send_to: "me" })).status).toBe(302);
+    expect(await sent()).toEqual([[sam]]);
+    await conn.run("DELETE FROM reprint_request");
+    expect((await post(`/specimens/${specimenId}/reprint`, { send_to: "person", send_to_person: String(other) })).status).toBe(302);
+    expect(await sent()).toEqual([[other]]);
+    await conn.run("DELETE FROM reprint_request");
+    expect((await post(`/specimens/${specimenId}/reprint`, { send_to: "collector" })).status).toBe(302);
+    expect(await sent()).toEqual([[null]]);
+    await conn.run("DELETE FROM reprint_request");
+    // Left out, the season decides: this sample's is active, so its collector.
+    expect((await post(`/specimens/${specimenId}/reprint`, {})).status).toBe(302);
+    expect(await sent()).toEqual([[null]]);
+  });
+
   it("asks specimen by specimen, never for a whole sample from its page, and the next run prints the reprints after the new labels", async () => {
     const { app, conn, post, ashSample, specimenId } = await printed();
     // Reprinting is per specimen (Peter, 2026-11-06): the sample page offers none, and its route is gone.

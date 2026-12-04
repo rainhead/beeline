@@ -3537,6 +3537,8 @@ export const en = {
           },
           incompleteAddress: (missing: string) =>
             `Incomplete address: ${missing}. Finish it by hand before mailing.`,
+          includesOthersLabels: (labels: number) =>
+            `${n(labels)} of this person's ${labels === 1 ? "labels is a reprint" : "labels are reprints"} of ${labels === 1 ? "another collector's specimen" : "other collectors' specimens"}, sent to them to pass on.`,
           unaccountedLabels: (labels: number) =>
             `${n(labels)} ${labels === 1 ? "label of this run is" : "labels of this run are"} not in this file, because their sample no longer has exactly one primary collector, or has a different one. Find ${labels === 1 ? "it" : "them"} on the sheets.`,
         },

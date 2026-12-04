@@ -130,8 +130,10 @@ export async function loadDashboard(db: Kysely<Database>, personId: number, dete
              -- open request for additional specimens included, so a label in a run, a reprint
              -- included, is not taken off twice.
              coalesce(p.pending_count, aw.pending_count, 0) AS pending_count,
-             coalesce(lp.printing_count, 0) AS printing_count,
-             coalesce(lp.printed_count, 0) AS printed_count, lp.printed_at,
+             -- Only the labels going to the collector: a reprint going to someone
+             -- else is no envelope on its way to them (sample_label_in_progress).
+             coalesce(lp.collector_printing_count, 0) AS printing_count,
+             coalesce(lp.collector_printed_count, 0) AS printed_count, lp.collector_printed_at AS printed_at,
              st.sample_id IS NOT NULL AS settled,
              -- Offered to adopt (beeline-7i6) only where the locality can
              -- still change and nobody set it: a printed sample's is what its
@@ -146,6 +148,7 @@ export async function loadDashboard(db: Kysely<Database>, personId: number, dete
       LEFT JOIN pending_print_sample p ON p.sample_id = s.entity_id
       LEFT JOIN sample_awaiting_place_pending aw ON aw.sample_id = s.entity_id
       LEFT JOIN sample_label_in_progress lp ON lp.sample_id = s.entity_id
+        AND lp.collector_printing_count + lp.collector_printed_count > 0
       LEFT JOIN settled_unreleased_sample st ON st.sample_id = s.entity_id
       WHERE ${mine("s.entity_id")}
         AND (st.sample_id IS NULL OR lp.sample_id IS NOT NULL)

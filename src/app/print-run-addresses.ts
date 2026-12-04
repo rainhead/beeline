@@ -16,6 +16,9 @@ import type { PersonNameParts } from "../person-name.js";
  * freeze (src/print-run.ts) reads `sample_primary_collector` to order the
  * sheets and keeps only the text. So the file follows each sample's primary
  * collector as it is now, and says so where that no longer matches the paper.
+ * A label that goes to someone else (`printed_label_recipient`, a reprint an
+ * admin sent to a named person) follows that person instead, whoever
+ * collected the sample.
  */
 
 /** One primary collector of a run's labels, and the registration they are linked to. */
@@ -24,9 +27,11 @@ export interface RunCollector {
   displayName: string;
   familyName: string | null;
   givenName: string | null;
-  /** How many of the run's labels are this person's. */
+  /** How many of the run's labels go to this person: their own samples' and those sent to them. */
   labels: number;
-  /** The distinct collector lines printed for them, so staff can match the file to the cut sheets. */
+  /** Of `labels`, those that are reprints of other collectors' specimens, sent to this person (printed_label_recipient). */
+  forOthers?: number;
+  /** The distinct collector lines printed for them on their own samples' labels, so staff can match the file to the cut sheets. */
   printedAs: string[];
   /** Null where the person is linked to no registration. */
   idealLogicId: string | null;
@@ -50,7 +55,9 @@ export type MissingPart = "city" | "postalCode" | "stateProvince" | "country";
 export type AddressNote =
   | { code: "noRegistration" | "noAddress" | "notInAnswer" | "collectorLineDiffers" | "keepInLab" }
   | { code: "incompleteAddress"; missing: MissingPart[] }
-  | { code: "unaccountedLabels"; labels: number };
+  | { code: "unaccountedLabels"; labels: number }
+  /** On the row of a recipient who also collects in the run: how many of its labels are reprints of other collectors' specimens. */
+  | { code: "includesOthersLabels"; labels: number };
 
 export interface AddressRow {
   names: string[];
@@ -77,9 +84,10 @@ export async function runHasRegistration(db: Kysely<Database>, printRunId: numbe
     SELECT 1 AS one
     FROM printed_label pl
     JOIN specimen sp ON sp.entity_id = pl.specimen_id
-    JOIN sample_primary_collector pc ON pc.sample_id = sp.sample_id
-    JOIN person_registration reg ON reg.person_id = pc.person_id
-    LEFT JOIN person_mailing_instruction mi ON mi.person_id = pc.person_id
+    LEFT JOIN printed_label_recipient lr ON lr.print_run_id = pl.print_run_id AND lr.specimen_id = pl.specimen_id
+    LEFT JOIN sample_primary_collector pc ON pc.sample_id = sp.sample_id AND lr.specimen_id IS NULL
+    JOIN person_registration reg ON reg.person_id = coalesce(lr.recipient_person_id, pc.person_id)
+    LEFT JOIN person_mailing_instruction mi ON mi.person_id = reg.person_id
     WHERE pl.print_run_id = ${printRunId} AND mi.person_id IS NULL
     LIMIT 1`.execute(db);
   return found.rows.length > 0;
@@ -102,7 +110,9 @@ export async function runCollectors(db: Kysely<Database>, printRunId: number): P
       SELECT count(*) AS n FROM printed_label WHERE print_run_id = ${printRunId}`.execute(trx);
     // A label counts towards a collector only when its sample has exactly one
     // primary collector. The store asserts that always holds after promotion;
-    // the count guards the arithmetic should it not.
+    // the count guards the arithmetic should it not. A label that goes to
+    // someone else counts towards that person whatever its sample's
+    // collectors are, so it is not joined to them at all.
     const labels = await sql<{
       sample_id: number | bigint;
       person_id: number | bigint;
@@ -113,18 +123,22 @@ export async function runCollectors(db: Kysely<Database>, printRunId: number): P
       ideal_logic_id: string | null;
       kept_in_lab: boolean;
       primaries: number | bigint;
+      elsewhere: boolean;
     }>`
-      SELECT sp.sample_id, pc.person_id, p.display_name, p.family_name, p.given_name, pl.collector_text,
+      SELECT sp.sample_id, p.entity_id AS person_id, p.display_name, p.family_name, p.given_name, pl.collector_text,
              reg.ideal_logic_id, mi.person_id IS NOT NULL AS kept_in_lab,
-             (SELECT count(*) FROM sample_primary_collector q WHERE q.sample_id = sp.sample_id) AS primaries
+             CASE WHEN lr.specimen_id IS NOT NULL THEN 1
+                  ELSE (SELECT count(*) FROM sample_primary_collector q WHERE q.sample_id = sp.sample_id) END AS primaries,
+             lr.specimen_id IS NOT NULL AS elsewhere
       FROM printed_label pl
       JOIN specimen sp ON sp.entity_id = pl.specimen_id
-      JOIN sample_primary_collector pc ON pc.sample_id = sp.sample_id
-      JOIN person p ON p.entity_id = pc.person_id
-      LEFT JOIN person_registration reg ON reg.person_id = pc.person_id
-      LEFT JOIN person_mailing_instruction mi ON mi.person_id = pc.person_id
+      LEFT JOIN printed_label_recipient lr ON lr.print_run_id = pl.print_run_id AND lr.specimen_id = pl.specimen_id
+      LEFT JOIN sample_primary_collector pc ON pc.sample_id = sp.sample_id AND lr.specimen_id IS NULL
+      JOIN person p ON p.entity_id = coalesce(lr.recipient_person_id, pc.person_id)
+      LEFT JOIN person_registration reg ON reg.person_id = p.entity_id
+      LEFT JOIN person_mailing_instruction mi ON mi.person_id = p.entity_id
       WHERE pl.print_run_id = ${printRunId}
-      ORDER BY pc.person_id, pl.collector_text`.execute(trx);
+      ORDER BY p.entity_id, pl.collector_text`.execute(trx);
     // Everyone who collects each of those samples now, to say what the labels
     // would print today.
     const everyone = await sql<{
@@ -160,6 +174,7 @@ export async function runCollectors(db: Kysely<Database>, printRunId: number): P
           familyName: r.family_name,
           givenName: r.given_name,
           labels: 0,
+          forOthers: 0,
           printedAs: [],
           idealLogicId: r.ideal_logic_id,
           collectorLineDiffers: false,
@@ -168,6 +183,13 @@ export async function runCollectors(db: Kysely<Database>, printRunId: number): P
         byPerson.set(id, c);
       }
       c.labels += 1;
+      // A label going to someone else is cut apart by who gets it, so its
+      // collector line says nothing about this person and is never compared
+      // with what the sample would print today.
+      if (r.elsewhere) {
+        c.forOthers = (c.forOthers ?? 0) + 1;
+        continue;
+      }
       if (!c.printedAs.includes(r.collector_text)) c.printedAs.push(r.collector_text);
       if (collectorText(listOf.get(Number(r.sample_id)) ?? []) !== r.collector_text) c.collectorLineDiffers = true;
     }
@@ -193,6 +215,16 @@ const byName = (a: RunCollector, b: RunCollector) =>
   a.personId - b.personId;
 
 const countryName = (country: "USA" | "CAN" | null) => (country === "CAN" ? "CANADA" : "");
+
+/**
+ * The note for people who also collect in the run and were sent reprints of
+ * other collectors' specimens: how many of their labels those are. Someone
+ * who only receives such reprints needs no note, since all their labels are.
+ */
+const othersNote = (people: RunCollector[]): AddressNote[] => {
+  const labels = people.filter((p) => p.labels > (p.forOthers ?? 0)).reduce((n, p) => n + (p.forOthers ?? 0), 0);
+  return labels > 0 ? [{ code: "includesOthersLabels", labels }] : [];
+};
 
 const NO_ADDRESS = { line1: "", line2: "", city: "", stateProvince: "", postalCode: "", country: "" };
 
@@ -231,9 +263,11 @@ export function addressRows({ collectors, totalLabels }: RunCollectors, registra
         ...NO_ADDRESS,
         labels: c.labels,
         printedAs: [...c.printedAs],
-        notes: c.collectorLineDiffers
-          ? [{ code: "keepInLab" }, { code: "collectorLineDiffers" }]
-          : [{ code: "keepInLab" }],
+        notes: [
+          { code: "keepInLab" },
+          ...(c.collectorLineDiffers ? [{ code: "collectorLineDiffers" } as const] : []),
+          ...othersNote([c]),
+        ],
         hasAddress: false,
       });
       continue;
@@ -263,7 +297,11 @@ export function addressRows({ collectors, totalLabels }: RunCollectors, registra
       ...NO_ADDRESS,
       labels: people.reduce((n, p) => n + p.labels, 0),
       printedAs,
-      notes: people.some((p) => p.collectorLineDiffers) ? [{ code }, { code: "collectorLineDiffers" }] : [{ code }],
+      notes: [
+        { code },
+        ...(people.some((p) => p.collectorLineDiffers) ? [{ code: "collectorLineDiffers" } as const] : []),
+        ...othersNote(people),
+      ],
       hasAddress: false,
     };
   });
@@ -297,6 +335,7 @@ export function addressRows({ collectors, totalLabels }: RunCollectors, registra
     const notes: AddressNote[] = [];
     if (missing.length > 0) notes.push({ code: "incompleteAddress", missing });
     if (people.some((p) => p.collectorLineDiffers)) notes.push({ code: "collectorLineDiffers" });
+    notes.push(...othersNote(people));
     (missing.length > 0 ? incomplete : complete).push({
       names: people.map((p) => p.displayName),
       line1: lines[0] ?? "",

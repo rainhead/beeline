@@ -10,7 +10,7 @@ import type { Kysely, KyselyPlugin } from "kysely";
 import { createKysely } from "../src/db.js";
 import type { Database } from "../src/model.js";
 import { IMPERSONATING_COOKIE } from "../src/app/acting.js";
-import { addressRows, needsLookup, runCollectors, type RunCollector } from "../src/app/print-run-addresses.js";
+import { addressRows, needsLookup, runCollectors, runHasRegistration, type RunCollector } from "../src/app/print-run-addresses.js";
 import {
   createIdealLogicClient,
   IdealLogicError,
@@ -495,6 +495,57 @@ describe("labels that follow today's primary collector", () => {
     ]);
     // Nothing is left out, so there is no row for missing labels.
     expect(addressRows(found, []).map((r) => r.labels)).toEqual([1, 1]);
+  });
+});
+
+describe("labels that go to someone else", () => {
+  it("counts them towards the recipient, notes a recipient who also collects, and raises no line note for them", async () => {
+    const { instance, conn } = await createMemoryDb();
+    const db = createKysely(instance);
+    const person = async (display: string, given: string, family: string) =>
+      ((await rows(
+        conn,
+        `INSERT INTO person (display_name, given_name, family_name) VALUES ('${display}', '${given}', '${family}') RETURNING entity_id`,
+      )) as [[number]])[0][0];
+    const ash = await person("Ada Ash", "Ada", "Ash");
+    const birch = await person("Bo Birch", "Bo", "Birch");
+    const dale = await person("Di Dale", "Di", "Dale");
+    const at = (day: number) => new Date(`2026-09-2${day}T16:00:00Z`);
+    const ashSample = await insertCleanSample(conn, { collector_id: String(ash), specimen_count: "2" });
+    const first = (await prepareRun(conn, { atlasId: null, personId: ash, now: at(1) }))!.printRunId;
+    await approveRun(conn, first, { personId: ash, now: at(1) });
+    await markPrinted(conn, first, { personId: ash, now: at(1) });
+    await insertCleanSample(conn, { collector_id: String(birch), specimen_count: "1", sample_number: "'7'" });
+    const specimen = async (n: number) =>
+      ((await rows(conn, `SELECT entity_id FROM specimen WHERE sample_id = ${ashSample} AND specimen_number = ${n}`)) as [[number]])[0][0];
+    // Ash's two specimens: one goes to Birch, who also collects in the next run, and one to Dale, who does not.
+    await requestReprint(conn, { specimenId: await specimen(1) }, { personId: ash, now: at(2), sendTo: { personId: birch } });
+    await requestReprint(conn, { specimenId: await specimen(2) }, { personId: ash, now: at(2), sendTo: { personId: dale } });
+    // A collector line that no longer matches must not be raised for labels going elsewhere.
+    await conn.run(`UPDATE person SET label_name = 'Changed' WHERE entity_id = ${ash}`);
+    const run = (await prepareRun(conn, { atlasId: null, personId: ash, now: at(3) }))!;
+    expect(run).toMatchObject({ labels: 3, reprints: 2 });
+
+    const found = await runCollectors(db, run.printRunId);
+    expect(found.totalLabels).toBe(3);
+    expect(found.collectors.map((c) => [c.displayName, c.labels, c.forOthers ?? 0, c.printedAs.length, c.collectorLineDiffers])).toEqual([
+      ["Bo Birch", 2, 1, 1, false],
+      ["Di Dale", 1, 1, 0, false],
+    ]);
+    const out = addressRows(found, []);
+    expect(out.map((r) => [r.names.join(), r.labels])).toEqual([
+      ["Bo Birch", 2],
+      ["Di Dale", 1],
+    ]);
+    expect(out[0]!.notes).toEqual([{ code: "noRegistration" }, { code: "includesOthersLabels", labels: 1 }]);
+    // Dale only receives such labels, so nothing needs saying about them.
+    expect(out[1]!.notes).toEqual([{ code: "noRegistration" }]);
+    // The recipient's registration, not the collector's, is what is looked up.
+    expect(await runHasRegistration(db, run.printRunId)).toBe(false);
+    await conn.run(
+      `INSERT INTO person_registration_event (person_id, ideal_logic_id, evidence, decided_by) VALUES (${dale}, 'HOUSE-1', 'staff', 'test')`,
+    );
+    expect(await runHasRegistration(db, run.printRunId)).toBe(true);
   });
 });
 

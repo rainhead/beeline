@@ -128,6 +128,7 @@ import {
   PrintRunRefused,
   PrintRunTransitionError,
   requestReprint,
+  type ReprintSendTo,
   withdrawReprint,
   withPrintRunLock,
   type ReprintTarget,
@@ -3774,7 +3775,9 @@ export function createApp({
               ? t.notes.incompleteAddress(note.missing.map((part) => t.notes.missing[part]).join(", "))
               : note.code === "unaccountedLabels"
                 ? t.notes.unaccountedLabels(note.labels)
-                : t.notes[note.code],
+                : note.code === "includesOthersLabels"
+                  ? t.notes.includesOthersLabels(note.labels)
+                  : t.notes[note.code],
           )
           .join(" "),
       ]),
@@ -3788,6 +3791,28 @@ export function createApp({
 
   // The writes. Each answers the way the store does: a run in the wrong
   // state for the transition is a 409 saying which state it is in.
+  /** A reprint form asked for something nobody offered. */
+  class BadReprintChoice extends Error {}
+  /**
+   * The `send_to` field of a reprint form: collector, by_season (also when it
+   * is absent), me, or person, which names who in `send_to_person`. The
+   * signed-in admin is `me`. An unknown value, or a missing or unknown person,
+   * is refused.
+   */
+  const sendToOf = async (form: FormData, personId: number): Promise<ReprintSendTo> => {
+    const raw = String(form.get("send_to") ?? "");
+    if (raw === "" || raw === "by_season") return "by_season";
+    if (raw === "collector") return "collector";
+    if (raw === "me") return { personId };
+    if (raw === "person") {
+      const id = Number(form.get("send_to_person"));
+      if (!Number.isSafeInteger(id) || id <= 0) throw new BadReprintChoice("Choose who the label goes to.");
+      const [known] = await db.selectFrom("person").select("entity_id").where("entity_id", "=", id).execute();
+      if (known === undefined) throw new BadReprintChoice("That person is not known to Beeline.");
+      return { personId: id };
+    }
+    throw new BadReprintChoice("Unknown choice of who the label goes to.");
+  };
   const printWrite = async (
     c: Context<AppEnv>,
     write: (personId: number, note: string | null) => Promise<string | null>,
@@ -3810,6 +3835,7 @@ export function createApp({
       // The store declined for a reason the printer can act on: say it,
       // rather than a bare failure. Anything else is a fault and stays one.
       if (err instanceof PrintRunRefused) return c.text(m.printRuns.refused(err.refusal), 409);
+      if (err instanceof BadReprintChoice) return c.text(err.message, 400);
       throw err;
     }
   };
@@ -3891,7 +3917,7 @@ export function createApp({
       } else {
         const raw = String(form.get("reason") ?? "");
         const reason = REPRINT_REASONS.has(raw) ? (raw as ReprintReason) : null;
-        await requestReprint(printWriter!, target, { personId, reason, note });
+        await requestReprint(printWriter!, target, { personId, reason, note, sendTo: await sendToOf(form, personId) });
       }
       return back;
     });
@@ -3920,8 +3946,14 @@ export function createApp({
       }
       const raw = String(form.get("reason") ?? "");
       const reason = REPRINT_REASONS.has(raw) ? (raw as ReprintReason) : null;
-      const { requested, of } = await requestReprint(printWriter!, { specimenIds: ids }, { personId, reason, note });
+      const { requested, of, toSomeoneElse } = await requestReprint(
+        printWriter!,
+        { specimenIds: ids },
+        { personId, reason, note, sendTo: await sendToOf(form, personId) },
+      );
       back.searchParams.set("reprinted", String(requested));
+      // How many of them go to someone other than their collector, for the outcome message.
+      if (toSomeoneElse > 0) back.searchParams.set("elsewhere", String(toSomeoneElse));
       back.searchParams.set("of", String(of));
       return `${back.pathname}${back.search}`;
     }),

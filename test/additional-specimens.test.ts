@@ -122,6 +122,15 @@ describe("asking for additional specimens", () => {
     expect(await ask(2, 4)).toEqual({ ok: false, refusal: "unnumbered" });
   });
 
+  it("is refused, until the count is corrected, for a sample numbered past its count by something other than a request", async () => {
+    // An old record: printed at 2, its count since lowered to 1.
+    await conn.run(`UPDATE sample SET specimen_count = 1 WHERE entity_id = ${trap}`);
+    expect(await total(trap)).toBe(1);
+    expect(await ask(1, 1)).toEqual({ ok: false, refusal: "past_count" });
+    await conn.run(`UPDATE sample SET specimen_count = 2 WHERE entity_id = ${trap}`);
+    expect((await ask(1, 2)).ok).toBe(true);
+  });
+
   it("is refused for a net sample", async () => {
     const net = await insertCleanSample(conn, { collector_id: String(ash), sample_number: "'7'", specimen_count: "1" });
     await printAll(T2, T2);

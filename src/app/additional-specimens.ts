@@ -47,7 +47,7 @@ export type AdditionalAnswer =
   | AdditionalRefusal;
 
 /** The catalog's sentence for each refusal a person can act on, for the API's 422 and the page's answer. */
-export type AdditionalProblem = "quantity" | "not_trap" | "no_count" | "unnumbered";
+export type AdditionalProblem = "quantity" | "not_trap" | "no_count" | "unnumbered" | "past_count";
 
 export interface AskInput {
   /** A whole number of 1 or more, as text or a number. */

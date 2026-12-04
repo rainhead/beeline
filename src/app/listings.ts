@@ -841,7 +841,7 @@ export interface SampleRow {
   trap_count: number | null;
   /** The declared count: what the samples file's count column carries and an upload sets. */
   specimen_count: number;
-  /** The number of specimens as pages show it: the declared count, or the highest place held where higher (sample_specimen_total, beeline-3vs.10). */
+  /** The number of specimens as pages show it: the declared count, or the highest place a specimen a request made holds where higher (sample_specimen_total, beeline-3vs.10). */
   specimen_total: number;
   /** Labels an open request for additional specimens still asks for beyond specimen_total: the "+ 3 pending". */
   specimens_pending: number;

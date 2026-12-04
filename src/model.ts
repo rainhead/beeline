@@ -1333,7 +1333,7 @@ export interface SpecimenFromRequestView {
   print_run_id: number;
 }
 
-/** A sample's number of specimens as pages show it: the larger of the declared count and the highest place held (schema/117). */
+/** A sample's number of specimens as pages show it: the larger of the declared count and the highest place a specimen a request made holds (schema/117). */
 export interface SampleSpecimenTotalView {
   sample_id: number;
   specimen_total: number;

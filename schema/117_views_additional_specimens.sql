@@ -49,21 +49,22 @@ LEFT JOIN (
 COMMENT ON VIEW additional_specimen_request_state IS 'Every additional-specimens request with the place it asks for labels through (count_seen + quantity) and its state: open (waiting for a print run), covered (the declared count rose to its place before a run took it), printing (a live run made its specimens), printed (that run printed), or withdrawn. print_run_id is the live run that answered it.';
 
 -- A sample's number of specimens as people read it (Peter, 2026-12-03): the
--- declared count, or the highest place an individuated specimen holds where
--- that is higher, which is where an answered request leaves it. The count
--- is not raised to match: the declared count stays what somebody declared.
--- Only specimens above the count are looked at, which are few, so the
--- listings can sort on it.
+-- declared count, or the highest place a specimen a request for additional
+-- specimens made holds where that is higher, which is where an answered
+-- request leaves it. The count is not raised to match: the declared count
+-- stays what somebody declared. It reads specimen_from_request and not every
+-- individuated specimen above the count, because the listings sort on it and
+-- the wider question costs about 30 ms over every sample on production's
+-- store against about 1 ms; an old record numbered past its count keeps
+-- showing its declared count and its count_below_printed warning, and takes
+-- no request (src/additional-specimens.ts) until the count is corrected.
 CREATE VIEW sample_specimen_total AS
 SELECT s.entity_id AS sample_id,
-       CAST(greatest(s.specimen_count, coalesce(above.highest, 0)) AS INTEGER) AS specimen_total
+       CAST(greatest(s.specimen_count, coalesce(made.highest, 0)) AS INTEGER) AS specimen_total
 FROM sample s
 LEFT JOIN (
-  SELECT sp.sample_id, max(sp.specimen_number) AS highest
-  FROM specimen sp
-  JOIN sample h ON h.entity_id = sp.sample_id
-  WHERE sp.specimen_number > h.specimen_count
-    AND EXISTS (SELECT 1 FROM individuated_specimen i WHERE i.specimen_id = sp.entity_id)
-  GROUP BY sp.sample_id
-) above ON above.sample_id = s.entity_id;
-COMMENT ON VIEW sample_specimen_total IS 'Per sample, its number of specimens as pages show it: the larger of its declared specimen_count and the highest place an individuated specimen holds (one a request for additional specimens made, or an old record numbered past its count). The declared count itself is not changed.';
+  SELECT sample_id, max(specimen_number) AS highest
+  FROM specimen_from_request
+  GROUP BY sample_id
+) made ON made.sample_id = s.entity_id;
+COMMENT ON VIEW sample_specimen_total IS 'Per sample, its number of specimens as pages show it: the larger of its declared specimen_count and the highest place a specimen made for a request for additional specimens holds (specimen_from_request). The declared count itself is not changed.';

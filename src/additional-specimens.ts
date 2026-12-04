@@ -25,6 +25,8 @@ export type AdditionalRequestRefusal =
   | { ok: false; refusal: "no_count" }
   /** Declared specimens have no label yet: change the count instead, and they print together. */
   | { ok: false; refusal: "unnumbered" }
+  /** Specimens are numbered past the declared count, not by a request (an old record): correct the count first. */
+  | { ok: false; refusal: "past_count" }
   /** The number of specimens is not the one the form showed (`now`): look again. Also what stops a second press. */
   | { ok: false; refusal: "count_changed"; now: number }
   /** A request for this sample is open already: change that one. */
@@ -74,18 +76,17 @@ async function inTransaction<T>(conn: DuckDBConnection, fn: () => Promise<T>): P
 /**
  * Why the sample cannot take a request now, or null when it can, with its
  * number of specimens. The one statement of the rule: the writer below asks
- * it, and the sample page asks it to decide whether to offer the button.
+ * it, and the sample page asks it to decide whether to offer the button. The
+ * cheap questions come first, so a net sample's page never counts its
+ * specimens (about 18 ms for a sample of 2,252 on production's store).
  */
 export async function additionalRequestBlocker(
   conn: DuckDBConnection,
   sampleId: number,
 ): Promise<{ blocker: Exclude<AdditionalRequestRefusal["refusal"], "count_changed" | "quantity"> | null; total: number }> {
-  const [found] = await rows<{ kind: string; specimen_count: number; declared_held: bigint; total: number; asked: boolean }>(
+  const [found] = await rows<{ kind: string; specimen_count: number; total: number; asked: boolean }>(
     conn,
-    `SELECT s.kind, s.specimen_count,
-            (SELECT count(*) FROM individuated_specimen i
-              WHERE i.sample_id = s.entity_id AND i.specimen_number <= s.specimen_count) AS declared_held,
-            t.specimen_total AS total,
+    `SELECT s.kind, s.specimen_count, t.specimen_total AS total,
             EXISTS (SELECT 1 FROM additional_specimen_request_state q
                      WHERE q.sample_id = s.entity_id AND q.state = 'open') AS asked
      FROM sample s JOIN sample_specimen_total t ON t.sample_id = s.entity_id
@@ -94,10 +95,23 @@ export async function additionalRequestBlocker(
   );
   if (found === undefined) return { blocker: "not_found", total: 0 };
   const total = Number(found.total);
+  const count = Number(found.specimen_count);
   if (found.kind !== "trap") return { blocker: "not_trap", total };
-  if (Number(found.specimen_count) <= 0) return { blocker: "no_count", total };
-  if (Number(found.declared_held) < Number(found.specimen_count)) return { blocker: "unnumbered", total };
+  if (count <= 0) return { blocker: "no_count", total };
   if (found.asked) return { blocker: "already_asked", total };
+  // Every declared place numbered, and none numbered past the count but by a
+  // request: an old record numbered past its count would put the request's
+  // places on specimens that exist, so its count is corrected first.
+  const [held] = await rows<{ declared: bigint; past: bigint }>(
+    conn,
+    `SELECT count(*) FILTER (WHERE i.specimen_number <= $2) AS declared,
+            count(*) FILTER (WHERE i.specimen_number > $2
+                               AND NOT EXISTS (SELECT 1 FROM specimen_from_request r WHERE r.specimen_id = i.specimen_id)) AS past
+     FROM individuated_specimen i WHERE i.sample_id = $1`,
+    [sampleId, count],
+  );
+  if (Number(held?.declared ?? 0) < count) return { blocker: "unnumbered", total };
+  if (Number(held?.past ?? 0) > 0) return { blocker: "past_count", total };
   return { blocker: null, total };
 }
 

@@ -1241,7 +1241,7 @@ function SampleSpecimens({
   additional?: SampleAdditional;
 }) {
   const c = m.record.sample.specimens;
-  // The number people read: the declared count, or the highest place held where that is higher (sample_specimen_total).
+  // The number people read: the declared count, or the highest place a specimen a request made holds where that is higher (sample_specimen_total).
   const total = additional?.total ?? sample.specimen_count;
   const pending = additional?.pending ?? 0;
   return (

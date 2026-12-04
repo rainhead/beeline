@@ -1531,6 +1531,7 @@ export const en = {
           not_trap: "Additional specimens can be asked for only on a trap sample. Change this sample's specimen count instead.",
           no_count: "This sample has no specimens yet. Change its specimen count instead.",
           unnumbered: "Some of this sample's specimens are still waiting for their labels. Change its specimen count instead, and they will all print together.",
+          past_count: "Some of this sample's specimens are numbered past its specimen count. Correct its specimen count first.",
           countChanged: (now: number) =>
             `The sample's number of specimens changed to ${n(now)} since this page was opened, so nothing was asked for. Look again before asking.`,
           alreadyAsked: "Labels for additional specimens of this sample are already asked for. Change that request instead.",

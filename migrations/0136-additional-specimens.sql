@@ -24,7 +24,7 @@ CREATE TABLE additional_specimen_request (
 );
 COMMENT ON TABLE additional_specimen_request IS 'A request for labels for additional specimens of a trap sample (CONTEXT.md, Additional specimens; beeline-3vs.10): bees found after the sample was counted, labelled in the places above its declared count up to count_seen + quantity. Never changes sample.specimen_count. Its state (open, covered, printing, printed, withdrawn) is derived in additional_specimen_request_state.';
 COMMENT ON COLUMN additional_specimen_request.quantity IS 'How many additional specimens need labels: 1 or more, with count_seen + quantity at most 999999, the most a specimen number can be.';
-COMMENT ON COLUMN additional_specimen_request.count_seen IS 'The sample''s number of specimens when the request was made, as the page showed it: the larger of its declared specimen_count and the highest place a specimen holds (sample_specimen_total). The request asks for labels through place count_seen + quantity.';
+COMMENT ON COLUMN additional_specimen_request.count_seen IS 'The sample''s number of specimens when the request was made, as the page showed it: the larger of its declared specimen_count and the highest place a specimen made for an earlier request holds (sample_specimen_total). The request asks for labels through place count_seen + quantity.';
 COMMENT ON COLUMN additional_specimen_request.note IS 'Free text from whoever asked, for the printer and the sample''s page.';
 COMMENT ON COLUMN additional_specimen_request.replaces_id IS 'The request this one changed, withdrawn in the same transaction, so the page can say "changed from 4 to 6". A plain INTEGER, not a foreign key.';
 COMMENT ON COLUMN additional_specimen_request.withdrawn_by IS 'Who took the request back before a run took it. A person entity_id, not a foreign key, so the withdrawing UPDATE touches no index.';
@@ -73,17 +73,14 @@ COMMENT ON VIEW additional_specimen_request_state IS 'Every additional-specimens
 
 CREATE OR REPLACE VIEW sample_specimen_total AS
 SELECT s.entity_id AS sample_id,
-       CAST(greatest(s.specimen_count, coalesce(above.highest, 0)) AS INTEGER) AS specimen_total
+       CAST(greatest(s.specimen_count, coalesce(made.highest, 0)) AS INTEGER) AS specimen_total
 FROM sample s
 LEFT JOIN (
-  SELECT sp.sample_id, max(sp.specimen_number) AS highest
-  FROM specimen sp
-  JOIN sample h ON h.entity_id = sp.sample_id
-  WHERE sp.specimen_number > h.specimen_count
-    AND EXISTS (SELECT 1 FROM individuated_specimen i WHERE i.specimen_id = sp.entity_id)
-  GROUP BY sp.sample_id
-) above ON above.sample_id = s.entity_id;
-COMMENT ON VIEW sample_specimen_total IS 'Per sample, its number of specimens as pages show it: the larger of its declared specimen_count and the highest place an individuated specimen holds (one a request for additional specimens made, or an old record numbered past its count). The declared count itself is not changed.';
+  SELECT sample_id, max(specimen_number) AS highest
+  FROM specimen_from_request
+  GROUP BY sample_id
+) made ON made.sample_id = s.entity_id;
+COMMENT ON VIEW sample_specimen_total IS 'Per sample, its number of specimens as pages show it: the larger of its declared specimen_count and the highest place a specimen made for a request for additional specimens holds (specimen_from_request). The declared count itself is not changed.';
 
 CREATE OR REPLACE VIEW qc_rule_count_below_printed AS
 SELECT s.entity_id AS sample_id,

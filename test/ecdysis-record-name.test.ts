@@ -154,7 +154,8 @@ describe("the record's name against the history", () => {
     // Ecdysis entered Osmia lignaria afterwards but the record still says Osmia tristella.
     const dir = await archive(
       [[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]],
-      { "occ-a": [["h1", "Osmia lignaria", "Bea Bee", "2026-11-01", "2026-11-01 09:00:00"]] },
+      // Ecdysis flags it current, as it would the newest row; the flag decides nothing.
+      { "occ-a": [["h1", "Osmia lignaria", "Bea Bee", "2026-11-01", "2026-11-01 09:00:00", 1]] },
     );
     await load(dir, "2026-12-02T10:00:00Z");
     expect((await names(a)).map((n) => n[0])).toEqual(["Osmia lignaria", "Osmia tristella"]);
@@ -189,10 +190,16 @@ describe("which history rows state the record", () => {
   });
 
   test("of several rows that state the record, the newest by entry time keys the event, with its own entry time", async () => {
-    // Symbiota recordIDs are UUIDs, so their order says nothing: the older row sorts first here.
-    const dir = await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]], { "occ-a": [tristella("a-old", "2025-12-31 10:00:00"), tristella("z-new", "2026-01-02 08:00:00")] });
+    // Symbiota recordIDs are UUIDs, so their order says nothing: the newest row's id sorts between the two older rows' ids.
+    const dir = await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]], {
+      "occ-a": [tristella("a-old", "2025-12-31 10:00:00"), tristella("m-new", "2026-01-02 08:00:00"), tristella("z-old", "2026-01-01 09:00:00")],
+    });
     await load(dir, "2026-12-02T10:00:00Z");
-    expect(await recordEvents()).toEqual([["a-old", "history", "2025-12-31 10:00:00"], ["z-new", "occurrence", "2026-01-02 08:00:00"]]);
+    expect(await recordEvents()).toEqual([
+      ["a-old", "history", "2025-12-31 10:00:00"],
+      ["z-old", "history", "2026-01-01 09:00:00"],
+      ["m-new", "occurrence", "2026-01-02 08:00:00"],
+    ]);
   });
 
   test("two identical rows entered at different times are two events: the older is a past identification", async () => {
@@ -417,5 +424,34 @@ describe("Ecdysis's times, as instants", () => {
     await load(await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]], { "occ-a": [["h1", "Osmia tristella", "Ellen Expert", "2026", "2026-11-20 12:00:00", 1]] }, "2026-11-20 08:00:00"), "2026-11-21T10:00:00Z");
     // Taken at 11:00 Pacific, before the entry: refused.
     await expect(load(await flat([[A, "occ-a", "Osmia lignaria", "Ellen Expert", "2026"]], "2026-11-20 11:00:00"), "2026-11-22T10:00:00Z")).rejects.toThrow(/load exports in the order they were taken/);
+  });
+});
+
+describe("replaying an older archive", () => {
+  const jan: HistoryRow = ["h-jan", "Osmia tristella", "Ellen Expert", "2026", "2026-01-10 09:00:00", 1];
+  const feb: HistoryRow = ["h-feb", "Andrena sladeni", "Ellen Expert", "2026", "2026-02-10 09:00:00", 1];
+  /** The same row, no longer flagged current. */
+  const unflag = (r: HistoryRow): HistoryRow => [r[0], r[1], r[2], r[3], r[4], 0];
+  const january = () => archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]], { "occ-a": [jan] }, "2026-01-10 09:00:00");
+
+  test("January's archive loaded after February's does not make January's name current again", async () => {
+    await load(await january(), "2026-01-11T10:00:00Z");
+    await load(await archive([[A, "occ-a", "Andrena sladeni", "Ellen Expert", "2026"]], { "occ-a": [unflag(jan), feb] }, "2026-02-10 09:00:00"), "2026-02-11T10:00:00Z");
+    expect(await shown(a)).toBe("Andrena sladeni");
+    await expect(load(await january(), "2026-02-12T10:00:00Z")).rejects.toThrow(/load exports in the order they were taken/);
+    expect(await shown(a)).toBe("Andrena sladeni");
+  });
+
+  test("a March archive that genuinely goes back to January's name records it again", async () => {
+    await load(await january(), "2026-01-11T10:00:00Z");
+    await load(await archive([[A, "occ-a", "Andrena sladeni", "Ellen Expert", "2026"]], { "occ-a": [unflag(jan), feb] }, "2026-02-10 09:00:00"), "2026-02-11T10:00:00Z");
+    const march = await archive(
+      [[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]],
+      { "occ-a": [unflag(jan), unflag(feb), ["h-mar", "Osmia tristella", "Ellen Expert", "2026", "2026-03-10 09:00:00", 1]] },
+      "2026-03-10 09:00:00",
+    );
+    expect(await load(march, "2026-03-11T10:00:00Z")).toMatchObject({ fromRecord: 1, loaded: 1 });
+    expect((await names(a)).map((n) => n[0])).toEqual(["Osmia tristella", "Andrena sladeni", "Osmia tristella"]);
+    expect(await shown(a)).toBe("Osmia tristella");
   });
 });

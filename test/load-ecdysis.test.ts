@@ -667,8 +667,15 @@ describe("names the tree lacks", () => {
     expect(await rows(conn, `SELECT count(*) FROM determination WHERE specimen_id = ${b}`)).toEqual([[2n]]);
     const newEvent = await one(`SELECT d.entity_id FROM determination_of_record d WHERE d.specimen_id = ${b}`);
     expect(Number(newEvent![0])).toBeGreaterThan(Number(oldEvent![0]));
-    expect(await rows(conn, `SELECT source, CAST(entered_at AS VARCHAR) FROM ecdysis_identification WHERE determination_id = ${newEvent![0]}`)).toEqual([["occurrence", "2025-09-23 14:13:48"]]);
-    expect(await rows(conn, `SELECT source FROM ecdysis_identification WHERE record_id = 'id-occ-b'`)).toEqual([["occurrence"]]);
+    // The history row keyed the first load's record event (the one filed
+    // under Vespidae) and is already recorded, so the new event takes the
+    // occurrence's own key, with that row's entry time.
+    expect(await rows(conn, `SELECT record_id, source, CAST(entered_at AS VARCHAR) FROM ecdysis_identification WHERE determination_id = ${newEvent![0]}`)).toEqual([
+      [expect.stringMatching(/^occ:occ-b:/), "occurrence", "2025-09-23 14:13:48"],
+    ]);
+    expect(await rows(conn, `SELECT determination_id = ${oldEvent![0]}, source, CAST(entered_at AS VARCHAR) FROM ecdysis_identification WHERE record_id = 'id-occ-b'`)).toEqual([
+      [true, "occurrence", "2025-09-23 14:13:48"],
+    ]);
     // What the front page reads (schema/111): one expert identification for the specimen, now Eumeninae, dated by the entry in Ecdysis.
     expect(
       await rows(

@@ -212,6 +212,16 @@ describe("which history rows state the record", () => {
     expect(await load(dir, "2026-12-03T10:00:00Z")).toMatchObject({ loaded: 0 });
   });
 
+  test("a record with no date and a history row that says s.d. state the same identification, and a reload records nothing", async () => {
+    // Ecdysis writes a record's empty dateIdentified as 's.d.' in its history (407 such pairs in Washington's archive of 2026-12-04).
+    const dir = await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", ""]], { "occ-a": [["h1", "Osmia tristella", "Ellen Expert", "s.d.", "2026-05-01 10:00:00", 1]] });
+    expect(await load(dir, "2026-12-02T10:00:00Z")).toMatchObject({ loaded: 1, fromRecord: 1 });
+    expect(await recordEvents()).toEqual([["h1", "occurrence", "2026-05-01 10:00:00"]]);
+    expect(await load(dir, "2026-12-03T10:00:00Z")).toMatchObject({ loaded: 0 });
+    // And a flat export of the same record, which has no history, records nothing either.
+    expect(await load(await flat([[A, "occ-a", "Osmia tristella", "Ellen Expert", ""]], "2026-11-21 10:00:00"), "2026-12-04T10:00:00Z")).toMatchObject({ loaded: 0 });
+  });
+
   test("of several rows that state the record, the newest by entry time keys the event, with its own entry time", async () => {
     // Symbiota recordIDs are UUIDs, so their order says nothing: the newest row's id sorts between the two older rows' ids.
     const dir = await archive([[A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"]], {

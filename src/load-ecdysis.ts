@@ -161,6 +161,15 @@ function locate(path: string): { input: "archive"; occurrences: string; identifi
 }
 
 /**
+ * An identification's date as Ecdysis wrote it, in one form for comparing:
+ * trimmed, and empty for none. Ecdysis writes a record's empty dateIdentified
+ * as 's.d.' (sine die) in its history (407 such pairs in Washington's archive
+ * of 2026-12-04), so the two are the same.
+ */
+const dateText = (column: string) =>
+  `(CASE WHEN lower(trim(coalesce(${column}, ''))) IN ('s.d.', 's.d', 'sd', 's. d.') THEN '' ELSE trim(coalesce(${column}, '')) END)`;
+
+/**
  * Two identification rows state the same identification when name,
  * determiner, date, qualifier and remarks agree, an empty field and a missing
  * one counting as the same (the record's trimmed ' ' is '' and the history's
@@ -168,8 +177,9 @@ function locate(path: string): { input: "archive"; occurrences: string; identifi
  * row to the occurrence's record, so they cannot drift apart.
  */
 const sameStatement = (x: string, y: string) =>
-  ["scientific_name", "identified_by", "date_identified", "qualifier_text", "remarks"]
+  ["scientific_name", "identified_by", "qualifier_text", "remarks"]
     .map((f) => `coalesce(${x}.${f}, '') = coalesce(${y}.${f}, '')`)
+    .concat([`${dateText(`${x}.date_identified`)} = ${dateText(`${y}.date_identified`)}`])
     .join(" AND ");
 
 /**
@@ -751,9 +761,9 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                 -- from this export's history row whose recordID the event holds;
                 -- NULL where neither says, and the parsed date is compared then.
                 coalesce((SELECT max(e.date_identified) FROM ecdysis_identification e WHERE e.determination_id = determination.entity_id),
-                         (SELECT max(coalesce(c.date_identified, '')) FROM ecdysis_identification e JOIN ecd_candidate c ON c.kind = 'history' AND c.record_id = e.record_id
+                         (SELECT max(${dateText("c.date_identified")}) FROM ecdysis_identification e JOIN ecd_candidate c ON c.kind = 'history' AND c.record_id = e.record_id
                            WHERE e.determination_id = determination.entity_id),
-                         (SELECT max(coalesce(h.date_identified, '')) FROM ecd_history h WHERE h.adopts AND h.adoptable_id = determination.entity_id)) AS date_text
+                         (SELECT max(${dateText("h.date_identified")}) FROM ecd_history h WHERE h.adopts AND h.adoptable_id = determination.entity_id)) AS date_text
          FROM determination
          WHERE channel = 'ecdysis_import' AND specimen_id IN (SELECT specimen_id FROM ecd_candidate WHERE kind = 'record')
          UNION ALL
@@ -762,7 +772,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
          -- after it (schema/110), since its id will be the greatest.
          SELECT h.specimen_id, NULL, h.record_id, h.animal_id, h.scientific_name, h.recorded_at,
                 CASE WHEN h.by_text IS NULL OR h.by_text = '' THEN NULL ELSE h.identified_by END, h.determined_on, h.precision, h.qualifier, h.notes,
-                coalesce(${pacificInstant("h.entered_at")}, h.recorded_at), h.is_adjustment, coalesce(h.date_identified, '')
+                coalesce(${pacificInstant("h.entered_at")}, h.recorded_at), h.is_adjustment, ${dateText("h.date_identified")}
          FROM ecd_history h
          WHERE h.insertable AND NOT h.adopts AND NOT h.states_record AND NOT h.takes_over
            AND h.specimen_id IN (SELECT specimen_id FROM ecd_candidate WHERE kind = 'record')
@@ -787,7 +797,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
                          AND n.determiner_name IS NOT DISTINCT FROM CASE WHEN c.by_text IS NULL OR c.by_text = '' THEN NULL ELSE c.identified_by END
                          -- The date as Ecdysis wrote it where the event has it, which
                          -- sees 's.d.' become 'May 2025' (neither parses); else parsed.
-                         AND CASE WHEN n.date_text IS NOT NULL THEN n.date_text = coalesce(c.date_identified, '')
+                         AND CASE WHEN n.date_text IS NOT NULL THEN n.date_text = ${dateText("c.date_identified")}
                                   ELSE n.determined_on IS NOT DISTINCT FROM c.determined_on
                                        AND n.determined_on_precision IS NOT DISTINCT FROM c.precision END
                          -- A blank determiner and the adjustment both leave the name NULL.
@@ -885,7 +895,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
        FROM ${table}`;
     const provenance = (table: string, key: string, entered: string, modified: string, source: string) => `INSERT INTO ecdysis_identification
          (record_id, determination_id, occurrence_id, entered_at, loaded_at, source, nomenclatural_adjustment, occurrence_modified, date_identified)
-       SELECT i.${key}, d.entity_id, i.occurrence_record_id, ${entered}, $1::TIMESTAMPTZ, '${source}', i.is_adjustment, ${modified}, coalesce(i.date_identified, '')
+       SELECT i.${key}, d.entity_id, i.occurrence_record_id, ${entered}, $1::TIMESTAMPTZ, '${source}', i.is_adjustment, ${modified}, ${dateText("i.date_identified")}
        FROM ${table} i
        JOIN determination d ON d.specimen_id = i.specimen_id AND d.recorded_at = i.recorded_at
                             AND d.channel = 'ecdysis_import' AND d.entity_id > $2`;
@@ -896,7 +906,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     // Adoptions: the recordID is linked to the event that already stands.
     await conn.run(
       `INSERT INTO ecdysis_identification (record_id, determination_id, occurrence_id, entered_at, loaded_at, source, nomenclatural_adjustment, date_identified)
-       SELECT record_id, target_id, occurrence_record_id, entered_at, $1::TIMESTAMPTZ, 'history', is_adjustment, coalesce(date_identified, '')
+       SELECT record_id, target_id, occurrence_record_id, entered_at, $1::TIMESTAMPTZ, 'history', is_adjustment, ${dateText("date_identified")}
        FROM ecd_fate WHERE fate = 'adopt'`,
       [now.toISOString()],
     );
@@ -973,7 +983,7 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     // the one just recorded, with no entry time.
     await conn.run(
       `INSERT INTO ecdysis_identification (record_id, determination_id, occurrence_id, entered_at, loaded_at, source, nomenclatural_adjustment, date_identified)
-       SELECT f.record_id, coalesce(f.target_id, e.determination_id), f.occurrence_record_id, CAST(NULL AS TIMESTAMP), $1::TIMESTAMPTZ, 'history', f.is_adjustment, coalesce(f.date_identified, '')
+       SELECT f.record_id, coalesce(f.target_id, e.determination_id), f.occurrence_record_id, CAST(NULL AS TIMESTAMP), $1::TIMESTAMPTZ, 'history', f.is_adjustment, ${dateText("f.date_identified")}
        FROM ecd_fate f
        LEFT JOIN ecdysis_identification e ON e.record_id = f.target_key
        WHERE f.fate = 'link'`,

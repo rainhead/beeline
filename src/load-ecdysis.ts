@@ -608,7 +608,10 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
     //   key_record   the one row of its occurrence that states what the record
     //                states (name, determiner, date, qualifier and remarks,
     //                sameStatement), the newest such row by entry time, with no
-    //                different statement entered after it, where the record is
+    //                different statement entered after it (newest among all of
+    //                them, so where that row is already recorded or adopts, no
+    //                row is this one and the older ones are past
+    //                identifications), where the record is
     //                recorded as a new event and the row was entered after the
     //                event it follows: its recordID and entry time go on the
     //                record's event.
@@ -644,15 +647,25 @@ export async function loadEcdysis(conn: DuckDBConnection, opts: LoadEcdysisOptio
          WHERE NOT placeholder AND NOT already AND adoptable_id IS NOT NULL
          QUALIFY row_number() OVER (PARTITION BY adoptable_id ORDER BY entered_at DESC NULLS LAST, record_id DESC) = 1
        ),
-       stating AS (
-         SELECT x.record_id FROM h x
+       -- The newest row that states the record is chosen among all of them,
+       -- and only then set aside if it is already recorded or adopts an
+       -- event: an older row that states it too is an earlier entry of the
+       -- same identification, a past identification of its own, and never
+       -- stands in for the newest one (it would otherwise be linked to the
+       -- record's event, or key it with an older entry time).
+       newest_stating AS (
+         SELECT x.record_id, x.already FROM h x
          JOIN ecd_candidate r ON r.kind = 'record' AND NOT r.placeholder AND r.animal_id IS NOT NULL AND r.occ_id = x.occ_id
                              AND ${sameStatement("x", "r")}
-         WHERE NOT x.placeholder AND NOT x.already AND x.record_id NOT IN (SELECT record_id FROM adopting)
+         WHERE NOT x.placeholder
            AND NOT EXISTS (SELECT 1 FROM h o
                            WHERE NOT o.placeholder AND o.occ_id = x.occ_id
                              AND NOT (${sameStatement("o", "r")}) AND o.entered_at > x.entered_at)
          QUALIFY row_number() OVER (PARTITION BY x.occ_id ORDER BY x.entered_at DESC NULLS LAST, x.record_id DESC) = 1
+       ),
+       stating AS (
+         SELECT record_id FROM newest_stating
+         WHERE NOT already AND record_id NOT IN (SELECT record_id FROM adopting)
        ),
        marked AS (
          SELECT h.*,

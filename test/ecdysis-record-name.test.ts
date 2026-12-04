@@ -414,6 +414,15 @@ describe("each history row's fate", () => {
     conn.run(`INSERT INTO animal (rank, scientific_name, parent_id) SELECT 'subfamily', 'Eumeninae', entity_id FROM animal WHERE scientific_name = 'Vespidae'`);
   const eumeninae = (sex = ""): Occ => [A, "occ-a", "Eumeninae", "Ellen Expert", "2026", "", sex, "", "Vespidae"];
   const fates = () => rows(conn, `SELECT record_id, fate FROM ecd_fate ORDER BY record_id`);
+  /** Specimen A's Ecdysis provenance in event order: key (an occ: key shortened to its prefix), source, name, entry time, and how many keys share the event. */
+  const provenance = () =>
+    rows(
+      conn,
+      `SELECT CASE WHEN e.record_id LIKE 'occ:%' THEN 'occ:' ELSE e.record_id END, e.source, an.scientific_name, CAST(e.entered_at AS VARCHAR),
+              (SELECT count(*) FROM ecdysis_identification x WHERE x.determination_id = d.entity_id)
+       FROM ecdysis_identification e JOIN determination d ON d.entity_id = e.determination_id JOIN animal an ON an.entity_id = d.animal_id
+       WHERE d.specimen_id = ${a} ORDER BY d.recorded_at, d.entity_id, e.record_id`,
+    );
 
   test("every history row of a load gets exactly one fate, decided in one table", async () => {
     const c = Number(((await rows(conn, `INSERT INTO specimen (sample_id, specimen_number, field_number) SELECT sample_id, 3, '2303968' FROM specimen WHERE entity_id = ${a} RETURNING entity_id`)) as [[number]])[0][0]);
@@ -493,13 +502,16 @@ describe("each history row's fate", () => {
     }, "2026-11-21 10:00:00");
     expect(await load(dir, "2026-11-22T10:00:00Z")).toMatchObject({ loaded: 2, fromRecord: 0 });
     expect(await fates()).toEqual([["h-feb", "insert"], ["h-jan", "insert"], ["h-mar", "adopt"]]);
-    expect(await rows(conn, `SELECT record_id, determination_id = ${flatEvent} FROM ecdysis_identification WHERE record_id LIKE 'h-%' ORDER BY record_id`)).toEqual([
-      ["h-feb", false],
-      ["h-jan", false],
-      ["h-mar", true],
+    expect(await provenance()).toEqual([
+      ["h-jan", "history", "Osmia tristella", "2026-01-10 09:00:00", 1n],
+      ["h-feb", "history", "Andrena sladeni", "2026-02-10 09:00:00", 1n],
+      // The flat export's event, under its occurrence key, now carries h-mar too.
+      ["h-mar", "history", "Osmia tristella", "2026-03-10 09:00:00", 2n],
+      ["occ:", "occurrence", "Osmia tristella", null, 2n],
     ]);
-    expect((await names(a)).map((n) => n[0])).toEqual(["Osmia tristella", "Andrena sladeni", "Osmia tristella"]);
+    expect(await rows(conn, `SELECT determination_id FROM ecdysis_identification WHERE record_id = 'h-mar'`)).toEqual([[flatEvent]]);
     expect(await shown(a)).toBe("Osmia tristella");
+    expect(await load(dir, "2026-11-23T10:00:00Z")).toMatchObject({ loaded: 0, fromRecord: 0 });
   });
 
   test("an earlier row the tree cannot name is not linked to the record's event, and is recorded once the tree can", async () => {
@@ -515,11 +527,33 @@ describe("each history row's fate", () => {
     expect(await fates()).toEqual([["h-new", "key_record"], ["h-old", "unresolved"]]);
     expect(await rows(conn, `SELECT record_id FROM ecdysis_identification ORDER BY record_id`)).toEqual([["h-new"]]);
     await eumeninaeArrives();
-    await load(dir, "2026-11-22T10:00:00Z");
-    expect(await rows(conn, `SELECT e.record_id, e.source, an.scientific_name FROM ecdysis_identification e JOIN determination d ON d.entity_id = e.determination_id JOIN animal an ON an.entity_id = d.animal_id WHERE e.record_id LIKE 'h-%' ORDER BY e.record_id`)).toEqual([
-      ["h-new", "occurrence", "Vespidae"],
-      ["h-old", "history", "Eumeninae"],
+    expect(await load(dir, "2026-11-22T10:00:00Z")).toMatchObject({ loaded: 2, fromRecord: 1 });
+    // h-new is already recorded and is still the newest row that states the
+    // record, so h-old is an earlier entry: its own past identification, not
+    // a link to the record's new event.
+    expect(await fates()).toEqual([["h-new", "already"], ["h-old", "insert"]]);
+    expect(await provenance()).toEqual([
+      ["h-old", "history", "Eumeninae", "2026-01-10 09:00:00", 1n],
+      ["h-new", "occurrence", "Vespidae", "2026-03-10 09:00:00", 1n],
+      // The record now resolves to its own node: a new event, keeping h-new's entry time.
+      ["occ:", "occurrence", "Eumeninae", "2026-03-10 09:00:00", 1n],
     ]);
+    expect(await load(dir, "2026-11-23T10:00:00Z")).toMatchObject({ loaded: 0, fromRecord: 0 });
+  });
+
+  test("an already recorded row that is the newest to state the record leaves an older one a past identification", async () => {
+    const tristella = (id: string, entered: string): HistoryRow => [id, "Osmia tristella", "Ellen Expert", "2026", entered];
+    const record: Occ = [A, "occ-a", "Osmia tristella", "Ellen Expert", "2026"];
+    await load(await archive([record], { "occ-a": [tristella("h-new", "2026-03-10 09:00:00")] }), "2026-11-21T10:00:00Z");
+    // An earlier entry of the same identification appears in a later archive.
+    const later = await archive([record], { "occ-a": [tristella("h-old", "2026-01-10 09:00:00"), tristella("h-new", "2026-03-10 09:00:00")] }, "2026-11-21 10:00:00");
+    expect(await load(later, "2026-11-22T10:00:00Z")).toMatchObject({ loaded: 1, fromRecord: 0 });
+    expect(await fates()).toEqual([["h-new", "already"], ["h-old", "insert"]]);
+    expect(await provenance()).toEqual([
+      ["h-old", "history", "Osmia tristella", "2026-01-10 09:00:00", 1n],
+      ["h-new", "occurrence", "Osmia tristella", "2026-03-10 09:00:00", 1n],
+    ]);
+    expect(await load(later, "2026-11-23T10:00:00Z")).toMatchObject({ loaded: 0 });
   });
 
   test("where the record is blocked, the row that states it is a past identification, and the superseded event gains no sex", async () => {

@@ -101,6 +101,30 @@ describe("expert_identification", () => {
     expect(await rows(conn, `SELECT identified_at_is_bound FROM expert_identification WHERE specimen_id = ${s}`)).toEqual([[false]]);
   });
 
+  it("calls a stretch exact when its earliest moment is both a bound and an exact entry time", async () => {
+    const { conn, spec, expert } = await fixture();
+    const s = await spec("26000101");
+    // Recorded with no entry time (a bound at its load), then the same name
+    // with an entry time that is the same instant: 11:00 Pacific in November
+    // is 19:00 UTC. The exact one says when; the bound only agrees.
+    await expert(s, "Bombus mixtus", "ecdysis_import", "2026-11-04 19:00:00Z");
+    await expert(s, "Bombus mixtus", "ecdysis_import", "2026-11-05 10:00:00Z", { enteredAt: "2026-11-04 11:00:00" });
+    expect(
+      await rows(conn, `SELECT strftime(identified_at, '%Y-%m-%dT%H:%M:%SZ'), identified_at_is_bound FROM expert_identification WHERE specimen_id = ${s}`),
+    ).toEqual([["2026-11-04T19:00:00Z", false]]);
+  });
+
+  it("dates a backdated Ecdysis event by its entry time, though a second recordID with no entry time points at it", async () => {
+    const { conn, spec, expert } = await fixture();
+    const s = await spec("26000101");
+    // A past identification is recorded at its entry time read as UTC; 09:00 Pacific in March is 16:00 UTC.
+    const id = await expert(s, "Bombus mixtus", "ecdysis_import", "2026-03-10 09:00:00Z", { enteredAt: "2026-03-10 09:00:00" });
+    await conn.run(`INSERT INTO ecdysis_identification (record_id, determination_id, entered_at) VALUES ('linked', ${id}, NULL)`);
+    expect(
+      await rows(conn, `SELECT strftime(identified_at, '%Y-%m-%dT%H:%M:%SZ'), identified_at_is_bound FROM expert_identification WHERE specimen_id = ${s}`),
+    ).toEqual([["2026-03-10T16:00:00Z", false]]);
+  });
+
   it("keeps an exact day and an 'on or before' one apart, even on the same date", async () => {
     const { db, ada, spec, expert } = await fixture();
     await expert(await spec("26000101"), "Bombus mixtus", "ecdysis_import", "2026-11-04 11:00:00Z", { enteredAt: "2026-11-09 19:00:00" });

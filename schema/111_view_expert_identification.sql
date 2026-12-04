@@ -55,6 +55,7 @@ CREATE VIEW expert_identification AS
 WITH evidence AS (
   SELECT d.entity_id, d.specimen_id, d.animal_id, d.qualifier,
          d.determiner_id, d.determiner_name, d.recorded_at,
+         coalesce(ei.nomenclatural_adjustment, false) AS is_adjustment,
          CASE
            WHEN d.determined_on IS NOT NULL AND d.determined_on_precision IS NULL
              THEN CAST(d.determined_on AS TIMESTAMPTZ) + INTERVAL '12 hours'
@@ -72,7 +73,11 @@ WITH evidence AS (
            ELSE 0
          END AS evidence_is_bound
   FROM determination d
-  LEFT JOIN ecdysis_identification ei ON ei.determination_id = d.entity_id
+  -- One row per determination: several recordIDs can point at one event (a
+  -- history row linked to the record's event carries no entry time), and a
+  -- row each would date it by recorded_at as well as by its entry time.
+  LEFT JOIN (SELECT determination_id, min(entered_at) AS entered_at, bool_or(nomenclatural_adjustment) AS nomenclatural_adjustment
+             FROM ecdysis_identification GROUP BY determination_id) ei ON ei.determination_id = d.entity_id
   LEFT JOIN worksheet_determination wd ON wd.determination_id = d.entity_id
   WHERE d.is_expert
 ),
@@ -148,26 +153,39 @@ credited AS (
                     n.recorded_at, n.entity_id
            ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING
          ) AS credited_entity_id,
-         -- Whether the stretch's earliest evidence is only a bound.
+         -- Whether the stretch's earliest evidence is only a bound. An
+         -- adjustment is left out of the dating where a person's
+         -- identification of the same name shares its stretch: Symbiota
+         -- renamed the record, and the name was identified later. Where
+         -- two moments tie, the exact one says when, and the bound only agrees.
          first_value(n.evidence_is_bound) OVER (
            PARTITION BY n.specimen_id, n.stretch
-           ORDER BY CASE WHEN n.evidence_at IS NULL THEN 1 ELSE 0 END, n.evidence_at, n.entity_id
+           ORDER BY CASE WHEN n.is_adjustment AND NOT n.stretch_is_all_adjustment THEN 1 ELSE 0 END,
+                    CASE WHEN n.evidence_at IS NULL THEN 1 ELSE 0 END, n.evidence_at, n.evidence_is_bound, n.entity_id
            ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING
          ) AS earliest_is_bound
-  FROM numbered n
+  FROM (
+    SELECT m.*, bool_and(m.is_adjustment) OVER (PARTITION BY m.specimen_id, m.stretch) AS stretch_is_all_adjustment
+    FROM numbered m
+  ) n
 ),
 stretches AS (
   SELECT specimen_id, stretch, animal_id, qualifier,
          max(CASE WHEN entity_id = credited_entity_id THEN determiner_id END) AS determiner_id,
          max(CASE WHEN entity_id = credited_entity_id THEN determiner_name END) AS determiner_name,
-         -- Undated where any determination in it is: the old Beeline's.
-         CASE WHEN max(CASE WHEN evidence_at IS NULL THEN 1 ELSE 0 END) = 1 THEN NULL
-              ELSE min(evidence_at) END AS identified_at,
+         -- Dated by the determinations that count: all of them, or, in a stretch
+         -- that mixes Symbiota's renaming with a person's identification of the
+         -- same name, the person's alone. Undated where any of those is: the
+         -- old Beeline's.
+         CASE WHEN max(CASE WHEN evidence_at IS NULL AND (NOT is_adjustment OR stretch_is_all_adjustment) THEN 1 ELSE 0 END) = 1 THEN NULL
+              ELSE min(CASE WHEN NOT is_adjustment OR stretch_is_all_adjustment THEN evidence_at END) END AS identified_at,
          -- Only a dated identification can be a bound; an undated one is neither.
-         max(CASE WHEN evidence_at IS NULL THEN 1 ELSE 0 END) = 0
+         max(CASE WHEN evidence_at IS NULL AND (NOT is_adjustment OR stretch_is_all_adjustment) THEN 1 ELSE 0 END) = 0
            AND max(earliest_is_bound) = 1 AS identified_at_is_bound,
          min(recorded_at) AS first_recorded_at,
-         max(recorded_at) AS last_recorded_at
+         max(recorded_at) AS last_recorded_at,
+         -- Every determination in the stretch is Symbiota renaming the record.
+         bool_and(is_adjustment) AS is_nomenclatural_adjustment
   FROM credited
   GROUP BY specimen_id, stretch, animal_id, qualifier
 )
@@ -178,7 +196,8 @@ SELECT s.specimen_id, CAST(s.stretch AS INTEGER) AS stretch, s.animal_id, s.qual
        lag(s.qualifier) OVER w AS previous_qualifier,
        lag(s.determiner_id) OVER w AS previous_determiner_id,
        lag(s.determiner_name) OVER w AS previous_determiner_name,
-       s.stretch = max(s.stretch) OVER (PARTITION BY s.specimen_id) AS is_latest
+       s.stretch = max(s.stretch) OVER (PARTITION BY s.specimen_id) AS is_latest,
+       s.is_nomenclatural_adjustment
 FROM stretches s
 WINDOW w AS (PARTITION BY s.specimen_id ORDER BY s.stretch);
 
@@ -193,3 +212,4 @@ COMMENT ON COLUMN expert_identification.previous_animal_id IS 'The name the stre
 COMMENT ON COLUMN expert_identification.previous_determiner_id IS 'Who gave the name the stretch before, if Beeline knows them: a volunteer, where Washington''s staff uploaded the collector''s own identification to Ecdysis, where it reads as an expert''s.';
 COMMENT ON COLUMN expert_identification.previous_determiner_name IS 'Who gave the name the stretch before, as written there.';
 COMMENT ON COLUMN expert_identification.is_latest IS 'Whether this is the expert name the specimen has now, which is its determination of record (schema/110).';
+COMMENT ON COLUMN expert_identification.is_nomenclatural_adjustment IS 'True when every determination in the stretch is Symbiota''s taxonomy update renaming the record, with no determiner (ecdysis_identification.nomenclatural_adjustment, beeline-uhx1). Nobody identified the bee, so the front page and Your bees leave the stretch out; it stays here because it is the name the specimen has.';

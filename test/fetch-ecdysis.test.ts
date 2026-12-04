@@ -114,6 +114,19 @@ describe("the nightly Ecdysis fetch", () => {
     expect(describeFetch(r)).not.toContain(CREDENTIALS.password);
   });
 
+  test("the job detail says what fromRecord counts: determinations recorded from occurrence records, whatever made them differ", async () => {
+    const r = await fetchWith(ecdysis());
+    const withRecords = { ...r, load: { ...r.load, fromRecord: 3 } };
+    expect(describeFetch(withRecords)).toMatch(/(^|; )3 determination\(s\) recorded from occurrence records(;|$)/);
+    // Last in the line when every later count is zero.
+    const alone = { ...r, load: { ...r.load, fromRecord: 3, unresolvedNames: [], emptied: 0, held: 0 } };
+    expect(describeFetch(alone)).toMatch(/; 3 determination\(s\) recorded from occurrence records$/);
+    expect(describeFetch({ ...r, load: { ...r.load, held: 3, heldSample: [{ catalogNumber: "WSDA_1", why: "an expert determination made in Beeline or on a worksheet" }] } })).toContain(
+      "3 held back, nothing recorded: WSDA_1 (an expert determination made in Beeline or on a worksheet) and 2 more",
+    );
+    expect(describeFetch(withRecords)).not.toContain("differ from the newest event");
+  });
+
   test("every successful read leaves a marker beside the zip: when it began, which zip it loaded, how many records", async () => {
     const e = ecdysis();
     await fetchWith(e);

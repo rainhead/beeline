@@ -698,6 +698,7 @@ export interface ExpertIdentificationView {
   previous_determiner_id: number | null;
   previous_determiner_name: string | null;
   is_latest: boolean;
+  is_nomenclatural_adjustment: boolean;
 }
 
 export interface AnimalTable {
@@ -1391,6 +1392,12 @@ export interface EcdysisIdentificationTable {
   occurrence_id: string | null;
   entered_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
   loaded_at: Timestamped;
+  /** 'history' or 'occurrence': which rule recorded the event (beeline-uhx1). */
+  source: "history" | "occurrence" | null;
+  /** Symbiota's taxonomy update renamed the record; no person identified it. */
+  nomenclatural_adjustment: ColumnType<boolean | null, boolean | undefined, boolean | null>;
+  occurrence_modified: ColumnType<Date | null, Date | string | null, Date | string | null>;
+  date_identified: string | null;
 }
 
 /** A determination deleted as the same Ecdysis identification recorded twice, kept in full (schema/040, beeline-f4qy). */

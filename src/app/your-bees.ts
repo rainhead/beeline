@@ -246,6 +246,7 @@ export async function identificationBatches(
       "ei.identified_at",
       "ei.identified_at_is_bound",
       "ei.is_latest",
+      "ei.is_nomenclatural_adjustment",
     ])
     .orderBy("ei.identified_at", "desc")
     .orderBy("ei.specimen_id")
@@ -274,7 +275,10 @@ export async function identificationBatches(
   // A stretch that could be news: an expert's that is not the person's own,
   // of a bee, on a specimen that is a bee now. Dated, it is in a batch;
   // undated, its specimen is counted, so a bee is in one or the other.
-  const eligible = rows.filter((r) => !isMe(r.determiner_id, r.determiner_name) && isBee(Number(r.animal_id)) && !notBeeNow.has(Number(r.specimen_id)));
+  // Not a stretch that is Symbiota renaming the record: nobody identified the bee (beeline-uhx1).
+  const eligible = rows.filter(
+    (r) => !r.is_nomenclatural_adjustment && !isMe(r.determiner_id, r.determiner_name) && isBee(Number(r.animal_id)) && !notBeeNow.has(Number(r.specimen_id)),
+  );
   const theirs = eligible.filter((r) => r.identified_at !== null);
   for (const r of theirs) {
     const at = r.identified_at as Date;

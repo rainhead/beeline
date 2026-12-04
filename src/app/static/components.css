@@ -197,6 +197,12 @@ button.compact-button {
 }
 
 .table-scroll { overflow-x: auto; }
+/* The wrapper is the containing block for the absolutely positioned text in its cells (the screen-reader notes marked
+   `visually-hidden`, a combobox's label). Left unpositioned, they were placed against an ancestor outside the wrapper,
+   so its overflow did not clip them and one at the far end of a wide table made the whole page scroll sideways on a
+   phone (beeline-u5tj). `position: relative` does this and nothing else: `contain: paint` would also clip them, but it
+   makes the wrapper the containing block of the fixed menu panels, which would then be placed inside it and clipped. */
+.table-scroll { position: relative; }
 .table-scroll table { min-width: 36rem; }
 main > .table-scroll {
   grid-column: full;
@@ -216,6 +222,10 @@ main > .table-scroll {
     background: var(--md-sys-color-surface);
     z-index: 2;
   }
+  /* Each heading cell above is its own stacking context, so a column menu's panel (z-index 3) only counts inside its
+     own cell, and the cell to its right, later in the page at the same level, painted its background over the panel's
+     border (beeline-0w61). The cell whose menu is open is raised to the menu layer, above the cells beside it. */
+  main > .table-scroll thead th:has(details[open]) { z-index: var(--layer-menu); }
 }
 
 table {
@@ -650,7 +660,9 @@ th details.col-menu > .menu-panel {
 }
 .col-filter .field { margin-bottom: var(--space-2); }
 .col-filter button { margin-top: var(--space-2); }
-.col-filter input, .col-filter select { width: 100%; max-width: none; }
+/* A text box and a select fill the panel. A checkbox or radio button keeps the width it has, so the box and its label
+   share a line: stretched to the panel, the box pushed its label onto the next line. */
+.col-filter input:not([type="checkbox"], [type="radio"]), .col-filter select { width: 100%; max-width: none; }
 .nowrap { white-space: nowrap; }
 /* A value that is not there (components/text.tsx). Positioned, so the
    screen-reader text inside it is placed against the absence itself: left

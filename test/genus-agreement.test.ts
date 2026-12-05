@@ -38,6 +38,8 @@ type Det = {
   /** A person key, or null for a determination that names nobody. */
   by?: string | null;
   adjustment?: boolean;
+  /** Also give the determination a second, unflagged ecdysis_identification row. */
+  alsoPlain?: boolean;
 };
 
 const BASE = "TIMESTAMPTZ '2026-01-01 00:00:00+00'";
@@ -67,6 +69,11 @@ async function setup() {
   await node("species", "Andrena cineraria", "Andrena");
   await node("species", "Bombus vosnesenskii", "Bombus");
   await node("species", "Bombus mixtus", "Bombus");
+  // A genus inside a genus, with a species of its own, and two species filed under each other.
+  await node("genus", "Nested", "Andrena");
+  await node("species", "Nested one", "Nested");
+  await node("species", "Cycle A", "Andrena");
+  await node("species", "Cycle B", "Andrena");
   // Created under Bombus, filed under Andrena since: filed_under_id and the creation parent name different genera.
   await node("species", "Moved species", "Bombus");
   await conn.run(`INSERT INTO animal_filing (animal_id, parent_id) SELECT m.entity_id, a.entity_id FROM animal m, animal a WHERE m.scientific_name = 'Moved species' AND a.scientific_name = 'Andrena'`);
@@ -97,6 +104,9 @@ async function setup() {
       )) as [[number]];
       if (d.adjustment === true) {
         await conn.run(`INSERT INTO ecdysis_identification (record_id, determination_id, nomenclatural_adjustment) VALUES ('rec-${detId}', ${detId}, true)`);
+        if (d.alsoPlain === true) {
+          await conn.run(`INSERT INTO ecdysis_identification (record_id, determination_id, nomenclatural_adjustment) VALUES ('plain-${detId}', ${detId}, false)`);
+        }
       }
     }
     return spId!;
@@ -175,6 +185,42 @@ describe("the genus comparison, per specimen", () => {
     expect(await w.agreement()).toEqual({ AFTER: "disagreed", AFTERONLY: null });
   });
 
+  it("measures 'after' against the first expert determination, so a second expert event does not make a later volunteer count", async () => {
+    const w = await setup();
+    // The volunteer's second name (3) came after the first expert row (2) and stays set aside when another expert row (4) arrives.
+    await w.specimen("BETWEEN", ["Collector"], [V("Bombus mixtus", 1), E("Andrena prunorum", 2), V("Andrena cineraria", 3), E("Andrena cineraria", 4)]);
+    await w.specimen("BETWEENONLY", ["Collector"], [E("Andrena prunorum", 2), V("Andrena cineraria", 3), E("Andrena cineraria", 4)]);
+    await w.specimen("BEFOREFIRST", ["Collector"], [V("Bombus mixtus", 1), V("Andrena cineraria", 2), E("Andrena prunorum", 3), E("Bombus mixtus", 4)]);
+    // An adjustment is not an expert determination, so it does not move the first one.
+    await w.specimen("ADJFIRST", ["Collector"], [E("Bombus mixtus", 1, { by: null, adjustment: true }), V("Bombus mixtus", 2), E("Andrena prunorum", 3)]);
+    expect(await w.agreement()).toEqual({ BETWEEN: "disagreed", BETWEENONLY: null, BEFOREFIRST: "disagreed", ADJFIRST: "disagreed" });
+  });
+
+  it("keeps an in-app volunteer determination recorded at the same instant as the first expert one (the comparison is strict)", async () => {
+    const w = await setup();
+    await w.specimen("SAMEINSTANT", ["Collector"], [V("Andrena cineraria", 2), E("Bombus mixtus", 2)]);
+    expect(await w.agreement()).toEqual({ SAMEINSTANT: "disagreed" });
+  });
+
+  it("trusts a worksheet volunteer determination recorded after the expert's, as the old Beeline's", async () => {
+    const w = await setup();
+    await w.specimen("WORKSHEET", ["Collector"], [V("Bombus mixtus", 1), E("Andrena prunorum", 2), V("Andrena cineraria", 3, { channel: "worksheet_import" })]);
+    expect(await w.agreement()).toEqual({ WORKSHEET: "agreed" });
+  });
+
+  it("uses the newest expert row for the collector rule, never an older one", async () => {
+    const w = await setup();
+    await w.specimen("COLLECTORNEWEST", ["Collector"], [V("Andrena prunorum", 1), E("Andrena cineraria", 2, { by: "Second" }), E("Bombus mixtus", 3, { by: "Collector" })]);
+    await w.specimen("COLLECTOROLDER", ["Collector"], [V("Andrena prunorum", 1), E("Bombus mixtus", 2, { by: "Collector" }), E("Andrena cineraria", 3, { by: "Second" })]);
+    expect(await w.agreement()).toEqual({ COLLECTORNEWEST: null, COLLECTOROLDER: "agreed" });
+  });
+
+  it("skips a determination that has two ecdysis_identification rows when one is an adjustment", async () => {
+    const w = await setup();
+    await w.specimen("TWOROWS", ["Collector"], [V("Andrena prunorum", 1), E("Andrena cineraria", 2), E("Bombus mixtus", 3, { by: null, adjustment: true, alsoPlain: true })]);
+    expect(await w.agreement()).toEqual({ TWOROWS: "agreed" });
+  });
+
   it("uses an in-app volunteer determination recorded before the expert's", async () => {
     const w = await setup();
     await w.specimen("BEFORE", ["Collector"], [V("Bombus mixtus", 1), V("Andrena cineraria", 2), E("Andrena prunorum", 3)]);
@@ -200,6 +246,21 @@ describe("the genus comparison, per specimen", () => {
     await w.specimen("MOVEDAGREE", ["Collector"], [V("Andrena prunorum", 1), E("Moved species", 2)]);
     await w.specimen("MOVEDDIFF", ["Collector"], [V("Bombus mixtus", 1), E("Moved species", 2)]);
     expect(await w.agreement()).toEqual({ MOVEDAGREE: "agreed", MOVEDDIFF: "disagreed" });
+  });
+
+  it("ends on a cycle in the filing, and keeps a genus filed under a genus as its own genus", async () => {
+    const w = await setup();
+    // Two species filed under each other are reachable from no genus: no genus, and the query returns.
+    await w.conn.run(`INSERT INTO animal_filing (animal_id, parent_id) SELECT a.entity_id, b.entity_id FROM animal a, animal b WHERE (a.scientific_name, b.scientific_name) IN (('Cycle A', 'Cycle B'), ('Cycle B', 'Cycle A'))`);
+    await w.specimen("CYCLE", ["Collector"], [V("Andrena prunorum", 1), E("Cycle A", 2)]);
+    // Andrena filed under its own species closes a loop through a genus.
+    await w.conn.run(`INSERT INTO animal_filing (animal_id, parent_id) SELECT g.entity_id, s.entity_id FROM animal g, animal s WHERE g.scientific_name = 'Andrena' AND s.scientific_name = 'Andrena prunorum'`);
+    await w.specimen("LOOP", ["Collector"], [V("Andrena cineraria", 1), E("Andrena prunorum", 2)]);
+    // Nested is a genus under Andrena: it is its own genus, and its species belong to it, not to Andrena.
+    await w.specimen("NESTEDSPECIES", ["Collector"], [V("Andrena prunorum", 1), E("Nested one", 2)]);
+    await w.specimen("NESTEDSAME", ["Collector"], [V("Nested", 1), E("Nested one", 2)]);
+    await w.specimen("NESTEDGENUS", ["Collector"], [V("Andrena", 1), E("Nested", 2)]);
+    expect(await w.agreement()).toEqual({ CYCLE: null, LOOP: "agreed", NESTEDSPECIES: "disagreed", NESTEDSAME: "agreed", NESTEDGENUS: "disagreed" });
   });
 
   it("resolves a subgenus and a subspecies to their genus", async () => {
@@ -241,7 +302,7 @@ async function listingWorld() {
       inat: unusedInat,
       resolveSession: async () => ({ personId, login: "who", iconUrl: null }),
     });
-  return { ...w, query, samples, specimens, staffApp: await app(w.people.Staff!), volApp: await app(w.people.Vol!) };
+  return { ...w, specimenIds: w.specimens, query, samples, specimens, staffApp: await app(w.people.Staff!), volApp: await app(w.people.Vol!) };
 }
 
 describe("the genus filter on both listings", () => {
@@ -277,7 +338,6 @@ describe("the genus filter on both listings", () => {
       }
       await specimens({ genus, sort: "determined", dir: "desc" });
       await specimens({ genus, sort: "determined", dir: "asc", det: "species", taxon: "Andrena" });
-      await samples({ genus, sort: "determined" as never });
       await specimens({ genus, collector: "Collector" });
       await samples({ genus, collector: "Collector" });
       for (const scope of ["mine"]) {
@@ -292,51 +352,59 @@ describe("the genus filter on both listings", () => {
 
 describe("the address, the pills and the page", () => {
   it("reads and writes the parameter, and refuses a bad value as the API does", () => {
-    expect(parseListingQuery(new URLSearchParams("genus=disagreed"), { atlasCodes: [] }).genus).toBe("disagreed");
-    expect(parseListingQuery(new URLSearchParams("genus=nope"), { atlasCodes: [] }).genus).toBe("any");
+    expect(parseListingQuery(new URLSearchParams("genus_agreement=disagreed"), { atlasCodes: [] }).genus).toBe("disagreed");
+    expect(parseListingQuery(new URLSearchParams("genus_agreement=nope"), { atlasCodes: [] }).genus).toBe("any");
     const said: string[] = [];
-    parseListingQuery(new URLSearchParams("genus=nope"), { atlasCodes: [] }, (p) => said.push(p));
-    expect(said).toEqual(['"nope" is not a genus. Use one of: any, agreed, disagreed.']);
+    parseListingQuery(new URLSearchParams("genus_agreement=nope"), { atlasCodes: [] }, (p) => said.push(p));
+    expect(said).toEqual(['"nope" is not a genus_agreement. Use one of: any, agreed, disagreed.']);
   });
 
   it("/specimens: shows the pill and the rows, clears it, and keeps it across a sort and a page", async () => {
-    const { staffApp } = await listingWorld();
-    const html = await (await staffApp.request("/specimens?scope=all&genus=disagreed")).text();
+    const { staffApp, specimenIds: ids, conn } = await listingWorld();
+    const fieldNumber = new Map<string, string>();
+    for (const [label, id] of ids) fieldNumber.set(label, String(((await rows(conn, `SELECT field_number FROM specimen WHERE entity_id = ${id}`)) as [[string]])[0]![0]));
+    const html = await (await staffApp.request("/specimens?scope=all&genus_agreement=disagreed")).text();
     expect(html).toContain(`${f.genus}: ${f.genusDisagreed}`);
-    expect(html).toContain("DISAGREED");
-    expect(html).not.toContain("AGREED</");
-    expect(html).not.toContain("PLAIN");
+    // The rows read: the disagreed specimens' field numbers are on the page, the agreed one's and the undetermined one's are not.
+    const shown = (html: string, label: string) => html.includes(fieldNumber.get(label)!);
+    expect(shown(html, "DISAGREED")).toBe(true);
+    expect(shown(html, "OWN")).toBe(false);
+    expect(shown(html, "AGREED")).toBe(false);
+    expect(shown(html, "PLAIN")).toBe(false);
+    const agreedHtml = await (await staffApp.request("/specimens?scope=all&genus_agreement=agreed")).text();
+    expect(shown(agreedHtml, "AGREED")).toBe(true);
+    expect(shown(agreedHtml, "DISAGREED")).toBe(false);
     expect(html).toContain(f.clear);
-    expect(html).toMatch(/href="[^"]*genus=disagreed/);
+    expect(html).toMatch(/href="[^"]*genus_agreement=disagreed/);
     const clear = new RegExp(`<a[^>]*href="([^"]*)"[^>]*>${f.clear}`).exec(html)?.[1];
     expect(clear).toBeDefined();
-    expect(clear).not.toContain("genus=");
+    expect(clear).not.toContain("genus_agreement=");
     // The Determination menu holds the control, and its form carries no second hidden genus.
-    expect(html).toMatch(/<input[^>]*type="radio"[^>]*name="genus"/);
+    expect(html).toMatch(/<input[^>]*type="radio"[^>]*name="genus_agreement"/);
     const forms = html.match(/<form[^>]*>(?:(?!<\/form>)[\s\S])*<\/form>/g) ?? [];
-    const own = forms.find((form) => /<input[^>]*type="radio"[^>]*name="genus"/.test(form));
+    const own = forms.find((form) => /<input[^>]*type="radio"[^>]*name="genus_agreement"/.test(form));
     expect(own, "the Determination menu's form").toBeDefined();
-    expect(own).not.toMatch(/<input[^>]*type="hidden"[^>]*name="genus"/);
-    expect(own).not.toMatch(/<input[^>]*name="genus"[^>]*type="hidden"/);
-    expect(forms.some((form) => form !== own && /<input[^>]*type="hidden"[^>]*name="genus"|<input[^>]*name="genus"[^>]*type="hidden"/.test(form))).toBe(true);
-    const sorted = await (await staffApp.request("/specimens?scope=all&genus=disagreed&sort=determined&page=1")).text();
+    expect(own).not.toMatch(/<input[^>]*type="hidden"[^>]*name="genus_agreement"/);
+    expect(own).not.toMatch(/<input[^>]*name="genus_agreement"[^>]*type="hidden"/);
+    expect(forms.some((form) => form !== own && /<input[^>]*type="hidden"[^>]*name="genus_agreement"|<input[^>]*name="genus_agreement"[^>]*type="hidden"/.test(form))).toBe(true);
+    const sorted = await (await staffApp.request("/specimens?scope=all&genus_agreement=disagreed&sort=determined&page=1")).text();
     expect(sorted).toContain(`${f.genus}: ${f.genusDisagreed}`);
   });
 
   it("/samples: accepts the parameter with no control, and its pill says a specimen's", async () => {
     const { staffApp } = await listingWorld();
-    const html = await (await staffApp.request("/samples?scope=all&genus=agreed")).text();
+    const html = await (await staffApp.request("/samples?scope=all&genus_agreement=agreed")).text();
     expect(html.replaceAll("&#39;", "'")).toContain(`${f.genusOfASpecimen}: ${f.genusAgreedOfASpecimen}`);
     expect(html).toContain("BOTH");
     expect(html).not.toContain("PLAIN");
     // No control is added to a Samples menu.
-    expect(html).not.toMatch(/<input[^>]*type="radio"[^>]*name="genus"/);
-    expect(await (await staffApp.request("/samples?scope=all&genus=disagreed")).text()).toContain("BOTH");
+    expect(html).not.toMatch(/<input[^>]*type="radio"[^>]*name="genus_agreement"/);
+    expect(await (await staffApp.request("/samples?scope=all&genus_agreement=disagreed")).text()).toContain("BOTH");
   });
 
   it("carries the filter into the downloads", async () => {
     const { staffApp } = await listingWorld();
-    const csv = await (await staffApp.request("/samples.csv?scope=all&genus=agreed")).text();
+    const csv = await (await staffApp.request("/samples.csv?scope=all&genus_agreement=agreed")).text();
     expect(csv).toContain("AGREED");
     expect(csv).toContain("BOTH");
     expect(csv).not.toContain("DISAGREED");
@@ -349,13 +417,13 @@ describe("the address, the pills and the page", () => {
       return parsed.sheet.rows.length - 1;
     };
     expect(await read("scope=all")).toBe(7);
-    expect(await read("scope=all&genus=agreed")).toBe(2);
-    expect(await read("scope=all&genus=disagreed")).toBe(2);
+    expect(await read("scope=all&genus_agreement=agreed")).toBe(2);
+    expect(await read("scope=all&genus_agreement=disagreed")).toBe(2);
   });
 
   it("is open to a reader who is not staff", async () => {
     const { volApp } = await listingWorld();
-    const html = await (await volApp.request("/specimens?scope=all&genus=disagreed")).text();
+    const html = await (await volApp.request("/specimens?scope=all&genus_agreement=disagreed")).text();
     expect(html).toContain("DISAGREED");
     expect(html).not.toContain("PLAIN");
   });

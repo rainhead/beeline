@@ -1406,7 +1406,7 @@ export function SpecimenListing(
                       <TextField id="taxon" name="taxon" label={f.taxon} value={query.taxon} hint={f.taxonHint} />
                       <DetSelect m={m} query={query} />
                       <SegmentedField
-                        name="genus"
+                        name="genus_agreement"
                         label={f.genus}
                         value={query.genus}
                         hint={f.genusHint}

@@ -197,7 +197,7 @@ function listingCases(sorts: readonly ListingQuery["sort"][]): Case[] {
     q("filter kind=trap", { kind: "trap" }),
   );
   for (const det of ["determined", "undetermined", "coarse", "genus", "species", "from_genus"] as const) cases.push(q(`filter det=${det}`, { det }));
-  for (const genus of ["agreed", "disagreed"] as const) cases.push(q(`filter genus=${genus}`, { genus }));
+  for (const genus of ["agreed", "disagreed"] as const) cases.push(q(`filter genus_agreement=${genus}`, { genus }));
   for (const labels of ["waiting", "printed"] as const) cases.push(q(`filter labels=${labels}`, { labels }));
   for (const ecdysis of ["in", "not", "expected"] as const) cases.push(q(`filter ecdysis=${ecdysis}`, { ecdysis }));
   for (const qc of ["flagged", "blocking", "warning", "clean", "locality"] as const) cases.push(q(`filter qc=${qc}`, { qc }));
@@ -214,8 +214,8 @@ function listingCases(sorts: readonly ListingQuery["sort"][]): Case[] {
     q("combo taxon+sort=determination", { taxon: "Bombus", sort: "determination" }),
     q("combo det=species+sort=determiner desc", { det: "species", sort: "determiner", dir: "desc" }),
     q("combo det=undetermined+taxon", { det: "undetermined", taxon: "Bombus" }),
-    q("combo genus=agreed+taxon+det=species", { genus: "agreed", taxon: "Bombus", det: "species" }),
-    q("combo genus=disagreed+collector+sort=determined", { genus: "disagreed", collector: "alice", sort: "determined" }),
+    q("combo genus_agreement=agreed+taxon+det=species", { genus: "agreed", taxon: "Bombus", det: "species" }),
+    q("combo genus_agreement=disagreed+collector+sort=determined", { genus: "disagreed", collector: "alice", sort: "determined" }),
     q("combo det=genus+taxon", { det: "genus", taxon: "Bombus" }),
     q("combo det=undetermined+taxon+sort=determined", { det: "undetermined", taxon: "Bombus", sort: "determined" }),
     q("combo member+det+sort=collector", { member: "WaBA", det: "determined", sort: "collector" }),

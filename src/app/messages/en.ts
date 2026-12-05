@@ -925,7 +925,7 @@ export const en = {
       genusAny: "Any",
       genusAgreed: "Expert agreed",
       genusDisagreed: "Expert disagreed",
-      genusHint: "Compares the genus of the newest volunteer name with the expert's. Left out: a name that stops above genus, and a specimen the expert collected.",
+      genusHint: "Compares the genus in the expert's newest name with the genus the volunteer named before it. A specimen is left out when either name stops above genus, or when the expert is one of its collectors.",
       genusOfASpecimen: "A specimen's genus",
       genusAgreedOfASpecimen: "expert agreed",
       genusDisagreedOfASpecimen: "expert disagreed",

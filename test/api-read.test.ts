@@ -366,6 +366,44 @@ describe("the listings", () => {
     expect((await w.json(w.keys.alice, "/specimens?protected_plant=yes", 400)).message).toContain("protected_plant");
   });
 
+  it("filters specimens by whether the expert's genus is the volunteer's", async () => {
+    const w = await world({ extras: true });
+    const { bob, cleo } = w.people;
+    await w.conn.run(`INSERT INTO animal (rank, scientific_name, parent_id) SELECT 'species', 'Bombus mixtus', entity_id FROM animal WHERE scientific_name = 'Bombus'`);
+    await w.conn.run(`INSERT INTO animal (rank, scientific_name) VALUES ('genus', 'Osmia')`);
+    await w.conn.run(`INSERT INTO animal (rank, scientific_name, parent_id) SELECT 'species', 'Osmia lignaria', entity_id FROM animal WHERE scientific_name = 'Osmia'`);
+    // OBA00001 already has Bob's expert Bombus; a volunteer named a Bombus species before it: agreed.
+    const volunteer = (field: string, name: string) =>
+      w.conn.run(
+        `INSERT INTO determination (specimen_id, animal_id, is_expert, channel, verbatim_identification, recorded_at)
+         SELECT sp.entity_id, an.entity_id, false, 'in_app', 'x', now() - INTERVAL '2 days' FROM specimen sp, animal an WHERE sp.field_number = '${field}' AND an.scientific_name = '${name}'`,
+      );
+    const expert = (field: string, name: string, by: number) =>
+      w.conn.run(
+        `INSERT INTO determination (specimen_id, animal_id, is_expert, channel, determiner_id, verbatim_identification)
+         SELECT sp.entity_id, an.entity_id, true, 'ecdysis_import', ${by}, 'x' FROM specimen sp, animal an WHERE sp.field_number = '${field}' AND an.scientific_name = '${name}'`,
+      );
+    await volunteer("OBA00001", "Bombus mixtus");
+    // OBA00002 and WABA0001: a volunteer's Osmia against an expert's Bombus: disagreed.
+    await volunteer("OBA00002", "Osmia lignaria");
+    await expert("OBA00002", "Bombus mixtus", bob);
+    await volunteer("WABA0001", "Osmia lignaria");
+    await expert("WABA0001", "Bombus mixtus", cleo);
+    // WABA0001's sample is moved into a settled season, so the two disagreed specimens fall in different seasons.
+    await w.conn.run(`UPDATE sample SET date_start = DATE '${SETTLED_SEASON}-06-01', date_end = DATE '${SETTLED_SEASON}-06-01' WHERE entity_id = ${w.ids.b1}`);
+    const fields = (b: any) => b.rows.map((r: any) => r.fieldNumber).sort();
+    expect(fields(await w.json(w.keys.alice, "/specimens?scope=all&genus_agreement=disagreed"))).toEqual(["OBA00002", "WABA0001"]);
+    expect(fields(await w.json(w.keys.alice, "/specimens?scope=all&genus_agreement=agreed"))).toEqual(["OBA00001"]);
+    expect((await w.json(w.keys.alice, "/specimens/count?scope=all&genus_agreement=disagreed")).total).toBe(2);
+    const grouped = await w.json(w.keys.alice, "/specimens/count?scope=all&genus_agreement=disagreed&group_by=season");
+    expect(grouped.total).toBe(2);
+    // OBA00002's sample is in the open season and WABA0001's is in a settled one.
+    expect(Object.fromEntries(grouped.groups.map((g: any) => [g.key, g.total]))).toEqual({ [SETTLED_SEASON]: 1, [CURRENT_SEASON]: 1 });
+    const bad = await w.json(w.keys.alice, "/specimens?genus_agreement=nope", 400);
+    expect(bad.message).toContain('"nope" is not a genus_agreement. Use one of: any, agreed, disagreed.');
+    expect((await w.json(w.keys.alice, "/samples/count?genus_agreement=nope", 400)).message).toContain("genus_agreement");
+  });
+
   it("filter, sort, scope and page as the page does", async () => {
     const w = await world();
     const numbers = (b: any) => b.rows.map((r: any) => r.fieldNumber);
@@ -1167,7 +1205,7 @@ describe("how much the API lets one person ask of the machine", () => {
 describe("which parameters the listing endpoints take", () => {
   // A filter is offered by the API only when its definition (src/app/listings.ts) carries an `api` text. This
   // list is the whole of what is offered, so a new filter is not exposed to programs without somebody changing it here.
-  const FILTERS_AND_ORDER = ["scope", "q", "from", "to", "place", "collector", "member", "taxon", "host", "host_rank", "protected_plant", "det", "genus", "year", "labels", "ecdysis", "kind", "qc", "flag"];
+  const FILTERS_AND_ORDER = ["scope", "q", "from", "to", "place", "collector", "member", "taxon", "host", "host_rank", "protected_plant", "det", "genus_agreement", "year", "labels", "ecdysis", "kind", "qc", "flag"];
   const LOOKUPS = ["sample_number", "field_number", "catalog_number", "inat_observation_id"];
 
   it("describes exactly these parameters for the samples and specimens listings and their counts", () => {

@@ -219,7 +219,7 @@ export const COLLECTED_FROM_PROTECTED_PLANT = sql<boolean>`s.taxon_geoprivacy IS
 
 /**
  * Whether the expert's genus is the volunteer's (beeline-d0tl, Peter, 2026-12-05); the rule is
- * {@link genusAgreement}. `any` is no filter. The address parameter is `genus`.
+ * {@link genusAgreement}. `any` is no filter. The address parameter is `genus_agreement`; the query's key is `genus`.
  */
 export const GENUS_AGREEMENTS = ["any", "agreed", "disagreed"] as const;
 export type GenusAgreementFilter = (typeof GENUS_AGREEMENTS)[number];
@@ -682,7 +682,7 @@ const FILTER_FIELDS = {
    * Whether the expert's genus is the volunteer's (GenusAgreementFilter), by {@link genusAgreement}. On samples it means
    * at least one of the sample's specimens, so a sample can match both values.
    */
-  genus: choiceField<GenusAgreementFilter>("genus", "any", GENUS_AGREEMENTS, (v, m, view) => {
+  genus: choiceField<GenusAgreementFilter>("genus_agreement", "any", GENUS_AGREEMENTS, (v, m, view) => {
     const f = m.listings.filters;
     return view.grain === "specimen"
       ? { label: f.genus, value: v === "agreed" ? f.genusAgreed : f.genusDisagreed }
@@ -2033,9 +2033,12 @@ export async function nameDeterminations(db: Kysely<Database>, specimenIds: read
  * THE RULE. A specimen's expert name is its newest expert determination (`is_expert`) by `recorded_at` then
  * `entity_id` that is not a nomenclatural adjustment (an `ecdysis_identification` row flagged so: Symbiota renaming
  * the record, as Your bees skips it). Its volunteer name is its newest volunteer determination by the same order,
- * not counting one entered in the new Beeline (`channel = 'in_app'`) and recorded after that expert determination,
- * so a volunteer agreeing afterwards changes nothing; one from the old Beeline is trusted to have been made before
- * the expert's, since its `recorded_at` is import order. A name's genus is the node itself where its rank is genus,
+ * not counting one entered in the new Beeline (`channel = 'in_app'`) and recorded after the FIRST expert
+ * determination (the earliest `recorded_at` among the specimen's expert determinations that are not adjustments), so a
+ * volunteer agreeing afterwards changes nothing, and does not start to count when a second expert event arrives. The
+ * comparison is strict: an in-app row recorded at the very instant of the first expert row is kept. One from the old
+ * Beeline or from a worksheet is trusted to have been made before the expert's, since its `recorded_at` is import
+ * order. A name's genus is the node itself where its rank is genus,
  * else its ancestor of rank genus, walking `animal_tree.filed_under_id`. Agreed: both names have a genus and it is
  * the same one. Disagreed: both have a genus and they differ. No value: either name has no genus (it stops above
  * genus), either determination is missing, or the expert determination's `determiner_id` is one of the sample's
@@ -2060,7 +2063,7 @@ export function genusAgreement(): RawBuilder<unknown> {
       SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
     ),
     newest AS (
-      SELECT x.specimen_id,
+      SELECT x.specimen_id, min(x.recorded_at) AS first_at,
              arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
                      struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
       FROM determination x
@@ -2070,7 +2073,7 @@ export function genusAgreement(): RawBuilder<unknown> {
     volunteer AS (
       SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
       FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
-      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.first_at)
       GROUP BY v.specimen_id
     )
     SELECT n.specimen_id,

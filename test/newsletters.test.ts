@@ -526,7 +526,9 @@ describe("the pages: the latest issue, the archive and a day", () => {
     await post(f, { subject: "Weekly communique", sent_at: "2026-12-01T16:00:00Z" });
     const html = (await get(f, COMMUNIQUE)).html;
     expect(html).not.toMatch(/<p>\s*<\/p>/);
-    expect(html.indexOf(`>${en.newsletters.allIssues}</a>`)).toBeLessThan(html.indexOf('class="newsletter-body"'));
+    const link = html.indexOf(`>${en.newsletters.allIssues}</a>`);
+    expect(link).toBeGreaterThanOrEqual(0);
+    expect(link).toBeLessThan(html.indexOf('class="newsletter-body"'));
   });
 
   it("draws the body cleaned, inside the page, and never the source", async () => {

@@ -422,9 +422,13 @@ describe("the address, the pills and the page", () => {
   });
 
   it("is open to a reader who is not staff", async () => {
-    const { volApp } = await listingWorld();
+    const { volApp, specimenIds: ids, conn } = await listingWorld();
+    // The page shows a specimen by its field number, never by the sample's number, so read the field numbers.
+    const fieldNumberOf = async (label: string) =>
+      String(((await rows(conn, `SELECT field_number FROM specimen WHERE entity_id = ${ids.get(label)}`)) as [[string]])[0]![0]);
     const html = await (await volApp.request("/specimens?scope=all&genus_agreement=disagreed")).text();
-    expect(html).toContain("DISAGREED");
-    expect(html).not.toContain("PLAIN");
+    expect(html).toContain(await fieldNumberOf("DISAGREED"));
+    expect(html).not.toContain(await fieldNumberOf("AGREED"));
+    expect(html).not.toContain(await fieldNumberOf("PLAIN"));
   });
 });

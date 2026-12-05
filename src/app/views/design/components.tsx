@@ -628,7 +628,7 @@ export function DesignComponents({ m }: { m: Messages }) {
         A listing describes its columns and the table draws them: a column with a <code>menu</code> gets a heading
         that opens one, holding that column's orders (two, or one with a hint saying what it puts first) and its own
         filter. Every such heading wears the same chevron, at a size that reads; the order in force is a separate
-        arrow beside the label, and the heading cell carries <code>aria-sort</code>. A row of the menu that you
+        arrow beside the label, which points to where the later or larger values are (newest first, highest first and Z to A are the up arrow; oldest first, lowest first and A to Z the down arrow), and the heading cell carries <code>aria-sort</code>. A row of the menu that you
         follow, an order, is told from the copy around it: the link colour, medium weight, and its arrow in a slot of
         fixed width (the arrow is decoration, the words name the order). A hint under a row is <code>Quiet</code>,
         lined up with the row's words. The order in force is bold. The filter's Apply is a real button — it submits a form, where everything

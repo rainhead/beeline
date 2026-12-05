@@ -1065,7 +1065,7 @@ export const en = {
         "The specimens these filters select, with a column for a volunteer identification of each.",
       editSamples: "Excel file, for editing",
       editSamplesNote:
-        "One row for each sample, to edit when and how it was collected, who collected it, how many specimens it has, and where, or to add new trap samples. The file holds what these filters select, at most 20,000 samples, so filter first. Every cell is kept as text, so Excel leaves it as it is. Upload it back with the Upload button: Beeline makes the new trap samples when you apply the file, and only shows what differs on existing samples, which it doesn't change yet.",
+        "One row for each sample, to edit when and how it was collected, who collected it, how many specimens it has, and where, or to add new trap samples. The file holds what these filters select, at most 20,000 samples, so filter first. Every cell is kept as text, so Excel leaves it as it is. Upload it back with the Upload button: applying the file makes the new trap samples, and makes the kinds of change to existing samples that are ticked on the upload page.",
       editSamplesCut: (total: number, max: number) =>
         `These filters select ${total.toLocaleString("en-US")} samples, and the file holds only the first ${max.toLocaleString("en-US")} in this page's order. Filter further to get the rest.`,
       /** The button beside the download, to the page that reads an edited file back. */

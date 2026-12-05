@@ -119,7 +119,7 @@ function stubFetch(w: World): typeof fetch {
       const s = w.messages.get(decodeURIComponent(m[1]!))!;
       return json(200, { id: m[1], raw: s.raw.toString("base64url"), internalDate: String(s.internalDate.getTime()) });
     }
-    if (url.startsWith(ORIGIN)) {
+    if (url.startsWith(`${ORIGIN}/`)) {
       w.posts.push({ body: JSON.parse(String(init?.body)), authorization, url });
       if (w.hang > 0) {
         w.hang -= 1;

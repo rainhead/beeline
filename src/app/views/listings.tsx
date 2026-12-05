@@ -1,5 +1,6 @@
 import type { Child } from "hono/jsx";
 import { PROGRAM_MEMBERSHIP } from "../../model.js";
+import { personHandle } from "../roster.js";
 import {
   ALL,
   MEMBER_ANY,
@@ -25,6 +26,7 @@ import {
   SORTS,
   type ListedDetermination,
   type SpecimenRow,
+  type ListedCollector,
 } from "../listings.js";
 import { sampleHref, specimenHref, type LocalitySuggestion } from "../record.js";
 import { ArrowDownTrayIcon, ArrowUpTrayIcon, ChevronDownIcon } from "./icons.js";
@@ -679,7 +681,15 @@ function Toolbar<Row>({
 }
 
 /** The column menus both listings share: date, collectors, place, atlas. */
-type Shared = { m: Messages; path: string; query: ListingQuery; label: string; homeAtlasCode?: string };
+type Shared = {
+  m: Messages;
+  path: string;
+  query: ListingQuery;
+  label: string;
+  homeAtlasCode?: string;
+  /** The column has no order in its menu (Specimens: collectors, place and program, host plant; beeline-wpqm.5). */
+  noOrder?: boolean;
+};
 
 function dateColumn({ m, path, query, label }: Shared): TableColumn {
   const f = m.listings.filters;
@@ -702,14 +712,14 @@ function dateColumn({ m, path, query, label }: Shared): TableColumn {
 type WithAtlases = Shared & { atlases: readonly AtlasOption[] };
 type WithPrograms = Shared & { programs: readonly AtlasOption[] };
 
-function collectorsColumn({ m, path, query, label, atlases }: WithAtlases): TableColumn {
+function collectorsColumn({ m, path, query, label, atlases, noOrder }: WithAtlases): TableColumn {
   const f = m.listings.filters;
   return column({
     m,
     path,
     query,
     label,
-    sort: "collector",
+    sort: noOrder === true ? null : "collector",
     fields: ["collector", "member"],
     controls: (
       <>
@@ -746,14 +756,14 @@ function placeColumn({ m, path, query, label }: Shared): TableColumn {
   });
 }
 
-function hostColumn({ m, path, query, label }: Shared): TableColumn {
+function hostColumn({ m, path, query, label, noOrder }: Shared): TableColumn {
   const f = m.listings.filters;
   return column({
     m,
     path,
     query,
     label,
-    sort: "host",
+    sort: noOrder === true ? null : "host",
     fields: ["host", "hostRank", "protectedPlant"],
     controls: (
       <>
@@ -777,10 +787,30 @@ function hostColumn({ m, path, query, label }: Shared): TableColumn {
   });
 }
 
+/** The program menu's one select: any program, or "at large", the ground outside every atlas (beeline-t0rh). */
+function ProgramSelect({ m, query, programs }: { m: Messages; query: ListingQuery; programs: readonly AtlasOption[] }) {
+  return (
+    <SelectField
+      id="scope"
+      name="scope"
+      label={m.listings.scope.program}
+      // MM is shown as At large, which finds the same samples; and while
+      // the listing is "my records" the menu says so rather than showing
+      // All programs, which applying it would widen the listing to.
+      value={query.scope === CATCH_ALL ? OUTSIDE : query.scope}
+      options={[
+        ...(query.scope === MINE ? [[MINE, m.listings.scope.chooseProgram] as const] : []),
+        [ALL, m.listings.scope.allPrograms],
+        ...programs.map((a) => [a.code, a.name] as const),
+        [OUTSIDE, m.listings.scope.outside],
+      ]}
+    />
+  );
+}
+
 /**
- * The atlas column narrows by setting scope: any program, or "at large", the
- * ground outside every atlas (beeline-t0rh). "My records" is not here: it is
- * the scope toggle's first position, which is where it is reached.
+ * The Atlas column narrows by setting scope. "My records" is not in its menu: it is the scope toggle's first position,
+ * which is where it is reached.
  */
 function atlasColumn({ m, path, query, label, programs, homeAtlasCode }: WithPrograms): TableColumn {
   return column({
@@ -791,22 +821,29 @@ function atlasColumn({ m, path, query, label, programs, homeAtlasCode }: WithPro
     label,
     sort: "atlas",
     fields: ["scope"],
+    controls: <ProgramSelect m={m} query={query} programs={programs} />,
+  });
+}
+
+/**
+ * Specimens' Place and program column (beeline-wpqm.5): no order, the place filter, and the program filter below it
+ * (the Atlas column's menu moved here, so the choice still sets the scope and shows as a pill).
+ */
+function placeAndProgramColumn({ m, path, query, label, programs, homeAtlasCode }: WithPrograms): TableColumn {
+  const f = m.listings.filters;
+  return column({
+    homeAtlasCode,
+    m,
+    path,
+    query,
+    label,
+    sort: null,
+    fields: ["place", "scope"],
     controls: (
-      <SelectField
-        id="scope"
-        name="scope"
-        label={m.listings.scope.program}
-        // MM is shown as At large, which finds the same samples; and while
-        // the listing is "my records" the menu says so rather than showing
-        // All programs, which applying it would widen the listing to.
-        value={query.scope === CATCH_ALL ? OUTSIDE : query.scope}
-        options={[
-          ...(query.scope === MINE ? [[MINE, m.listings.scope.chooseProgram] as const] : []),
-          [ALL, m.listings.scope.allPrograms],
-          ...programs.map((a) => [a.code, a.name] as const),
-          [OUTSIDE, m.listings.scope.outside],
-        ]}
-      />
+      <>
+        <TextField id="place" name="place" label={f.place} value={query.place} hint={f.placeHint} />
+        <ProgramSelect m={m} query={query} programs={programs} />
+      </>
     ),
   });
 }
@@ -1177,6 +1214,61 @@ function DeterminationLine({ m, det, prefix, missing }: { m: Messages; det: List
   );
 }
 
+/**
+ * The collectors of one sample as short names in the catalog's list punctuation. Each carries the full name and the
+ * program the person belongs to as hover text (`collectorTitle`); a name is a link to the person's page only for
+ * staff (`link`, the listing's `admin`, which is off while staff view as a volunteer), since that page is staff's.
+ * The address is the person's id, which /people takes as it takes a login: the listing does not read logins.
+ */
+function CollectorNames({ m, collectors, link }: { m: Messages; collectors: readonly ListedCollector[]; link: boolean }) {
+  // The punctuation comes from the catalog's list formatter, applied to placeholders that are then swapped for the names.
+  const mark = (i: number) => `\u2063${i}\u2063`;
+  return (
+    <>
+      {m.format
+        .list(collectors.map((_, i) => mark(i)))
+        .split(/(\u2063\d+\u2063)/)
+        .map((part) => {
+          const hit = /^\u2063(\d+)\u2063$/.exec(part);
+          if (hit === null) return part;
+          const who = collectors[Number(hit[1])]!;
+          const title = m.listings.specimens.collectorTitle(who.display, who.program_abbreviation ?? null);
+          return link && who.person_id !== undefined ? (
+            <a href={`/people/${encodeURIComponent(personHandle({ person_id: who.person_id, login: null }))}`} title={title}>
+              {who.label}
+            </a>
+          ) : (
+            <span title={title}>{who.label}</span>
+          );
+        })}
+    </>
+  );
+}
+
+/**
+ * The Field number cell (beeline-wpqm.5): the number as a link to the specimen, and under it the label's own date
+ * line as a link to the sample, with "reprint requested" after it. A specimen with no number says why in words.
+ */
+function FieldNumberCell({ m, row, line, marking }: { m: Messages; row: SpecimenRow; line: string | undefined; marking: boolean }) {
+  const copy = m.listings.specimens;
+  return (
+    <>
+      {row.field_number !== null ? (
+        <a href={specimenHref(row.specimen_id)}>{row.field_number}</a>
+      ) : (
+        <a href={specimenHref(row.specimen_id)} class="fn-words">
+          {row.awaiting_number ? copy.awaitingNumber : copy.noFieldNumber}
+        </a>
+      )}
+      <p class="fn-label">
+        <a href={sampleHref(row.sample_id)}>{line}</a>
+        {/* While marking, the tick column already says so. */}
+        {row.reprint_requested && !marking && <> · {copy.reprintRequested}</>}
+      </p>
+    </>
+  );
+}
+
 export function SpecimenListing(
   props: ListingProps<SpecimenRow> & {
     /** Who is signed in, which keys the island's stored ticks: a tab outlives a sign-out. */
@@ -1263,24 +1355,7 @@ export function SpecimenListing(
                   ),
                 }),
                 align: "code",
-                cell: (row) => (
-                  <>
-                    <Pill href={specimenHref(row.specimen_id)} mono={row.field_number !== null}>
-                      {row.field_number !== null
-                        ? row.field_number
-                        : row.awaiting_number
-                          ? copy.awaitingNumber
-                          : copy.noFieldNumber}
-                    </Pill>
-                    {/* While marking, the tick column already says so. */}
-                    {row.reprint_requested && !marking && <Meta block>{copy.reprintRequested}</Meta>}
-                  </>
-                ),
-              },
-              {
-                ...column({ ...col, label: copy.colSample, sort: "number" }),
-                align: "code",
-                cell: (row) => <Pill href={sampleHref(row.sample_id)}>{row.sample_number}</Pill>,
+                cell: (row) => <FieldNumberCell m={m} row={row} line={page.labelLines?.get(row.specimen_id)} marking={marking} />,
               },
               {
                 ...dateColumn({ ...col, label: copy.colDate }),
@@ -1288,14 +1363,21 @@ export function SpecimenListing(
                 cell: (row) => m.format.date(row.date_start),
               },
               {
-                ...collectorsColumn({ ...col, label: copy.colCollectors, atlases }),
-                cell: (row) => m.format.list((page.collectors.get(row.sample_id) ?? []).map((c) => c.label)),
+                ...collectorsColumn({ ...col, label: copy.colCollectors, atlases, noOrder: true }),
+                cell: (row) => <CollectorNames m={m} collectors={page.collectors.get(row.sample_id) ?? []} link={admin} />,
               },
               {
-                ...placeColumn({ ...col, label: copy.colPlace }),
-                cell: (row) => <PlaceCell m={m} row={row} />,
+                ...placeAndProgramColumn({ ...col, label: copy.colPlaceAndProgram, programs: props.programs ?? atlases }),
+                cell: (row) => (
+                  <>
+                    <div>
+                      <PlaceCell m={m} row={row} />
+                    </div>
+                    <div>{page.programNames?.get(row.sample_id) ?? m.listings.scope.outside}</div>
+                  </>
+                ),
               },
-              { ...hostColumn({ ...col, label: copy.colHost }), cell: (row) => <HostCell m={m} row={row} /> },
+              { ...hostColumn({ ...col, label: copy.colHost, noOrder: true }), cell: (row) => <HostCell m={m} row={row} /> },
               // One column for the specimen's two lines, the newest volunteer determination and the newest
               // expert one (beeline-wpqm.7). The taxon filter is about *this* specimen's name of record, not its
               // sample's, which is the expert's where there is one (schema/110). The order is how recently the
@@ -1326,10 +1408,6 @@ export function SpecimenListing(
                     </>
                   );
                 },
-              },
-              {
-                ...atlasColumn({ ...col, label: copy.colAtlas, programs: props.programs ?? atlases }),
-                cell: (row) => <OrAbsent value={row.atlas_abbreviation} label={m.listings.samples.atlasOutside} spelled />,
               },
             ]}
           />

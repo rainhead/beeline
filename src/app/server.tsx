@@ -1345,7 +1345,7 @@ export function createApp({
     // The usage counter below deliberately records the sort as asked (listed.query), not as rewritten.
     const query = specimenPageQuery(listed.query);
     countListingView(listingAttributes("specimens", "page", listed.query, viewer(c)));
-    const results = await listSpecimens(db, query, personId, reader, { hostNames: "common", withDeterminations: true });
+    const results = await listSpecimens(db, query, personId, reader, { hostNames: "common", withDeterminations: true, withTableCells: true });
     return c.html(
       await page(
         c,

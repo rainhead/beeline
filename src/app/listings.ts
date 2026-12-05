@@ -7,6 +7,7 @@ import { PROGRAM_MEMBERSHIP, type AreaKind, type Database, type DeterminationQua
 import { observationFromSearch } from "./observation-search.js";
 import { likeContains, likePrefix } from "./like-pattern.js";
 import { labelName } from "../person-name.js";
+import { dateText } from "../label-text.js";
 import { orcidUrl } from "../orcid.js";
 import { ECDYSIS_COLLECTIONS } from "../fetch-ecdysis.js";
 import { plantRelationship } from "../trap-method.js";
@@ -1041,6 +1042,10 @@ export interface ListedCollector {
   label: string;
   /** The ORCID iD that credits them (person_orcid_of_record), bare; null for most people. */
   orcid: string | null;
+  /** The person's own id, for a link to their page; only where `collectorsOf` was asked `withPrograms`. */
+  person_id?: number;
+  /** How the program the person belongs to is abbreviated (OBA, WABA, MM); null with no membership. Only with `withPrograms`. */
+  program_abbreviation?: string | null;
 }
 
 /**
@@ -1087,6 +1092,14 @@ export interface ListingPageOptions {
    */
   withDeterminations?: boolean;
   /**
+   * True reads what the Specimens table shows beyond the rows (beeline-wpqm.5), each by the page's own ids and in
+   * statements of their own, so the download, the API, the archive and the upload's comparison never pay for them:
+   * the label's date line of each specimen (`Page.labelLines`, nameLabelLines), the full name of each sample's
+   * program (`Page.programNames`, nameSamplePrograms), and, for each collector, their id and their own program's
+   * abbreviation (`collectorsOf` `withPrograms`).
+   */
+  withTableCells?: boolean;
+  /**
    * How to read a host's names (nameHosts). `all`, the default, reads the
    * current name, family and common name of the hosts on the page from the
    * view; `common`, for the pages, only the common name, which is cheaper;
@@ -1123,6 +1136,10 @@ export interface Page<Row> {
   area?: ListedArea | null;
   /** specimen_id → its newest volunteer and newest expert determination; present only where asked for (`withDeterminations`). */
   determinations?: Map<number, ListedDeterminations>;
+  /** specimen_id → the label's own date line (`14.VII2025-3.2`); present only where asked for (`withTableCells`). */
+  labelLines?: Map<number, string>;
+  /** sample_id → the full name of the program it was collected in; a sample outside every atlas has no entry. Only with `withTableCells`. */
+  programNames?: Map<number, string>;
 }
 
 /** One determination as the Determination cell writes it: a name, and who made it and when. */
@@ -1988,17 +2005,71 @@ export async function nameDeterminations(db: Kysely<Database>, specimenIds: read
   return found;
 }
 
-/** The sorts the Specimens page no longer has a column for; the API still accepts them (SPECIMEN_SORT_KEYS). */
-const RETIRED_SPECIMEN_PAGE_SORTS: readonly SortKey[] = ["determination", "determiner"];
+/**
+ * The line each specimen's label carries above its sample and specimen numbers, for the Field number cell
+ * (beeline-wpqm.5). A specimen with a label in a printed run gets what that run froze (`printed_label.date_text` of
+ * the newest printed run), never a recomputation: staff may correct a printed sample's dates and the labels keep the
+ * old text (src/label-text.ts). Every other specimen's line is composed from the row now with `dateText`, which is
+ * what a label would print from the record today; that includes every specimen the old Beeline printed, which have no
+ * `printed_label` row. Read by the page's specimen ids, in a statement of its own.
+ */
+export async function nameLabelLines(
+  db: Kysely<Database>,
+  rows: ReadonlyArray<Pick<SpecimenRow, "specimen_id" | "specimen_number" | "sample_number" | "date_start" | "date_end">>,
+): Promise<Map<number, string>> {
+  const lines = new Map<number, string>();
+  if (rows.length === 0) return lines;
+  const frozen = await sql<{ specimen_id: number; date_text: string }>`
+    SELECT l.specimen_id, l.date_text
+    FROM (
+      SELECT pl.specimen_id, pl.date_text,
+             row_number() OVER (PARTITION BY pl.specimen_id ORDER BY r.printed_at DESC, r.entity_id DESC) AS rn
+      FROM printed_label pl JOIN print_run r ON r.entity_id = pl.print_run_id
+      WHERE r.printed_at IS NOT NULL AND pl.specimen_id IN (${sql.join(rows.map((r) => r.specimen_id))})
+    ) l
+    WHERE l.rn = 1`.execute(db);
+  for (const f of frozen.rows) lines.set(Number(f.specimen_id), f.date_text);
+  for (const r of rows) {
+    if (lines.has(r.specimen_id)) continue;
+    lines.set(
+      r.specimen_id,
+      dateText({ date_start: new Date(r.date_start), date_end: new Date(r.date_end), sample_number: r.sample_number, specimen_number: r.specimen_number }),
+    );
+  }
+  return lines;
+}
+
+/** The full name of the program each of these samples was collected in (`sample_atlas`); a sample outside every atlas has none. */
+export async function nameSamplePrograms(db: Kysely<Database>, sampleIds: readonly number[]): Promise<Map<number, string>> {
+  const names = new Map<number, string>();
+  const ids = [...new Set(sampleIds)];
+  if (ids.length === 0) return names;
+  const read = await sql<{ sample_id: number; name: string }>`
+    SELECT sa.sample_id, p.name FROM sample_atlas sa JOIN program p ON p.entity_id = sa.atlas_id
+    WHERE sa.sample_id IN (${sql.join(ids)})`.execute(db);
+  for (const r of read.rows) names.set(Number(r.sample_id), r.name);
+  return names;
+}
 
 /**
- * The query the Specimens page runs. A sort the page has no column for orders by date, as every such key does, but
- * is written out here so the heading shows the order really in force; the API keeps its own list and is unchanged.
+ * The sorts the Specimens page has no column for since its heading menus dropped them (beeline-wpqm.7, .5). They stay
+ * valid sort keys: the API accepts every one in SPECIMEN_SORT_KEYS, and a typed address that carries one still parses.
+ * This list is the page's alone, so removing an order from a menu never removes it from the API.
+ */
+const DROPPED_SPECIMEN_PAGE_SORTS: readonly SortKey[] = ["determination", "determiner", "number", "collector", "place", "host", "atlas"];
+
+/** The sorts the Specimens page offers in its menus: those of {@link SPECIMEN_SORT_KEYS} that are not dropped from the page. */
+export const SPECIMEN_PAGE_SORT_KEYS: readonly SortKey[] = SPECIMEN_SORT_KEYS.filter((k) => !DROPPED_SPECIMEN_PAGE_SORTS.includes(k));
+
+/**
+ * The query the Specimens page runs. A sort the page's menus no longer offer (DROPPED_SPECIMEN_PAGE_SORTS) orders by
+ * date, as every sort a listing lacks does, but is written out here so the heading shows the order really in force;
+ * the API keeps its own list and is unchanged.
  */
 export function specimenPageQuery(query: ListingQuery): ListingQuery {
-  // The direction is reset too: it was resolved from the retired key's kind (text, so ascending), and a bookmark of
+  // The direction is reset too: it was resolved from the dropped key's kind (text, so ascending), and a bookmark of
   // "Determined by, A to Z" is exactly `?sort=determiner`. The page then shows what /specimens shows with no sort.
-  return RETIRED_SPECIMEN_PAGE_SORTS.includes(query.sort) ? { ...query, sort: DEFAULT_SORT, dir: defaultDirection(DEFAULT_SORT) } : query;
+  return DROPPED_SPECIMEN_PAGE_SORTS.includes(query.sort) ? { ...query, sort: DEFAULT_SORT, dir: defaultDirection(DEFAULT_SORT) } : query;
 }
 
 export async function listSamples(
@@ -2537,11 +2608,16 @@ export async function listSpecimens(
   const specimenRows = rows as unknown as SpecimenRow[];
   await nameHosts(db, specimenRows, opts.hostNames ?? "all");
   const determinations = opts.withDeterminations === true ? await nameDeterminations(db, specimenRows.map((r) => r.specimen_id)) : undefined;
+  const cells = opts.withTableCells === true;
+  const labelLines = cells ? await nameLabelLines(db, specimenRows) : undefined;
+  const programNames = cells ? await nameSamplePrograms(db, specimenRows.map((r) => r.sample_id)) : undefined;
   return {
     rows: specimenRows,
     ...(determinations === undefined ? {} : { determinations }),
+    ...(labelLines === undefined ? {} : { labelLines }),
+    ...(programNames === undefined ? {} : { programNames }),
     total: Number(count?.n ?? 0),
-    collectors: await collectorsOf(db, specimenRows.map((r) => r.sample_id)),
+    collectors: await collectorsOf(db, specimenRows.map((r) => r.sample_id), { withPrograms: cells }),
     area: await listedArea(db, query.area, reader, Math.max(specimenRows.length, Number(count?.n ?? 0))),
   };
 }
@@ -2738,20 +2814,37 @@ export async function countSpecimens(
 export async function collectorsOf(
   db: Kysely<Database>,
   sampleIds: number[],
+  opts: { withPrograms?: boolean } = {},
 ): Promise<Map<number, ListedCollector[]>> {
   const names = new Map<number, ListedCollector[]>();
   if (sampleIds.length === 0) return names;
+  // `withPrograms` (the Specimens table, beeline-wpqm.5) also reads each collector's id and the abbreviation of the
+  // program they belong to (person_membership; none where nobody has said). Without it the statement is as it was.
   const rows = await db
     .selectFrom("sample_collector as c")
     .innerJoin("person as p", "p.entity_id", "c.person_id")
     .leftJoin("person_orcid_of_record as o", "o.person_id", "c.person_id")
+    .$if(opts.withPrograms === true, (qb) =>
+      qb
+        .leftJoin("person_membership as pm", "pm.person_id", "c.person_id")
+        .leftJoin("program as pg", "pg.entity_id", "pm.program_id")
+        .leftJoin("program_abbreviation as pab", "pab.program_id", "pm.program_id")
+        .select(["c.person_id", sql<string | null>`coalesce(pab.abbreviation, pg.code)`.as("program_abbreviation")]),
+    )
     .where("c.sample_id", "in", [...new Set(sampleIds)])
     .select(["c.sample_id", "p.display_name", "p.given_name", "p.family_name", "p.label_name", "c.position", "o.orcid"])
     .orderBy("c.position")
     .execute();
   for (const row of rows) {
     const list = names.get(row.sample_id) ?? [];
-    list.push({ display: row.display_name, label: labelName(row), orcid: row.orcid });
+    list.push({
+      display: row.display_name,
+      label: labelName(row),
+      orcid: row.orcid,
+      ...(opts.withPrograms === true
+        ? { person_id: Number((row as { person_id?: number }).person_id), program_abbreviation: (row as { program_abbreviation?: string | null }).program_abbreviation ?? null }
+        : {}),
+    });
     names.set(row.sample_id, list);
   }
   return names;

@@ -84,3 +84,45 @@ describe("listing layout rules", () => {
     expect(css).not.toMatch(/\.col-filter input\s*[,{]/);
   });
 });
+
+/**
+ * Where the heading row is sticky (64rem and wider) a column menu's panel stays under the stuck heading, so a panel
+ * taller than the window less the heading could not be seen whole and its Apply button was out of reach (beeline-d77w).
+ * It is held to the window less the heading and scrolls inside itself, only in that block. The geometry was measured in
+ * a browser.
+ */
+describe("column menu panel under a sticky heading", () => {
+  it("is capped and scrolls inside itself, in the wide-window block only", async () => {
+    const css = await readFile("src/app/static/components.css", "utf8");
+    const block = css.match(/@media \(min-width: 64rem\) \{[\s\S]*?\n\}\n/);
+    expect(block, "the sticky-heading block").not.toBeNull();
+    expect(block![0]).toContain("position: sticky");
+    expect(block![0]).toMatch(/th details\.col-menu > \.menu-panel \{ max-height: calc\(100vh - 3rem\); overflow-y: auto; \}/);
+    // Nothing for a narrower window, where the panel goes with the page.
+    expect(css.replace(block![0], "")).not.toMatch(/col-menu > \.menu-panel \{[^}]*max-height/);
+  });
+});
+
+/**
+ * Below 64rem the table scrolls sideways in its frame, so a heading can sit anywhere in the window and a panel hung from
+ * it ran off the window's side on a phone (beeline-d77w, beeline-0xgh). The panel takes its sides from the window there,
+ * and the anchored left and right rules and fallbacks must not put it back. The geometry was measured in browsers.
+ */
+describe("column menu panel on a narrow window", () => {
+  it("takes its sides from the window and keeps only the vertical fallback", async () => {
+    const css = await readFile("src/app/static/components.css", "utf8");
+    const block = css.match(/@media \(max-width: 63\.99rem\) \{[\s\S]*?\n\}\n/);
+    expect(block, "the narrow-window block").not.toBeNull();
+    const rule = block![0].match(/th details\.col-menu > \.menu-panel,\s*th\.align-number details\.col-menu > \.menu-panel \{[^}]*\}/);
+    expect(rule, "the rule for both kinds of column").not.toBeNull();
+    expect(rule![0]).toContain("left: var(--space-4)");
+    expect(rule![0]).toContain("right: var(--space-4)");
+    expect(rule![0]).toContain("width: auto");
+    // The fallbacks that change left or right would override it, so only the one that moves it above its heading stays.
+    expect(block![0]).toMatch(/position-try-fallbacks: --col-menu-above; \}/);
+    expect(block![0]).not.toMatch(/--col-menu-(left|right|above-right)/);
+    // It comes after the anchored rules it overrides.
+    expect(css.indexOf("@media (max-width: 63.99rem)")).toBeGreaterThan(css.indexOf("@position-try --col-menu-above-right"));
+  });
+});
+

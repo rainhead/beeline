@@ -309,7 +309,7 @@ describe("the cell's parts and readers", () => {
   it("refuses to draw the cell without the page's determinations, rather than claiming there are none", async () => {
     const { SpecimenListing } = await import("../src/app/views/listings.js");
     const { db } = await setup();
-    const page = await listSpecimens(db, { ...EMPTY_QUERY, scope: ALL }, 0, STAFF_READER, { hostNames: new Map() });
+    const page = await listSpecimens(db, { ...EMPTY_QUERY, scope: ALL }, 0, STAFF_READER, { hostNames: new Map(), withTableCells: true });
     expect(() =>
       String(SpecimenListing({ m: en, query: { ...EMPTY_QUERY, scope: ALL }, page, years: [], currentYear: 2026, atlases: [], programs: [], admin: true, homeAtlas: null } as never)),
     ).toThrow(/determinations/);

@@ -24,6 +24,9 @@ import {
   listSamples,
   listSpecimens,
   nameDeterminations,
+  nameLabelLines,
+  nameSamplePrograms,
+  collectorsOf,
   sampleIdsInScope,
   samplesCountQuery,
   specimenListingBase,
@@ -302,6 +305,11 @@ describe("the compiled SQL of every caller of the filtered listing queries", () 
     }
     // The page's own read of each specimen's newest volunteer and newest expert determination (beeline-wpqm.7), by ids.
     out.push(await recorded("specimens / page determinations / nameDeterminations", () => nameDeterminations(log, [1, 2, 3])));
+    // The page's own reads for the Field number, Collectors and Place and program cells (beeline-wpqm.5), by ids.
+    const labelRows = [1, 2, 3].map((n) => ({ specimen_id: n, specimen_number: 1, sample_number: "S-1", date_start: new Date(0), date_end: new Date(0) }));
+    out.push(await recorded("specimens / page label lines / nameLabelLines", () => nameLabelLines(log, labelRows)));
+    out.push(await recorded("specimens / page programs / nameSamplePrograms", () => nameSamplePrograms(log, [1, 2, 3])));
+    out.push(await recorded("specimens / page collectors / collectorsOf withPrograms", () => collectorsOf(log, [1, 2, 3], { withPrograms: true })));
     await expect(out.join("\n")).toMatchFileSnapshot(`${DIR}/listing-specimens.txt`);
   };
 

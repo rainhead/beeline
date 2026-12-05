@@ -1335,6 +1335,9 @@ with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER
     AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
 )) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
+-- 1fefba66
+select "c"."person_id", coalesce(pab.abbreviation, pg.code) as "program_abbreviation", "c"."sample_id", "p"."display_name", "p"."given_name", "p"."family_name", "p"."label_name", "c"."position", "o"."orcid" from "sample_collector" as "c" inner join "person" as "p" on "p"."entity_id" = "c"."person_id" left join "person_orcid_of_record" as "o" on "o"."person_id" = "c"."person_id" left join "person_membership" as "pm" on "pm"."person_id" = "c"."person_id" left join "program" as "pg" on "pg"."entity_id" = "pm"."program_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "pm"."program_id" where "c"."sample_id" in (?, ?, ?) order by "c"."position"
+
 -- 204c824e
 with "g" as materialized (select s.kind as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where exists (select "mine"."sample_id" from "sample_collector" as "mine" where "mine"."sample_id" = "s"."entity_id" and "mine"."person_id" = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
@@ -2455,6 +2458,17 @@ select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as
       JOIN sample_atlas esa ON esa.sample_id = esp.sample_id
       JOIN program ep ON ep.entity_id = esa.atlas_id
       WHERE ep.code IN (?, ?)))
+
+-- 36d22036
+
+    SELECT l.specimen_id, l.date_text
+    FROM (
+      SELECT pl.specimen_id, pl.date_text,
+             row_number() OVER (PARTITION BY pl.specimen_id ORDER BY r.printed_at DESC, r.entity_id DESC) AS rn
+      FROM printed_label pl JOIN print_run r ON r.entity_id = pl.print_run_id
+      WHERE r.printed_at IS NOT NULL AND pl.specimen_id IN (?, ?, ?)
+    ) l
+    WHERE l.rn = 1
 
 -- 37470e79
 with "g" as materialized (select s.kind as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where (
@@ -4034,6 +4048,11 @@ with "g" as materialized (select a.code as "group_key" from "sample" as "s" left
                         WHERE op.sample_id = s.entity_id AND op.specimen_number <= s.specimen_count) >= s.specimen_count
                    AND NOT EXISTS (SELECT 1 FROM additional_specimen_request_state q
                                    WHERE q.sample_id = s.entity_id AND q.state IN ('open', 'printing'))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 56c7ac48
+
+    SELECT sa.sample_id, p.name FROM sample_atlas sa JOIN program p ON p.entity_id = sa.atlas_id
+    WHERE sa.sample_id IN (?, ?, ?)
 
 -- 56c7f718
 select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where extract(year from s.date_start) = ?

@@ -442,7 +442,8 @@ describe("sample listing", () => {
       expect(new Set(rows.map((l) => l[atlas])), name).toEqual(new Set(["WABA"]));
     }
     // Sorting by atlas sorts by what the column shows, on both listings.
-    for (const path of ["/samples?scope=all&sort=atlas", "/specimens?scope=all&sort=atlas"]) expect(await get(app, path)).toContain(">WABA<");
+    expect(await get(app, "/samples?scope=all&sort=atlas")).toContain(">WABA<");
+    // The Specimens page has no Atlas column or order since beeline-wpqm.5; its program line is checked row by row in specimens-table-columns.test.ts.
     expect(await get(app, "/programs/WaBA")).toContain(en.programs.meta("WABA", true));
   });
 
@@ -903,7 +904,14 @@ describe("floral hosts by what iNaturalist calls them (beeline-rfkj.4)", () => {
     await host("C-1", null, "Plain name");
     return fx;
   }
-  const numbers = (body: string) => [...new Set([...body.matchAll(/class="pill">([A-C]-\d)</g)].map((m) => m[1]!))].sort();
+  // A sample's number is the pill on /samples; on /specimens it is inside the label's date line, without its hyphen (beeline-wpqm.5).
+  const numbers = (body: string) =>
+    [
+      ...new Set([
+        ...[...body.matchAll(/class="pill">([A-C]-\d)</g)].map((m) => m[1]!),
+        ...[...body.matchAll(/-([A-C])(\d)\.\d+</g)].map((m) => `${m[1]}-${m[2]}`),
+      ]),
+    ].sort();
   /** RFC 4180, enough for these files: quoted cells may hold commas and doubled quotes. */
   const parseCsv = (text: string) => {
     const out: string[][] = [];
@@ -1191,8 +1199,14 @@ describe("floral hosts by what iNaturalist calls them (beeline-rfkj.4)", () => {
       await make("D-3", 888, "Uncached obs");
       return fx;
     }
-    // A sample's number on /samples, and its field number on /specimens, are the pills.
-    const dnumbers = (body: string) => [...new Set([...body.matchAll(/class="pill">(?:F-)?(D-\d)</g)].map((m) => m[1]!))].sort();
+    // A sample's number is the pill on /samples; on /specimens it is inside the label's date line, without its hyphen (beeline-wpqm.5).
+    const dnumbers = (body: string) =>
+      [
+        ...new Set([
+          ...[...body.matchAll(/class="pill">(?:F-)?(D-\d)</g)].map((m) => m[1]!),
+          ...[...body.matchAll(/-(D)(\d)\.\d+</g)].map((m) => `${m[1]}-${m[2]}`),
+        ]),
+      ].sort();
 
     it("shows the name as observed alone on the pages", async () => {
       const { app } = await noNameApp();

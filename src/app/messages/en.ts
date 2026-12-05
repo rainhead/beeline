@@ -744,10 +744,12 @@ export const en = {
         "No specimens recorded yet. A specimen becomes its own record when its label is printed.",
       emptyFiltered: "No specimens match these filters. Widen the dates, clear the taxon, or broaden the search.",
       colFieldNumber: "Field number",
-      colSample: "Sample",
       colDate: "Date",
       colCollectors: "Collectors",
-      colPlace: "Place",
+      /** The column's two lines: the place, then the full name of the program the sample was collected in (beeline-wpqm.5). */
+      colPlaceAndProgram: "Place and program",
+      /** A collector's hover text: the full name, and in brackets the abbreviation of the program the person belongs to, where there is one. */
+      collectorTitle: (fullName: string, program: string | null) => (program === null ? fullName : `${fullName} (${program})`),
       colHost: "Host plant",
       /** One column for both lines: the newest volunteer determination, then the newest expert one (beeline-wpqm.7). */
       colDetermination: "Determination",
@@ -759,13 +761,14 @@ export const en = {
       /** The Determination column's one order, ahead of the specimens with no expert determination. */
       sortRecentlyDetermined: "Recently determined",
       sortRecentlyDeterminedHint: "Most recently received from an expert first. Specimens with no expert determination come last.",
-      colAtlas: "Atlas",
       /** An imported specimen whose label predates field numbering. */
       noFieldNumber: "not numbered",
       /** A number taken back by a canceled run; the next run issues another (beeline-1kb.21). */
       awaitingNumber: "awaiting a number",
       /** Beside the number: asked for again, and no run has taken it yet (gh-218). */
       reprintRequested: "reprint requested",
+      /** Read only by a screen reader, inside the link under the field number, which opens the sample. */
+      sampleLabelPrefix: "Sample label:",
       /**
        * Ticking specimens and marking their labels for reprint (beeline-1kb.23).
        * Staff only. The selection is kept while the person pages and filters,

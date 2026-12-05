@@ -110,7 +110,8 @@ async function setup() {
 
 /** The field numbers a listing page names, among the ones this test made. */
 const EVERYTHING = ["A-IN", "B-EXPECTED", "C-IMPORTED", "J-PREPARED", "D-NO-COLLECTION", "E-MISSING", "F-YEAR-NOT-UPLOADED", "G-NO-PROGRAM", "H-BC-NOT-UPLOADED", "I-IN-NO-RECORD"];
-const named = (page: string) => EVERYTHING.filter((n) => page.includes(n));
+// A row names its sample only in the label's date line, which writes the sample number "S-<name>" without its hyphens (beeline-wpqm.5).
+const named = (page: string) => EVERYTHING.filter((n) => page.includes(n) || page.includes(`S${n.replaceAll("-", "")}`));
 
 describe("the Ecdysis filter on the Specimens listing", () => {
   it("in Ecdysis: the specimens with a catalog number from Ecdysis, with or without a record id", async () => {
@@ -156,7 +157,7 @@ describe("the Ecdysis filter on the Specimens listing", () => {
     const { get } = await setup();
     const page = await get("/specimens?scope=all&ecdysis=expected");
     expect(page).not.toContain("J-PREPARED"); // has a field number, no label on paper
-    expect(page).toContain("C-IMPORTED"); // no field number, label on paper
+    expect(page).toContain("SCIMPORTED"); // no field number, label on paper; its sample's number is in the label's line
   });
 
   it("a program's year counts once Ecdysis holds a specimen of that program from that year, and not before", async () => {

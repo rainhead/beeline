@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { parseEnvFile, readCredentialsFile, setCredential } from "../src/gmail-credentials.js";
+import { parseEnvFile, readSecretFile, writeSecretFile } from "../src/gmail-credentials.js";
 import { authenticationVerdict, buildBody, parseMessage, recognise, referredCids, shrinkPicture } from "../src/newsletter-issue.js";
 import { readNewsletters, TOKEN_URL, WAIT_MS } from "../src/newsletter-reader.js";
 import { AUTH_URL, signIn, TOKEN_URL as SIGN_IN_TOKEN_URL } from "../src/newsletter-sign-in.js";
@@ -78,13 +78,14 @@ type World = {
   /** How many of the next POSTs to the app never answer until their deadline. */
   hang: number;
   tokenRequests: number;
+  tokenBodies: URLSearchParams[];
 };
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const created = () => json(201, { created: true, files_written: 0, files_missing: [], issue: { id: 1 } });
 
 function world(): World {
-  return { messages: new Map(), replies: [created], tokenAnswer: () => json(200, { access_token: SECRETS.access, expires_in: 3600 }), posts: [], seenQueries: [], sleeps: [], unauthorized: 0, hang: 0, tokenRequests: 0 };
+  return { messages: new Map(), replies: [created], tokenAnswer: () => json(200, { access_token: SECRETS.access, expires_in: 3600 }), posts: [], seenQueries: [], sleeps: [], unauthorized: 0, hang: 0, tokenRequests: 0, tokenBodies: [] };
 }
 
 function stubFetch(w: World): typeof fetch {
@@ -94,6 +95,7 @@ function stubFetch(w: World): typeof fetch {
     const authorization = new Headers(init?.headers).get("authorization");
     if (url === TOKEN_URL) {
       w.tokenRequests += 1;
+      w.tokenBodies.push(new URLSearchParams(String(init?.body)));
       return w.tokenAnswer();
     }
     if (url.startsWith("https://gmail.googleapis.com/gmail/v1/users/me/messages?")) {
@@ -125,20 +127,36 @@ function stubFetch(w: World): typeof fetch {
   }) as typeof fetch;
 }
 
-async function setup(extra: { env?: Record<string, string>; mode?: number; envText?: string; curlrcInFile?: boolean } = {}) {
+/**
+ * The three files of the layout, in a folder of their own: settings.env, api-key (the client secret alone) and token (the refresh token alone).
+ * `mode` is the mode of the two secret files; `noToken` leaves the token out, as before a sign-in.
+ */
+async function setup(extra: { env?: Record<string, string>; mode?: number; envText?: string; curlrcInFile?: boolean; noToken?: boolean; clientFile?: string } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "reader-"));
-  const envPath = join(dir, "gmail-reader.env");
-  await writeFile(
-    envPath,
-    extra.envText ??
-      `# made up\nGMAIL_CLIENT_ID=${SECRETS.clientId}\nGMAIL_CLIENT_SECRET="${SECRETS.clientSecret}"\nGMAIL_REFRESH_TOKEN=${SECRETS.refresh}\nNEWSLETTER_LIST_ID=<${LIST}>\n`,
-  );
+  const folder = join(dir, "beeline-gmail");
+  await mkdir(folder, { mode: 0o700 });
+  const envPath = join(folder, "settings.env");
+  const clientSecretPath = join(folder, "api-key");
+  const tokenPath = join(folder, "token");
+  await writeFile(envPath, extra.envText ?? `# made up\nGMAIL_CLIENT_ID=${SECRETS.clientId}\nNEWSLETTER_LIST_ID=<${LIST}>\n`);
+  await writeFile(clientSecretPath, extra.clientFile ?? `${SECRETS.clientSecret}\n`, { mode: extra.mode ?? 0o600 });
+  await chmod(clientSecretPath, extra.mode ?? 0o600);
+  if (!extra.noToken) {
+    await writeFile(tokenPath, `${SECRETS.refresh}\n`, { mode: extra.mode ?? 0o600 });
+    await chmod(tokenPath, extra.mode ?? 0o600);
+  }
   const curlrc = join(dir, "curlrc");
   await writeFile(curlrc, `header = "Authorization: Bearer ${SECRETS.apiKey}"\n`);
   // the key file's place may be named in the settings file instead of the environment
   if (extra.curlrcInFile) await appendFile(envPath, `BEELINE_CURLRC=${curlrc}\n`);
-  await chmod(envPath, extra.mode ?? 0o600);
-  return { envPath, env: { BEELINE_GMAIL_ENV: envPath, ...(extra.curlrcInFile ? {} : { BEELINE_CURLRC: curlrc }), BEELINE_ORIGIN: ORIGIN, ...extra.env } as NodeJS.ProcessEnv, dir };
+  return {
+    envPath,
+    clientSecretPath,
+    tokenPath,
+    folder,
+    env: { BEELINE_GMAIL_SETTINGS: envPath, BEELINE_GMAIL_API_KEY_FILE: clientSecretPath, BEELINE_GMAIL_TOKEN_FILE: tokenPath, ...(extra.curlrcInFile ? {} : { BEELINE_CURLRC: curlrc }), BEELINE_ORIGIN: ORIGIN, ...extra.env } as NodeJS.ProcessEnv,
+    dir,
+  };
 }
 
 async function run(w: World, argv: string[] = [], extra: Parameters<typeof setup>[0] = {}, now: Date | (() => Date) = NOW, more: { requestTimeoutMs?: number } = {}) {
@@ -401,15 +419,65 @@ describe("complaints", () => {
     expect(w.posts).toHaveLength(0);
   });
 
-  it("refuses a credentials file others can read, and a missing setting, without printing values", async () => {
+  it("refuses a secret file others can read, and a missing setting, without printing values", async () => {
     const w = world();
     const open = await run(w, [], { mode: 0o644 });
     expect(open.code).toBe(2);
     expect(open.err).toContain("can be read by others");
     const missing = await run(w, [], { envText: `GMAIL_CLIENT_ID=${SECRETS.clientId}\n` });
     expect(missing.code).toBe(2);
-    expect(missing.err).toContain("GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN, NEWSLETTER_LIST_ID");
+    expect(missing.err).toContain("NEWSLETTER_LIST_ID");
     expect(missing.err).not.toContain(SECRETS.clientId);
+    const noToken = await run(w, [], { noToken: true });
+    expect(noToken.code).toBe(2);
+    expect(noToken.err).toContain("does not exist");
+  });
+
+  it("refuses a secret that is still a setting, in the file or the environment, and says where it goes, without the value", async () => {
+    const w = world();
+    const base = `GMAIL_CLIENT_ID=${SECRETS.clientId}\nNEWSLETTER_LIST_ID=${LIST}\n`;
+    for (const [name, file] of [["GMAIL_CLIENT_SECRET", "api-key"], ["GMAIL_REFRESH_TOKEN", "token"]] as const) {
+      const inFile = await run(w, [], { envText: `${base}${name}=${SECRETS.clientSecret}\n` });
+      expect(inFile.code).toBe(2);
+      expect(inFile.err).toContain(`${name} is no longer a setting`);
+      expect(inFile.err).toContain(file);
+      expect(inFile.err).not.toContain(SECRETS.clientSecret);
+      const inEnv = await run(w, [], { env: { [name]: SECRETS.refresh } });
+      expect(inEnv.code).toBe(2);
+      expect(inEnv.err).toContain("found in the environment");
+      expect(inEnv.err).not.toContain(SECRETS.refresh);
+    }
+    expect(w.posts).toHaveLength(0);
+  });
+
+  it("lets the environment win over the settings file, and trims a secret file, but wants one line", async () => {
+    const w = world();
+    add(w, "a1");
+    const ok = await run(w, [], { envText: `GMAIL_CLIENT_ID=i\nNEWSLETTER_LIST_ID=${LIST}\nNEWSLETTER_SLUG=fromfile\n`, env: { NEWSLETTER_SLUG: "fromenv" } });
+    expect(ok.code).toBe(0);
+    expect(w.posts[0]!.url).toBe(`${ORIGIN}/api/v1/newsletters/fromenv/issues`);
+    const spread = await setup();
+    await writeFile(spread.tokenPath, `  ${SECRETS.refresh}  \n\n`);
+    await chmod(spread.tokenPath, 0o600);
+    await expect(readSecretFile(spread.tokenPath, "refresh token")).resolves.toBe(SECRETS.refresh);
+    await writeFile(spread.tokenPath, `${SECRETS.refresh}\nsecond line\n`);
+    await chmod(spread.tokenPath, 0o600);
+    const err = await readSecretFile(spread.tokenPath, "refresh token").catch((e: Error) => e.message);
+    expect(err).toContain("alone on one line");
+    expect(err).not.toContain(SECRETS.refresh);
+    await writeFile(spread.tokenPath, "\n");
+    await chmod(spread.tokenPath, 0o600);
+    await expect(readSecretFile(spread.tokenPath, "refresh token")).rejects.toThrow(/alone on one line/);
+  });
+
+  it("does not read the old single credentials file", async () => {
+    const w = world();
+    add(w, "a1");
+    const home = await mkdtemp(join(tmpdir(), "old-"));
+    const old = join(home, "gmail-reader.env");
+    await writeFile(old, `GMAIL_CLIENT_SECRET=${SECRETS.clientSecret}\n`, { mode: 0o600 });
+    const r = await run(w, [], { env: { BEELINE_GMAIL_ENV: old } });
+    expect(r.code).toBe(0);
   });
 });
 
@@ -517,7 +585,7 @@ describe("the credentials file", () => {
 
 describe("signing in", () => {
   async function trySignIn(tokenAnswer: (body: URLSearchParams) => Response, redirect: (query: URLSearchParams, uri: string) => string, opts: { timeoutMs?: number } = {}) {
-    const { env, envPath } = await setup({ envText: `GMAIL_CLIENT_ID=${SECRETS.clientId}\nGMAIL_CLIENT_SECRET=${SECRETS.clientSecret}\nNEWSLETTER_LIST_ID=${LIST}\n` });
+    const { env, tokenPath, envPath, folder } = await setup({ noToken: true });
     const out: string[] = [];
     const err: string[] = [];
     const exchanges: URLSearchParams[] = [];
@@ -544,7 +612,7 @@ describe("signing in", () => {
     });
     // the listener must have answered the browser: a failed request fails the test
     const page = await browsed;
-    return { code, out: out.join(""), err: err.join(""), exchanges, envPath, page };
+    return { code, out: out.join(""), err: err.join(""), exchanges, envPath, tokenPath, folder, page };
   }
 
   it("prints the consent address, takes the redirect, exchanges the code and saves the refresh token without printing it", async () => {
@@ -569,10 +637,12 @@ describe("signing in", () => {
     // the verifier answers the challenge that was sent
     const { createHash } = await import("node:crypto");
     expect(createHash("sha256").update(x.get("code_verifier")!).digest("base64url")).toBe(consent.searchParams.get("code_challenge"));
-    const saved = parseEnvFile(await readFile(r.envPath, "utf8"));
-    expect(saved.get("GMAIL_REFRESH_TOKEN")).toBe(SECRETS.refresh);
-    expect(saved.get("GMAIL_CLIENT_ID")).toBe(SECRETS.clientId);
-    expect((await stat(r.envPath)).mode & 0o777).toBe(0o600);
+    // the client secret went to Google from its own file; the token is alone in its own file, mode 600, and the settings are untouched
+    expect(x.get("client_secret")).toBe(SECRETS.clientSecret);
+    expect(await readFile(r.tokenPath, "utf8")).toBe(`${SECRETS.refresh}\n`);
+    expect((await stat(r.tokenPath)).mode & 0o777).toBe(0o600);
+    expect(await readFile(r.envPath, "utf8")).not.toContain(SECRETS.refresh);
+    expect((await readdir(r.folder)).sort()).toEqual(["api-key", "settings.env", "token"]);
     for (const marker of [SECRETS.clientSecret, SECRETS.refresh, SECRETS.access, "the-code"]) {
       expect(r.out).not.toContain(marker);
       expect(r.err).not.toContain(marker);
@@ -586,7 +656,7 @@ describe("signing in", () => {
     );
     expect(r.code).toBe(1);
     expect(r.err).toBe("sign-in failed: Google refused the code (HTTP 400, invalid_grant)\n");
-    expect(parseEnvFile(await readFile(r.envPath, "utf8")).has("GMAIL_REFRESH_TOKEN")).toBe(false);
+    await expect(stat(r.tokenPath)).rejects.toThrow();
   });
 
   it("fails when Google sends no refresh token, and when the owner declines", async () => {
@@ -615,34 +685,25 @@ describe("signing in", () => {
 });
 
 
-describe("saving a credential", () => {
+describe("writing the refresh token", () => {
   const dirOf = () => mkdtemp(join(tmpdir(), "creds-"));
 
-  it("changes the line the reader reads when the file has two for the name, and leaves one", async () => {
+  it("writes the token alone with mode 600 and leaves no scratch file, and a re-sign-in is what the reader reads next", async () => {
     const dir = await dirOf();
-    const path = join(dir, "gmail-reader.env");
-    await writeFile(path, "GMAIL_REFRESH_TOKEN=old-one\nGMAIL_CLIENT_ID=id\nGMAIL_REFRESH_TOKEN=old-two\n", { mode: 0o600 });
-    await setCredential(path, "GMAIL_REFRESH_TOKEN", "fresh");
-    const text = await readFile(path, "utf8");
-    expect(text.match(/GMAIL_REFRESH_TOKEN/g)).toHaveLength(1);
-    expect(text).toContain("GMAIL_CLIENT_ID=id");
-    expect((await readCredentialsFile(path)).get("GMAIL_REFRESH_TOKEN")).toBe("fresh");
+    const path = join(dir, "token");
+    await writeSecretFile(path, "first");
+    await writeSecretFile(path, "second");
+    expect(await readFile(path, "utf8")).toBe("second\n");
     expect((await stat(path)).mode & 0o777).toBe(0o600);
-    expect(await readdir(dir)).toEqual(["gmail-reader.env"]);
+    expect(await readdir(dir)).toEqual(["token"]);
+    expect(await readSecretFile(path, "refresh token")).toBe("second");
   });
 
-  it("makes a new file with mode 600, and treats only a missing file as new", async () => {
+  it("makes its folder with mode 700 when it is missing", async () => {
     const dir = await dirOf();
-    const path = join(dir, "new.env");
-    await setCredential(path, "GMAIL_REFRESH_TOKEN", "fresh");
-    expect(await readFile(path, "utf8")).toBe("GMAIL_REFRESH_TOKEN=fresh\n");
-    expect((await stat(path)).mode & 0o777).toBe(0o600);
-    // a path that exists but cannot be read as a file stops the save and is left alone
-    const odd = join(dir, "a-folder");
-    await mkdir(odd);
-    await expect(setCredential(odd, "GMAIL_REFRESH_TOKEN", "fresh")).rejects.toThrow(/cannot be read, so it was left alone/);
-    expect((await stat(odd)).isDirectory()).toBe(true);
-    expect((await readdir(dir)).sort()).toEqual(["a-folder", "new.env"]);
+    const path = join(dir, "beeline-gmail", "token");
+    await writeSecretFile(path, "fresh");
+    expect((await stat(join(dir, "beeline-gmail"))).mode & 0o777).toBe(0o700);
   });
 
   it("removes its scratch file when the rename fails", async () => {
@@ -650,25 +711,17 @@ describe("saving a credential", () => {
     const target = join(dir, "target");
     await mkdir(join(target, "inner"), { recursive: true });
     // renaming a file over a non-empty folder fails
-    await expect(setCredential(target, "GMAIL_REFRESH_TOKEN", "x")).rejects.toThrow();
+    await expect(writeSecretFile(target, "x")).rejects.toThrow();
     expect(await readdir(dir)).toEqual(["target"]);
   });
 
-  it("refuses a file others can read, from the handle it reads", async () => {
+  it("refuses a secret file others can read, from the handle it reads, and names a missing one", async () => {
     const dir = await dirOf();
-    const path = join(dir, "open.env");
-    await writeFile(path, "A=1\n");
+    const path = join(dir, "open");
+    await writeFile(path, "A\n");
     await chmod(path, 0o644);
-    await expect(readCredentialsFile(path)).rejects.toThrow(/can be read by others/);
-    await expect(readCredentialsFile(join(dir, "missing.env"))).rejects.toThrow(/does not exist/);
-  });
-});
-
-describe("a sign-in that replaces an earlier one is what the reader reads next", () => {
-  it("writes over a refresh token already in the file", async () => {
-    const { envPath } = await setup({ envText: `GMAIL_CLIENT_ID=id\nGMAIL_REFRESH_TOKEN=stale\nGMAIL_CLIENT_SECRET=s\nGMAIL_REFRESH_TOKEN=staler\n` });
-    await setCredential(envPath, "GMAIL_REFRESH_TOKEN", SECRETS.refresh);
-    expect((await readCredentialsFile(envPath)).get("GMAIL_REFRESH_TOKEN")).toBe(SECRETS.refresh);
+    await expect(readSecretFile(path, "refresh token")).rejects.toThrow(/can be read by others/);
+    await expect(readSecretFile(join(dir, "missing"), "refresh token")).rejects.toThrow(/does not exist/);
   });
 });
 
@@ -781,7 +834,7 @@ describe("the reader's dealings with Gmail and the app", () => {
     expect(w.posts[0]!.authorization).toBe(`Bearer ${SECRETS.apiKey}`);
     const w2 = world();
     add(w2, "a1");
-    const dry = await run(w2, ["--dry-run"], { curlrcInFile: true, envText: `GMAIL_CLIENT_ID=i\nGMAIL_CLIENT_SECRET=s\nGMAIL_REFRESH_TOKEN=r\nNEWSLETTER_LIST_ID=${LIST}\nBEELINE_CURLRC=/nonexistent/curlrc\n` });
+    const dry = await run(w2, ["--dry-run"], { env: { BEELINE_CURLRC: "" }, envText: `GMAIL_CLIENT_ID=i\nNEWSLETTER_LIST_ID=${LIST}\nBEELINE_CURLRC=/nonexistent/curlrc\n` });
     expect(dry.code).toBe(0);
   });
 });
@@ -817,5 +870,109 @@ describe("pictures that sharp reads badly", () => {
     const s = await shrinkPicture({ cid: "a", bytes: coarse }, 0);
     expect((await sharp(s.bytes).metadata()).width).toBe(1200);
     expect(s.bytes.length).toBeGreaterThan(coarse.length);
+  });
+});
+
+describe("the OAuth client file", () => {
+  const google = (top: "installed" | "web", fields: Record<string, unknown> = {}) =>
+    JSON.stringify({ [top]: { client_id: SECRETS.clientId, project_id: "made-up", client_secret: SECRETS.clientSecret, redirect_uris: ["http://localhost"], ...fields } }, null, 2);
+  const noSettingsId = `NEWSLETTER_LIST_ID=${LIST}\n`;
+  const noMarker = (r: { out: string; err: string }) => {
+    for (const marker of Object.values(SECRETS)) {
+      expect(r.out).not.toContain(marker);
+      expect(r.err).not.toContain(marker);
+    }
+  };
+
+  for (const top of ["installed", "web"] as const) {
+    it(`takes the id and secret from Google's JSON (${top}), with no GMAIL_CLIENT_ID in the settings`, async () => {
+      const w = world();
+      add(w, "a1");
+      const r = await run(w, [], { clientFile: `${google(top)}\n`, envText: noSettingsId });
+      expect(r.code).toBe(0);
+      expect(w.tokenBodies[0]!.get("client_id")).toBe(SECRETS.clientId);
+      expect(w.tokenBodies[0]!.get("client_secret")).toBe(SECRETS.clientSecret);
+      expect(w.tokenBodies[0]!.get("refresh_token")).toBe(SECRETS.refresh);
+      noMarker(r);
+    });
+  }
+
+  it("accepts a settings id that matches the JSON, and the bare secret with the id in the settings", async () => {
+    const w = world();
+    add(w, "a1");
+    const same = await run(w, [], { clientFile: google("installed"), envText: `GMAIL_CLIENT_ID=${SECRETS.clientId}\n${noSettingsId}` });
+    expect(same.code).toBe(0);
+    const bare = await run(w, []);
+    expect(bare.code).toBe(0);
+    expect(w.tokenBodies.at(-1)!.get("client_secret")).toBe(SECRETS.clientSecret);
+    expect(w.tokenBodies.at(-1)!.get("client_id")).toBe(SECRETS.clientId);
+  });
+
+  it("wants GMAIL_CLIENT_ID in the settings when the file is the bare secret", async () => {
+    const r = await run(world(), [], { envText: noSettingsId });
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("GMAIL_CLIENT_ID is needed in the settings");
+    noMarker(r);
+  });
+
+  it("refuses to run when the settings id and the JSON's differ, without printing either", async () => {
+    const r = await run(world(), [], { clientFile: google("installed"), envText: `GMAIL_CLIENT_ID=MARKER-other-id\n${noSettingsId}` });
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("differs");
+    expect(r.err).not.toContain("MARKER-other-id");
+    noMarker(r);
+  });
+
+  it("refuses JSON that does not parse, or lacks a field, naming the field and quoting nothing", async () => {
+    const cases: Array<[string, string]> = [
+      [`{ not json ${SECRETS.clientSecret}`, "not valid JSON"],
+      [JSON.stringify({ other: { client_id: SECRETS.clientId, client_secret: SECRETS.clientSecret } }), 'no "installed" or "web" object'],
+      [JSON.stringify({ installed: { client_id: SECRETS.clientId } }), "has no client_secret"],
+      [JSON.stringify({ installed: { client_secret: SECRETS.clientSecret } }), "has no client_id"],
+      [JSON.stringify({ installed: { client_id: SECRETS.clientId, client_secret: 7 } }), "has no client_secret"],
+      [`{"installed": "${SECRETS.clientSecret}"}`, 'no "installed" or "web" object'],
+    ];
+    for (const [file, message] of cases) {
+      const r = await run(world(), [], { clientFile: file, envText: noSettingsId });
+      expect(r.code).toBe(2);
+      expect(r.err).toContain(message);
+      noMarker(r);
+    }
+  });
+
+  it("refuses a file that is neither the JSON nor one line", async () => {
+    const r = await run(world(), [], { clientFile: `${SECRETS.clientSecret}\nsecond line\n` });
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("neither Google's client JSON nor the client secret alone on one line");
+    noMarker(r);
+  });
+
+  it("signs in with the client from Google's JSON", async () => {
+    const { env, tokenPath } = await setup({ noToken: true, clientFile: google("installed"), envText: noSettingsId });
+    const out: string[] = [];
+    const exchanges: URLSearchParams[] = [];
+    let browsed: Promise<string> = Promise.resolve("");
+    const code = await signIn([], {
+      env,
+      out: (l) => {
+        out.push(l);
+        const addr = /(https:\/\/accounts\.google\.com\S+)/.exec(l)?.[1];
+        if (addr) {
+          const u = new URL(addr);
+          expect(u.searchParams.get("client_id")).toBe(SECRETS.clientId);
+          browsed = fetch(`${u.searchParams.get("redirect_uri")}/?code=c&state=${u.searchParams.get("state")}`).then((res) => res.text());
+        }
+      },
+      err: (l) => out.push(l),
+      fetchImpl: (async (_input: RequestInfo | URL, init?: RequestInit) => {
+        exchanges.push(new URLSearchParams(String(init?.body)));
+        return json(200, { refresh_token: SECRETS.refresh });
+      }) as typeof fetch,
+    });
+    await browsed;
+    expect(code).toBe(0);
+    expect(exchanges[0]!.get("client_secret")).toBe(SECRETS.clientSecret);
+    expect(await readFile(tokenPath, "utf8")).toBe(`${SECRETS.refresh}\n`);
+    for (const marker of [SECRETS.clientSecret, SECRETS.refresh]) expect(out.join("")).not.toContain(marker);
   });
 });

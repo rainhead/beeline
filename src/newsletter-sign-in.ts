@@ -2,15 +2,15 @@ import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { pathToFileURL } from "node:url";
-import { CredentialsError, credentialsPath, readCredentialsFile, setCredential } from "./gmail-credentials.js";
+import { CredentialsError, credentialPaths, readClient, readSettings, writeSecretFile } from "./gmail-credentials.js";
 
 /**
  * `pnpm newsletters:sign-in`: the owner of the mailbox runs this once, himself,
  * in a terminal. It follows Google's loopback flow for installed apps
  * (https://developers.google.com/identity/protocols/oauth2/native-app): it
  * prints the address to open, listens on 127.0.0.1 for Google's redirect,
- * exchanges the code (with PKCE) and writes the refresh token into the
- * credentials file as GMAIL_REFRESH_TOKEN. It prints the consent address, which
+ * exchanges the code (with PKCE) and writes the refresh token alone into its
+ * own file (`token`, see src/gmail-credentials.ts). It prints the consent address, which
  * holds the client id and is not secret, and never the secret, the code or the
  * token.
  */
@@ -35,19 +35,15 @@ export async function signIn(argv: readonly string[], io: Io): Promise<number> {
     io.err("usage: pnpm newsletters:sign-in\n");
     return 2;
   }
-  const path = credentialsPath(io.env);
-  let creds: Map<string, string>;
+  const paths = credentialPaths(io.env);
+  let clientId: string;
+  let clientSecret: string;
   try {
-    creds = await readCredentialsFile(path);
+    const client = await readClient(paths.clientSecret, (await readSettings(io.env, paths)).get("GMAIL_CLIENT_ID")?.trim());
+    ({ clientId, clientSecret } = client);
   } catch (e) {
     if (!(e instanceof CredentialsError)) throw e;
     io.err(`${e.message}\n`);
-    return 2;
-  }
-  const clientId = creds.get("GMAIL_CLIENT_ID");
-  const clientSecret = creds.get("GMAIL_CLIENT_SECRET");
-  if (!clientId || !clientSecret) {
-    io.err(`${path} needs GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET lines (see docs/runbooks/newsletter-reader.md)\n`);
     return 2;
   }
   const fetchImpl = io.fetchImpl ?? fetch;
@@ -127,8 +123,8 @@ export async function signIn(argv: readonly string[], io: Io): Promise<number> {
     io.err("sign-in failed: Google sent no refresh token. Remove this app at https://myaccount.google.com/permissions and run the command again\n");
     return 1;
   }
-  await setCredential(path, "GMAIL_REFRESH_TOKEN", answer.refresh_token);
-  io.out(`Signed in. The refresh token is saved in ${path}.\n`);
+  await writeSecretFile(paths.token, answer.refresh_token);
+  io.out(`Signed in. The refresh token is saved in ${paths.token}.\n`);
   return 0;
 }
 

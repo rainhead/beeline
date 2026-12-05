@@ -11,36 +11,49 @@ The program signs in as the mailbox's owner with an OAuth client of type Desktop
 1. In the Google Cloud console, pick or make a project. Under APIs and Services, enable the Gmail API.
 2. Under Google Auth Platform (the OAuth consent screen), set the audience to External if the mailbox is a personal Gmail account, and fill in the app name and your own address.
 3. Set the publishing status to **In production**. While it says **Testing**, Google expires the refresh token seven days after you consent, and the reader would complain once a week ([Google's wording](https://support.google.com/cloud/answer/15549945): "Authorizations by a test user will expire seven days from the time of consent"; also [the OAuth overview](https://developers.google.com/identity/protocols/oauth2#expiration)). An app in production that Google has not verified shows an "unverified app" warning once, at consent; for one account the owner's own, choose Advanced, then continue. If the mailbox later belongs to a Workspace organisation, the audience can be Internal, which has neither the warning nor the seven days.
-4. Under Clients, create a client of type **Desktop app**. Copy its client id and secret.
+4. Under Clients, create a client of type **Desktop app**, and use the Download JSON button on its page. The download holds the client id and the client secret; step 2 puts it in place with `put-secret`, so you do not copy either value by hand.
 
-## 2. The credentials file
+## 2. Put the settings and the secret in place
 
-Make the folder and the file with only you able to read it, and put the lines in with an editor, so that no value goes through a command line or the terminal's output:
+Everything lives in one folder of its own, `~/.config/beeline-gmail/`, and a secret is never one line among settings. **You type or paste no secret into any file yourself:** the client secret goes in with `put-secret`, and the refresh token is written by the sign-in command. **An AI session never creates, opens, moves or deletes these files**, and does not run these commands for you: run them in your own terminal.
+
+| File | Holds | Written by |
+| --- | --- | --- |
+| `settings.env` | `NAME=value` lines that are not secret | you, with an editor |
+| `api-key` | the OAuth client: Google's JSON download, or the bare client secret alone | you, with `put-secret` |
+| `token` | the refresh token, alone | the sign-in command |
+
+First the OAuth client. Put the JSON file you downloaded in step 1 where the program reads it, with `put-secret`, which writes it with mode 600 in a folder with mode 700 and shows nothing:
 
 ```sh
-mkdir -p -m 700 ~/.config/beeline
-touch ~/.config/beeline/gmail-reader.env
-chmod 600 ~/.config/beeline/gmail-reader.env
-$EDITOR ~/.config/beeline/gmail-reader.env
+put-secret ~/.config/beeline-gmail/api-key < ~/Downloads/<the downloaded client file>.json
+```
+
+Then delete the download yourself (an AI session does not do it for you). The program takes `client_id` and `client_secret` from the file's `installed` object (`web` for a Web client). If you would rather keep only the bare client secret, run `put-secret ~/.config/beeline-gmail/api-key` and type it at the prompt; a file whose text does not start with `{` is read as that secret on one line, and then `GMAIL_CLIENT_ID` is needed in the settings.
+
+Then the settings. Write `settings.env` by hand:
+
+```sh
+$EDITOR ~/.config/beeline-gmail/settings.env
 ```
 
 ```
-GMAIL_CLIENT_ID=<the client id>
-GMAIL_CLIENT_SECRET=<the client secret>
 NEWSLETTER_LIST_ID=<the list's List-Id, such as list-name.lists.example.org>
 ```
 
-`NEWSLETTER_LIST_ID` is in the `List-Id` header of any message from the list ("View original" in Gmail shows it; the value is the part inside the angle brackets). Other settings, all optional: `BEELINE_ORIGIN` (default `https://melittologist.org`), `NEWSLETTER_SLUG` (default `communique`), `GMAIL_USER` (default `me`). A setting in the environment overrides the file. `BEELINE_GMAIL_ENV` names another file in place of the default path. The program refuses the file if anyone else can read it.
+`NEWSLETTER_LIST_ID` is in the `List-Id` header of any message from the list ("View original" in Gmail shows it; the value is the part inside the angle brackets). Other settings, all optional: `BEELINE_ORIGIN` (default `https://melittologist.org`), `NEWSLETTER_SLUG` (default `communique`), `GMAIL_USER` (default `me`), `BEELINE_CURLRC` (default `~/.config/beeline/curlrc`, the Beeline staff key; its setup is in the secrets practice in the workbench repository) and `GMAIL_CLIENT_ID` (only for the bare-secret form; if the JSON is used and this is also set, the two must agree or the program refuses to run). A setting in the environment overrides the file. The program refuses to run if `GMAIL_CLIENT_SECRET` or `GMAIL_REFRESH_TOKEN` appears in the file or the environment, and says where that secret goes instead.
 
-The Beeline key is the one in `~/.config/beeline/curlrc` (a staff key; its setup is in the secrets practice in the workbench repository). `BEELINE_CURLRC` names another file.
+The program refuses a secret file that anyone else can read, a client file that is neither Google's JSON nor one line, JSON that does not parse or lacks `client_id` or `client_secret` (the message names the missing field and quotes nothing from the file), and a `token` file that is not one line. The files can be moved elsewhere with `BEELINE_GMAIL_SETTINGS`, `BEELINE_GMAIL_API_KEY_FILE` and `BEELINE_GMAIL_TOKEN_FILE`. An older single file, `~/.config/beeline/gmail-reader.env`, is no longer read at all; if you made one, delete it yourself once the new files work.
 
 ## 3. Sign in once
+
+In your own terminal, not through an AI session:
 
 ```sh
 pnpm newsletters:sign-in
 ```
 
-It prints an address. Open it in a browser signed in to the mailbox and allow read-only access. Google sends the browser back to the command, which exchanges the code and writes `GMAIL_REFRESH_TOKEN=...` into the file. Nothing secret is printed. To read another mailbox later (one of Beeline's own), sign in as that account, with the same command and a client from its own project, and nothing else changes.
+It prints an address. Open it in a browser signed in to the mailbox and allow read-only access. Google sends the browser back to the command, which exchanges the code and writes the refresh token alone into `~/.config/beeline-gmail/token`. Nothing secret is printed. To read another mailbox later (one of Beeline's own), sign in as that account, with the same command and a client from its own project, and nothing else changes.
 
 If Google sends no refresh token, remove the app at <https://myaccount.google.com/permissions> and run the command again.
 

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { CredentialsError, credentialsPath, readCredentialsFile } from "./gmail-credentials.js";
+import { CredentialsError, credentialPaths, readClient, readSecretFile, readSettings } from "./gmail-credentials.js";
 import { buildBody, listIdOf, parseMessage, recognise, type ParsedMessage } from "./newsletter-issue.js";
 
 /**
@@ -35,10 +35,12 @@ const USAGE = `usage: pnpm newsletters:read [--all] [--dry-run]
   --all       ask Gmail for every message of the list, not the last ${WINDOW_DAYS} days (the back issues)
   --dry-run   send nothing; say what would be sent and what would be skipped
 
-Settings come from ${credentialsPath({})} (or the file BEELINE_GMAIL_ENV names): GMAIL_CLIENT_ID,
-GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN and NEWSLETTER_LIST_ID, which may also be set in the
-environment. Optional: BEELINE_ORIGIN (default ${DEFAULT_ORIGIN}), NEWSLETTER_SLUG (default ${DEFAULT_SLUG}),
-GMAIL_USER (default me), BEELINE_CURLRC (default ~/.config/beeline/curlrc, the Beeline API key).`;
+Settings are NAME=value lines in ${credentialPaths({}).settings} (the environment overrides them):
+NEWSLETTER_LIST_ID, and optionally BEELINE_ORIGIN (default ${DEFAULT_ORIGIN}), NEWSLETTER_SLUG
+(default ${DEFAULT_SLUG}), GMAIL_USER (default me), BEELINE_CURLRC (default ~/.config/beeline/curlrc,
+the Beeline API key) and GMAIL_CLIENT_ID (only when the client file holds the bare secret). The OAuth
+client, Google's JSON or the bare secret, is alone in ${credentialPaths({}).clientSecret} and the refresh
+token alone in ${credentialPaths({}).token}; see docs/runbooks/newsletter-reader.md.`;
 
 export type Io = {
   env: NodeJS.ProcessEnv;
@@ -86,19 +88,21 @@ type Settings = {
 };
 
 async function loadSettings(env: NodeJS.ProcessEnv, needKey: boolean): Promise<Settings> {
-  const file = await readCredentialsFile(credentialsPath(env));
+  const paths = credentialPaths(env);
+  const file = await readSettings(env, paths);
   const get = (name: string): string | undefined => {
-    const v = env[name]?.trim() || file.get(name)?.trim();
+    const v = file.get(name)?.trim();
     return v ? v : undefined;
   };
-  const missing = ["GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN", "NEWSLETTER_LIST_ID"].filter((n) => get(n) === undefined);
-  if (missing.length > 0) throw new CredentialsError(`missing settings: ${missing.join(", ")} (see docs/runbooks/newsletter-reader.md)`);
+  const missing = ["NEWSLETTER_LIST_ID"].filter((n) => get(n) === undefined);
+  if (missing.length > 0) throw new CredentialsError(`missing settings in ${paths.settings}: ${missing.join(", ")} (see docs/runbooks/newsletter-reader.md)`);
   const listId = listIdOf(get("NEWSLETTER_LIST_ID"));
   if (listId === null) throw new CredentialsError("NEWSLETTER_LIST_ID is empty");
+  const client = await readClient(paths.clientSecret, get("GMAIL_CLIENT_ID"));
   return {
-    clientId: get("GMAIL_CLIENT_ID")!,
-    clientSecret: get("GMAIL_CLIENT_SECRET")!,
-    refreshToken: get("GMAIL_REFRESH_TOKEN")!,
+    clientId: client.clientId,
+    clientSecret: client.clientSecret,
+    refreshToken: await readSecretFile(paths.token, "refresh token"),
     listId,
     origin: (get("BEELINE_ORIGIN") ?? DEFAULT_ORIGIN).replace(/\/+$/, ""),
     slug: get("NEWSLETTER_SLUG") ?? DEFAULT_SLUG,

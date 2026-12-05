@@ -483,6 +483,15 @@ export function DesignComponents({ m }: { m: Messages }) {
         such as the taxonomy, is searched instead, through the island's <code>search</code>, which is how the taxon
         picker on Identify specimens is built.
       </p>
+      <p>
+        A list the server holds, such as the collectors' names, is named by the combobox's <code>src</code>: the page
+        carries none of it, the island fetches it once when the box first takes focus (<code>/suggestions/&lt;kind&gt;.json</code>)
+        and searches it as the person types, showing nothing until something is typed. While it loads the box says so,
+        and if it does not come the box says that and offers Try again; either way it stays a text box. Without
+        scripting it is a plain text box with no <code>&lt;datalist&gt;</code>. In a <em>free</em> box nothing is
+        highlighted as the person types, so Enter submits the text as typed and Down then Enter picks. In a column menu
+        the first Escape closes the list, the second puts back the text, and only a third closes the menu.
+      </p>
       <Specimen>
         <div class="form-column">
           <Combobox

@@ -14,7 +14,9 @@ document.addEventListener("click", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape") return;
+  // An Escape something inside the menu already used (a combobox closing its
+  // list, or putting back its text) is not the menu's to answer too.
+  if (e.key !== "Escape" || e.defaultPrevented) return;
   for (const menu of openMenus()) menu.open = false;
 });
 

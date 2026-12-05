@@ -154,6 +154,14 @@ export const en = {
     noMatches: "Nothing matches.",
     /** The chevron at the right of the box, for a screen reader. */
     toggle: "Show choices",
+    /** A list loaded from the server (the `src` attribute) is on its way. */
+    loading: "Loading…",
+    /** It could not be loaded; the box still takes text as typed. */
+    loadFailed: "The list did not load.",
+    /** The button that asks again. */
+    retry: "Try again",
+    /** Beside a name two people share, for the one with no program on record. */
+    noProgram: "no program",
   },
 
   /**

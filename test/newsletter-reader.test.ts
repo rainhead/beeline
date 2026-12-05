@@ -131,7 +131,7 @@ function stubFetch(w: World): typeof fetch {
  * The three files of the layout, in a folder of their own: settings.env, api-key (the client secret alone) and token (the refresh token alone).
  * `mode` is the mode of the two secret files; `noToken` leaves the token out, as before a sign-in.
  */
-async function setup(extra: { env?: Record<string, string>; mode?: number; envText?: string; curlrcInFile?: boolean; noToken?: boolean; clientFile?: string } = {}) {
+async function setup(extra: { env?: Record<string, string>; mode?: number; envText?: string; curlrcInFile?: boolean; noToken?: boolean; clientFile?: string; noGmail?: boolean; noCurlrc?: boolean } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "reader-"));
   const folder = join(dir, "beeline-gmail");
   await mkdir(folder, { mode: 0o700 });
@@ -139,14 +139,16 @@ async function setup(extra: { env?: Record<string, string>; mode?: number; envTe
   const clientSecretPath = join(folder, "api-key");
   const tokenPath = join(folder, "token");
   await writeFile(envPath, extra.envText ?? `# made up\nGMAIL_CLIENT_ID=${SECRETS.clientId}\nNEWSLETTER_LIST_ID=<${LIST}>\n`);
-  await writeFile(clientSecretPath, extra.clientFile ?? `${SECRETS.clientSecret}\n`, { mode: extra.mode ?? 0o600 });
-  await chmod(clientSecretPath, extra.mode ?? 0o600);
-  if (!extra.noToken) {
+  if (!extra.noGmail) {
+    await writeFile(clientSecretPath, extra.clientFile ?? `${SECRETS.clientSecret}\n`, { mode: extra.mode ?? 0o600 });
+    await chmod(clientSecretPath, extra.mode ?? 0o600);
+  }
+  if (!extra.noToken && !extra.noGmail) {
     await writeFile(tokenPath, `${SECRETS.refresh}\n`, { mode: extra.mode ?? 0o600 });
     await chmod(tokenPath, extra.mode ?? 0o600);
   }
   const curlrc = join(dir, "curlrc");
-  await writeFile(curlrc, `header = "Authorization: Bearer ${SECRETS.apiKey}"\n`);
+  if (!extra.noCurlrc) await writeFile(curlrc, `header = "Authorization: Bearer ${SECRETS.apiKey}"\n`);
   // the key file's place may be named in the settings file instead of the environment
   if (extra.curlrcInFile) await appendFile(envPath, `BEELINE_CURLRC=${curlrc}\n`);
   return {
@@ -974,5 +976,113 @@ describe("the OAuth client file", () => {
     expect(exchanges[0]!.get("client_secret")).toBe(SECRETS.clientSecret);
     expect(await readFile(tokenPath, "utf8")).toBe(`${SECRETS.refresh}\n`);
     for (const marker of [SECRETS.clientSecret, SECRETS.refresh]) expect(out.join("")).not.toContain(marker);
+  });
+});
+
+describe("loading issues from downloaded .eml files", () => {
+  const at = (iso: string) => new Date(iso).toUTCString().replace("GMT", "+0000");
+  /** A message as Gmail's "Download message" gives it: the list's mail with a Received line for when Gmail took it. */
+  const file = (id: string, received: string, spec: Spec = {}) => eml({ messageId: `<${id}@example.org>`, ...spec, headers: { Received: `from mail.example.net by mx.example.org; ${at(received)}`, ...spec.headers } });
+
+  async function runEml(w: World, files: Record<string, Buffer | string>, argv: string[] = [], extra: Parameters<typeof setup>[0] = {}) {
+    const folder = await mkdtemp(join(tmpdir(), "eml-"));
+    for (const [name, content] of Object.entries(files)) await writeFile(join(folder, name), content);
+    await mkdir(join(folder, "nested.eml"));
+    await writeFile(join(folder, "nested.eml", "inside.eml"), file("inside", "2026-12-01T16:00:00Z"));
+    return run(w, ["--eml", folder, ...argv], { noGmail: true, ...extra });
+  }
+
+  it("treats each file as a message, and names the file in every line", async () => {
+    const w = world();
+    const r = await runEml(w, {
+      "issue.eml": file("issue", "2026-12-01T16:05:00Z"),
+      "reply.eml": file("reply", "2026-12-01T17:00:00Z", { headers: { "In-Reply-To": "<issue@example.org>" } }),
+      "other.eml": file("other", "2026-12-01T17:10:00Z", { subject: "Canvas outage" }),
+      "forged.eml": file("forged", "2026-12-01T17:20:00Z", { headers: { "Authentication-Results": "mx; dkim=fail header.d=example.org; dmarc=fail" } }),
+      "again.eml": file("issue", "2026-12-01T18:00:00Z"),
+      "broken.eml": "this is not a message at all",
+      "notes.txt": "ignored",
+    });
+    expect(w.posts.map((p) => p.body.message_id)).toEqual(["<issue@example.org>"]);
+    expect(w.posts[0]!.body.sent_at).toBe("2026-12-01T16:05:00.000Z");
+    expect(w.tokenRequests).toBe(0);
+    expect(r.out).toMatch(/^sent <issue@example.org> .* \[issue\.eml\] sent 2026-12-01T16:05:00\.000Z, 0 pictures$/m);
+    expect(r.out).toMatch(/skipped <reply@example.org> .* \[reply\.eml\]: a reply/);
+    expect(r.out).toMatch(/skipped <other@example.org> .* \[other\.eml\]: other subject/);
+    expect(r.out).toMatch(/skipped <forged@example.org> .* \[forged\.eml\]: failed authentication/);
+    expect(r.out).toMatch(/skipped <issue@example.org> .* \[again\.eml\]: a duplicate of issue\.eml/);
+    expect(r.out).toMatch(/failed broken\.eml: no usable time/);
+    expect(r.out).toContain("summary: 1 sent, 0 unchanged, 0 waiting, 4 skipped, 1 failed, 1 ignored (not .eml)");
+    expect(r.out).not.toContain("inside");
+    expect(r.code).toBe(1);
+  });
+
+  it("takes the time from the topmost Received header, then the Date header, and fails with neither", async () => {
+    const w = world();
+    const two = Buffer.concat([Buffer.from(`Received: from b; ${at("2026-12-01T16:05:00Z")}\r\nReceived: from a; ${at("2026-11-30T01:00:00Z")}\r\n`), eml({ messageId: "<two@example.org>" })]);
+    const r = await runEml(w, {
+      "a-two.eml": two,
+      "b-garbled.eml": eml({ messageId: "<garbled@example.org>", headers: { Received: "from x; not a date", Date: "Tue, 01 Dec 2026 09:00:00 -0800" } }),
+      "c-none.eml": eml({ messageId: "<none@example.org>" }),
+      "d-nothing.eml": eml({ messageId: "<nothing@example.org>", headers: { Date: null } }),
+    });
+    const sent = Object.fromEntries(w.posts.map((p) => [p.body.message_id, p.body.sent_at]));
+    expect(sent).toEqual({ "<two@example.org>": "2026-12-01T16:05:00.000Z", "<garbled@example.org>": "2026-12-01T17:00:00.000Z", "<none@example.org>": "2026-12-01T16:00:00.000Z" });
+    // only a fallback is said in the line
+    expect(r.out).toMatch(/sent <two@example.org> [^\n]*pictures\n/);
+    expect(r.out).toMatch(/sent <garbled@example.org> .* sent 2026-12-01T17:00:00\.000Z \(time taken from the Date header/);
+    expect(r.out).toMatch(/sent <none@example.org> .*\(time taken from the Date header/);
+    expect(r.out).toMatch(/failed d-nothing\.eml: no usable time/);
+  });
+
+  it("sends oldest first by that time, whatever the file names", async () => {
+    const w = world();
+    await runEml(w, { "a.eml": file("third", "2026-12-02T10:00:00Z"), "b.eml": file("first", "2026-12-01T10:00:00Z"), "c.eml": file("second", "2026-12-01T20:00:00Z") });
+    expect(w.posts.map((p) => p.body.message_id)).toEqual(["<first@example.org>", "<second@example.org>", "<third@example.org>"]);
+  });
+
+  it("applies the hour's wait to that time, and does not make the nine-day complaint", async () => {
+    const w = world();
+    const waiting = await runEml(w, { "new.eml": file("new", new Date(NOW.getTime() - 30 * 60_000).toISOString()) });
+    expect(waiting.out).toMatch(/waiting <new@example.org> .* \[new\.eml\]/);
+    expect(waiting.code).toBe(0);
+    const old = await runEml(world(), { "old.eml": file("old", "2026-10-01T10:00:00Z") });
+    expect(old.err).toBe("");
+    expect(old.code).toBe(0);
+    const none = await runEml(world(), {});
+    expect(none.code).toBe(0);
+  });
+
+  it("--dry-run needs no Gmail files and no Beeline key, and sends nothing", async () => {
+    const w = world();
+    const r = await runEml(w, { "issue.eml": file("issue", "2026-12-01T16:05:00Z") }, ["--dry-run"], { noCurlrc: true });
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("would send <issue@example.org>");
+    expect(w.posts).toHaveLength(0);
+    expect(w.tokenRequests).toBe(0);
+    // sending still needs the key
+    const send = await runEml(world(), { "issue.eml": file("issue", "2026-12-01T16:05:00Z") }, [], { noCurlrc: true });
+    expect(send.code).toBe(2);
+    expect(send.err).toContain("Beeline API key file");
+  });
+
+  it("still needs the list id, and cannot be combined with --all", async () => {
+    const noList = await runEml(world(), {}, [], { envText: `GMAIL_CLIENT_ID=x\n` });
+    expect(noList.code).toBe(2);
+    expect(noList.err).toContain("NEWSLETTER_LIST_ID");
+    const both = await run(world(), ["--eml", "/nonexistent", "--all"], { noGmail: true });
+    expect(both.code).toBe(2);
+  });
+
+  it("prints no secret, through a failed send or a refused sender", async () => {
+    const w = world();
+    w.replies = [() => json(500, { error: SECRETS.apiKey }), () => json(403, { error: "sender_refused" })];
+    const r = await runEml(w, { "a.eml": file("a", "2026-12-01T10:00:00Z"), "b.eml": file("b", "2026-12-01T11:00:00Z") });
+    expect(r.out).toContain("failed <a@example.org>");
+    expect(r.out).toContain("refused sender");
+    for (const marker of Object.values(SECRETS)) {
+      expect(r.out).not.toContain(marker);
+      expect(r.err).not.toContain(marker);
+    }
   });
 });

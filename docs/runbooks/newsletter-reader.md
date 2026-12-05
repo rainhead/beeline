@@ -73,6 +73,29 @@ pnpm newsletters:read --all
 
 The run is safe to repeat: the app answers a message it already has as `unchanged`. Look for lines that start `failed` (an issue whose pictures could not be made to fit, or that the app refused) and `files missing`, and for the exit status.
 
+## Loading issues from downloaded messages
+
+Some Google accounts (Advanced Protection, for one) refuse any unverified program access to Gmail ("Error 400: policy_enforced"), so steps 1 to 3 cannot be done for them. The reader can instead read message files you download from Gmail's web page. This needs none of the Gmail files: the `api-key` and `token` files are not opened, and it is no error if they are missing. It still needs `NEWSLETTER_LIST_ID` in `settings.env`, and the Beeline key unless you run with `--dry-run`.
+
+1. In Gmail's web page, open a message of the list, open the three-dot menu at the top right of the message, and choose **Download message**. Gmail saves one `.eml` file (the raw message).
+2. Put the files in a folder outside any checkout, such as `~/communique-eml/`. Only files whose names end in `.eml` are read, and only in that folder, not in folders inside it.
+3. Dry run first:
+
+   ```sh
+   pnpm newsletters:read --eml ~/communique-eml --dry-run
+   ```
+
+   Each line names the file in square brackets at its end. Files are taken oldest first. A file that is not a message, or has no usable time, is `failed` with its file name; a second file holding the same Message-ID is `skipped` as a duplicate of the first; other files are counted as `ignored` in the summary.
+4. Then send them:
+
+   ```sh
+   pnpm newsletters:read --eml ~/communique-eml
+   ```
+
+   It is safe to repeat: the app answers a message it has as `unchanged`.
+
+The time an issue is shown to have been sent is the date in the message's topmost `Received:` header, which is when Gmail took the message. When that header is missing or has no usable date, the `Date:` header is used and the log line says so. There is no nine-day complaint for this kind of run. Everything else is as for Gmail: the same recognition, the one-hour wait, the pictures and the retries.
+
 ## 5. Install the timer
 
 Copy these into `~/.config/systemd/user/`, changing the checkout's path:

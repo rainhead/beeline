@@ -1,9 +1,9 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { CredentialsError, credentialPaths, readClient, readSecretFile, readSettings } from "./gmail-credentials.js";
-import { buildBody, listIdOf, parseMessage, recognise, type ParsedMessage } from "./newsletter-issue.js";
+import { buildBody, listIdOf, parseMessage, receivedTime, recognise, type ParsedMessage } from "./newsletter-issue.js";
 
 /**
  * `pnpm newsletters:read`: reads a Gmail mailbox, picks out the issues of the
@@ -31,9 +31,11 @@ export const WINDOW_DAYS = 14;
 export const RETRY_WAITS = [10, 30, 60, 120];
 
 const USAGE = `usage: pnpm newsletters:read [--all] [--dry-run]
+       pnpm newsletters:read --eml <folder> [--dry-run]
 
   --all       ask Gmail for every message of the list, not the last ${WINDOW_DAYS} days (the back issues)
   --dry-run   send nothing; say what would be sent and what would be skipped
+  --eml <dir> read the *.eml files in a folder (messages downloaded from Gmail's web page) instead of asking Gmail; no Gmail credentials are read
 
 Settings are NAME=value lines in ${credentialPaths({}).settings} (the environment overrides them):
 NEWSLETTER_LIST_ID, and optionally BEELINE_ORIGIN (default ${DEFAULT_ORIGIN}), NEWSLETTER_SLUG
@@ -87,7 +89,7 @@ type Settings = {
   apiKey: string | null;
 };
 
-async function loadSettings(env: NodeJS.ProcessEnv, needKey: boolean): Promise<Settings> {
+async function loadSettings(env: NodeJS.ProcessEnv, needKey: boolean, needGmail: boolean): Promise<Settings> {
   const paths = credentialPaths(env);
   const file = await readSettings(env, paths);
   const get = (name: string): string | undefined => {
@@ -98,11 +100,12 @@ async function loadSettings(env: NodeJS.ProcessEnv, needKey: boolean): Promise<S
   if (missing.length > 0) throw new CredentialsError(`missing settings in ${paths.settings}: ${missing.join(", ")} (see docs/runbooks/newsletter-reader.md)`);
   const listId = listIdOf(get("NEWSLETTER_LIST_ID"));
   if (listId === null) throw new CredentialsError("NEWSLETTER_LIST_ID is empty");
-  const client = await readClient(paths.clientSecret, get("GMAIL_CLIENT_ID"));
+  // reading files needs no Gmail credentials, and the api-key and token files are then not opened
+  const client = needGmail ? await readClient(paths.clientSecret, get("GMAIL_CLIENT_ID")) : { clientId: "", clientSecret: "" };
   return {
     clientId: client.clientId,
     clientSecret: client.clientSecret,
-    refreshToken: await readSecretFile(paths.token, "refresh token"),
+    refreshToken: needGmail ? await readSecretFile(paths.token, "refresh token") : "",
     listId,
     origin: (get("BEELINE_ORIGIN") ?? DEFAULT_ORIGIN).replace(/\/+$/, ""),
     slug: get("NEWSLETTER_SLUG") ?? DEFAULT_SLUG,
@@ -225,110 +228,211 @@ async function post(s: Settings, body: unknown, fetchImpl: typeof fetch, sleep: 
   }
 }
 
+/** One message as a source hands it over: the raw bytes and when the mailbox took it. */
+export type RawMessage = {
+  /** What to call it in a log line when it cannot be read: a Gmail id, or a file name. */
+  id: string;
+  /** Set by a source of files: the file name, shown at the end of every log line about the message. */
+  name?: string;
+  bytes: Buffer;
+  time: Date;
+  /** Said in the log line when the time is not the usual one. */
+  timeNote?: string;
+};
+/** A message a source could not hand over. */
+export type Unreadable = { id: string; name?: string; problem: string };
+
+/**
+ * Where raw messages come from: Gmail, or a folder of downloaded files, and later
+ * perhaps one big mbox file. A source yields them in the order to send them.
+ */
+export interface MessageSource {
+  messages(): AsyncIterable<RawMessage | Unreadable>;
+  /** Files the source passed over without reading, for the summary. */
+  ignored?(): number;
+}
+
+function gmailSource(settings: Settings, fetchImpl: typeof fetch, clock: () => Date, all: boolean): MessageSource {
+  const gmail = gmailClient(settings, fetchImpl, clock);
+  return {
+    async *messages() {
+      const ids = await gmail.list(all);
+      for (const id of ids.reverse()) {
+        try {
+          const raw = await gmail.raw(id);
+          yield { id, bytes: raw.bytes, time: raw.internalDate };
+        } catch (e) {
+          if (e instanceof GmailRefused) throw e;
+          yield { id, problem: `could not be read (${e instanceof Error ? e.message : "unknown"})` };
+        }
+      }
+    },
+  };
+}
+
+/** The `*.eml` files of one folder (not its subfolders), oldest first by the time Gmail took each. */
+function folderSource(dir: string): MessageSource {
+  let ignored = 0;
+  return {
+    ignored: () => ignored,
+    async *messages() {
+      const entries = await readdir(dir, { withFileTypes: true });
+      const found: Array<RawMessage | Unreadable> = [];
+      for (const entry of entries) {
+        if (!entry.isFile()) continue;
+        if (!entry.name.toLowerCase().endsWith(".eml")) {
+          ignored += 1;
+          continue;
+        }
+        let bytes: Buffer;
+        try {
+          bytes = await readFile(join(dir, entry.name));
+        } catch {
+          found.push({ id: entry.name, name: entry.name, problem: "could not be read" });
+          continue;
+        }
+        try {
+          const message = await parseMessage(bytes);
+          const when = receivedTime(message);
+          if (when === null) found.push({ id: entry.name, name: entry.name, problem: "no usable time in its Received or Date header" });
+          else found.push({ id: entry.name, name: entry.name, bytes, time: when.time, ...(when.fallback ? { timeNote: "time taken from the Date header, since no Received header gave one" } : {}) });
+        } catch {
+          found.push({ id: entry.name, name: entry.name, problem: "is not a message that could be read" });
+        }
+      }
+      const at = (m: RawMessage | Unreadable) => ("time" in m ? m.time.getTime() : Number.NEGATIVE_INFINITY);
+      found.sort((x, y) => at(x) - at(y) || x.id.localeCompare(y.id));
+      for (const m of found) yield m;
+    },
+  };
+}
+
 /** A message's subject for a log line: one line, short, with nothing that could break the line. */
 const label = (m: ParsedMessage): string => JSON.stringify((m.subject ?? "").replace(/\s+/g, " ").slice(0, 80));
 
 export async function readNewsletters(argv: readonly string[], io: Io): Promise<number> {
   let all = false;
   let dryRun = false;
-  for (const a of argv) {
+  let emlDir: string | null = null;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!;
     if (a === "--all") all = true;
     else if (a === "--dry-run") dryRun = true;
+    else if (a === "--eml" && argv[i + 1] !== undefined) emlDir = argv[++i]!;
     else {
       io.err(`${USAGE}\n`);
       return 2;
     }
   }
+  if (emlDir !== null && all) {
+    io.err(`${USAGE}\n`);
+    return 2;
+  }
   const fetchImpl = io.fetchImpl ?? fetch;
-  const now = (io.now ?? (() => new Date()))();
+  const clock = io.now ?? (() => new Date());
+  const now = clock();
   const sleep = io.sleep ?? ((s: number) => new Promise<void>((r) => setTimeout(r, s * 1000)));
   let settings: Settings;
   try {
-    settings = await loadSettings(io.env, !dryRun);
+    settings = await loadSettings(io.env, !dryRun, emlDir === null);
   } catch (e) {
     if (!(e instanceof CredentialsError)) throw e;
     io.err(`${e.message}\n`);
     return 2;
   }
+  const source = emlDir !== null ? folderSource(emlDir) : gmailSource(settings, fetchImpl, clock, all);
 
   const counts = { sent: 0, unchanged: 0, wouldSend: 0, skipped: 0, failed: 0, waiting: 0, filesMissing: 0 };
   let newestIssue: Date | null = null;
   let complaint: string | null = null;
+  const seenIds = new Map<string, string>();
   try {
-    const gmail = gmailClient(settings, fetchImpl, io.now ?? (() => new Date()));
-    const ids = await gmail.list(all);
-    for (const id of ids.reverse()) {
-      let message: ParsedMessage;
-      let internalDate: Date;
-      try {
-        const raw = await gmail.raw(id);
-        internalDate = raw.internalDate;
-        message = await parseMessage(raw.bytes);
-      } catch (e) {
-        if (e instanceof GmailRefused) throw e;
+    for await (const raw of source.messages()) {
+      const where = raw.name === undefined ? "" : ` [${raw.name}]`;
+      if ("problem" in raw) {
         counts.failed += 1;
-        io.out(`failed ${id}: could not be read (${e instanceof Error ? e.message : "unknown"})\n`);
+        io.out(`failed ${raw.id}: ${raw.problem}\n`);
         continue;
       }
+      let message: ParsedMessage;
+      try {
+        message = await parseMessage(raw.bytes);
+      } catch (e) {
+        counts.failed += 1;
+        io.out(`failed ${raw.id}: could not be read (${e instanceof Error ? e.message : "unknown"})\n`);
+        continue;
+      }
+      const internalDate = raw.time;
       const verdict = recognise(message, settings.listId);
       if (!verdict.issue) {
         counts.skipped += 1;
-        io.out(`skipped ${message.messageId ?? id} ${label(message)}: ${verdict.reason}\n`);
+        io.out(`skipped ${message.messageId ?? raw.id} ${label(message)}${where}: ${verdict.reason}\n`);
         continue;
       }
+      const first = seenIds.get(message.messageId!);
+      if (first !== undefined) {
+        counts.skipped += 1;
+        io.out(`skipped ${message.messageId} ${label(message)}${where}: a duplicate of ${first}\n`);
+        continue;
+      }
+      seenIds.set(message.messageId!, raw.name ?? raw.id);
       if (newestIssue === null || internalDate > newestIssue) newestIssue = internalDate;
-      const sentOn = internalDate.toISOString();
+      const sentOn = internalDate.toISOString() + (raw.timeNote ? ` (${raw.timeNote})` : "");
       if (now.getTime() - internalDate.getTime() < WAIT_MS) {
         counts.waiting += 1;
-        io.out(`waiting ${message.messageId} ${label(message)}: sent ${sentOn}, not yet an hour old\n`);
+        io.out(`waiting ${message.messageId} ${label(message)}${where}: sent ${sentOn}, not yet an hour old\n`);
         continue;
       }
       const built = await buildBody(message, internalDate);
       if (!built.ok) {
         counts.failed += 1;
-        io.out(`failed ${message.messageId} ${label(message)}: ${built.why}\n`);
+        io.out(`failed ${message.messageId} ${label(message)}${where}: ${built.why}\n`);
         continue;
       }
       const shrinkNote = built.step > 0 ? `, pictures shrunk to step ${built.step}` : "";
       if (dryRun) {
         counts.wouldSend += 1;
-        io.out(`would send ${message.messageId} ${label(message)} sent ${sentOn}, ${built.pictures} pictures${shrinkNote}\n`);
+        io.out(`would send ${message.messageId} ${label(message)}${where} sent ${sentOn}, ${built.pictures} pictures${shrinkNote}\n`);
         continue;
       }
       const result = await post(settings, built.body, fetchImpl, sleep, io.requestTimeoutMs ?? 60_000);
       if (!("why" in result)) {
         counts[result.kind] += 1;
-        io.out(`${result.kind} ${message.messageId} ${label(message)} sent ${sentOn}, ${built.pictures} pictures${shrinkNote}\n`);
+        io.out(`${result.kind} ${message.messageId} ${label(message)}${where} sent ${sentOn}, ${built.pictures} pictures${shrinkNote}\n`);
         if (result.filesMissing.length > 0) {
           counts.filesMissing += 1;
           io.out(`files missing ${message.messageId}: ${result.filesMissing.join(" ")}\n`);
         }
       } else if (result.kind === "refused") {
         counts.skipped += 1;
-        io.out(`skipped ${message.messageId} ${label(message)}: refused sender, ${result.why}\n`);
+        io.out(`skipped ${message.messageId} ${label(message)}${where}: refused sender, ${result.why}\n`);
       } else {
         counts.failed += 1;
-        io.out(`failed ${message.messageId} ${label(message)}: ${result.why}\n`);
+        io.out(`failed ${message.messageId} ${label(message)}${where}: ${result.why}\n`);
       }
     }
-    if (newestIssue === null) complaint = `no issue of the newsletter in ${all ? "the mailbox" : `the last ${WINDOW_DAYS} days`}`;
-    else if (now.getTime() - newestIssue.getTime() > STALE_MS) complaint = `the newest issue seen was sent ${newestIssue.toISOString()}, more than nine days ago`;
+    // The nine-day complaint belongs to the timer's runs; a load from files is a one-off.
+    if (emlDir === null) {
+      if (newestIssue === null) complaint = `no issue of the newsletter in ${all ? "the mailbox" : `the last ${WINDOW_DAYS} days`}`;
+      else if (now.getTime() - newestIssue.getTime() > STALE_MS) complaint = `the newest issue seen was sent ${newestIssue.toISOString()}, more than nine days ago`;
+    }
   } catch (e) {
     if (e instanceof GmailRefused || e instanceof KeyRefused || e instanceof GaveUp) complaint = e.message;
     else complaint = e instanceof Error ? e.message : "unknown error";
     io.err(`${complaint}\n`);
-    io.out(summary(counts, dryRun, true));
+    io.out(summary(counts, dryRun, true, source.ignored?.() ?? 0));
     return 1;
   }
-  io.out(summary(counts, dryRun, false));
+  io.out(summary(counts, dryRun, false, source.ignored?.() ?? 0));
   if (complaint !== null) io.err(`${complaint}\n`);
   return complaint !== null || counts.failed > 0 || counts.filesMissing > 0 ? 1 : 0;
 }
 
-function summary(c: { sent: number; unchanged: number; wouldSend: number; skipped: number; failed: number; waiting: number; filesMissing: number }, dryRun: boolean, stopped: boolean): string {
+function summary(c: { sent: number; unchanged: number; wouldSend: number; skipped: number; failed: number; waiting: number; filesMissing: number }, dryRun: boolean, stopped: boolean, ignored = 0): string {
   const parts = dryRun ? [`${c.wouldSend} would be sent`] : [`${c.sent} sent`, `${c.unchanged} unchanged`];
   parts.push(`${c.waiting} waiting`, `${c.skipped} skipped`, `${c.failed} failed`);
   if (c.filesMissing > 0) parts.push(`${c.filesMissing} with files missing`);
+  if (ignored > 0) parts.push(`${ignored} ignored (not .eml)`);
   return `summary: ${parts.join(", ")}${stopped ? " (stopped early)" : ""}${dryRun ? " (dry run, nothing sent)" : ""}\n`;
 }
 

@@ -132,6 +132,22 @@ export function parseAuthenticationResults(value: string): AuthResult[] {
 
 const unquote = (v: string): string => (v.startsWith('"') ? v.slice(1, -1) : v);
 
+/**
+ * When the mailbox took a message that has no `internalDate`, from the headers:
+ * the date after the last `;` in the topmost Received header, or, failing that,
+ * the Date header (`fallback` is then true). Null when neither parses.
+ */
+export function receivedTime(m: ParsedMessage): { time: Date; fallback: boolean } | null {
+  const received = header(m, "received");
+  const stamp = received?.slice(received.lastIndexOf(";") + 1).trim();
+  if (received !== undefined && received.includes(";") && stamp) {
+    const t = new Date(stamp);
+    if (!Number.isNaN(t.getTime())) return { time: t, fallback: false };
+  }
+  const t = new Date((header(m, "date") ?? "").trim());
+  return Number.isNaN(t.getTime()) || (header(m, "date") ?? "").trim() === "" ? null : { time: t, fallback: true };
+}
+
 export type Recognition = { issue: true } | { issue: false; reason: string };
 
 /** Whether a message is an issue of the newsletter whose list is `listId` (as listIdOf gives it). The hour's wait is the caller's. */

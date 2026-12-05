@@ -25,6 +25,8 @@ describe("reading the spellings file", () => {
 
   it.each([
     ["a wrong header", "rank,name\nspecies,A b", /header is/],
+    ["a header quoted as one field", `"${HEADER}"\n`, /header is/],
+    ["a reason whose quote never closes", `${HEADER}\nspecies,Lasioglossum aspilurum,Lasioglossum aspilurus,Peter,2026-12-04,"Ecdysis has one.\n`, /never closed/],
     ["a row of the wrong width", `${HEADER}\nspecies,Lasioglossum aspilurum`, /line 2: 2 fields, expected 6/],
     ["a rank other than species", file(line("Lasioglossum aspilurum", "Lasioglossum aspilurus", { rank: "genus" })), /line 2: 'genus' is not a rank/],
     ["names in different genera", file(line("Lasioglossum aspilurum", "Dufourea aspilurus")), /line 2: .* different genera/],

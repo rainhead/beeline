@@ -68,10 +68,12 @@ export function spellingProblem(row: TaxonSpellingRow): string | null {
 }
 
 export function parseTaxonSpellings(text: string, where: string): TaxonSpellingRow[] {
-  const records = parseCsv(text).filter((r) => !(r.length === 1 && r[0] === ""));
+  const records = parseCsv(text, { strict: true }).filter((r) => !(r.length === 1 && r[0] === ""));
   if (records.length === 0) return [];
   const header = records[0]!;
-  if (header.join(",") !== HEADER) throw new Error(`${where}: header is '${header.join(",")}', expected '${HEADER}'`);
+  if (header.length !== SPELLING_COLUMNS.length || header.some((h, i) => h !== SPELLING_COLUMNS[i])) {
+    throw new Error(`${where}: header is '${header.join(",")}', expected '${HEADER}'`);
+  }
   const rows = records.slice(1).map((r, i) => {
     const line = i + 2;
     if (r.length !== SPELLING_COLUMNS.length) throw new Error(`${where} line ${line}: ${r.length} fields, expected ${SPELLING_COLUMNS.length}`);

@@ -435,6 +435,12 @@ describe("the names offered when two spellings are one species (beeline-4e8c)", 
     expect(names).toContain("Apis mellifera");
   });
 
+  it("does not answer from a list remembered for other spellings", async () => {
+    const { db } = await withBothSpellings();
+    expect((await entryTaxa(db, Date.now(), [])).map((t) => t.name)).toContain("Bombus flavidum");
+    expect((await entryTaxa(db, Date.now(), spellings)).map((t) => t.name)).not.toContain("Bombus flavidum");
+  });
+
   it("keeps a draft on the spelling no longer offered: it saves, and the page still shows its name", async () => {
     const { db, ada, animal, spec } = await withBothSpellings();
     const s = await spec("26000101");

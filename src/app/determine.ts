@@ -265,7 +265,7 @@ export async function batchSize(db: Kysely<Database>, personId: number, determin
   return result.rows[0]?.n ?? 0;
 }
 
-let taxaMemo: { at: number; taxa: EntryTaxon[] } | null = null;
+let taxaMemo: { at: number; spellings: readonly TaxonSpellingRow[]; taxa: EntryTaxon[] } | null = null;
 const TAXA_TTL_MS = 10 * 60_000;
 
 /**
@@ -278,7 +278,8 @@ export async function entryTaxa(
   now = Date.now(),
   spellings: readonly TaxonSpellingRow[] = loadTaxonSpellings(),
 ): Promise<EntryTaxon[]> {
-  if (taxaMemo !== null && now - taxaMemo.at < TAXA_TTL_MS) return taxaMemo.taxa;
+  // Remembered for the spellings it was made with, so a caller passing others is not given a list made without them.
+  if (taxaMemo !== null && taxaMemo.spellings === spellings && now - taxaMemo.at < TAXA_TTL_MS) return taxaMemo.taxa;
   const nodes = (
     await sql<{ id: number; rank: string; name: string; filed_under_id: number | null; castes: boolean }>`
       SELECT a.entity_id AS id, a.rank, a.scientific_name AS name, a.filed_under_id, c.has_castes AS castes
@@ -323,7 +324,7 @@ export async function entryTaxa(
         castes: n.castes,
       };
     });
-  taxaMemo = { at: now, taxa };
+  taxaMemo = { at: now, spellings, taxa };
   return taxa;
 }
 

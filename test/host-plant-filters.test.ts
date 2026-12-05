@@ -14,6 +14,7 @@ import {
   type ListingQuery,
   type Reader,
 } from "../src/app/listings.js";
+import { readXlsxHere } from "../src/app/xlsx-reader.js";
 import { SETTLED_SEASON, createMemoryDb, insertCleanSample, rows, scratchPaths } from "./helpers.js";
 
 /**
@@ -84,7 +85,7 @@ async function setup() {
     const page = await listSpecimens(db, query(over), reader.staff ? staff! : vol!, reader);
     return page.rows.map((r) => r.sample_number).sort();
   };
-  return { db, app, staffApp: await app(staff!), volApp: await app(vol!), samples, specimens, volunteer, ids };
+  return { db, query, vol, app, staffApp: await app(staff!), volApp: await app(vol!), samples, specimens, volunteer, ids };
 }
 
 const SPECIES = ["SPECIES", "SUBSPECIES", "VARIETY", "OBSCURED"];
@@ -125,15 +126,16 @@ describe("Identified to, on both listings", () => {
     expect(await samples({ hostRank: "species", protectedPlant: true })).toEqual(["OBSCURED"]);
   });
 
-  it("holds the list of species-or-finer ranks to iNaturalist's own numbers", () => {
-    // iNaturalist's rank levels (taxa.rank_level): species 10, and what lies under it 5 or less. Complex is 11.
+  it("holds the list of species-or-finer ranks to a table of iNaturalist's rank levels", () => {
+    // iNaturalist's rank levels, as production's taxon cache holds them (inat_taxon.rank_level): species 10, what lies under it 5, complex 11.
     const levels: Record<string, number> = {
       species: 10, hybrid: 10, subspecies: 5, variety: 5, form: 5, infrahybrid: 5,
-      complex: 11, subsection: 13, section: 15, subgenus: 15, genus: 20, genushybrid: 20, subtribe: 24, tribe: 25, subfamily: 27, family: 30, order: 40, phylum: 60, kingdom: 70,
+      complex: 11, subsection: 12, section: 13, subgenus: 15, genus: 20, genushybrid: 20, subtribe: 24, tribe: 25, subfamily: 27, family: 30, order: 40, phylum: 60, kingdom: 70,
     };
     for (const [rank, level] of Object.entries(levels)) {
       expect(HOST_SPECIES_OR_FINER_RANKS.includes(rank as never), rank).toBe(level <= 10);
     }
+    expect([...HOST_SPECIES_OR_FINER_RANKS].sort()).toEqual(Object.keys(levels).filter((r) => levels[r]! <= 10).sort());
   });
 });
 
@@ -145,9 +147,13 @@ describe("Collected from a protected plant, on both listings", () => {
   });
 
   it("is open to a reader who is not staff, who is told no more than they already see", async () => {
-    const { samples, specimens, volunteer } = await setup();
+    const { db, query, vol, samples, specimens, volunteer } = await setup();
     expect(await samples({ protectedPlant: true }, volunteer)).toEqual([...PROTECTED].sort());
     expect(await specimens({ hostRank: "genus", protectedPlant: true }, volunteer)).toEqual(["PRIVATE"]);
+    // The location of a protected sample stays withheld from this reader, as it is without the filter.
+    const shown = (await listSamples(db, query({ protectedPlant: true }), vol!, volunteer)).rows;
+    expect(shown).toHaveLength(2);
+    for (const r of shown) expect(r, r.sample_number).toMatchObject({ location_withheld: true, locality: null });
     expect(await samples({ hostRank: "none" }, volunteer)).toEqual([...NO_PLANT].sort());
   });
 });
@@ -171,19 +177,25 @@ describe("the address, the pills and the page", () => {
       const html = await (await staffApp.request(`${path}?scope=all&host_rank=genus&protected_plant=1`)).text();
       expect(html).toContain(`${f.hostRank}: ${f.hostRankGenus}`);
       expect(html).toContain(`${f.protectedPlant}: ${f.protectedPlantOn}`);
-      expect(html).toContain("Clear all");
+      expect(html).toContain(f.clear);
       // Only the protected genus-level sample is listed.
       expect(html).toContain("PRIVATE");
       expect(html).not.toContain("OBSCURED");
       // The menu: a select with its choice and a checkbox that is checked.
       expect(html).toMatch(/<select[^>]*name="host_rank"/);
       expect(html).toMatch(/<input[^>]*name="protected_plant"[^>]*checked/);
-      // Other columns' menus carry both as hidden inputs; this column's own menu does not repeat them.
-      expect(html).toMatch(/<input[^>]*type="hidden"[^>]*name="host_rank"|<input[^>]*name="host_rank"[^>]*type="hidden"/);
+      // Another column's menu carries both as hidden inputs, but the Host plant menu's own form leaves them out: a hidden
+      // host_rank ahead of the select would win over the chosen value.
+      const forms = html.match(/<form[^>]*>(?:(?!<\/form>)[\s\S])*<\/form>/g) ?? [];
+      const hostForm = forms.find((form) => form.includes('id="host-rank"'));
+      expect(hostForm, "the Host plant menu's form").toBeDefined();
+      expect(hostForm).not.toMatch(/<input[^>]*type="hidden"[^>]*name="(host_rank|protected_plant)"/);
+      expect(hostForm).not.toMatch(/<input[^>]*name="(host_rank|protected_plant)"[^>]*type="hidden"/);
+      expect(forms.some((form) => form !== hostForm && /<input[^>]*type="hidden"[^>]*name="host_rank"|<input[^>]*name="host_rank"[^>]*type="hidden"/.test(form))).toBe(true);
       // A sort link keeps both.
       expect(html).toMatch(/href="[^"]*host_rank=genus[^"]*protected_plant=1/);
       // Clear all drops both.
-      const clear = /<a[^>]*href="([^"]*)"[^>]*>Clear all/.exec(html)?.[1];
+      const clear = new RegExp(`<a[^>]*href="([^"]*)"[^>]*>${f.clear}`).exec(html)?.[1];
       expect(clear).toBeDefined();
       expect(clear).not.toContain("host_rank");
       expect(clear).not.toContain("protected_plant");
@@ -199,8 +211,16 @@ describe("the address, the pills and the page", () => {
     const protectedCsv = await (await staffApp.request("/samples.csv?scope=all&protected_plant=1")).text();
     expect(protectedCsv).toContain("OBSCURED");
     expect(protectedCsv).not.toContain("NONET");
-    const xlsx = await staffApp.request("/specimens.xlsx?scope=all&protected_plant=1");
-    expect(xlsx.status).toBe(200);
+    const workbook = async (query: string) => {
+      const res = await staffApp.request(`/specimens.xlsx?${query}`);
+      expect(res.status).toBe(200);
+      const read = readXlsxHere(new Uint8Array(await res.arrayBuffer()));
+      if (!read.ok) throw new Error(read.refusal);
+      return read.sheet.rows.length - 1; // the heading row
+    };
+    expect(await workbook("scope=all")).toBe(FIXTURE.length);
+    expect(await workbook("scope=all&protected_plant=1")).toBe(PROTECTED.length);
+    expect(await workbook("scope=all&host_rank=none")).toBe(NO_PLANT.length);
   });
 
   it("lets a reader who is not staff use both on the page", async () => {

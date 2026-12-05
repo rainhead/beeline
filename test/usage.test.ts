@@ -65,6 +65,13 @@ describe("listingAttributes", () => {
     });
   });
 
+  it("reports the host plant filters under their address names", () => {
+    const attrs = listingAttributes("samples", "page", { ...EMPTY_QUERY, hostRank: "genus", protectedPlant: true }, volunteer);
+    expect(attrs).toMatchObject({ filter_count: 2, filters: "host_rank+protected_plant", "filter.host_rank": true, "filter.protected_plant": true });
+    expect(attrs).not.toHaveProperty("filter.hostRank");
+    expect(attrs).not.toHaveProperty("filter.protectedPlant");
+  });
+
   it("names every filter in use and the enumerated values, and none of the text", () => {
     const attrs = listingAttributes("specimens", "csv", everyFilter, staff);
     expect(attrs).toMatchObject({

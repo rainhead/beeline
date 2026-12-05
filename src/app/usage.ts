@@ -38,9 +38,12 @@ export function listingAttributes(
   q: ListingQuery,
   viewer: Viewer,
 ): Attributes {
-  // Every filter the listing defines (src/app/listings.ts), under its own name but for the search box, `q`, which has always been "search".
+  // Every filter the listing defines (src/app/listings.ts), under its address parameter's name (`host_rank`, not the query's `hostRank`) but for the search box, `q`, which has always been "search".
   const used = Object.fromEntries(
-    Object.keys(LISTING.filters).map((key) => [key === "q" ? "search" : key, LISTING.inUse(q, key as FilterKey, {})]),
+    Object.keys(LISTING.filters).map((key) => {
+      const name = LISTING.fields[key as FilterKey].param;
+      return [name === "q" ? "search" : name, LISTING.inUse(q, key as FilterKey, {})];
+    }),
   );
   const filters = Object.entries(used)
     .filter(([, on]) => on)

@@ -203,8 +203,8 @@ export type HostRankFilter = (typeof HOST_RANK_FILTERS)[number];
  * The ranks that are species or finer, as iNaturalist writes them: species, the hybrid at species level, and what
  * lies under a species. Every other rank is genus or coarser: genus, genushybrid, subgenus, section, subsection,
  * complex, tribe, family, order and so on, so a rank iNaturalist adds later reads as coarser, the safer way to be
- * wrong about a plant. A test holds `inat_taxon.rank_level` to this list: a rank at or below species, 10 (or 5
- * for what is under it), is on it.
+ * wrong about a plant. A test holds this list against a table of iNaturalist's rank levels written into the
+ * test: every rank at level 10 or below is on the list, and no other.
  */
 export const HOST_SPECIES_OR_FINER_RANKS = ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid"] as const;
 

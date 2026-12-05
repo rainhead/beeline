@@ -886,7 +886,7 @@ export const en = {
       hostRankNone: "No plant",
       hostRankSpecies: "Species",
       hostRankGenus: "Genus or higher",
-      hostRankHint: "How far the plant is named. Species means a species or finer; a complex counts as genus or higher. A trapped sample has no plant.",
+      hostRankHint: "How far the plant is named; a complex counts as genus or higher.",
       /** Whether iNaturalist protects the plant (the observation's taxon geoprivacy is set), never a statement about the bee. */
       protectedPlant: "Collected from a protected plant",
       protectedPlantOn: "Yes",

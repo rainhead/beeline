@@ -102,3 +102,27 @@ describe("column menu panel under a sticky heading", () => {
     expect(css.replace(block![0], "")).not.toMatch(/col-menu > \.menu-panel \{[^}]*max-height/);
   });
 });
+
+/**
+ * Below 64rem the table scrolls sideways in its frame, so a heading can sit anywhere in the window and a panel hung from
+ * it ran off the window's side on a phone (beeline-d77w, beeline-0xgh). The panel takes its sides from the window there,
+ * and the anchored left and right rules and fallbacks must not put it back. The geometry was measured in browsers.
+ */
+describe("column menu panel on a narrow window", () => {
+  it("takes its sides from the window and keeps only the vertical fallback", async () => {
+    const css = await readFile("src/app/static/components.css", "utf8");
+    const block = css.match(/@media \(max-width: 63\.99rem\) \{[\s\S]*?\n\}\n/);
+    expect(block, "the narrow-window block").not.toBeNull();
+    const rule = block![0].match(/th details\.col-menu > \.menu-panel,\s*th\.align-number details\.col-menu > \.menu-panel \{[^}]*\}/);
+    expect(rule, "the rule for both kinds of column").not.toBeNull();
+    expect(rule![0]).toContain("left: var(--space-4)");
+    expect(rule![0]).toContain("right: var(--space-4)");
+    expect(rule![0]).toContain("width: auto");
+    // The fallbacks that change left or right would override it, so only the one that moves it above its heading stays.
+    expect(block![0]).toMatch(/position-try-fallbacks: --col-menu-above; \}/);
+    expect(block![0]).not.toMatch(/--col-menu-(left|right|above-right)/);
+    // It comes after the anchored rules it overrides.
+    expect(css.indexOf("@media (max-width: 63.99rem)")).toBeGreaterThan(css.indexOf("@position-try --col-menu-above-right"));
+  });
+});
+

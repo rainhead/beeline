@@ -729,6 +729,28 @@ th details.col-menu > .menu-panel {
     right: anchor(right);
   }
 }
+/* Where the table scrolls sideways inside its frame (below 64rem, where the heading row is not sticky either), a panel
+   takes its horizontal place from the window and not from its heading: its edges at the page's side margin, as wide as
+   the room and no wider than 24rem, so the left edge stays at the margin in a wider window. A heading can be scrolled
+   anywhere in the frame, so a panel hung from it ran off the right of the window (and, for a right-aligned column, off
+   the left), in a browser without anchor positioning (Safari before 26, where it is placed from the heading's static
+   place) and in Firefox, and in Chromium whose fallback did not always take. The vertical place is the heading's still:
+   below it by the anchor, or above it where below would run off, and by the static place where there is no anchor. The
+   anchored rules above and their fallbacks that change `left` or `right` are put back here, so no browser moves it
+   sideways (beeline-d77w, beeline-0xgh). */
+@media (max-width: 63.99rem) {
+  th details.col-menu > .menu-panel,
+  th.align-number details.col-menu > .menu-panel {
+    left: var(--space-4);
+    right: var(--space-4);
+    width: auto;
+    min-width: 0;
+  }
+  @supports (anchor-name: --col-menu) and (anchor-scope: --col-menu) {
+    th details.col-menu > .menu-panel,
+    th.align-number details.col-menu > .menu-panel { position-try-fallbacks: --col-menu-above; }
+  }
+}
 .col-filter {
   padding: var(--space-2) var(--space-4) var(--space-3);
   margin: 0;

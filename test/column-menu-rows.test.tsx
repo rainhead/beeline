@@ -6,6 +6,7 @@ import { ICON_SET } from "../src/app/views/icons.js";
 const html = (node: unknown): string => String(node);
 
 // The paths of the two arrows as the icon set draws them: up is M4.5 10.5 12 3, down is M19.5 13.5 12 21.
+// The arrow points to where the later or larger values are: descending (newest first) is up, ascending (oldest first) is down.
 const UP = "M4.5 10.5 12 3m0 0 7.5 7.5M12 3v18";
 const DOWN = "M19.5 13.5 12 21m0 0-7.5-7.5M12 21V3";
 
@@ -22,16 +23,16 @@ function parts(out: string) {
 }
 
 describe("a column menu's order rows", () => {
-  it("gives each order an arrow in a slot of its own, ascending up and descending down, and names it in words", () => {
+  it("gives each order an arrow in a slot of its own, descending up and ascending down, and names it in words", () => {
     const { panel } = parts(html(<DataTable columns={[{ label: "Date", menu: twoOrders(null) }]}><tr /></DataTable>));
     expect(panel).toContain(`<a href="/a"><span class="row-icon">`);
     expect(panel).toContain(`<a href="/d"><span class="row-icon">`);
     const asc = panel.slice(panel.indexOf('href="/a"'), panel.indexOf('href="/d"'));
     const desc = panel.slice(panel.indexOf('href="/d"'));
-    expect(asc).toContain(UP);
-    expect(asc).not.toContain(DOWN);
-    expect(desc).toContain(DOWN);
-    expect(desc).not.toContain(UP);
+    expect(asc).toContain(DOWN);
+    expect(asc).not.toContain(UP);
+    expect(desc).toContain(UP);
+    expect(desc).not.toContain(DOWN);
     expect(asc).toContain("</span>Oldest first</a>");
     expect(desc).toContain("</span>Newest first</a>");
     // Every icon is decoration: the row's words are its accessible name.
@@ -41,7 +42,7 @@ describe("a column menu's order rows", () => {
   it("draws the same arrow in the heading as in the row of the order in force", () => {
     for (const current of ["asc", "desc"] as const) {
       const { summary, panel } = parts(html(<DataTable columns={[{ label: "Date", menu: twoOrders(current) }]}><tr /></DataTable>));
-      const arrow = current === "asc" ? UP : DOWN;
+      const arrow = current === "asc" ? DOWN : UP;
       expect(summary).toContain(arrow);
       const forced = panel.slice(panel.indexOf(`<a href="/${current === "asc" ? "a" : "d"}"`));
       expect(forced.slice(0, forced.indexOf("</a>"))).toContain(arrow);
@@ -73,7 +74,7 @@ describe("a column menu's order rows", () => {
     const { panel } = parts(html(<DataTable columns={[{ label: "Determination", menu }]}><tr /></DataTable>));
     expect(panel.match(/<a href=/g)).toHaveLength(1);
     expect(panel).toContain(`<a href="/d"><span class="row-icon">`);
-    expect(panel).toContain(DOWN);
+    expect(panel).toContain(UP);
     expect(panel).toContain("</span>Recently determined</a>");
     expect(panel).toContain(`<p class="quiet">Puts first what experts named lately.</p>`);
     expect(panel).not.toContain("Oldest first");

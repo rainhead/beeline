@@ -117,12 +117,17 @@ export function ChevronDownIcon() {
   );
 }
 
-/** An order's arrow for a direction. The only place that says which arrow an order gets: the column heading and the rows of its menu both draw this. */
+/**
+ * An order's arrow for a direction. The arrow points to where the later or larger values are: newest first, highest
+ * first and Z to A show the up arrow; oldest first, lowest first and A to Z show the down arrow (Peter, 2026-12-04).
+ * That is descending and ascending, in the words of `aria-sort`, which still say so. The only place that says which
+ * arrow an order gets: the column heading and the rows of its menu both draw this.
+ */
 export function OrderArrow({ direction }: { direction: "asc" | "desc" }) {
-  return direction === "asc" ? <ArrowUpIcon /> : <ArrowDownIcon />;
+  return direction === "desc" ? <ArrowUpIcon /> : <ArrowDownIcon />;
 }
 
-/** The table is ordered by this column, lowest first. */
+/** Later or larger values come first: newest first, highest first, Z to A. */
 export function ArrowUpIcon() {
   return (
     <Icon small>
@@ -131,7 +136,7 @@ export function ArrowUpIcon() {
   );
 }
 
-/** The table is ordered by this column, highest first. */
+/** Earlier or smaller values come first: oldest first, lowest first, A to Z. */
 export function ArrowDownIcon() {
   return (
     <Icon small>
@@ -172,8 +177,8 @@ export const ICON_SET = [
   { name: "PersonIcon", use: "Account menu, when the volunteer has no iNaturalist avatar", render: PersonIcon },
   { name: "SearchIcon", use: "The search button on a listing", render: SearchIcon },
   { name: "ChevronDownIcon", use: "A column heading that opens a menu — the same mark on every one", render: ChevronDownIcon },
-  { name: "ArrowUpIcon", use: "The table is ordered by this column, lowest first", render: ArrowUpIcon },
-  { name: "ArrowDownIcon", use: "The table is ordered by this column, highest first", render: ArrowDownIcon },
+  { name: "ArrowUpIcon", use: "An order that puts the later or larger values first: newest first, highest first, Z to A", render: ArrowUpIcon },
+  { name: "ArrowDownIcon", use: "An order that puts the earlier or smaller values first: oldest first, lowest first, A to Z", render: ArrowDownIcon },
   { name: "ArrowDownTrayIcon", use: "A download: an arrow down into a tray", render: ArrowDownTrayIcon },
   { name: "ArrowUpTrayIcon", use: "An upload: an arrow up out of a tray", render: ArrowUpTrayIcon },
 ] as const;

@@ -159,11 +159,14 @@ button, .button, a.button:visited {
   display: inline-block;
 }
 button:hover, .button:hover { filter: brightness(1.08); }
-.tonal {
+/* :visited again, for the same reason as above: `a.button:visited` outranks a bare `.tonal` or `.outlined`, so a
+   link dressed as a tonal button turned into a filled one once its address had been visited. The Mark labels
+   button's address carries the listing's filters, so it changed colour as filters were applied. */
+.tonal, a.button.tonal:visited {
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }
-.outlined {
+.outlined, a.button.outlined:visited {
   background: transparent;
   color: var(--md-sys-color-primary);
   border: 1px solid var(--md-sys-color-outline);
@@ -228,6 +231,11 @@ main > .table-scroll {
      own cell, and the cell to its right, later in the page at the same level, painted its background over the panel's
      border (beeline-0w61). The cell whose menu is open is raised to the menu layer, above the cells beside it. */
   main > .table-scroll thead th:has(details[open]) { z-index: var(--layer-menu); }
+  /* Once the heading has stuck, a column menu's panel stays under it however far the page scrolls, so a panel taller than
+     the window less the heading row could never be seen whole: its lower part, and its Apply button, were out of reach
+     (beeline-d77w). It is held to the window less 3rem (the stuck heading is about 2.25rem down to the panel's top, and
+     the rest is its margin and a gap), and scrolls inside itself beyond that. A panel that already fits is unchanged. */
+  main > .table-scroll thead th details.col-menu > .menu-panel { max-height: calc(100vh - 3rem); overflow-y: auto; }
 }
 
 table {
@@ -694,6 +702,9 @@ th details.col-menu > .menu-panel {
   th details.col-menu > summary { anchor-name: --col-menu; }
   th details.col-menu > .menu-panel {
     position-anchor: --col-menu;
+    /* Firefox follows the specification's default (anchors-visible) and hides the panel once its heading has
+       scrolled out of view, so on a phone the lower part of a tall panel could never be reached. */
+    position-visibility: always;
     top: anchor(bottom);
     left: anchor(left);
     position-try-fallbacks: --col-menu-right, --col-menu-above, --col-menu-above-right;
@@ -722,6 +733,28 @@ th details.col-menu > .menu-panel {
     bottom: anchor(top);
     left: auto;
     right: anchor(right);
+  }
+}
+/* Where the table scrolls sideways inside its frame (below 64rem, where the heading row is not sticky either), a panel
+   takes its horizontal place from the window and not from its heading: its edges at the page's side margin, as wide as
+   the room and no wider than 24rem, so the left edge stays at the margin in a wider window. A heading can be scrolled
+   anywhere in the frame, so a panel hung from it ran off the right of the window (and, for a right-aligned column, off
+   the left), in a browser without anchor positioning (Safari before 26, where it is placed from the heading's static
+   place) and in Firefox, and in Chromium whose fallback did not always take. The vertical place is the heading's still:
+   below it by the anchor, or above it where below would run off, and by the static place where there is no anchor. The
+   anchored rules above and their fallbacks that change `left` or `right` are put back here, so no browser moves it
+   sideways (beeline-d77w, beeline-0xgh). */
+@media (max-width: 63.99rem) {
+  th details.col-menu > .menu-panel,
+  th.align-number details.col-menu > .menu-panel {
+    left: var(--space-4);
+    right: var(--space-4);
+    width: auto;
+    min-width: 0;
+  }
+  @supports (anchor-name: --col-menu) and (anchor-scope: --col-menu) {
+    th details.col-menu > .menu-panel,
+    th.align-number details.col-menu > .menu-panel { position-try-fallbacks: --col-menu-above; }
   }
 }
 .col-filter {

@@ -2438,8 +2438,10 @@ export function createApp({
   // The names change only when the tree is promoted; a few minutes' staleness
   // costs nothing and saves 400 KB on every page of a long sitting.
   app.get("/determinations/taxa.json", async (c) => {
+    // The header is set only once the list is in hand, so an error's response is never cached for ten minutes.
+    const taxa = await entryTaxa(db);
     c.header("cache-control", "private, max-age=600");
-    return c.json(await entryTaxa(db));
+    return c.json(taxa);
   });
 
   // The lists the listings' filter boxes offer as someone types (beeline-td4v),
@@ -2451,8 +2453,9 @@ export function createApp({
     const name = c.req.param("file").slice(0, -".json".length);
     const kind = Object.hasOwn(SUGGESTION_KINDS, name) ? SUGGESTION_KINDS[name] : undefined;
     if (kind === undefined) return c.notFound();
+    const list = await kind(db, { personId: c.get("acting").personId, noProgram: c.get("m").combobox.noProgram });
     c.header("cache-control", "private, max-age=600");
-    return c.json(await kind(db, { personId: c.get("acting").personId, noProgram: c.get("m").combobox.noProgram }));
+    return c.json(list);
   });
 
   // Names from Ecdysis's taxonomy the tree does not hold yet, for the picker

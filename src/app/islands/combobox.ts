@@ -360,7 +360,7 @@ export class BeelineCombobox extends LitElement {
   /** What the panel says while the `src` list is on its way or has failed. */
   #loadStatus() {
     if (this.loadState === "failed") {
-      return html`<p class="meta">
+      return html`<p class="meta" role="status">
         ${m.combobox.loadFailed}
         <button
           type="button"
@@ -381,7 +381,7 @@ export class BeelineCombobox extends LitElement {
         </button>
       </p>`;
     }
-    return html`<p class="meta">${m.combobox.loading}</p>`;
+    return html`<p class="meta" role="status">${m.combobox.loading}</p>`;
   }
 
   override render() {

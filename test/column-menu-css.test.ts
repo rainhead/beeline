@@ -49,3 +49,38 @@ describe("flag chip panel", () => {
     expect(script).toContain('panel.classList.add("placed")');
   });
 });
+
+/**
+ * Three layout faults that a browser showed and this suite cannot: the page
+ * scrolling sideways on a phone (beeline-u5tj), a column menu's border painted
+ * over by the heading to its right (beeline-0w61), and a checkbox stretched
+ * across a menu's panel. Each rule is a one-line fix, and this holds it from
+ * being edited away; the geometry was measured in a browser.
+ */
+describe("listing layout rules", () => {
+  it("makes the scroll wrapper the containing block of the text positioned inside it", async () => {
+    const css = await readFile("src/app/static/components.css", "utf8");
+    expect(css).toMatch(/\.table-scroll \{ position: relative; \}/);
+    // contain: paint would make the wrapper the containing block of the fixed menu panels and clip them.
+    expect(css).not.toMatch(/\.table-scroll[^{]*\{[^}]*contain:/);
+  });
+
+  it("raises the heading cell whose menu is open above the cells beside it, where headings are sticky", async () => {
+    const css = await readFile("src/app/static/components.css", "utf8");
+    const wide = css.match(/@media \(min-width: 64rem\) \{[\s\S]*?\n\}/);
+    expect(wide, "the wide-screen block that makes the heading row sticky").not.toBeNull();
+    expect(wide![0]).toContain("position: sticky");
+    expect(wide![0]).toMatch(/main > \.table-scroll thead th:has\(details\[open\]\) \{ z-index: var\(--layer-menu\); \}/);
+  });
+
+  it("leaves a checkbox or radio button in a column menu its own width", async () => {
+    const css = await readFile("src/app/static/components.css", "utf8");
+    const rule = css.match(/\.col-filter input:not\(([^)]*)\)[^{]*\{([^}]*)\}/);
+    expect(rule, "the rule that widens a menu's inputs").not.toBeNull();
+    expect(rule![1]).toContain('type="checkbox"');
+    expect(rule![1]).toContain('type="radio"');
+    expect(rule![2]).toContain("width: 100%");
+    // No second rule may widen every input again.
+    expect(css).not.toMatch(/\.col-filter input\s*[,{]/);
+  });
+});

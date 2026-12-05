@@ -23,6 +23,34 @@ const CUSTOM_COLORS: ReadonlyArray<Omit<CustomColor, "value"> & { hex: string }>
   { name: "success", hex: "#2e7d32", blend: true },
 ];
 
+/**
+ * Quiet text: supporting detail that sits beside a value, lighter than
+ * `on-surface-variant`. It is a mix of that role toward `outline`, so it
+ * follows the seed. Each theme's share of `outline` is the largest that keeps
+ * the colour at 4.5 to 1 or better on the hovered table row (`surface-variant`,
+ * see `tbody tr:hover` in components.css), which is the darkest background
+ * quiet text sits on. For the default seed:
+ *
+ * - light: 61% toward outline gives #6f6256, 5.76 to 1 on `surface` and 4.57
+ *   to 1 on the hovered row.
+ * - dark: 32% toward outline gives #c3b2a4, 8.31 to 1 on `surface` and 4.54
+ *   to 1 on the hovered row.
+ *
+ * Both sit close to the limit. `test/theme-contrast.test.ts` recomputes the
+ * ratios, so a change of seed or of the hover background that breaks them
+ * fails there.
+ */
+export const QUIET_SHARE = { light: 0.61, dark: 0.32 } as const;
+
+function mixArgb(from: number, to: number, share: number): number {
+  const channel = (shift: number) =>
+    Math.round(((from >> shift) & 0xff) + ((((to >> shift) & 0xff) - ((from >> shift) & 0xff)) * share));
+  return (0xff << 24) | (channel(16) << 16) | (channel(8) << 8) | channel(0);
+}
+
+const quietVar = (scheme: Record<string, number>, mode: "light" | "dark") =>
+  cssVar("on-surface-quiet", mixArgb(scheme.onSurfaceVariant!, scheme.outline!, QUIET_SHARE[mode]));
+
 const kebab = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase();
 
 const cssVar = (name: string, argb: number) => `  --md-sys-color-${name}: ${hexFromArgb(argb)};`;
@@ -68,11 +96,13 @@ export function tokensCss(seed: string = SEED_COLOR): string {
 :root {
   color-scheme: light dark;
 ${schemeVars(theme.schemes.light.toJSON())}
+${quietVar(theme.schemes.light.toJSON(), "light")}
 ${customVars(named("light"))}
 }
 @media (prefers-color-scheme: dark) {
   :root {
 ${schemeVars(theme.schemes.dark.toJSON())}
+${quietVar(theme.schemes.dark.toJSON(), "dark")}
 ${customVars(named("dark"))}
   }
 }

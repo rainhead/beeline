@@ -60,8 +60,8 @@ h4 { font: var(--md-sys-typescale-label); margin: var(--space-4) 0 var(--space-1
 a { color: var(--md-sys-color-primary); }
 a:visited { color: var(--md-sys-color-tertiary); }
 
-/* Mono means "machine value" — an id, a timestamp, a coordinate, a raw
-   field name. Never a stylistic device, and never a scientific name
+/* Mono means a value read exactly, character by character: an id, a
+   timestamp, a coordinate, a raw field name, the text printed on a label. Never a stylistic device, and never a scientific name
    (/design/names). */
 code, pre, .mono {
   font-family: var(--md-sys-typescale-mono);

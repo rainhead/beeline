@@ -357,6 +357,18 @@ describe("uploading a volunteer's file", () => {
     ]);
   });
 
+  it("names the node a file spells, whichever of two spellings of one species it writes (beeline-4e8c)", async () => {
+    const f = await uploadFixture("volunteer");
+    await insertAnimal(f, "species", "Lasioglossum aspilurum");
+    await insertAnimal(f, "species", "Lasioglossum aspilurus");
+    for (const name of ["Lasioglossum aspilurum", "Lasioglossum aspilurus"]) {
+      const { href, digest } = await preview(f, edited(await ownFile(f), [{ id: f.ids.a2, set: { scientificName: name, sex: "female" } }]));
+      expect(digest).not.toBeNull();
+      expect((await apply(f, href, digest!)).status).toBe(303);
+      expect(await drafts(f)).toEqual([[f.ids.a2, f.volunteer, name, "female", null]]);
+    }
+  });
+
   it("saves nothing when the plan changed since the preview, and shows the new one", async () => {
     const f = await uploadFixture("volunteer");
     const bytes = edited(await ownFile(f), [

@@ -84,3 +84,18 @@ describe("mergeNames", () => {
     expect(merged.at(-1)).toMatchObject({ id: -8, ecdysisTid: 8, bee: false });
   });
 });
+
+describe("a spelling the list does not hold (beeline-4e8c)", () => {
+  const offered: PickerTaxon = { ...taxon("Lasioglossum aspilurus", "species"), alsoWritten: ["Lasioglossum aspilurum"] };
+  const others = [offered, taxon("Lasioglossum albipes", "species")];
+
+  it("finds the offered name by either spelling, and shows only the offered one", () => {
+    for (const typed of ["aspilurum", "aspilurus", "las aspilurum", "Lasioglossum aspilurum"]) {
+      expect(searchTaxa(others, typed, false).map((t) => t.name)).toEqual(["Lasioglossum aspilurus"]);
+    }
+  });
+
+  it("does not match a spelling that nobody wrote", () => {
+    expect(searchTaxa(others, "aspilurom", false)).toEqual([]);
+  });
+});

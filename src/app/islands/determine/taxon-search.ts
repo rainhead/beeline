@@ -17,6 +17,8 @@ export interface PickerTaxon {
   order: string | null;
   bee: boolean;
   castes: boolean;
+  /** Other spellings of the name that the list does not hold: typing one finds this name, which is the one shown. */
+  alsoWritten?: string[];
   /** Set on a name from Ecdysis the tree does not hold yet: the draft names it by this id. */
   ecdysisTid?: number;
 }
@@ -69,8 +71,10 @@ export function searchTaxa(taxa: readonly PickerTaxon[], query: string, bycatch:
   const found: { t: PickerTaxon; key: string; exact: boolean; first: boolean; length: number }[] = [];
   for (const t of taxa) {
     if (!bycatch && !t.bee) continue;
-    if (!matchesWords(query, t.name)) continue;
-    const w = words(t.name);
+    // The name itself, else a spelling it is also written as, which is matched and never shown.
+    const text = [t.name, ...(t.alsoWritten ?? [])].find((n) => matchesWords(query, n));
+    if (text === undefined) continue;
+    const w = words(text);
     const key = w.join(" ");
     found.push({ t, key, exact: key === typed, first: w[0]!.startsWith(q[0]!), length: w.length });
   }

@@ -58,7 +58,9 @@
     "bench:pages": "tsx bench/pages.ts",
     "bench:contention": "tsx bench/contention.ts",
     "received:store": "tsx src/received-files.ts store",
-    "received:fetch": "tsx src/received-files.ts fetch"
+    "received:fetch": "tsx src/received-files.ts fetch",
+    "newsletters:read": "tsx src/newsletter-reader.ts",
+    "newsletters:sign-in": "tsx src/newsletter-sign-in.ts"
   },
   "devDependencies": {
     "@types/node": "^26.2.0",
@@ -85,7 +87,9 @@
     "kysely-duckdb": "^0.4.0",
     "lit": "^3.3.3",
     "pdf-lib": "^1.17.1",
+    "postal-mime": "^4.2.1",
     "sanitize-html": "^2.18.2",
+    "sharp": "^0.35.6",
     "tsx": "^4.23.12",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   }

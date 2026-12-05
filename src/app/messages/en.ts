@@ -1056,13 +1056,13 @@ export const en = {
       edit: "Excel file, for editing",
       /** Staff's file carries the identification of record. How its columns are laid out, and that every cell is text, are said in the file's about tab. */
       editNote:
-        "Holds the specimens these filters select, so filter first, for example to one collection year. Give specimens their names or record what became of them, then upload the file.",
+        "The specimens these filters select, with columns for the name of each and what became of it.",
       /** Said under the staff row, and the volunteer's, when the filters select more rows than an upload reads. */
       editSpecimensCut: (total: number, max: number) =>
-        `These filters select ${total.toLocaleString("en-US")} specimens, and an upload reads at most ${max.toLocaleString("en-US")} rows. Filter further before you edit.`,
+        `These filters select ${total.toLocaleString("en-US")} specimens. An upload reads at most ${max.toLocaleString("en-US")} rows.`,
       /** The volunteer's file carries their own identification, not the name of record (beeline-kgyd.7). */
       editNoteVolunteer:
-        "The file has the specimens these filters select, so filter first, for example to one collection year. Each one carries your own identification: name your bees, then upload the file.",
+        "The specimens these filters select, with a column for a volunteer identification of each.",
       editSamples: "Excel file, for editing",
       editSamplesNote:
         "One row for each sample, to edit when and how it was collected, who collected it, how many specimens it has, and where, or to add new trap samples. The file holds what these filters select, at most 20,000 samples, so filter first. Every cell is kept as text, so Excel leaves it as it is. Upload it back with the Upload button: Beeline makes the new trap samples when you apply the file, and only shows what differs on existing samples, which it doesn't change yet.",

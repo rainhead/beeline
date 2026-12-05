@@ -98,14 +98,17 @@ function PlaceCell({ m, row }: { m: Messages; row: SampleRow | SpecimenRow }) {
 
 /**
  * A row's host plant, or a dash: a bee off no flower has no host, and that is
- * complete rather than missing. On a trap sample, a note says the plant is
- * only the one nearest the trap.
+ * complete rather than missing. The common name, where the plant has one,
+ * sits on a quiet line under the scientific name (beeline-h0hs; the name's
+ * `title` stays, and its hidden copy goes, as the text is now on the screen).
+ * On a trap sample, a note says the plant is only the one nearest the trap.
  */
 function HostCell({ m, row }: { m: Messages; row: SampleRow | SpecimenRow }) {
   if (row.host_name === null) return <Absent label={m.absence.none} />;
   return (
     <>
-      <TaxonName rank={row.host_rank ?? ""} scientificName={row.host_name} vernacular={row.host_common_name} />
+      <TaxonName rank={row.host_rank ?? ""} scientificName={row.host_name} vernacular={row.host_common_name} vernacularShown />
+      {row.host_common_name !== null && row.host_common_name !== "" && <Quiet block>{row.host_common_name}</Quiet>}
       {row.near_trap && <Meta block>{m.listings.filters.nearTrap}</Meta>}
     </>
   );

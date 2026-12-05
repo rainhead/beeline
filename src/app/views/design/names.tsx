@@ -217,7 +217,9 @@ export function DesignNames() {
         Darwin Core archive, which goes to Ecdysis and GBIF. The listings&rsquo; downloads and the API carry it only as
         a column of its own beside the scientific name, so a program reading them can ignore it. The known limit:
         phones and tablets do not show a <code>title</code> tooltip, so there the common name can be reached only
-        through the host filter, which finds a host by it, and through the downloads.
+        through the host filter, which finds a host by it, and through the downloads. The one exception is the
+        listings&rsquo; Host plant cell, which shows the common name on a second line under the scientific name,
+        because its rows are already two lines tall (Peter, 2026-12-05).
       </p>
       <Specimen>
         <dl class="reference">

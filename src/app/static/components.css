@@ -347,6 +347,7 @@ main > .table-bar {
 .table-bar p { margin: 0; }
 .table-count { font: var(--md-sys-typescale-label); }
 /* The two buttons carry a tray icon before their words. */
+.table-bar a.button { display: inline-flex; align-items: center; gap: var(--space-2); }
 .table-bar .button svg, .download-menu > summary svg { flex: none; }
 .download-menu > summary.button { gap: var(--space-2); min-height: 0; }
 .download-menu > summary.button:hover,
@@ -354,10 +355,8 @@ main > .table-bar {
 /* The panel hangs from the button's right edge, as wide as its words need and no wider than the window. */
 .table-bar .download-menu { position: relative; }
 .download-menu > .menu-panel { left: auto; right: 0; width: max-content; min-width: 14rem; max-width: min(24rem, calc(100vw - 2 * var(--space-4))); }
-/* The wrapper's padding is narrower on a phone, and so is the row's. The panel spans the row, inside the window,
-   rather than hanging from the button. */
+/* On a phone the panel spans the row, inside the window, rather than hanging from the button. */
 @media (max-width: 640px) {
-  main > .table-bar { padding-inline: calc(var(--space-4) + var(--space-4)); }
   .table-bar .download-menu { position: static; }
   .download-menu > .menu-panel { left: var(--space-4); right: var(--space-4); width: auto; max-width: none; }
 }

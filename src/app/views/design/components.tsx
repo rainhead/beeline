@@ -583,7 +583,7 @@ export function DesignComponents({ m }: { m: Messages }) {
         elsewhere or Escape. It is as wide as its words need, up to 24rem, and on a phone it spans the row.
       </p>
       <Specimen>
-        <div style="min-height: 15rem">
+        <div class="row" style="min-height: 15rem; align-items: flex-start; justify-content: flex-end">
           <details class="menu download-menu">
             <summary class="button tonal">
               <ArrowDownTrayIcon /> Download 1,240 specimens <ChevronDownIcon />

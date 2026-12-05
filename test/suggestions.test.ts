@@ -104,8 +104,8 @@ describe("the collectors suggestion list", () => {
     expect(list.find((s) => s.value === "Vera Volunteer")).toEqual({ value: "Vera Volunteer" });
   });
 
-  it("answers an unknown kind with not found", async () => {
-    expect((await ask("volunteer", "/suggestions/nothing.json")).status).toBe(404);
+  it.each(["nothing", "constructor", "toString", "__proto__", "hasOwnProperty", "valueOf"])("answers %s, which is no kind, with not found", async (name) => {
+    expect((await ask("volunteer", `/suggestions/${name}.json`)).status).toBe(404);
   });
 });
 

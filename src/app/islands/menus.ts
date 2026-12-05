@@ -9,7 +9,10 @@ const openMenus = () => document.querySelectorAll<HTMLDetailsElement>("details.m
 
 document.addEventListener("click", (e) => {
   for (const menu of openMenus()) {
-    if (!(e.target instanceof Node) || !menu.contains(e.target)) menu.open = false;
+    // The path as it was when the click began, not `contains`: a control that
+    // redraws itself on click (a combobox's Try again) is out of the menu by
+    // the time this runs.
+    if (!e.composedPath().includes(menu)) menu.open = false;
   }
 });
 

@@ -308,12 +308,14 @@ export class BeelineCombobox extends LitElement {
     const src = this.src;
     loadSuggestions(src).then(
       (list) => {
-        if (src !== this.src) return;
+        // An answer for an address the box no longer names is dropped, and the
+        // state cleared so the next focus asks for the current one.
+        if (src !== this.src) return void (this.loadState = "idle");
         this.#loaded = list;
         this.loadState = "ready";
       },
       () => {
-        if (src === this.src) this.loadState = "failed";
+        this.loadState = src === this.src ? "failed" : "idle";
       },
     );
   }
@@ -339,7 +341,8 @@ export class BeelineCombobox extends LitElement {
       if (this.active < 0 && !e.altKey) this.active = 0;
       return;
     }
-    const footer = this.renderFooter !== undefined && this.#panelShown(shown);
+    // Tab goes on into a control under the open list: the footer, or Try again.
+    const footer = (this.renderFooter !== undefined || (this.src !== "" && this.loadState === "failed" && shown.length === 0)) && this.#panelShown(shown);
     const r = keyAction({ open: this.open, active: this.active, count: shown.length, free: this.free, footer }, e.key, e.altKey, e.shiftKey);
     // An Escape that closed the list or put text back was used here. One that
     // found the list closed and the box as it was focused did nothing, so it
@@ -363,9 +366,15 @@ export class BeelineCombobox extends LitElement {
           type="button"
           class="button outlined"
           @mousedown=${(e: Event) => {
-            // Keep focus in the box, where the keys work.
+            // A click with the mouse keeps focus in the box, where the keys work.
             e.preventDefault();
+          }}
+          @click=${() => {
+            // Also what Enter and Space on the focused button fire. The button
+            // goes when the load starts, so focus goes back to the box, which
+            // keeps the list open.
             this.#load();
+            this.querySelector("input")?.focus();
           }}
         >
           ${m.combobox.retry}

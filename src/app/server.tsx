@@ -2447,7 +2447,9 @@ export function createApp({
   // plants and places. Fetched once when a box first takes focus and searched
   // in the browser, like the taxa above, behind the same sign-in gate.
   app.get("/suggestions/:file{[a-z-]+\\.json}", async (c) => {
-    const kind = SUGGESTION_KINDS[c.req.param("file").slice(0, -".json".length)];
+    // Only the registry's own keys: `constructor` is a property of every object.
+    const name = c.req.param("file").slice(0, -".json".length);
+    const kind = Object.hasOwn(SUGGESTION_KINDS, name) ? SUGGESTION_KINDS[name] : undefined;
     if (kind === undefined) return c.notFound();
     c.header("cache-control", "private, max-age=600");
     return c.json(await kind(db, { personId: c.get("acting").personId, noProgram: c.get("m").combobox.noProgram }));

@@ -38,6 +38,12 @@ import { Field } from "./field.js";
  *   the same field. The island takes the box over when it starts, keeping
  *   its id, name and value.
  *
+ * - **A list the server holds.** `src` names it (`/suggestions/<kind>.json`,
+ *   src/app/suggestions.ts): the page carries none of it, the island fetches
+ *   it once when the box first takes focus and searches it as the person
+ *   types, saying so while it loads and offering Try again if it fails. A
+ *   box with `src` is a plain text box without scripting (no datalist).
+ *
  * Not for: a choice among a few fixed codes that are not text a person
  * would type (a status, a method) — that is a `SelectField`; or a long list
  * the page cannot carry, which wants the island's `search`.

@@ -16,7 +16,7 @@ import { html, LitElement, nothing, type TemplateResult } from "lit";
 import type { EntryRow, EntryValue, Located } from "../../determine.js";
 import type { DeterminePageData } from "../../views/determine.js";
 import { messagesFor } from "../../messages/index.js";
-import { appendNumbers, NumberIndex, pastedList, type NumberProblem } from "../../../determination-numbers.js";
+import { appendNumbers, NumberIndex, pastedEntries, pastedList, type NumberProblem } from "../../../determination-numbers.js";
 import { problemText } from "./problems.js";
 import { loadTaxa, nameTemplate, type PickerTaxon } from "./picker.js";
 import "./picker.js";
@@ -886,10 +886,17 @@ class DetermineGrid extends LitElement {
           <input id="determine-jump-input" type="text" inputmode="numeric" autocomplete="off" aria-describedby="determine-jump-hint"
             @keydown=${(e: KeyboardEvent) => { if (e.key === "Enter") this.#jump(e.target as HTMLInputElement); }}
             @paste=${(e: ClipboardEvent) => {
-              // Here a paste is the whole question, so it goes at once.
+              // Here a paste is the whole question, so it goes at once. A
+              // pasted column would run together into one long number, so
+              // more than one entry is refused with the one-number message.
               e.preventDefault();
               const input = e.target as HTMLInputElement;
-              input.value = (e.clipboardData?.getData("text") ?? "").trim();
+              const entries = pastedEntries(e.clipboardData?.getData("text") ?? "");
+              if (entries.length > 1) {
+                this.message = d.jump.oneNumber;
+                return;
+              }
+              input.value = entries[0] ?? "";
               this.#jump(input);
             }} />
           <button type="button" aria-label=${d.jump.label}

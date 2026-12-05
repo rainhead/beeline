@@ -91,6 +91,19 @@ export const pastedList = (text: string): string =>
     .filter(Boolean)
     .join(", ");
 
+/**
+ * What a paste into the single-number Go to field number box holds: the
+ * entries separated by line breaks or tabs, trimmed, empties dropped. A
+ * text field would drop the breaks and run a pasted column into one long
+ * number, so the caller refuses more than one entry and shows the
+ * one-number message instead.
+ */
+export const pastedEntries = (text: string): string[] =>
+  text
+    .split(/[\r\n\t]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+
 export class NumberIndex {
   readonly #exact = new Map<string, NumberedSpecimen>();
   readonly #numbered: { spec: NumberedSpecimen; digits: string; value: bigint }[];

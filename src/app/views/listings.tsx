@@ -48,6 +48,7 @@ import {
   PageHeader,
   Pager,
   Pill,
+  CheckboxField,
   SearchForm,
   SelectField,
   TaxonName,
@@ -336,7 +337,7 @@ function column({ m, path, query, label, sort, fields = [], controls, homeAtlasC
     filter:
       fields.length === 0
         ? null
-        : { action: path, params: listingParams(query), fields, applyLabel: m.listings.filters.apply, controls: controls ?? null },
+        : { action: path, params: listingParams(query), fields: fields.map((key) => LISTING.fields[key].param), applyLabel: m.listings.filters.apply, controls: controls ?? null },
   });
 }
 
@@ -667,8 +668,26 @@ function hostColumn({ m, path, query, label }: Shared): TableColumn {
     query,
     label,
     sort: "host",
-    fields: ["host"],
-    controls: <TextField id="host" name="host" label={f.host} value={query.host} hint={f.hostHint} />,
+    fields: ["host", "hostRank", "protectedPlant"],
+    controls: (
+      <>
+        <TextField id="host" name="host" label={f.host} value={query.host} hint={f.hostHint} />
+        <SelectField
+          id="host-rank"
+          name="host_rank"
+          label={f.hostRank}
+          value={query.hostRank}
+          hint={f.hostRankHint}
+          options={[
+            ["any", f.hostRankAny],
+            ["none", f.hostRankNone],
+            ["species", f.hostRankSpecies],
+            ["genus", f.hostRankGenus],
+          ]}
+        />
+        <CheckboxField id="protected-plant" name="protected_plant" label={f.protectedPlant} checked={query.protectedPlant} hint={f.protectedPlantHint} />
+      </>
+    ),
   });
 }
 

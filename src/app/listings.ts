@@ -188,6 +188,35 @@ export function inRankBand(det: DeterminationState, rankColumn: string) {
 }
 
 /**
+ * How far a sample's host plant is identified (beeline-wpqm.6, Peter, 2026-12-04), read from `sample.host_rank`,
+ * the rank of the name as observed (iNaturalist's `taxon.rank`, or for an old record the legacy column that gave
+ * the name: species, genus, family, order or phylum). `none` is a sample with no host plant at all, which includes
+ * a trapped one, since a sample with no host is not missing anything; it tests the name, not the rank, because a
+ * host whose rank is unknown has a name and no rank. `species` is species or finer, and `genus` is genus or
+ * anything coarser. iNaturalist's "complex" rank sits just above species and counts with `genus` (Peter). A host
+ * with a name and no rank is in none of the three choices, since nothing says which side it is on.
+ */
+export const HOST_RANK_FILTERS = ["any", "none", "species", "genus"] as const;
+export type HostRankFilter = (typeof HOST_RANK_FILTERS)[number];
+
+/**
+ * The ranks that are species or finer, as iNaturalist writes them: species, the hybrid at species level, and what
+ * lies under a species. Every other rank is genus or coarser: genus, genushybrid, subgenus, section, subsection,
+ * complex, tribe, family, order and so on, so a rank iNaturalist adds later reads as coarser, the safer way to be
+ * wrong about a plant. A test holds `inat_taxon.rank_level` to this list: a rank at or below species, 10 (or 5
+ * for what is under it), is on it.
+ */
+export const HOST_SPECIES_OR_FINER_RANKS = ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid"] as const;
+
+/**
+ * A sample whose observation's taxon iNaturalist protects: the plant it was collected from is one it obscures
+ * (`sample.taxon_geoprivacy` is only ever 'obscured' or 'private', schema/030). It is the test `withheld` uses
+ * to hold back a location, and the collected-from-a-protected-plant filter uses this same text, so the two
+ * cannot disagree.
+ */
+export const COLLECTED_FROM_PROTECTED_PLANT = sql<boolean>`s.taxon_geoprivacy IS NOT NULL`;
+
+/**
  * Whether labels are on paper (beeline-3v33, Peter 2026-11-04): what is still
  * waiting for labels, held back or not, against what has printed. On a
  * sample, "waiting" is any specimen of an active season without a label on
@@ -615,6 +644,24 @@ const FILTER_FIELDS = {
   taxon: textField("taxon", (m) => m.listings.filters.taxon, { meaning: "A taxon name. Anything below it in the taxonomy matches too, so a family name finds its genera." }),
   /** The floral host, as the observation named it. */
   host: textField("host", (m) => m.listings.filters.host, { meaning: "Part of the floral host's name, in any case. It matches the name as the observation gave it, what iNaturalist calls the host now, or its common name, so a row can be found by a name it does not show." }),
+  /** How far the host plant is identified (HostRankFilter), judged on the sample's host name and rank. */
+  hostRank: choiceField<HostRankFilter>("host_rank", "any", HOST_RANK_FILTERS, (v, m) => {
+    const f = m.listings.filters;
+    return { label: f.hostRank, value: { any: "", none: f.hostRankNone, species: f.hostRankSpecies, genus: f.hostRankGenus }[v] };
+  }, { meaning: "How far the host plant is identified. none is a sample with no host plant (a trapped sample has none by nature). species is a host named to species or finer; genus is a host named to genus or any coarser rank, including a complex. A host with a name and no known rank is in none of species, genus or none.", values: HOST_RANK_FILTERS }),
+  /** Whether iNaturalist protects the plant the bee was collected from (the sample's taxon geoprivacy is set). */
+  protectedPlant: field<boolean>({
+    param: "protected_plant",
+    empty: false,
+    parse: (params, _opts, _soFar, reject) => {
+      const raw = params.get("protected_plant") ?? "";
+      if (raw !== "" && raw !== "1") reject(`${JSON.stringify(raw)} is not a protected_plant. Use 1, or leave it out.`);
+      return raw === "1";
+    },
+    write: () => "1",
+    pill: (_v, m) => ({ label: m.listings.filters.protectedPlant, value: m.listings.filters.protectedPlantOn }),
+    api: { meaning: "1 for the samples collected from a plant iNaturalist protects (the observation's taxon is obscured or private there). Leave it out for all.", values: ["1"] },
+  }),
   /**
    * On specimens, whether this specimen carries a determination of record. On samples, whether every specimen
    * does: "undetermined" is a sample with at least one specimen still waiting for a name.
@@ -1472,7 +1519,7 @@ export const STAFF_READER: Reader = { staff: true, personIds: [] };
 export function withheld(reader: Reader) {
   return reader.staff
     ? sql<boolean>`FALSE`
-    : sql<boolean>`((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+    : sql<boolean>`((s.geoprivacy IS NOT NULL OR ${COLLECTED_FROM_PROTECTED_PLANT})
                     AND own.sample_id IS NULL)`;
 }
 
@@ -1692,6 +1739,25 @@ const sampleSearch = (q: string): SampleCond => {
     ]);
 };
 
+/**
+ * What the host-plant "identified to" choices add (HostRankFilter), on `sample`, which both listings read. Only
+ * `none` looks at the name: a host with a name and no rank is in none of the others. `genus` needs a rank, so a
+ * null one never matches a `NOT IN`.
+ */
+function hostRankConditions(v: HostRankFilter): Array<Expression<SqlBool>> {
+  const species = sql.join(HOST_SPECIES_OR_FINER_RANKS.map((rank) => sql`${rank}`));
+  switch (v) {
+    case "none":
+      return [sql<boolean>`s.host_name_as_observed IS NULL`];
+    case "species":
+      return [sql<boolean>`s.host_rank IN (${species})`];
+    case "genus":
+      return [sql<boolean>`s.host_rank IS NOT NULL`, sql<boolean>`s.host_rank NOT IN (${species})`];
+    default:
+      return [];
+  }
+}
+
 /** What each filter means on /samples. The type names every filter, so one cannot be forgotten. */
 const SAMPLE_WHERE: WhereTable<SampleCond> = {
   // Overlap, not containment: a trap sample that was out across the window's start belongs in a window that names its end.
@@ -1773,6 +1839,8 @@ const SAMPLE_WHERE: WhereTable<SampleCond> = {
   },
   year: (v) => [(eb) => eb(sql<number>`extract(year from s.date_start)`, "=", v as number)],
   host: (v) => [hostMatches(v)],
+  hostRank: (v) => hostRankConditions(v as HostRankFilter),
+  protectedPlant: () => [COLLECTED_FROM_PROTECTED_PLANT],
   kind: (v) => [(eb) => eb("s.kind", "=", v as SampleKind)],
   // "Printed" is every label on paper, counted against the specimen count in any season: a settled sample printed
   // only in part is not waiting unless staff released it, since a settled sample staff have not released never
@@ -1803,7 +1871,7 @@ const SAMPLE_WHERE: WhereTable<SampleCond> = {
  */
 const SAMPLE_STEPS: readonly Step[] = [
   "from", "to", "place", "area", "collector", "member", "q", "taxon",
-  ["det", "band"], "year", ["det", "state"], "host", "kind", "exact", "labels", "ecdysis", "qc", "flag",
+  ["det", "band"], "year", ["det", "state"], "host", "hostRank", "protectedPlant", "kind", "exact", "labels", "ecdysis", "qc", "flag",
 ];
 checkSteps("samples", SAMPLE_STEPS);
 
@@ -2234,6 +2302,8 @@ const SPECIMEN_WHERE: WhereTable<SpecimenCond> = {
   },
   year: (v) => [(eb) => eb(sql<number>`extract(year from s.date_start)`, "=", v as number)],
   host: (v) => [hostMatches(v)],
+  hostRank: (v) => hostRankConditions(v as HostRankFilter),
+  protectedPlant: () => [COLLECTED_FROM_PROTECTED_PLANT],
   kind: (v) => [(eb) => eb("s.kind", "=", v as SampleKind)],
   // A specimen's own label: in a run not yet printed, or numbered by a run since canceled, it is waiting;
   // printed or imported, it is on paper.
@@ -2251,7 +2321,7 @@ const SPECIMEN_WHERE: WhereTable<SpecimenCond> = {
 
 /** The order /specimens applies its filters in; see {@link SAMPLE_STEPS}. */
 const SPECIMEN_STEPS: readonly Step[] = [
-  "from", "to", "place", "area", "collector", "member", "q", "taxon", "det", "year", "host", "kind", "exact", "labels", "ecdysis", "qc", "flag",
+  "from", "to", "place", "area", "collector", "member", "q", "taxon", "det", "year", "host", "hostRank", "protectedPlant", "kind", "exact", "labels", "ecdysis", "qc", "flag",
 ];
 checkSteps("specimens", SPECIMEN_STEPS);
 

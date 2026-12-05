@@ -78,14 +78,16 @@ export function NewsletterIssuePage({
   withdraw: boolean;
 }) {
   const t = m.newsletters;
+  const subject = extraSubject(issue.subject, newsletter.name, programName);
   return (
     <>
       <Trail m={m} newsletter={newsletter} programName={programName} archive={here === "archive"} />
+      {/* The link is the header's own line, so it sits close under the heading; the extra subject follows the header. */}
       <PageHeader
         title={t.heading(newsletter.name, dayText(m, issue.date))}
-        lede={extraSubject(issue.subject, newsletter.name, programName) || undefined}
+        lede={here === "latest" ? <a href={archiveHref(newsletter)}>{t.allIssues}</a> : <a href={newsletterHref(newsletter)}>{t.latestIssue}</a>}
       />
-      <Links m={m} newsletter={newsletter} here={here} />
+      {subject !== "" && <p>{subject}</p>}
       {later !== null && (
         <p>
           {t.laterSameDay} <a href={dayHref(newsletter, later.date)}>{t.laterLink}</a>

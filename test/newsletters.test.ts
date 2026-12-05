@@ -507,16 +507,26 @@ describe("the pages: the latest issue, the archive and a day", () => {
     expect(secondBody.issue.id).toBeGreaterThan(first.body.issue.id);
   });
 
-  it("puts the link to the other page under the heading, before the body, on the latest page and on a day page", async () => {
+  it("puts the link under the heading, then the extra subject, then the body, on the latest page and on a day page", async () => {
     const f = await fixture();
-    await post(f, { sent_at: "2026-12-01T16:00:00Z" });
+    await post(f, { subject: "Weekly communique: first frost", sent_at: "2026-12-01T16:00:00Z" });
     const latest = (await get(f, COMMUNIQUE)).html;
     const archived = (await get(f, `${COMMUNIQUE}/archive/2026-12-01`)).html;
     for (const [html, label] of [[latest, en.newsletters.allIssues], [archived, en.newsletters.latestIssue]] as const) {
+      const link = html.indexOf(`>${label}</a>`);
       expect(html.split(`>${label}</a>`).length - 1).toBe(1);
-      expect(html.indexOf(`>${label}</a>`)).toBeGreaterThan(html.indexOf("<h1"));
-      expect(html.indexOf(`>${label}</a>`)).toBeLessThan(html.indexOf('class="newsletter-body"'));
+      expect(link).toBeGreaterThan(html.indexOf("<h1"));
+      expect(link).toBeLessThan(html.indexOf("<p>first frost</p>"));
+      expect(html.indexOf("<p>first frost</p>")).toBeLessThan(html.indexOf('class="newsletter-body"'));
     }
+  });
+
+  it("draws no empty paragraph for an issue with no extra subject", async () => {
+    const f = await fixture();
+    await post(f, { subject: "Weekly communique", sent_at: "2026-12-01T16:00:00Z" });
+    const html = (await get(f, COMMUNIQUE)).html;
+    expect(html).not.toMatch(/<p>\s*<\/p>/);
+    expect(html.indexOf(`>${en.newsletters.allIssues}</a>`)).toBeLessThan(html.indexOf('class="newsletter-body"'));
   });
 
   it("draws the body cleaned, inside the page, and never the source", async () => {

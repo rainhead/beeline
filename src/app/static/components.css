@@ -688,7 +688,12 @@ th details.col-menu > .menu-panel {
   /* A heading over dates or codes does not wrap; its menu's notes must. */
   white-space: normal;
   z-index: 3;
+  /* A panel taller than the window cannot be scrolled to with the page, being fixed, so it scrolls inside itself; the
+     islands script (islands/menus.ts) sets the height to the room beside the heading (beeline-d77w). */
+  max-height: calc(100vh - 2 * var(--space-4));
+  overflow-y: auto;
 }
+th details.col-menu > .menu-panel > * { flex-shrink: 0; }
 @supports (anchor-name: --col-menu) and (anchor-scope: --col-menu) {
   th details.col-menu { anchor-scope: --col-menu; }
   th details.col-menu > summary { anchor-name: --col-menu; }
@@ -705,6 +710,9 @@ th details.col-menu > .menu-panel {
     right: anchor(right);
     position-try-fallbacks: --col-menu-left, --col-menu-above-right, --col-menu-above;
   }
+  /* Placed by the script: its insets stand alone, so the anchors' right edge and fallbacks are off. */
+  th details.col-menu > .menu-panel.placed,
+  th.align-number details.col-menu > .menu-panel.placed { right: auto; position-try-fallbacks: none; }
   @position-try --col-menu-left {
     right: auto;
     left: anchor(left);

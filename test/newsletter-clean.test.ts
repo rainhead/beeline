@@ -110,7 +110,7 @@ describe("cleaning an issue", () => {
   });
 
   it("points a cid image at the stored file, whatever the form of the cid", () => {
-    expect(clean(`<img src="cid:logo001@01DB.png" alt="Logo" width="400" style="x">`)).toBe('<img src="/programs/MM/communique/archive/2026-01-01/1/images/logo" alt="Logo" />');
+    expect(clean(`<img src="cid:logo001@01DB.png" alt="Logo" width="400" style="x">`)).toBe('<img src="/programs/MM/communique/archive/2026-01-01/1/images/logo" alt="Logo" width="400" />');
     expect(clean(`<img src="CID:photo002">`)).toBe('<img src="/programs/MM/communique/archive/2026-01-01/1/images/photo" alt="ALT" />');
     expect(clean(`<img src="cid:%3Cphoto002%3E">`)).toBe('<img src="/programs/MM/communique/archive/2026-01-01/1/images/photo" alt="ALT" />');
   });
@@ -242,5 +242,55 @@ describe("cleaning an issue", () => {
 
   it("gives nothing for an empty message", () => {
     expect(clean("")).toBe("");
+  });
+
+  describe("the size of a picture", () => {
+    const img = (attrs: string) => clean(`<p>x <img src="cid:photo002" alt="a" ${attrs}></p>`);
+
+    it("keeps a width and height that are plain whole numbers", () => {
+      const out = img('width="24" height="1200"');
+      expect(out).toContain('width="24"');
+      expect(out).toContain('height="1200"');
+    });
+
+    it.each([
+      ['width="100%"', "width"],
+      ['width="24px"', "width"],
+      ['width="-5"', "width"],
+      ['width="12345"', "width"],
+      ['width="1.5"', "width"],
+      ['width="javascript:alert(1)"', "width"],
+      ['height="expression(alert(1))"', "height"],
+      ['height="<script>"', "height"],
+    ])("drops %s", (attrs, name) => {
+      const out = img(attrs);
+      expect(out).not.toContain(`${name}=`);
+      expect(out).toContain("/programs/");
+    });
+
+    it("reads a size from the inline style and converts inches, points and pixels", () => {
+      expect(img('style="width:0.25in;height:.25in"')).toMatch(/width="24"[^>]*height="24"|height="24"[^>]*width="24"/);
+      expect(img('style="width:18pt;height:24px"')).toMatch(/width="24"[^>]*height="24"|height="24"[^>]*width="24"/);
+    });
+
+    it("lets the style win over the attribute, as a browser does", () => {
+      const out = img('width="144" height="144" style="width:.25in;height:.25in"');
+      expect(out).toContain('width="24"');
+      expect(out).toContain('height="24"');
+    });
+
+    it("ignores a style size it cannot turn into pixels, and every other style", () => {
+      const out = img('style="width:50%;height:calc(1px);position:fixed;background:url(http://x.example/)"');
+      expect(out).not.toContain("width=");
+      expect(out).not.toContain("height=");
+      expect(out).not.toContain("style");
+    });
+
+    it("never leaves a style attribute, and the last pass drops a bad size on its own", () => {
+      expect(img('width="24" style="width:24px"')).not.toContain("style");
+      const out = sanitizeCleaned('<img src="/programs/MM/x" alt="" width="50%" height="20">');
+      expect(out).not.toContain("width");
+      expect(out).toContain('height="20"');
+    });
   });
 });

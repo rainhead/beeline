@@ -50,6 +50,7 @@ import {
   Pill,
   CheckboxField,
   SearchForm,
+  SegmentedField,
   SelectField,
   TaxonName,
   TextField,
@@ -872,8 +873,7 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
                     <>
                       <TextField id="taxon" name="taxon" label={f.taxon} value={query.taxon} hint={f.taxonHint} />
                       <DetSelect m={m} query={query} />
-                      <SelectField
-                        id="labels"
+                      <SegmentedField
                         name="labels"
                         label={f.labels}
                         value={query.labels}
@@ -1175,8 +1175,7 @@ export function SpecimenListing(
                   fields: ["labels", "ecdysis"],
                   controls: (
                     <>
-                      <SelectField
-                        id="labels"
+                      <SegmentedField
                         name="labels"
                         label={f.labels}
                         value={query.labels}

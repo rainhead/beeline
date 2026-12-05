@@ -18,6 +18,7 @@ import {
   Steps,
   CheckboxField,
   Combobox,
+  SegmentedField,
   SelectField,
   Meta,
   Quiet,
@@ -419,6 +420,47 @@ export function DesignComponents({ m }: { m: Messages }) {
             hint="A checkbox takes its label after the control: it reads as a sentence, not as a slot."
           />
         </div>
+      </Specimen>
+
+      <h2>Segmented choices</h2>
+      <p>
+        A choice among a few, all visible at once. Two forms of it read as one kind of control.
+        The <strong>scope toggle</strong> above a listing is a row of links, so choosing a segment applies at once:
+        each segment is a listing of its own, and the current one is marked with <code>aria-current</code>. The{" "}
+        <strong>segmented field</strong> is radio buttons in a fieldset with a legend, so it waits for Apply with the
+        rest of its form, works without script, and moves between segments with the arrow keys. Reach for the field
+        when there are two or three choices, their labels are short enough to sit on one line in a column menu, and
+        one of them is “no filter”. Each listing words its own choices (the Labels filter reads Any, Waiting, All
+        printed on Samples and Any, Not printed yet, Printed on Specimens). A longer list, or longer labels, stay a
+        select: “Expected in Ecdysis, not there” does not fit a segment. The sex buttons on Identify specimens are a
+        third segmented look, with their own rules (<code>.determine-sex</code>): they are toggles pressed on a grid
+        cell, where pressing the chosen one clears it, and not a choice in a form.
+      </p>
+      <h3>Scope toggle</h3>
+      <Specimen>
+        <nav class="segmented" aria-label="Whose records">
+          <a href="#" aria-current="page">
+            My records
+          </a>
+          <a href="#">All records</a>
+        </nav>
+      </Specimen>
+      <h3>Segmented field</h3>
+      <Specimen>
+        <form class="form-column" method="get" action="/design/components">
+          <SegmentedField
+            name="demo-labels"
+            label="Labels"
+            value="any"
+            options={[
+              ["any", "Any"],
+              ["waiting", "Not printed yet"],
+              ["printed", "Printed"],
+            ]}
+            hint="A hint sits under the control, as for any field."
+          />
+          <Button>Apply</Button>
+        </form>
       </Specimen>
 
       <h2>Combobox</h2>

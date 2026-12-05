@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { DataTable } from "../src/app/views/components/index.js";
+import { SegmentedField } from "../src/app/views/components/index.js";
 import { ICON_SET } from "../src/app/views/icons.js";
 
 const html = (node: unknown): string => String(node);
@@ -99,6 +100,52 @@ describe("the tray icons", () => {
       const entry = ICON_SET.find((icon) => icon.name === name);
       expect(entry, name).toBeDefined();
       expect(html(entry!.render())).toContain('aria-hidden="true"');
+    }
+  });
+});
+
+describe("SegmentedField", () => {
+  const out = html(
+    <SegmentedField
+      name="labels"
+      label="Labels"
+      value="waiting"
+      options={[
+        ["any", "Any"],
+        ["waiting", "Waiting"],
+        ["printed", "Printed"],
+      ]}
+      hint="A hint"
+    />,
+  );
+
+  it("is a fieldset with a legend, a radio per option with the form's value, and the current one checked", () => {
+    expect(out).toContain('<fieldset class="field segmented-field"><legend>Labels</legend>');
+    expect([...out.matchAll(/<input type="radio" name="labels" value="([a-z]+)"( checked="")?\/>/g)].map((m) => [m[1], m[2] !== undefined])).toEqual([
+      ["any", false],
+      ["waiting", true],
+      ["printed", false],
+    ]);
+    expect(out).toContain("<span>Waiting</span>");
+    expect(out).toContain('<p class="field-hint">A hint</p>');
+  });
+
+  it("checks nothing when the value is none of the options", () => {
+    expect(html(<SegmentedField name="x" label="X" value="" options={[["a", "A"]]} />)).not.toContain("checked");
+  });
+
+  it("is styled like the scope toggle: hidden radio that is not display none, focus ring inside, chosen colours shared", async () => {
+    const css = await readFile("src/app/static/components.css", "utf8");
+    const radio = css.match(/\.segmented input\[type="radio"\] \{[^}]*\}/)![0];
+    expect(radio).toContain("opacity: 0");
+    expect(radio).not.toContain("display: none");
+    expect(css).toContain("outline-offset: -2px");
+    expect(css).toContain(".col-filter .segmented label { padding-inline: var(--space-2); }");
+    const chosen = css.match(/\.segmented label:has\(input:checked\) \{[^}]*\}/)![0];
+    const current = css.match(/\.segmented a\[aria-current\] \{[^}]*\}/)![0];
+    for (const decl of ["background: var(--md-sys-color-secondary-container)", "color: var(--md-sys-color-on-secondary-container)"]) {
+      expect(chosen).toContain(decl);
+      expect(current).toContain(decl);
     }
   });
 });

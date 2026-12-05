@@ -294,6 +294,17 @@ describe("app scaffold", () => {
     expect(body).toContain("<i>Andrena</i> sp.");
   });
 
+  it("the component library page has an entry for the scope toggle and one for the segmented field", async () => {
+    const app = await appOnMemoryDb("testuser");
+    const body = await (await app.request("/design/components")).text();
+    expect(body).toContain("<h3>Scope toggle</h3>");
+    expect(body).toContain('<nav class="segmented" aria-label="Whose records">');
+    expect(body).toContain("<h3>Segmented field</h3>");
+    expect(body).toContain('<fieldset class="field segmented-field"><legend>Labels</legend>');
+    expect(body).toContain("applies at once");
+    expect(body).toContain("waits for Apply");
+  });
+
   it("the names guide puts a common name in the scientific name's tooltip through TaxonName, and shows no more than the name", async () => {
     const app = await appOnMemoryDb("testuser");
     const body = await (await app.request("/design/names")).text();

@@ -2882,3 +2882,31 @@ describe("a taxon and 'not named' together on /samples (beeline-75b5)", () => {
     }
   });
 });
+
+describe("the Labels filter as a segmented field (beeline-wpqm.3)", () => {
+  /** The Labels fieldset in the page: its legend and the radios it holds. */
+  const fieldset = (body: string) => /<fieldset class="field segmented-field"><legend>Labels<\/legend>(.*?)<\/fieldset>/s.exec(body)?.[1] ?? "";
+  const radios = (html: string) => [...html.matchAll(/<input type="radio" name="labels" value="([a-z]+)"( checked="")?\/>/g)].map((m) => [m[1], m[2] !== undefined]);
+
+  for (const page of ["/samples", "/specimens"]) {
+    it(`sends the values the select sent, with Any chosen when there is no value, on ${page}`, async () => {
+      const { app } = await listingApp();
+      const body = await get(app, `${page}?scope=all`);
+      expect(body).toContain("<legend>Labels</legend>");
+      expect(radios(fieldset(body))).toEqual([["any", true], ["waiting", false], ["printed", false]]);
+      // No <select> is left for it.
+      expect(body).not.toContain('<select id="labels"');
+    });
+
+    // The fixture's specimens are all on paper, so waiting finds none there and the page shows its empty state, with no menu.
+    for (const value of page === "/samples" ? ["waiting", "printed"] : ["printed"]) {
+      it(`shows ${value} checked when the address says so, on ${page}`, async () => {
+        const { app } = await listingApp();
+        const body = await get(app, `${page}?scope=all&labels=${value}`);
+        expect(radios(fieldset(body))).toEqual(
+          ["any", "waiting", "printed"].map((v) => [v, v === value]),
+        );
+      });
+    }
+  }
+});

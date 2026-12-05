@@ -434,6 +434,38 @@ tbody tr.flag:hover { background: inherit; }
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }
+/* The same frame as radio buttons (SegmentedField): the label is the segment and the radio is hidden from the eye, not
+   from assistive technology. It waits for Apply inside a filter form. The frame clips what is outside it, so the focus
+   ring is drawn inside the segment. The chosen segment wears the colours of the toggle's current link. */
+.segmented-field { border: none; padding: 0; min-width: 0; margin-inline: 0; }
+.segmented-field legend {
+  font: var(--md-sys-typescale-label);
+  color: var(--md-sys-color-on-surface-variant);
+  padding: 0;
+  margin: 0 0 var(--space-1);
+}
+.segmented label {
+  position: relative;
+  margin: 0;
+  display: block;
+  font: var(--md-sys-typescale-label);
+  padding: var(--space-2) var(--space-4);
+  color: var(--md-sys-color-on-surface);
+  border-left: 1px solid var(--md-sys-color-outline);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.segmented label:first-child { border-left: none; }
+.segmented label:hover { background: var(--md-sys-color-surface-variant); }
+.segmented label:has(input:checked) {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.segmented label:has(input:focus-visible) { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
+/* In a column menu the segments are packed closer, so that three of them are no wider than the narrowest panel the menu
+   opens as (14rem): a wider frame made the panel too wide to be placed inside the window at phone width. */
+.col-filter .segmented label { padding-inline: var(--space-2); }
+.segmented input[type="radio"] { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
 /* The search box: an input and its button as one control. */
 .search {
   display: flex;

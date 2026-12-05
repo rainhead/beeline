@@ -702,6 +702,9 @@ th details.col-menu > .menu-panel {
   th details.col-menu > summary { anchor-name: --col-menu; }
   th details.col-menu > .menu-panel {
     position-anchor: --col-menu;
+    /* Firefox follows the specification's default (anchors-visible) and hides the panel once its heading has
+       scrolled out of view, so on a phone the lower part of a tall panel could never be reached. */
+    position-visibility: always;
     top: anchor(bottom);
     left: anchor(left);
     position-try-fallbacks: --col-menu-right, --col-menu-above, --col-menu-above-right;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deselect, emptySelection, holdsWork, markUsed, selectMore, startsNew, undoUse } from "../src/app/islands/determine/selection.js";
+import { deselect, emptySelection, holdsWork, markUsed, selectAdded, selectMore, startsNew, undoUse } from "../src/app/islands/determine/selection.js";
 
 const ids = (s: { ids: ReadonlySet<number> }) => [...s.ids].sort((a, b) => a - b);
 
@@ -85,5 +85,33 @@ describe("the selection on Identify your specimens", () => {
   it("is not used when nothing was selected or nothing is left", () => {
     expect(markUsed(emptySelection).used).toBe(false);
     expect(deselect(markUsed(selectMore(emptySelection, [1])), [1]).used).toBe(false);
+  });
+});
+
+describe("ticking the rows an Add on By field number brought in (beeline-dldu)", () => {
+  it("ticks every row of a pasted list, and only those, leaving nothing ticked from before", () => {
+    const s = selectAdded(emptySelection, [11, 12, 13]);
+    expect(ids(s)).toEqual([11, 12, 13]);
+    expect(s.used).toBe(false);
+    expect(s.anchor).toBe(13);
+  });
+
+  it("starts a new selection at the first Add after the last one was named", () => {
+    const named = markUsed(selectAdded(emptySelection, [1, 2, 3]));
+    expect(ids(selectAdded(named, [4, 5]))).toEqual([4, 5]);
+  });
+
+  it("ticks rows added earlier than a name together, across two Adds", () => {
+    const s = selectAdded(selectAdded(emptySelection, [1, 2]), [3, 4]);
+    expect(ids(s)).toEqual([1, 2, 3, 4]);
+  });
+
+  it("ticks a row already on the list when the Add names it again", () => {
+    expect(ids(selectAdded(selectAdded(emptySelection, [1]), [1, 2]))).toEqual([1, 2]);
+  });
+
+  it("changes nothing when no number resolved", () => {
+    const s = selectAdded(emptySelection, []);
+    expect(s).toBe(emptySelection);
   });
 });

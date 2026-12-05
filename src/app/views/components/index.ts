@@ -42,7 +42,7 @@ export {
   type TaxonQualifier,
 } from "./taxon.js";
 export { Term, type GlossarySlug } from "./term.js";
-export { Absent, Meta, OrAbsent, PageHeader } from "./text.js";
+export { Absent, Meta, OrAbsent, PageHeader, Quiet } from "./text.js";
 export { Combobox, type ComboboxChoice } from "./combobox.js";
 export { PlaceEdit } from "./place-edit.js";
 export { FlagChips } from "./flag-chips.js";

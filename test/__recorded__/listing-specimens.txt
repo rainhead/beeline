@@ -1469,8 +1469,8 @@ specimens / staff / sort determiner desc / countSpecimens by kind
   1. 2e0c464c  []
 
 specimens / staff / sort determined asc / listSpecimens
-  1. 6ca7218f  [50, 0]
-  2. 9296489d  []
+  1. 9296489d  []
+  2. aaa1aca5  [50, 0]
   3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 specimens / staff / sort determined asc / specimenListingBase total
@@ -1489,7 +1489,7 @@ specimens / staff / sort determined asc / countSpecimens by kind
   1. 2e0c464c  []
 
 specimens / staff / sort determined desc / listSpecimens
-  1. 75adfa82  [50, 0]
+  1. 3cbc7c33  [50, 0]
   2. 9296489d  []
   3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
@@ -1701,8 +1701,8 @@ specimens / staff / combo det=genus+taxon / countSpecimens by kind
 
 specimens / staff / combo det=undetermined+taxon+sort=determined / listSpecimens
   1. 197f8a2d  ["bombus", "bombus%"]
-  2. b377dc7b  [13, 14]
-  3. b71fcc96  [13, 14, 50, 0]
+  2. a1e77565  [13, 14, 50, 0]
+  3. b377dc7b  [13, 14]
 
 specimens / staff / combo det=undetermined+taxon+sort=determined / specimenListingBase total
   1. b377dc7b  [13, 14]
@@ -3388,7 +3388,7 @@ specimens / volunteer / sort determiner desc / countSpecimens by kind
 
 specimens / volunteer / sort determined asc / listSpecimens
   1. 4331456d  [9]
-  2. 5bb8cdf9  [9, 50, 0, 9]
+  2. 5c048e29  [9, 50, 0, 9]
   3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 specimens / volunteer / sort determined asc / specimenListingBase total
@@ -3409,7 +3409,7 @@ specimens / volunteer / sort determined asc / countSpecimens by kind
 specimens / volunteer / sort determined desc / listSpecimens
   1. 4331456d  [9]
   2. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
-  3. f8fa81cc  [9, 50, 0, 9]
+  3. e6dab622  [9, 50, 0, 9]
 
 specimens / volunteer / sort determined desc / specimenListingBase total
   1. 4331456d  [9]
@@ -3618,8 +3618,8 @@ specimens / volunteer / combo det=genus+taxon / countSpecimens by kind
   2. b0aee41b  [9, 13, 14]
 
 specimens / volunteer / combo det=undetermined+taxon+sort=determined / listSpecimens
-  1. 197f8a2d  ["bombus", "bombus%"]
-  2. 6318e976  [9, 13, 14, 50, 0, 9]
+  1. 141b35b4  [9, 13, 14, 50, 0, 9]
+  2. 197f8a2d  ["bombus", "bombus%"]
   3. 722ba64a  [9, 13, 14]
 
 specimens / volunteer / combo det=undetermined+taxon+sort=determined / specimenListingBase total
@@ -3833,3 +3833,6 @@ specimens / volunteer / extra: page options ids + year, with filters / specimenL
 
 specimens / volunteer / extra: page options ids + year, with filters / countSpecimens
   1. fbbd8109  [9]
+
+specimens / page determinations / nameDeterminations
+  1. e935478f  [1, 2, 3]

@@ -733,17 +733,21 @@ export const en = {
       colCollectors: "Collectors",
       colPlace: "Place",
       colHost: "Host plant",
+      /** One column for both lines: the newest volunteer determination, then the newest expert one (beeline-wpqm.7). */
       colDetermination: "Determination",
-      colDeterminer: "Determined by",
-      /** When the determination of record was made — the date on the determination, not when it reached Beeline. */
-      colDetermined: "Determined",
+      /** Read only by a screen reader, before each line of the Determination cell. */
+      volunteerPrefix: "Volunteer:",
+      expertPrefix: "Expert:",
+      noVolunteerDetermination: "no volunteer determination",
+      noExpertDetermination: "no expert determination",
+      /** The Determination column's one order, ahead of the specimens with no expert determination. */
+      sortRecentlyDetermined: "Recently determined",
+      sortRecentlyDeterminedHint: "Most recently received from an expert first. Specimens with no expert determination come last.",
       colAtlas: "Atlas",
       /** An imported specimen whose label predates field numbering. */
       noFieldNumber: "not numbered",
       /** A number taken back by a canceled run; the next run issues another (beeline-1kb.21). */
       awaitingNumber: "awaiting a number",
-      undetermined: "not determined",
-      expert: "expert",
       /** Beside the number: asked for again, and no run has taken it yet (gh-218). */
       reprintRequested: "reprint requested",
       /**

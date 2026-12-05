@@ -23,6 +23,7 @@ import {
   countSpecimens,
   listSamples,
   listSpecimens,
+  nameDeterminations,
   sampleIdsInScope,
   samplesCountQuery,
   specimenListingBase,
@@ -294,6 +295,8 @@ describe("the compiled SQL of every caller of the filtered listing queries", () 
         out.push(await recorded(`${at} / countSpecimens`, () => countSpecimens(log, x.query, who.personId, who.reader, undefined, x.opts.exact)));
       }
     }
+    // The page's own read of each specimen's newest volunteer and newest expert determination (beeline-wpqm.7), by ids.
+    out.push(await recorded("specimens / page determinations / nameDeterminations", () => nameDeterminations(log, [1, 2, 3])));
     await expect(out.join("\n")).toMatchFileSnapshot(`${DIR}/listing-specimens.txt`);
   };
 

@@ -684,6 +684,19 @@ th details.col-menu > .menu-panel {
 }
 /* The order in force, inside the menu that set it. */
 .menu-panel a[aria-current] { font-weight: 700; }
+/* A row of a column menu that you follow (an order) is told from the copy around it: the link colour, medium weight and
+   its arrow in a slot of fixed width. A hint under a row (p.quiet) is lined up with the row's words. */
+.col-menu .menu-section > a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 500;
+  color: var(--md-sys-color-primary);
+}
+.col-menu .menu-section > a:visited { color: var(--md-sys-color-primary); }
+.col-menu .menu-section > a[aria-current] { font-weight: 700; }
+.col-menu .menu-section .row-icon { flex: none; display: inline-flex; justify-content: center; width: 1.25rem; }
+.col-menu .menu-section > p.quiet { padding-left: calc(var(--space-4) + 1.25rem + var(--space-2)); }
 
 /* Callouts are asides: a status line, a note about why this screen behaves
    the way it does. Outlined with a left rule, like chips — same reason. */

@@ -117,6 +117,11 @@ export function ChevronDownIcon() {
   );
 }
 
+/** An order's arrow for a direction. The only place that says which arrow an order gets: the column heading and the rows of its menu both draw this. */
+export function OrderArrow({ direction }: { direction: "asc" | "desc" }) {
+  return direction === "asc" ? <ArrowUpIcon /> : <ArrowDownIcon />;
+}
+
 /** The table is ordered by this column, lowest first. */
 export function ArrowUpIcon() {
   return (
@@ -135,6 +140,32 @@ export function ArrowDownIcon() {
   );
 }
 
+/** Heroicons' arrow-down-tray: an arrow down into a tray, for a download. */
+export function ArrowDownTrayIcon() {
+  return (
+    <Icon small>
+      <path
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"
+      />
+    </Icon>
+  );
+}
+
+/** Heroicons' arrow-up-tray: an arrow up out of a tray, for an upload. */
+export function ArrowUpTrayIcon() {
+  return (
+    <Icon small>
+      <path
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"
+      />
+    </Icon>
+  );
+}
+
 /** Every icon in the set, for the proofing page. */
 export const ICON_SET = [
   { name: "MenuIcon", use: "Opens the menu left of the brand: reference pages and staff tools, and the nav on narrow screens", render: MenuIcon },
@@ -143,4 +174,6 @@ export const ICON_SET = [
   { name: "ChevronDownIcon", use: "A column heading that opens a menu — the same mark on every one", render: ChevronDownIcon },
   { name: "ArrowUpIcon", use: "The table is ordered by this column, lowest first", render: ArrowUpIcon },
   { name: "ArrowDownIcon", use: "The table is ordered by this column, highest first", render: ArrowDownIcon },
+  { name: "ArrowDownTrayIcon", use: "A download: an arrow down into a tray", render: ArrowDownTrayIcon },
+  { name: "ArrowUpTrayIcon", use: "An upload: an arrow up out of a tray", render: ArrowUpTrayIcon },
 ] as const;

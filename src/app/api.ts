@@ -6,6 +6,7 @@ import { hashKey, keyRateLimiter, keyRef, resolveKey, type KeyHolder } from "./a
 import { BadBody, check, parseObject, referenceOf, registerCorrectionRoutes, smallBody } from "./api-corrections.js";
 import { ReadQueue } from "./api-queue.js";
 import { registerPeopleRoutes, type PeopleDeps } from "./api-people.js";
+import { registerNewsletterRoutes, type NewsletterDeps } from "./api-newsletters.js";
 import { registerReadRoutes, type ReadDeps } from "./api-read.js";
 import { describeApi } from "./api-description.js";
 import { readMethodCodes } from "./sample-method.js";
@@ -83,6 +84,8 @@ export interface ApiDeps {
   jobs?: ApiJobs;
   /** What decisions about people need (src/app/api-people.ts). Absent, they answer 503. */
   people?: PeopleDeps;
+  /** Where the newsletters' image files go (src/app/api-newsletters.ts). Absent, the newsletter endpoints answer 503. */
+  newsletters?: NewsletterDeps;
 }
 
 /** What the jobs endpoints need of the scheduler (src/app/jobs/framework.ts). */
@@ -148,6 +151,7 @@ export function createApi({
   people,
   corrections,
   read,
+  newsletters,
 }: ApiDeps): Hono<ApiEnv> {
   const api = new Hono<ApiEnv>();
   /** key reference → who owns it, for as long as that is remembered. */
@@ -478,6 +482,11 @@ export function createApi({
 
   // Decisions about people (beeline-4rta), in their own file.
   registerPeopleRoutes(api, people);
+
+  // The newsletters' issues (beeline-2zej.7), in their own file. Staff keys
+  // only: a program on a workstation reads the mailbox and sends them.
+  api.use("/newsletters/*", requireStaff);
+  registerNewsletterRoutes(api, db, newsletters);
 
   // After the key check on purpose: someone without a key learns nothing
   // about which paths exist.

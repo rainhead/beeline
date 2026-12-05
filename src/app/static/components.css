@@ -1009,3 +1009,14 @@ code.secret { user-select: all; overflow-wrap: anywhere; }
   border-radius: 0.5rem;
   background: #fff;
 }
+
+/* An emailed newsletter issue, cleaned (src/app/newsletter-clean.ts), in the
+   site's own type. What the email carries is bounded by the page: a picture
+   never runs past the column, and a layout table scrolls rather than widens it. */
+/* The column is 64rem, which is too wide a line for prose, and the site has no
+   narrower measure to reuse (layout.css gives `main` only that maximum), so the
+   body holds to 70 characters. A picture keeps the column's width up to that. */
+.newsletter-body { overflow-wrap: anywhere; max-width: 70ch; }
+.newsletter-body .newsletter-text { white-space: pre-line; }
+.newsletter-body img { max-width: 100%; height: auto; }
+.newsletter-body table { display: block; overflow-x: auto; width: auto; max-width: 100%; }

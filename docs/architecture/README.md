@@ -29,6 +29,7 @@ How each part of Beeline works, one file per area. Read the file for the area yo
 - [Membership](membership.md)
 - [Events](events.md) — `schema/075_events.sql`, `schema/176_view_event_kind_unlisted.sql`, `src/event.ts`
 - [Programs](programs.md) — `src/app/programs.ts`, `src/app/views/programs.tsx`, `src/app/views/program-data.tsx`
+- [Newsletters](newsletters.md) — `schema/080_newsletters.sql`, `src/app/newsletters.ts`, `src/app/api-newsletters.ts`, `src/app/newsletter-pages.tsx`, `src/app/newsletter-clean.ts`, `src/app/newsletter-files.ts`, `src/app/views/newsletters.tsx`
 - [ORCID](orcid.md) — `schema/103`
 - [Addressing a person, and admin](addressing-a-person-and-admin.md)
 - [Editing and corrections](editing-and-corrections.md) — `src/corrections.ts`, `ingest/legacy-corrections.csv`, `src/app/sample-corrections.ts`, `src/app/sample-collectors.ts`, `src/collector-match.ts`

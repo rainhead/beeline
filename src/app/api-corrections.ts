@@ -351,7 +351,7 @@ function checkText(label: string, value: string, max: number, counted: string = 
  * gets its own sentence, since a program that sends it to an endpoint without
  * a dry run would otherwise think it had not written.
  */
-export function check(body: Body, fields: Record<string, Field>, required: string[] = []): Body {
+export function check(body: Body, fields: Record<string, Field>, required: string[] = [], maxListEntries: number = MAX_LIST_ENTRIES): Body {
   const takes = (name: string) => Object.hasOwn(fields, name);
   for (const name of Object.keys(body)) {
     if (name === "dry_run" && !takes("dry_run")) throw new BadBody("Dry runs exist only for edit, collectors and host. Nothing was done.");
@@ -388,7 +388,7 @@ export function check(body: Body, fields: Record<string, Field>, required: strin
     else if (typeof value === "number") continue;
     else if (kind === "string_list") {
       const list = value as string[];
-      if (list.length > MAX_LIST_ENTRIES) throw new BadBody(`${JSON.stringify(name)} may have at most ${MAX_LIST_ENTRIES} entries.`);
+      if (list.length > maxListEntries) throw new BadBody(`${JSON.stringify(name)} may have at most ${maxListEntries} entries.`);
       list.forEach((text, i) => checkText(`Entry ${i + 1} of ${JSON.stringify(name)}`, text, limit));
     }
     else if (kind === "strings") {

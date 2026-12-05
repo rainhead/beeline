@@ -109,12 +109,15 @@ async function setup(readAs: "staff" | "volunteer" = "staff") {
   return { app, db, conn, events, specimen, staff, vera, get, getText: async (path: string) => (await get(path)).text() };
 }
 
-/** What a person reads in the Determination cell of one row: the hidden prefixes are read aloud, so they are kept. */
+/**
+ * What a person reads in the Determination cell of one row: the hidden prefixes are read aloud, so they are kept.
+ * The tags are dropped by splitting on them; this compares text in a test and is not a sanitizer.
+ */
 function cellOf(html: string, fieldNumber: string): string[] {
   const row = html.split("<tr").find((r) => r.includes(`>${fieldNumber}<`));
   if (row === undefined) throw new Error(`no row for ${fieldNumber}`);
   const lines = [...row.matchAll(/<div><span class="visually-hidden">(Volunteer:|Expert:)<\/span>(.*?)<\/div>/gs)];
-  return lines.map((m) => `${m[1]} ${m[2]!.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim()}`);
+  return lines.map((m) => `${m[1]} ${m[2]!.split(/<[^>]+>/).join("").replace(/\s+/g, " ").trim()}`);
 }
 
 const fieldOrder = (html: string) => [...html.matchAll(/>(2600000\d)</g)].map((m) => m[1]!).filter((v, i, all) => all.indexOf(v) === i);

@@ -1263,7 +1263,12 @@ function FieldNumberCell({ m, row, line, marking }: { m: Messages; row: Specimen
       <p class="fn-label">
         <a href={sampleHref(row.sample_id)}>{line}</a>
         {/* While marking, the tick column already says so. */}
-        {row.reprint_requested && !marking && <> · {copy.reprintRequested}</>}
+        {row.reprint_requested && !marking && (
+          <>
+            {" "}
+            <span class="fn-note">· {copy.reprintRequested}</span>
+          </>
+        )}
       </p>
     </>
   );

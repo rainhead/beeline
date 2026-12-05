@@ -264,6 +264,8 @@ td.align-code {
 td.align-code a.fn-words { font-family: var(--md-sys-typescale-font); font-size: 1rem; }
 td.align-code p.fn-label { font: inherit; margin: var(--space-1) 0 0; color: var(--md-sys-color-on-surface-variant); }
 td.align-code p.fn-label a, td.align-code p.fn-label a:visited { color: var(--md-sys-color-on-surface-variant); }
+/* "reprint requested" is words, not a value read exactly, so it is not in the monospace face. */
+td.align-code .fn-note { font-family: var(--md-sys-typescale-font); font-size: 0.875rem; }
 /* A heading that is a menu: its summary fills the heading, so it is the
    summary that is pushed to the right. */
 th.align-number details.col-menu > summary { justify-content: flex-end; }

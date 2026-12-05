@@ -394,6 +394,13 @@ export interface SampleSpecimenRow {
   label_at: Date | null;
   /** Someone has asked for this label again and no run has taken it yet (gh-218). */
   reprint_requested: boolean;
+  /**
+   * Who a reprint of this label is going to, when that is someone other than
+   * the sample's collector: the person a waiting request names, else the one
+   * named by the latest label in a print run not yet mailed. Null otherwise.
+   * `label_state` and `label_at` never count such a label.
+   */
+  reprint_to: string | null;
   /** Its first label was made for a request for additional specimens (specimen_from_request, beeline-3vs.10). */
   from_request: boolean;
   rank: string | null;
@@ -966,6 +973,11 @@ export async function listSampleSpecimens(
           // A canceled reprint says nothing about the label on the pin: the
           // request it took is waiting again, and the label before it stands.
           .where((w) => w.not(w.and([w("reprint", "=", true), w("state", "=", "canceled")])))
+          // A label going to someone other than the collector is on its way to
+          // that person, so it says nothing about the collector's envelope.
+          .where(
+            sql<boolean>`NOT EXISTS (SELECT 1 FROM printed_label_recipient lr WHERE lr.specimen_id = specimen_label.specimen_id AND lr.print_run_id = specimen_label.print_run_id)`,
+          )
           .select(["specimen_id", "state", "prepared_at", "printed_at", "mailed_at"])
           .select(sql<number>`row_number() OVER (PARTITION BY specimen_id ORDER BY prepared_at DESC, print_run_id DESC)`.as("rn"))
           .as("lbl"),
@@ -983,6 +995,23 @@ export async function listSampleSpecimens(
       // and a canceled one carries no date at all (views/record.tsx).
       sql<Date | null>`coalesce(lbl.mailed_at, lbl.printed_at, lbl.prepared_at)`.as("label_at"),
       sql<boolean>`EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id)`.as("reprint_requested"),
+      // The latest waiting request decides, whoever it goes to: one to the
+      // collector gives '' (turned back into NULL), which stops the older
+      // label's recipient being named. Only without a waiting request does
+      // the latest label of an unmailed run name its recipient.
+      sql<string | null>`nullif(coalesce(
+        (SELECT CASE WHEN EXISTS (SELECT 1 FROM sample_primary_collector pc WHERE pc.sample_id = sp.sample_id AND pc.person_id = pr.send_to_person_id)
+                     THEN '' ELSE rcp.display_name END
+         FROM pending_reprint pr
+         JOIN person rcp ON rcp.entity_id = pr.send_to_person_id
+         WHERE pr.specimen_id = sp.entity_id
+         ORDER BY pr.requested_at DESC, pr.reprint_request_id DESC LIMIT 1),
+        (SELECT rcp.display_name
+         FROM printed_label_recipient lr
+         JOIN print_run lrr ON lrr.entity_id = lr.print_run_id
+         JOIN person rcp ON rcp.entity_id = lr.recipient_person_id
+         WHERE lr.specimen_id = sp.entity_id AND lrr.canceled_at IS NULL AND lrr.mailed_at IS NULL
+         ORDER BY lrr.prepared_at DESC, lr.print_run_id DESC LIMIT 1)), '')`.as("reprint_to"),
       sql<boolean>`EXISTS (SELECT 1 FROM specimen_from_request fr WHERE fr.specimen_id = sp.entity_id)`.as("from_request"),
       "an.rank",
       "an.scientific_name",

@@ -371,6 +371,31 @@ describe("staff correcting a sample's collectors", { timeout: 120_000 }, () => {
       expect(await correctionsIn(s.paths.correctionsPath)).toEqual([]);
     });
 
+    it("refuses a sample whose only waiting label is a reprint going to someone else", async () => {
+      const s = await setup();
+      // The sample's label printed long ago; a reprint of it, asked for by
+      // Sam to be sent to Sam, is in a run that has not printed.
+      const [[specimen]] = (await rows(s.conn, `SELECT min(entity_id) FROM specimen WHERE sample_id = ${s.solo}`)) as [[number]];
+      const [[request]] = (await rows(
+        s.conn,
+        `INSERT INTO reprint_request (specimen_id, requested_by, send_to_person_id) VALUES (${specimen}, ${s.people.sam}, ${s.people.sam}) RETURNING entity_id`,
+      )) as [[number]];
+      await s.conn.run(`INSERT INTO print_run (prepared_by) VALUES (${s.people.sam})`);
+      await s.conn.run(
+        `INSERT INTO printed_label (print_run_id, specimen_id, sheet, cell, location_text, coordinates_text, date_text,
+                                    collector_text, method_text, number_text, latitude, longitude, date_start, date_end, reprint_request_id)
+         SELECT (SELECT max(entity_id) FROM print_run), ${specimen}, 1, 0, 'l', 'c', 'd', 'c', 'm', 'n', 46.0646, -118.343, s.date_start, s.date_end, ${request}
+         FROM sample s WHERE s.entity_id = ${s.solo}`,
+      );
+      expect(await rows(s.conn, `SELECT recipient_person_id FROM printed_label_recipient`)).toEqual([[s.people.sam]]);
+      // Not an envelope to its collector, but still a label about to print.
+      expect(
+        await rows(s.conn, `SELECT printing_count, collector_printing_count FROM sample_label_in_progress WHERE sample_id = ${s.solo}`),
+      ).toEqual([[1, 0]]);
+      expect(await answer(s, s.solo, ["Bea Trapper", "Ada Collector"])).toBe("in_print_run");
+      expect(await correctionsIn(s.paths.correctionsPath)).toEqual([]);
+    });
+
     it("is staff's alone, refused while impersonating, and says not found for no sample", async () => {
       const s = await setup();
       const input = { collectors: ["Ada Collector"], note: "" };

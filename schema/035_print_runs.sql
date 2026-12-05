@@ -105,6 +105,11 @@ CREATE TABLE printed_label (
   state_province   TEXT,
   country          TEXT,
   warnings         TEXT,
+  -- The reprint request this label answered, or NULL for a first print and for
+  -- every label printed before requests named a recipient. A plain INTEGER,
+  -- not a foreign key, for the reason author columns are plain here: nothing
+  -- may ever make a request's row unwritable because a label points at it.
+  reprint_request_id INTEGER,
   PRIMARY KEY (print_run_id, specimen_id),
   UNIQUE (print_run_id, sheet, cell)
 );
@@ -117,6 +122,7 @@ COMMENT ON COLUMN printed_label.date_text IS 'e.g. 14.VII2025-3.2 — day.RomanM
 COMMENT ON COLUMN printed_label.collector_text IS 'The collector line: labelName() for one collector, both joined with & for a pair (Andony, gh-17: paired trap collectors always both print).';
 COMMENT ON COLUMN printed_label.method_text IS 'The word the method box prints (methodText, src/label-text.ts): the label word of the sample''s method (net, trap, nest or vacuum), or the kind of the sample where it has no method.';
 COMMENT ON COLUMN printed_label.number_text IS 'The field number as printed, which is also what the DataMatrix encodes.';
+COMMENT ON COLUMN printed_label.reprint_request_id IS 'The reprint_request this label answered, which says who it was meant for (printed_label_recipient, schema/155); NULL for a first print and for a reprint made before requests named a recipient, both of which go to the sample''s collector. A plain INTEGER, not a foreign key.';
 COMMENT ON COLUMN printed_label.warnings IS 'What the proofer should look at, semicolon-separated: a missing county, a line the label had to shrink to fit (location over 38 characters, collector over 22, method over 5). Never a block — the run prints regardless — and NULL when there is nothing to say.';
 
 -- A label to print again (beeline-1kb.5, gh-218): a staff member names a
@@ -137,6 +143,9 @@ CREATE TABLE reprint_request (
   requested_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   reason       TEXT CHECK (reason IN ('never_received', 'damaged', 'data_corrected')),
   note         TEXT,
+  -- The person the reprinted label goes to, or NULL for the sample's primary
+  -- collector. A plain INTEGER, not a foreign key, like withdrawn_by.
+  send_to_person_id INTEGER,
   withdrawn_by INTEGER,
   withdrawn_at TIMESTAMPTZ,
   CHECK ((withdrawn_by IS NULL) = (withdrawn_at IS NULL)),
@@ -144,6 +153,7 @@ CREATE TABLE reprint_request (
 );
 COMMENT ON TABLE reprint_request IS 'A request to print a specimen''s label again under its existing field number (gh-218). Answered by the first uncanceled print run prepared at or after it that holds a label for the specimen; pending_reprint is the ones not yet answered. A reason is optional (Peter, 2026-10-30).';
 COMMENT ON COLUMN reprint_request.reason IS 'Why, as one of the quick choices, or NULL: never_received (the label did not arrive), damaged (cut, marred or lost), data_corrected (the record was fixed after the label printed). The note can say more, or say it instead.';
+COMMENT ON COLUMN reprint_request.send_to_person_id IS 'The person entity_id the reprinted label goes to, or NULL for the sample''s primary collector. The admin who marks the reprint chooses: the collector, themselves, or another person (a lead who asked a colleague to mark it). A person who is the sample''s primary collector is the collector all the same (printed_label_recipient). Not a foreign key.';
 COMMENT ON COLUMN reprint_request.withdrawn_by IS 'Who took the request back before a run took it. A person entity_id, not a foreign key, so the withdrawing UPDATE touches no index.';
 
 -- Additional specimens (beeline-3vs.10): someone who may enter trap samples

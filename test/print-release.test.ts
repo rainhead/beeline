@@ -9,7 +9,7 @@ import { en } from "../src/app/messages/en.js";
 import { loadRun } from "../src/app/print-runs.js";
 import { createApp } from "../src/app/server.js";
 import { deriveAreas } from "../src/derive-area.js";
-import { prepareRun } from "../src/print-run.js";
+import { approveRun, markMailed, markPrinted, prepareRun, requestReprint } from "../src/print-run.js";
 import { createMemoryDb, insertCleanSample, rows, scratchPaths, SETTLED_SEASON } from "./helpers.js";
 
 /**
@@ -195,6 +195,34 @@ describe("the collector's front page", () => {
     const row = dash.rows.find((r) => r.sample_id === entered);
     expect(row).toMatchObject({ pending_count: 3, printing_count: 0, printed_count: 0 });
     expect(row!.findings).toEqual([]);
+  });
+});
+
+describe("the collector's front page and reprints sent elsewhere", () => {
+  it("does not keep a sample on its collector's front page as being printed for a reprint going to someone else", async () => {
+    const s = await setup();
+    const sampleId = await s.sample({ sample_number: "'T-1'" });
+    const row = async () => (await loadDashboard(s.db, s.alice)).rows.find((r) => r.sample_id === sampleId);
+    const day = (n: number) => new Date(`2026-09-2${n}T16:00:00Z`);
+
+    // The first labels, in a run that has not printed: the envelope to Alice is coming.
+    const first = (await prepareRun(s.conn, { atlasId: null, personId: s.sam, now: day(1) }))!.printRunId;
+    expect(await row()).toMatchObject({ printing_count: 3, printed_count: 0 });
+    const [[firstSpecimen]] = (await rows(s.conn, `SELECT min(entity_id) FROM specimen WHERE sample_id = ${sampleId}`)) as [[number]];
+    await approveRun(s.conn, first, { personId: s.sam, now: day(1) });
+    await markPrinted(s.conn, first, { personId: s.sam, now: day(1) });
+    await markMailed(s.conn, first, { personId: s.sam, now: day(2) });
+    // Nothing more to say about it, so the page leaves it out.
+    expect(await row()).toBeUndefined();
+
+    // A reprint of one label, sent to Sam, in a run that has not printed. It is
+    // no envelope to Alice, so her page still leaves the sample out...
+    await requestReprint(s.conn, { specimenId: firstSpecimen }, { personId: s.sam, now: day(3), sendTo: { personId: s.sam } });
+    await prepareRun(s.conn, { atlasId: null, personId: s.sam, now: day(4) });
+    expect(await rows(s.conn, `SELECT recipient_person_id FROM printed_label_recipient`)).toEqual([[s.sam]]);
+    expect(await row()).toBeUndefined();
+    // ...while the guards that read sample_label_in_progress still see a label about to print.
+    expect(await rows(s.conn, `SELECT printing_count FROM sample_label_in_progress WHERE sample_id = ${sampleId}`)).toEqual([[1]]);
   });
 });
 

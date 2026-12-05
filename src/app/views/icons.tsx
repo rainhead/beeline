@@ -117,7 +117,17 @@ export function ChevronDownIcon() {
   );
 }
 
-/** The table is ordered by this column, lowest first. */
+/**
+ * An order's arrow for a direction. The arrow points to where the later or larger values are: newest first, highest
+ * first and Z to A show the up arrow; oldest first, lowest first and A to Z show the down arrow (Peter, 2026-12-04).
+ * That is descending and ascending, in the words of `aria-sort`, which still say so. The only place that says which
+ * arrow an order gets: the column heading and the rows of its menu both draw this.
+ */
+export function OrderArrow({ direction }: { direction: "asc" | "desc" }) {
+  return direction === "desc" ? <ArrowUpIcon /> : <ArrowDownIcon />;
+}
+
+/** Later or larger values come first: newest first, highest first, Z to A. */
 export function ArrowUpIcon() {
   return (
     <Icon small>
@@ -126,11 +136,37 @@ export function ArrowUpIcon() {
   );
 }
 
-/** The table is ordered by this column, highest first. */
+/** Earlier or smaller values come first: oldest first, lowest first, A to Z. */
 export function ArrowDownIcon() {
   return (
     <Icon small>
       <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 13.5 12 21m0 0-7.5-7.5M12 21V3" />
+    </Icon>
+  );
+}
+
+/** Heroicons' arrow-down-tray: an arrow down into a tray, for a download. */
+export function ArrowDownTrayIcon() {
+  return (
+    <Icon small>
+      <path
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"
+      />
+    </Icon>
+  );
+}
+
+/** Heroicons' arrow-up-tray: an arrow up out of a tray, for an upload. */
+export function ArrowUpTrayIcon() {
+  return (
+    <Icon small>
+      <path
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"
+      />
     </Icon>
   );
 }
@@ -141,6 +177,8 @@ export const ICON_SET = [
   { name: "PersonIcon", use: "Account menu, when the volunteer has no iNaturalist avatar", render: PersonIcon },
   { name: "SearchIcon", use: "The search button on a listing", render: SearchIcon },
   { name: "ChevronDownIcon", use: "A column heading that opens a menu — the same mark on every one", render: ChevronDownIcon },
-  { name: "ArrowUpIcon", use: "The table is ordered by this column, lowest first", render: ArrowUpIcon },
-  { name: "ArrowDownIcon", use: "The table is ordered by this column, highest first", render: ArrowDownIcon },
+  { name: "ArrowUpIcon", use: "An order that puts the later or larger values first: newest first, highest first, Z to A", render: ArrowUpIcon },
+  { name: "ArrowDownIcon", use: "An order that puts the earlier or smaller values first: oldest first, lowest first, A to Z", render: ArrowDownIcon },
+  { name: "ArrowDownTrayIcon", use: "A download: an arrow down into a tray", render: ArrowDownTrayIcon },
+  { name: "ArrowUpTrayIcon", use: "An upload: an arrow up out of a tray", render: ArrowUpTrayIcon },
 ] as const;

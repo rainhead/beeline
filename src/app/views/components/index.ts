@@ -32,6 +32,7 @@ export {
 export { LocalityAlternatives, SuggestedLocality, type SuggestedLocalityAction } from "./suggested-locality.js";
 export { DataTable, type Align, type CellColumn, type TableColumn } from "./table.js";
 export { Steps, Step } from "./steps.js";
+export { Progress } from "./progress.js";
 export { Tabs, type Tab } from "./tabs.js";
 export {
   TaxonName,

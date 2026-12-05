@@ -273,9 +273,10 @@ describe("an order the page no longer has a column for", () => {
       const menu = html.slice(html.indexOf(`aria-label="Determination: sort and filter"`));
       return menu.slice(0, menu.indexOf("</details>"));
     };
-    expect(await menuOf("desc")).toContain(`aria-current="true">${copy.sortRecentlyDetermined}</a>`);
+    const inForce = new RegExp(`aria-current="true"><span class="row-icon">.*</span>${copy.sortRecentlyDetermined}</a>`);
+    expect(await menuOf("desc")).toMatch(inForce);
     // Typed by hand, oldest first is honoured and the heading says ascending, but the row says newest first, so it is not marked.
-    expect(await menuOf("asc")).not.toContain(`aria-current="true">${copy.sortRecentlyDetermined}</a>`);
+    expect(await menuOf("asc")).not.toMatch(inForce);
   });
 });
 

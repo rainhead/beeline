@@ -1019,12 +1019,11 @@ function BulkModeNote({ m, path, query }: { m: Messages; path: string; query: Li
  */
 function BulkReprint({ m, back, owner }: { m: Messages; back: string; owner: string }) {
   const b = m.listings.specimens.bulk;
-  const reasons = m.printRuns.reprintReason;
   return (
     <form
       id={BULK_FORM}
       method="post"
-      action="/specimens/reprint"
+      action="/specimens/reprint/decide"
       class="card bulk-bar"
       data-bulk="reprint"
       data-bulk-owner={owner}
@@ -1036,15 +1035,7 @@ function BulkReprint({ m, back, owner }: { m: Messages; back: string; owner: str
       {/* One row, so the bar covers as few of the rows being ticked as it can. */}
       <div class="bulk-fields">
         <strong data-bulk-count=""></strong>
-        <SelectField
-          id="bulk-reason"
-          name="reason"
-          label={m.record.specimen.reprint.reason}
-          value=""
-          options={[["", m.record.specimen.reprint.noReason], ...Object.entries(reasons).map(([k, v]) => [k, v] as const)]}
-        />
-        <TextField id="bulk-note" name="note" label={m.record.specimen.reprint.note} />
-        <Button>{b.button}</Button>
+        <Button>{b.continue}</Button>
         <button type="button" class="outlined" data-bulk-clear="" hidden>
           {b.clear}
         </button>
@@ -1084,13 +1075,11 @@ function DeterminationLine({ m, det, prefix, missing }: { m: Messages; det: List
 
 export function SpecimenListing(
   props: ListingProps<SpecimenRow> & {
-    /** What the last bulk marking did, read back off its redirect. */
-    reprinted?: { requested: number; of: number } | null;
     /** Who is signed in, which keys the island's stored ticks: a tab outlives a sign-out. */
     bulkOwner?: string;
   },
 ) {
-  const { m, query, page, atlases, admin, reprinted = null, bulkOwner = "" } = props;
+  const { m, query, page, atlases, admin, bulkOwner = "" } = props;
   const copy = m.listings.specimens;
   const f = m.listings.filters;
   const path = "/specimens";
@@ -1116,7 +1105,6 @@ export function SpecimenListing(
           )
         }
       />
-      {reprinted !== null && <Callout tone="success">{copy.bulk.done(reprinted.requested, reprinted.of)}</Callout>}
       <Toolbar copy={copy} path={path} props={props} quick />
       {/* Immediately above the table, since they act on its rows (Peter,
           2026-10-31). While an action is chosen its note takes the row's place. */}

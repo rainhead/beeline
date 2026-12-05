@@ -14,7 +14,8 @@ import { dropEmptyWrappers } from "./newsletter-tree.js";
  *
  * Kept: headings, paragraphs, lists, links, emphasis, line breaks, tables and
  * images. Dropped: scripts, styles, forms, the head, and the attributes
- * `style`, `class` and `id`. A link may go only to http, https, mailto or tel.
+ * `style`, `class` and `id`. A picture keeps the size its email stated, as `width` and `height` in whole
+ * pixels, read from those attributes or from the `width`/`height` of its inline style. A link may go only to http, https, mailto or tel.
  * An image stays only where it is one the issue carries (`cid:`), pointed at
  * the route that serves the stored file; a remote image is dropped, since it
  * would tell the sender's server who read the issue. Outlook's link scanner
@@ -84,6 +85,38 @@ function cidOf(src: string): string | null {
   return cid.replace(/^<|>$/g, "");
 }
 
+/** A size as the page may carry it: digits only, one to four of them. */
+const PLAIN_PIXELS = /^\d{1,4}$/;
+
+const PIXELS_PER: Record<string, number> = { px: 1, in: 96, pt: 4 / 3 };
+
+/** The whole pixels an inline style gives for `property` (`width:0.25in` is 24), or null where it gives none in px, in or pt. */
+function styleSize(style: string, property: "width" | "height"): string | null {
+  let found: string | null = null;
+  for (const declaration of style.split(";")) {
+    const colon = declaration.indexOf(":");
+    if (colon < 0 || declaration.slice(0, colon).trim().toLowerCase() !== property) continue;
+    const match = /^(\d*\.?\d+)(px|in|pt)$/i.exec(declaration.slice(colon + 1).trim());
+    // The last declaration of a property is the one a browser uses.
+    found = match === null ? null : String(Math.round(Number(match[1]) * PIXELS_PER[match[2]!.toLowerCase()]!));
+  }
+  return found !== null && PLAIN_PIXELS.test(found) ? found : null;
+}
+
+/**
+ * Sets the `width` and `height` of a picture to what the email stated: the size in its inline style where that gives
+ * one (a browser lets the style win over the attribute), else the attribute, and only as whole pixels. Nothing else
+ * of the style is read, and the style itself is never kept.
+ */
+function keepPictureSize(attribs: Record<string, string>, next: Record<string, string>): void {
+  for (const property of ["width", "height"] as const) {
+    const stated = attribs[property]?.trim();
+    const size = (attribs.style === undefined ? null : styleSize(attribs.style, property)) ?? (stated !== undefined && PLAIN_PIXELS.test(stated) ? stated : null);
+    if (size === null) delete next[property];
+    else next[property] = size;
+  }
+}
+
 /** The allowlist itself, which the last pass applies on its own and the first one starts from. */
 const ALLOWED: sanitizeHtml.IOptions = {
   allowedTags: [
@@ -96,7 +129,7 @@ const ALLOWED: sanitizeHtml.IOptions = {
   ],
   allowedAttributes: {
     a: ["href"],
-    img: ["src", "alt"],
+    img: ["src", "alt", "width", "height"],
     td: ["colspan", "rowspan"],
     th: ["colspan", "rowspan"],
   },
@@ -116,6 +149,13 @@ export const sanitizeCleaned = (html: string): string =>
   sanitizeHtml(html, {
     ...ALLOWED,
     // A picture stays only with the address of one of this site's own pictures, so this pass holds on its own.
+    transformTags: {
+      img: (tagName, attribs) => {
+        const next: Record<string, string> = { ...attribs };
+        keepPictureSize(attribs, next);
+        return { tagName, attribs: next };
+      },
+    },
     exclusiveFilter: (frame) => frame.tag === "img" && !(frame.attribs.src ?? "").startsWith("/programs/"),
   });
 
@@ -145,6 +185,7 @@ export function cleanNewsletterHtml(dirty: string, { imageHref, imageAlt }: Clea
         else next.src = href;
         // No description from the email means the catalog's; one the email gave, even an empty one, is kept.
         if (attribs.alt === undefined) next.alt = imageAlt;
+        keepPictureSize(attribs, next);
         return { tagName, attribs: next };
       },
     },

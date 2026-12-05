@@ -13,6 +13,7 @@ import {
   FilterBar,
   LinkButton,
   Pager,
+  Progress,
   Step,
   Steps,
   CheckboxField,
@@ -330,6 +331,33 @@ export function DesignComponents({ m }: { m: Messages }) {
         ]}
       />
 
+      <h2>Progress</h2>
+      <p>
+        Where a person is in a task that takes several pages, such as choosing specimens, deciding where their labels
+        go, and marking them. The steps are named in order, the page the person is on is filled in and marked
+        <code> aria-current="step"</code>, the ones before it are done and the ones after it are faint. It sits at the top of
+        each page of the task, above the page's own heading. It is a heading, not the way to move: each page has its own
+        button forward and its own way back, and nothing here remembers anything, so the ticked specimens or the file's
+        id travel from page to page in the form. Each way into a task names its own steps: the caller passes them, so a task entered from a page where nothing was chosen leaves the first step out. A real <code>&lt;ol&gt;</code>, so a screen reader says "2 of 3".
+      </p>
+      <Specimen>
+        <Progress label="Marking labels for reprint" steps={["Choose specimens", "Decide where they go", "Done"]} current={1} />
+        <Progress label="Marking labels for reprint" steps={["Choose specimens", "Decide where they go", "Done"]} current={0} />
+        <Progress label="Marking one label for reprint" steps={["Decide where it goes", "Done"]} current={1} />
+      </Specimen>
+      <DoDont
+        dos={[
+          "Name each step for what the person does on it, in two to four words.",
+          "Keep it to the pages of one task, three to five steps.",
+          "Put it above the page heading, on every page of the task.",
+        ]}
+        donts={[
+          "Don't make the steps links: going back keeps what was chosen only where the page says so.",
+          "Don't use it for a list of instructions to follow. That is Steps.",
+          "Don't number the steps in their own text. The list numbers them.",
+        ]}
+      />
+
       <h2>Callouts</h2>
       <p>An aside: why this screen behaves as it does, when the data was last refreshed. Never an interruption.</p>
       <Specimen>
@@ -556,9 +584,12 @@ export function DesignComponents({ m }: { m: Messages }) {
       <h3>Columns that sort and filter</h3>
       <p>
         A listing describes its columns and the table draws them: a column with a <code>menu</code> gets a heading
-        that opens one, holding that column's two orders and its own filter. Every such heading wears the same
-        chevron, at a size that reads; the order in force is a separate arrow beside the label, and the heading cell
-        carries <code>aria-sort</code>. The filter's Apply is a real button — it submits a form, where everything
+        that opens one, holding that column's orders (two, or one with a hint saying what it puts first) and its own
+        filter. Every such heading wears the same chevron, at a size that reads; the order in force is a separate
+        arrow beside the label, which points to where the later or larger values are (newest first, highest first and Z to A are the up arrow; oldest first, lowest first and A to Z the down arrow), and the heading cell carries <code>aria-sort</code>. A row of the menu that you
+        follow, an order, is told from the copy around it: the link colour, medium weight, and its arrow in a slot of
+        fixed width (the arrow is decoration, the words name the order). A hint under a row is <code>Quiet</code>,
+        lined up with the row's words. The order in force is bold. The filter's Apply is a real button — it submits a form, where everything
         else in a menu is a row. A heading that is read aloud and never drawn, for a column of links out, is{" "}
         <code>hidden</code>.
       </p>
@@ -583,6 +614,20 @@ export function DesignComponents({ m }: { m: Messages }) {
                   fields: ["from"],
                   applyLabel: "Apply",
                   controls: <TextField id="proof-from" name="from" label="Collected from" value="" />,
+                },
+              },
+            },
+            {
+              label: "Recently determined",
+              menu: {
+                menuLabel: "Recently determined: sort",
+                sort: {
+                  current: null,
+                  ascHref: "#",
+                  descHref: "#",
+                  ascLabel: "Oldest first",
+                  descLabel: "Recently determined",
+                  onlyDesc: { hint: "Puts first what experts named most recently." },
                 },
               },
             },
@@ -614,6 +659,7 @@ export function DesignComponents({ m }: { m: Messages }) {
           <tr>
             <td>3</td>
             <td>Jul 14, 2026</td>
+            <td>Jul 20, 2026</td>
             <td>
               <Absent label={m.people.notAdmin} />
             </td>

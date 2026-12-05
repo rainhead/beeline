@@ -1,5 +1,5 @@
 import type { Child } from "hono/jsx";
-import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, SearchIcon } from "../icons.js";
+import { ChevronDownIcon, OrderArrow, SearchIcon } from "../icons.js";
 import { Button } from "./button.js";
 import { Quiet } from "./text.js";
 
@@ -154,6 +154,22 @@ export interface ColumnMenuSpec {
 }
 
 /**
+ * One order in a column menu: a row you follow, in the link colour, with the order's arrow in a slot of fixed width so
+ * the words line up from row to row. The arrow is decoration; the words name the order. The order in force carries
+ * `aria-current`, which the stylesheet sets bold.
+ */
+function OrderRow({ href, direction, current, children }: { href: string; direction: "asc" | "desc"; current: boolean; children: Child }) {
+  return (
+    <a href={href} aria-current={current ? "true" : undefined}>
+      <span class="row-icon">
+        <OrderArrow direction={direction} />
+      </span>
+      {children}
+    </a>
+  );
+}
+
+/**
  * A column heading that opens a menu: how to sort by this column, and the
  * filter that narrows on it (Peter, 2026-09-16: the filter area was a wall
  * of boxes, and a person filtering a table looks at the column). The same
@@ -175,27 +191,20 @@ export function ColumnMenu({ label, spec }: { label: Child; spec: ColumnMenuSpec
     <details class="menu col-menu">
       <summary aria-label={spec.menuLabel}>
         <span>{label}</span>
-        {sort?.current === "asc" && <ArrowUpIcon />}
-        {sort?.current === "desc" && <ArrowDownIcon />}
+        {sort?.current != null && <OrderArrow direction={sort.current} />}
         <ChevronDownIcon />
       </summary>
       <div class="menu-panel">
         {sort !== undefined && (
           <div class="menu-section">
-            {sort.onlyDesc !== undefined ? null : sort.current === "asc" ? (
-              <a href={sort.ascHref} aria-current="true">
+            {sort.onlyDesc === undefined && (
+              <OrderRow href={sort.ascHref} direction="asc" current={sort.current === "asc"}>
                 {sort.ascLabel}
-              </a>
-            ) : (
-              <a href={sort.ascHref}>{sort.ascLabel}</a>
+              </OrderRow>
             )}
-            {sort.current === "desc" ? (
-              <a href={sort.descHref} aria-current="true">
-                {sort.descLabel}
-              </a>
-            ) : (
-              <a href={sort.descHref}>{sort.descLabel}</a>
-            )}
+            <OrderRow href={sort.descHref} direction="desc" current={sort.current === "desc"}>
+              {sort.descLabel}
+            </OrderRow>
             {sort.onlyDesc !== undefined && <Quiet block>{sort.onlyDesc.hint}</Quiet>}
           </div>
         )}

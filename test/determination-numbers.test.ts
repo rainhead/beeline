@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appendNumbers, isOnlyFieldNumbers, NumberIndex, numberTokens, pastedList, MAX_RANGE } from "../src/determination-numbers.js";
+import { appendNumbers, isOnlyFieldNumbers, NumberIndex, numberTokens, pastedEntries, pastedList, MAX_RANGE } from "../src/determination-numbers.js";
 
 // Shaped like one collector's numbers on the dev store: eight-digit numbers
 // from 2025 on, seven-digit ones before, and two numbers sharing the tail
@@ -29,6 +29,26 @@ describe("numberTokens", () => {
 
   it("treats an en or em dash as a range", () => {
     expect(numberTokens("26019685–690 26019685—690")).toEqual(["26019685-690", "26019685-690"]);
+  });
+});
+
+describe("pastedEntries", () => {
+  it("sees a Windows column as several entries", () => {
+    expect(pastedEntries("26027608\r\n26019692\r\n26019693\r\n")).toEqual(["26027608", "26019692", "26019693"]);
+  });
+  it("sees a column with plain newlines as several entries", () => {
+    expect(pastedEntries("26027608\n26019692")).toEqual(["26027608", "26019692"]);
+  });
+  it("sees one number with a trailing newline as one entry", () => {
+    expect(pastedEntries("26027608\r\n")).toEqual(["26027608"]);
+    expect(pastedEntries("  26027608 \n")).toEqual(["26027608"]);
+  });
+  it("sees a tab-separated row as several entries", () => {
+    expect(pastedEntries("26027608\t26019692")).toEqual(["26027608", "26019692"]);
+  });
+  it("sees a single number as one entry", () => {
+    expect(pastedEntries("26027608")).toEqual(["26027608"]);
+    expect(pastedEntries("  ")).toEqual([]);
   });
 });
 

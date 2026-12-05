@@ -24,8 +24,10 @@ determine-grid button[disabled] { opacity: 0.45; cursor: not-allowed; }
 .determine-sex { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 4.75rem; border: 1px solid var(--md-sys-color-outline); border-radius: var(--radius-full); overflow: hidden; }
 .determine-sex button { min-height: 2rem; padding: 0 var(--space-2); border: 0; border-radius: 0; background: transparent; color: var(--md-sys-color-on-surface); font: var(--md-sys-typescale-label); }
 .determine-sex button + button { border-left: 1px solid var(--md-sys-color-outline); }
-.determine-sex button:hover:not([disabled]) { background: var(--md-sys-color-surface-variant); }
-.determine-sex button[aria-pressed="true"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); font-weight: 700; }
+.determine-sex button:hover:not([disabled], [aria-pressed="true"]) { background: var(--md-sys-color-surface-variant); }
+/* The chosen segment is the primary colour, not the secondary container: a ticked row and the flash after Go to field number
+   are tinted with that container, and a chosen segment filled with it vanished into them (about 1:1 on a flashed row). */
+.determine-sex button[aria-pressed="true"] { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); font-weight: 700; }
 
 /* Toolbars */
 .determine-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); align-items: center; }

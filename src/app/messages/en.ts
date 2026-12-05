@@ -880,6 +880,17 @@ export const en = {
       taxonHint: "A family, genus, or species — anything below it matches too",
       host: "Host plant",
       hostHint: "The plant the bee was collected from, as the observation names it. Also finds the name iNaturalist uses now and the common name. Part of a name will do",
+      /** How far the host plant is identified (beeline-wpqm.6). A trapped sample has no plant by nature, so "No plant" includes it. */
+      hostRank: "Identified to",
+      hostRankAny: "Any",
+      hostRankNone: "No plant",
+      hostRankSpecies: "Species",
+      hostRankGenus: "Genus or higher",
+      hostRankHint: "How far the plant is named; a complex counts as genus or higher.",
+      /** Whether iNaturalist protects the plant (the observation's taxon geoprivacy is set), never a statement about the bee. */
+      protectedPlant: "Collected from a protected plant",
+      protectedPlantOn: "Yes",
+      protectedPlantHint: "iNaturalist protects the plant's location",
       det: "Determination",
       detAny: "Any",
       detDetermined: "Determined",

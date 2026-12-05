@@ -455,6 +455,82 @@ specimens / staff / filter host / countSpecimens by atlas
 specimens / staff / filter host / countSpecimens by kind
   1. 0d07ad26  ["%salvia%", "%salvia%", "%salvia%"]
 
+specimens / staff / filter host_rank=none / listSpecimens
+  1. 4c347b41  [50, 0]
+  2. 613be25f  []
+
+specimens / staff / filter host_rank=none / specimenListingBase total
+  1. 613be25f  []
+
+specimens / staff / filter host_rank=none / countSpecimens
+  1. e7ce06e4  []
+
+specimens / staff / filter host_rank=none / countSpecimens by season
+  1. 7cac27cf  []
+
+specimens / staff / filter host_rank=none / countSpecimens by atlas
+  1. 94d1b025  []
+
+specimens / staff / filter host_rank=none / countSpecimens by kind
+  1. 1018b492  []
+
+specimens / staff / filter host_rank=species / listSpecimens
+  1. 744793bf  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0]
+  2. ea2d343a  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / staff / filter host_rank=species / specimenListingBase total
+  1. ea2d343a  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / staff / filter host_rank=species / countSpecimens
+  1. 343239b8  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / staff / filter host_rank=species / countSpecimens by season
+  1. 08f820f0  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / staff / filter host_rank=species / countSpecimens by atlas
+  1. 395e02a4  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / staff / filter host_rank=species / countSpecimens by kind
+  1. 093cb814  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / staff / filter host_rank=genus / listSpecimens
+  1. 21363dc3  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  2. 7fd1f039  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0]
+
+specimens / staff / filter host_rank=genus / specimenListingBase total
+  1. 21363dc3  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / staff / filter host_rank=genus / countSpecimens
+  1. 564b4192  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / staff / filter host_rank=genus / countSpecimens by season
+  1. 929c4808  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / staff / filter host_rank=genus / countSpecimens by atlas
+  1. df99b640  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / staff / filter host_rank=genus / countSpecimens by kind
+  1. 784fc163  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / staff / filter protected_plant / listSpecimens
+  1. 0bb03431  [50, 0]
+  2. 0ee5bada  []
+
+specimens / staff / filter protected_plant / specimenListingBase total
+  1. 0ee5bada  []
+
+specimens / staff / filter protected_plant / countSpecimens
+  1. ec33530f  []
+
+specimens / staff / filter protected_plant / countSpecimens by season
+  1. f4d09a32  []
+
+specimens / staff / filter protected_plant / countSpecimens by atlas
+  1. 13504c3c  []
+
+specimens / staff / filter protected_plant / countSpecimens by kind
+  1. 98df20c1  []
+
 specimens / staff / filter year / listSpecimens
   1. 4db2ef15  [2024]
   2. e7b755ab  [2024, 50, 0]
@@ -1567,6 +1643,25 @@ specimens / staff / combo q+place+year / countSpecimens by atlas
 specimens / staff / combo q+place+year / countSpecimens by kind
   1. ad862652  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024]
 
+specimens / staff / combo host_rank=genus+protected_plant+kind / listSpecimens
+  1. 6f8e712c  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net"]
+  2. df9edc9b  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net", 50, 0]
+
+specimens / staff / combo host_rank=genus+protected_plant+kind / specimenListingBase total
+  1. 6f8e712c  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net"]
+
+specimens / staff / combo host_rank=genus+protected_plant+kind / countSpecimens
+  1. 1857fae3  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net"]
+
+specimens / staff / combo host_rank=genus+protected_plant+kind / countSpecimens by season
+  1. b133451b  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net"]
+
+specimens / staff / combo host_rank=genus+protected_plant+kind / countSpecimens by atlas
+  1. b62b98fe  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net"]
+
+specimens / staff / combo host_rank=genus+protected_plant+kind / countSpecimens by kind
+  1. f60cd107  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net"]
+
 specimens / staff / combo collector+host+kind+labels / listSpecimens
   1. 21dbed07  ["%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap"]
   2. bda2b40c  [15, 36]
@@ -2372,6 +2467,82 @@ specimens / volunteer / filter host / countSpecimens by atlas
 
 specimens / volunteer / filter host / countSpecimens by kind
   1. d10f9526  [9, "%salvia%", "%salvia%", "%salvia%"]
+
+specimens / volunteer / filter host_rank=none / listSpecimens
+  1. 0e5d2975  [9]
+  2. b63cc0d8  [9, 50, 0, 9]
+
+specimens / volunteer / filter host_rank=none / specimenListingBase total
+  1. 0e5d2975  [9]
+
+specimens / volunteer / filter host_rank=none / countSpecimens
+  1. c65cbaa4  [9]
+
+specimens / volunteer / filter host_rank=none / countSpecimens by season
+  1. c54a6c53  [9]
+
+specimens / volunteer / filter host_rank=none / countSpecimens by atlas
+  1. 01309c3e  [9]
+
+specimens / volunteer / filter host_rank=none / countSpecimens by kind
+  1. 0cd8ef5a  [9]
+
+specimens / volunteer / filter host_rank=species / listSpecimens
+  1. 0721d7e1  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 9]
+  2. 6f4a4000  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / volunteer / filter host_rank=species / specimenListingBase total
+  1. 6f4a4000  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / volunteer / filter host_rank=species / countSpecimens
+  1. aedca823  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / volunteer / filter host_rank=species / countSpecimens by season
+  1. 0bb41830  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / volunteer / filter host_rank=species / countSpecimens by atlas
+  1. 8b242789  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / volunteer / filter host_rank=species / countSpecimens by kind
+  1. b3009f9e  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / volunteer / filter host_rank=genus / listSpecimens
+  1. 2ea616a0  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 9]
+  2. 5364a383  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / volunteer / filter host_rank=genus / specimenListingBase total
+  1. 5364a383  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / volunteer / filter host_rank=genus / countSpecimens
+  1. fd69a1aa  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / volunteer / filter host_rank=genus / countSpecimens by season
+  1. 0058aaa0  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / volunteer / filter host_rank=genus / countSpecimens by atlas
+  1. 2ace5cb7  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / volunteer / filter host_rank=genus / countSpecimens by kind
+  1. 0f9abc12  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / volunteer / filter protected_plant / listSpecimens
+  1. 233fa6c4  [9, 50, 0, 9]
+  2. 667e5784  [9]
+
+specimens / volunteer / filter protected_plant / specimenListingBase total
+  1. 667e5784  [9]
+
+specimens / volunteer / filter protected_plant / countSpecimens
+  1. fae465f8  [9]
+
+specimens / volunteer / filter protected_plant / countSpecimens by season
+  1. e7aa426b  [9]
+
+specimens / volunteer / filter protected_plant / countSpecimens by atlas
+  1. 47ef2a60  [9]
+
+specimens / volunteer / filter protected_plant / countSpecimens by kind
+  1. 3499fcf4  [9]
 
 specimens / volunteer / filter year / listSpecimens
   1. 002e33e2  [9, 2024, 50, 0, 9]
@@ -3484,6 +3655,25 @@ specimens / volunteer / combo q+place+year / countSpecimens by atlas
 
 specimens / volunteer / combo q+place+year / countSpecimens by kind
   1. a49586c7  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024]
+
+specimens / volunteer / combo host_rank=genus+protected_plant+kind / listSpecimens
+  1. 3389b2f6  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net", 50, 0, 9]
+  2. d251f081  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net"]
+
+specimens / volunteer / combo host_rank=genus+protected_plant+kind / specimenListingBase total
+  1. d251f081  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net"]
+
+specimens / volunteer / combo host_rank=genus+protected_plant+kind / countSpecimens
+  1. b35bbc71  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net"]
+
+specimens / volunteer / combo host_rank=genus+protected_plant+kind / countSpecimens by season
+  1. 353fb936  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net"]
+
+specimens / volunteer / combo host_rank=genus+protected_plant+kind / countSpecimens by atlas
+  1. ad96664b  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net"]
+
+specimens / volunteer / combo host_rank=genus+protected_plant+kind / countSpecimens by kind
+  1. da127837  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net"]
 
 specimens / volunteer / combo collector+host+kind+labels / listSpecimens
   1. 94710f4b  [9, "%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap"]

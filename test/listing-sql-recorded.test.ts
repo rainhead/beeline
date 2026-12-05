@@ -185,6 +185,10 @@ function listingCases(sorts: readonly ListingQuery["sort"][]): Case[] {
     q("filter member=unrecorded", { member: MEMBER_UNRECORDED }),
     q("filter taxon", { taxon: "Bombus" }),
     q("filter host", { host: "salvia" }),
+    q("filter host_rank=none", { hostRank: "none" }),
+    q("filter host_rank=species", { hostRank: "species" }),
+    q("filter host_rank=genus", { hostRank: "genus" }),
+    q("filter protected_plant", { protectedPlant: true }),
     q("filter year", { year: 2024 }),
     q("filter kind=net", { kind: "net" }),
     q("filter kind=trap", { kind: "trap" }),
@@ -198,6 +202,7 @@ function listingCases(sorts: readonly ListingQuery["sort"][]): Case[] {
   for (const sort of sorts) for (const dir of ["asc", "desc"] as const) cases.push(q(`sort ${sort} ${dir}`, { sort, dir }));
   const combos = [
     q("combo q+place+year", { q: "corvallis", place: "Corvallis", year: 2024 }),
+    q("combo host_rank=genus+protected_plant+kind", { hostRank: "genus", protectedPlant: true, kind: "net" }),
     q("combo collector+host+kind+labels", { collector: "alice", host: "salvia", kind: "trap", labels: "printed" }),
     q("combo scope=WaBA+ecdysis=expected+labels=printed", { scope: "WaBA", ecdysis: "expected", labels: "printed" }),
     q("combo qc=flagged+flag+sort=flags", { qc: "flagged", flag: QC_RULE_NAMES[0], sort: "flags" }),

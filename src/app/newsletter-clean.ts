@@ -90,15 +90,21 @@ const PLAIN_PIXELS = /^\d{1,4}$/;
 
 const PIXELS_PER: Record<string, number> = { px: 1, in: 96, pt: 4 / 3 };
 
-/** The whole pixels an inline style gives for `property` (`width:0.25in` is 24), or null where it gives none in px, in or pt. */
+/** The whole pixels an inline style gives for `property` (`width:0.25in` is 24), or null where it gives none in px, in or pt. A declaration that is not valid CSS for a size is ignored. */
 function styleSize(style: string, property: "width" | "height"): string | null {
   let found: string | null = null;
   for (const declaration of style.split(";")) {
     const colon = declaration.indexOf(":");
     if (colon < 0 || declaration.slice(0, colon).trim().toLowerCase() !== property) continue;
-    const match = /^(\d*\.?\d+)(px|in|pt)$/i.exec(declaration.slice(colon + 1).trim());
-    // The last declaration of a property is the one a browser uses.
-    found = match === null ? null : String(Math.round(Number(match[1]) * PIXELS_PER[match[2]!.toLowerCase()]!));
+    const value = declaration.slice(colon + 1).trim();
+    // Email text: refuse a long value before matching, and keep the digit runs of the pattern from overlapping.
+    if (value.length === 0 || value.length > 20) continue;
+    const supported = /^(\d+(?:\.\d+)?|\.\d+)(px|in|pt)$/i.exec(value);
+    // The last valid declaration of a property is the one a browser uses.
+    if (supported !== null) found = String(Math.round(Number(supported[1]) * PIXELS_PER[supported[2]!.toLowerCase()]!));
+    // Valid CSS for a size, but not one the page supports: no size from the style.
+    else if (/^auto$/i.test(value) || /^(\d+(?:\.\d+)?|\.\d+)(%|em|rem|cm|mm|vw|vh)$/i.test(value)) found = null;
+    // Anything else is not valid CSS here, and a browser ignores the declaration.
   }
   return found !== null && PLAIN_PIXELS.test(found) ? found : null;
 }

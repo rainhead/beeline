@@ -48,6 +48,8 @@ export type Io = {
   now?: () => Date;
   /** Waits this many seconds; tests replace it so that they do not wait. */
   sleep?: (seconds: number) => Promise<void>;
+  /** The deadline for one request to the app, body included, in milliseconds (60 seconds). */
+  requestTimeoutMs?: number;
 };
 
 /** Thrown when Gmail will not let the program in. */
@@ -101,15 +103,21 @@ async function loadSettings(env: NodeJS.ProcessEnv, needKey: boolean): Promise<S
     origin: (get("BEELINE_ORIGIN") ?? DEFAULT_ORIGIN).replace(/\/+$/, ""),
     slug: get("NEWSLETTER_SLUG") ?? DEFAULT_SLUG,
     user: get("GMAIL_USER") ?? "me",
-    apiKey: needKey ? await readApiKey(env.BEELINE_CURLRC?.trim() || join(homedir(), ".config", "beeline", "curlrc")) : null,
+    apiKey: needKey ? await readApiKey(get("BEELINE_CURLRC") ?? join(homedir(), ".config", "beeline", "curlrc")) : null,
   };
 }
 
-/** A small Gmail client: an access token from the refresh token, then the two calls the program needs. */
-function gmailClient(s: Settings, fetchImpl: typeof fetch) {
-  let access: string | null = null;
+/**
+ * A small Gmail client: an access token from the refresh token, then the two
+ * calls the program needs. The access token lives an hour, and the load of all
+ * the back issues may take longer, so it is renewed a minute before it runs out
+ * (from `expires_in`) and once more if Gmail answers a call with 401. Only a
+ * refused refresh token is "sign in again".
+ */
+function gmailClient(s: Settings, fetchImpl: typeof fetch, clock: () => Date) {
+  let access: { token: string; expiresAt: number } | null = null;
   const token = async (): Promise<string> => {
-    if (access !== null) return access;
+    if (access !== null && clock().getTime() < access.expiresAt) return access.token;
     let res: Response;
     try {
       res = await fetchImpl(TOKEN_URL, {
@@ -120,23 +128,31 @@ function gmailClient(s: Settings, fetchImpl: typeof fetch) {
     } catch {
       throw new Error("Gmail could not be reached to get an access token");
     }
-    const answer = (await res.json().catch(() => ({}))) as { access_token?: unknown; error?: unknown };
+    const parsed: unknown = await res.json().catch(() => null);
+    const answer = (typeof parsed === "object" && parsed !== null ? parsed : {}) as { access_token?: unknown; expires_in?: unknown; error?: unknown };
     if (res.status === 400 || res.status === 401) throw new GmailRefused(`Gmail refused the token (${shortCode(answer.error)}); sign in again with pnpm newsletters:sign-in`);
     if (!res.ok || typeof answer.access_token !== "string") throw new Error(`Gmail's token endpoint answered HTTP ${res.status}`);
-    access = answer.access_token;
-    return access;
+    const lives = typeof answer.expires_in === "number" && answer.expires_in > 0 ? answer.expires_in : 3600;
+    access = { token: answer.access_token, expiresAt: clock().getTime() + Math.max(0, lives - 60) * 1000 };
+    return access.token;
   };
   const call = async (path: string): Promise<unknown> => {
-    let res: Response;
-    try {
-      res = await fetchImpl(`${GMAIL_API}/${encodeURIComponent(s.user)}/${path}`, { headers: { authorization: `Bearer ${await token()}` } });
-    } catch (e) {
-      if (e instanceof GmailRefused) throw e;
-      throw new Error("Gmail could not be reached");
+    for (let renewed = false; ; renewed = true) {
+      let res: Response;
+      try {
+        res = await fetchImpl(`${GMAIL_API}/${encodeURIComponent(s.user)}/${path}`, { headers: { authorization: `Bearer ${await token()}` } });
+      } catch (e) {
+        if (e instanceof GmailRefused) throw e;
+        throw new Error("Gmail could not be reached");
+      }
+      if (res.status === 401 && !renewed) {
+        access = null;
+        continue;
+      }
+      if (res.status === 401 || res.status === 403) throw new GmailRefused(`Gmail refused the token (HTTP ${res.status}); sign in again with pnpm newsletters:sign-in`);
+      if (!res.ok) throw new Error(`Gmail answered HTTP ${res.status}`);
+      return res.json();
     }
-    if (res.status === 401 || res.status === 403) throw new GmailRefused(`Gmail refused the token (HTTP ${res.status}); sign in again with pnpm newsletters:sign-in`);
-    if (!res.ok) throw new Error(`Gmail answered HTTP ${res.status}`);
-    return res.json();
   };
   return {
     /** The ids of the list's messages, newest first. */
@@ -156,36 +172,52 @@ function gmailClient(s: Settings, fetchImpl: typeof fetch) {
     async raw(id: string): Promise<{ bytes: Buffer; internalDate: Date }> {
       const m = (await call(`messages/${encodeURIComponent(id)}?format=raw`)) as { raw?: string; internalDate?: string };
       if (typeof m.raw !== "string" || typeof m.internalDate !== "string") throw new Error(`Gmail's message ${id} has no raw body or date`);
-      return { bytes: Buffer.from(m.raw, "base64url"), internalDate: new Date(Number(m.internalDate)) };
+      const internalDate = new Date(Number(m.internalDate));
+      if (Number.isNaN(internalDate.getTime())) throw new Error(`Gmail's message ${id} has no usable date`);
+      return { bytes: Buffer.from(m.raw, "base64url"), internalDate };
     },
   };
 }
 
 type SendResult = { kind: "sent" | "unchanged"; filesMissing: string[] } | { kind: "refused" | "failed"; why: string };
 
-async function post(s: Settings, body: unknown, fetchImpl: typeof fetch, sleep: (s: number) => Promise<void>): Promise<SendResult> {
+async function post(s: Settings, body: unknown, fetchImpl: typeof fetch, sleep: (s: number) => Promise<void>, timeoutMs: number): Promise<SendResult> {
   const url = `${s.origin}/api/v1/newsletters/${encodeURIComponent(s.slug)}/issues`;
   const payload = JSON.stringify(body);
   for (let attempt = 0; ; attempt++) {
-    let res: Response | null = null;
+    let status = 0;
+    let text = "";
     try {
-      res = await fetchImpl(url, { method: "POST", headers: { authorization: `Bearer ${s.apiKey}`, "content-type": "application/json" }, body: payload });
+      // The deadline covers the body too, and a timeout is treated like any network failure.
+      const signal = AbortSignal.timeout(timeoutMs);
+      const res = await fetchImpl(url, { method: "POST", headers: { authorization: `Bearer ${s.apiKey}`, "content-type": "application/json" }, body: payload, signal });
+      status = res.status;
+      text = await res.text();
     } catch {
-      res = null;
+      status = 0;
     }
-    if (res === null || res.status === 503) {
+    if (status === 0 || status === 503) {
       const wait = RETRY_WAITS[attempt];
-      if (wait === undefined) throw new GaveUp(res === null ? "Beeline could not be reached" : "Beeline answered 503 (down or in maintenance)");
+      if (wait === undefined) throw new GaveUp(status === 0 ? "Beeline could not be reached" : "Beeline answered 503 (down or in maintenance)");
       await sleep(wait);
       continue;
     }
-    const answer = (await res.json().catch(() => ({}))) as { error?: unknown; files_missing?: unknown; issue?: { images?: unknown } };
-    if (res.status === 401) throw new KeyRefused(`Beeline refused the API key (HTTP 401)`);
-    if (res.status === 403 && answer.error === "sender_refused") return { kind: "refused", why: "the app does not accept this sender" };
-    if (res.status === 403) throw new KeyRefused(`Beeline refused the API key for this endpoint (HTTP 403, ${shortCode(answer.error)})`);
-    if (res.status !== 200 && res.status !== 201) return { kind: "failed", why: `HTTP ${res.status}, ${shortCode(answer.error)}` };
-    const filesMissing = Array.isArray(answer.files_missing) ? answer.files_missing.map((h) => (typeof h === "string" && /^[0-9a-f]{4,64}$/.test(h) ? h : "unknown")) : [];
-    return { kind: res.status === 201 ? "sent" : "unchanged", filesMissing };
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      // not JSON
+    }
+    const answer = (typeof parsed === "object" && parsed !== null ? parsed : {}) as { error?: unknown; created?: unknown; files_missing?: unknown; issue?: unknown };
+    if (status === 401) throw new KeyRefused(`Beeline refused the API key (HTTP 401)`);
+    if (status === 403 && answer.error === "sender_refused") return { kind: "refused", why: "the app does not accept this sender" };
+    if (status === 403) throw new KeyRefused(`Beeline refused the API key for this endpoint (HTTP 403, ${shortCode(answer.error)})`);
+    if (status !== 200 && status !== 201) return { kind: "failed", why: `HTTP ${status}, ${shortCode(answer.error)}` };
+    // Only the app's own answer counts: { created, files_written, files_missing, issue }.
+    const genuine = answer.created === (status === 201) && Array.isArray(answer.files_missing) && typeof answer.issue === "object" && answer.issue !== null;
+    if (!genuine) return { kind: "failed", why: `HTTP ${status} but not the app's answer, so not counted as sent` };
+    const filesMissing = (answer.files_missing as unknown[]).map((h) => (typeof h === "string" && /^[0-9a-f]{4,64}$/.test(h) ? h : "unknown"));
+    return { kind: status === 201 ? "sent" : "unchanged", filesMissing };
   }
 }
 
@@ -219,7 +251,7 @@ export async function readNewsletters(argv: readonly string[], io: Io): Promise<
   let newestIssue: Date | null = null;
   let complaint: string | null = null;
   try {
-    const gmail = gmailClient(settings, fetchImpl);
+    const gmail = gmailClient(settings, fetchImpl, io.now ?? (() => new Date()));
     const ids = await gmail.list(all);
     for (const id of ids.reverse()) {
       let message: ParsedMessage;
@@ -259,7 +291,7 @@ export async function readNewsletters(argv: readonly string[], io: Io): Promise<
         io.out(`would send ${message.messageId} ${label(message)} sent ${sentOn}, ${built.pictures} pictures${shrinkNote}\n`);
         continue;
       }
-      const result = await post(settings, built.body, fetchImpl, sleep);
+      const result = await post(settings, built.body, fetchImpl, sleep, io.requestTimeoutMs ?? 60_000);
       if (!("why" in result)) {
         counts[result.kind] += 1;
         io.out(`${result.kind} ${message.messageId} ${label(message)} sent ${sentOn}, ${built.pictures} pictures${shrinkNote}\n`);

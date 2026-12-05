@@ -1,10 +1,10 @@
-import { chmod, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { appendFile, chmod, mkdir, mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { parseEnvFile } from "../src/gmail-credentials.js";
-import { buildBody, parseMessage, recognise, referredCids, shrinkPicture } from "../src/newsletter-issue.js";
+import { parseEnvFile, readCredentialsFile, setCredential } from "../src/gmail-credentials.js";
+import { authenticationVerdict, buildBody, parseMessage, recognise, referredCids, shrinkPicture } from "../src/newsletter-issue.js";
 import { readNewsletters, TOKEN_URL, WAIT_MS } from "../src/newsletter-reader.js";
 import { AUTH_URL, signIn, TOKEN_URL as SIGN_IN_TOKEN_URL } from "../src/newsletter-sign-in.js";
 
@@ -73,13 +73,18 @@ type World = {
   posts: Array<{ body: any; authorization: string | null; url: string }>;
   seenQueries: string[];
   sleeps: number[];
+  /** How many of the next calls to Gmail's list are answered 401. */
+  unauthorized: number;
+  /** How many of the next POSTs to the app never answer until their deadline. */
+  hang: number;
+  tokenRequests: number;
 };
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const created = () => json(201, { created: true, files_written: 0, files_missing: [], issue: { id: 1 } });
 
 function world(): World {
-  return { messages: new Map(), replies: [created], tokenAnswer: () => json(200, { access_token: SECRETS.access, expires_in: 3600 }), posts: [], seenQueries: [], sleeps: [] };
+  return { messages: new Map(), replies: [created], tokenAnswer: () => json(200, { access_token: SECRETS.access, expires_in: 3600 }), posts: [], seenQueries: [], sleeps: [], unauthorized: 0, hang: 0, tokenRequests: 0 };
 }
 
 function stubFetch(w: World): typeof fetch {
@@ -87,12 +92,19 @@ function stubFetch(w: World): typeof fetch {
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const authorization = new Headers(init?.headers).get("authorization");
-    if (url === TOKEN_URL) return w.tokenAnswer();
+    if (url === TOKEN_URL) {
+      w.tokenRequests += 1;
+      return w.tokenAnswer();
+    }
     if (url.startsWith("https://gmail.googleapis.com/gmail/v1/users/me/messages?")) {
       expect(authorization).toBe(`Bearer ${SECRETS.access}`);
+      if (w.unauthorized > 0) {
+        w.unauthorized -= 1;
+        return json(401, {});
+      }
       const u = new URL(url);
       w.seenQueries.push(u.searchParams.get("q")!);
-      return json(200, { messages: [...w.messages.entries()].sort((a, b) => b[1].internalDate.getTime() - a[1].internalDate.getTime()).map(([id]) => ({ id })) });
+      return json(200, { messages: [...w.messages.entries()].sort((a, b) => (b[1].internalDate.getTime() || 0) - (a[1].internalDate.getTime() || 0)).map(([id]) => ({ id })) });
     }
     const m = /\/messages\/([^?]+)\?format=raw$/.exec(url);
     if (m) {
@@ -101,6 +113,10 @@ function stubFetch(w: World): typeof fetch {
     }
     if (url.startsWith(ORIGIN)) {
       w.posts.push({ body: JSON.parse(String(init?.body)), authorization, url });
+      if (w.hang > 0) {
+        w.hang -= 1;
+        return new Promise<Response>((_resolve, reject) => init!.signal!.addEventListener("abort", () => reject(new Error("aborted"))));
+      }
       const reply = w.replies[Math.min(posted++, w.replies.length - 1)]!();
       if (reply instanceof Error) throw reply;
       return reply;
@@ -109,7 +125,7 @@ function stubFetch(w: World): typeof fetch {
   }) as typeof fetch;
 }
 
-async function setup(extra: { env?: Record<string, string>; mode?: number; envText?: string } = {}) {
+async function setup(extra: { env?: Record<string, string>; mode?: number; envText?: string; curlrcInFile?: boolean } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "reader-"));
   const envPath = join(dir, "gmail-reader.env");
   await writeFile(
@@ -117,13 +133,15 @@ async function setup(extra: { env?: Record<string, string>; mode?: number; envTe
     extra.envText ??
       `# made up\nGMAIL_CLIENT_ID=${SECRETS.clientId}\nGMAIL_CLIENT_SECRET="${SECRETS.clientSecret}"\nGMAIL_REFRESH_TOKEN=${SECRETS.refresh}\nNEWSLETTER_LIST_ID=<${LIST}>\n`,
   );
-  await chmod(envPath, extra.mode ?? 0o600);
   const curlrc = join(dir, "curlrc");
   await writeFile(curlrc, `header = "Authorization: Bearer ${SECRETS.apiKey}"\n`);
-  return { envPath, env: { BEELINE_GMAIL_ENV: envPath, BEELINE_CURLRC: curlrc, BEELINE_ORIGIN: ORIGIN, ...extra.env } as NodeJS.ProcessEnv, dir };
+  // the key file's place may be named in the settings file instead of the environment
+  if (extra.curlrcInFile) await appendFile(envPath, `BEELINE_CURLRC=${curlrc}\n`);
+  await chmod(envPath, extra.mode ?? 0o600);
+  return { envPath, env: { BEELINE_GMAIL_ENV: envPath, ...(extra.curlrcInFile ? {} : { BEELINE_CURLRC: curlrc }), BEELINE_ORIGIN: ORIGIN, ...extra.env } as NodeJS.ProcessEnv, dir };
 }
 
-async function run(w: World, argv: string[] = [], extra: Parameters<typeof setup>[0] = {}, now = NOW) {
+async function run(w: World, argv: string[] = [], extra: Parameters<typeof setup>[0] = {}, now: Date | (() => Date) = NOW, more: { requestTimeoutMs?: number } = {}) {
   const { env } = await setup(extra);
   const out: string[] = [];
   const err: string[] = [];
@@ -132,7 +150,8 @@ async function run(w: World, argv: string[] = [], extra: Parameters<typeof setup
     out: (l) => out.push(l),
     err: (l) => err.push(l),
     fetchImpl: stubFetch(w),
-    now: () => now,
+    now: typeof now === "function" ? now : () => now,
+    ...more,
     sleep: async (s) => void w.sleeps.push(s),
   });
   return { code, out: out.join(""), err: err.join("") };
@@ -502,7 +521,7 @@ describe("signing in", () => {
     const out: string[] = [];
     const err: string[] = [];
     const exchanges: URLSearchParams[] = [];
-    let browsed: Promise<unknown> = Promise.resolve();
+    let browsed: Promise<string> = Promise.resolve("");
     const code = await signIn([], {
       env,
       timeoutMs: opts.timeoutMs,
@@ -512,7 +531,7 @@ describe("signing in", () => {
         if (addr) {
           const u = new URL(addr);
           // the "browser": it follows what Google would, by calling the listener back
-          browsed = fetch(redirect(u.searchParams, u.searchParams.get("redirect_uri")!));
+          browsed = fetch(redirect(u.searchParams, u.searchParams.get("redirect_uri")!)).then((res) => res.text());
         }
       },
       err: (l) => err.push(l),
@@ -523,8 +542,9 @@ describe("signing in", () => {
         return tokenAnswer(body);
       }) as typeof fetch,
     });
-    await browsed.catch(() => undefined);
-    return { code, out: out.join(""), err: err.join(""), exchanges, envPath };
+    // the listener must have answered the browser: a failed request fails the test
+    const page = await browsed;
+    return { code, out: out.join(""), err: err.join(""), exchanges, envPath, page };
   }
 
   it("prints the consent address, takes the redirect, exchanges the code and saves the refresh token without printing it", async () => {
@@ -538,6 +558,9 @@ describe("signing in", () => {
     expect(consent.searchParams.get("scope")).toBe("https://www.googleapis.com/auth/gmail.readonly");
     expect(consent.searchParams.get("code_challenge_method")).toBe("S256");
     expect(consent.searchParams.get("redirect_uri")).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    // the page does not claim success: the code has not been exchanged when it is shown
+    expect(r.page).not.toMatch(/signed in/i);
+    expect(r.page).toContain("answer has arrived");
     expect(r.exchanges).toHaveLength(1);
     const x = r.exchanges[0]!;
     expect(x.get("code")).toBe("the-code");
@@ -586,6 +609,213 @@ describe("signing in", () => {
     const r = await trySignIn(() => json(200, { refresh_token: SECRETS.refresh }), (_q, uri) => `${uri}/?code=evil&state=not-it`, { timeoutMs: 400 });
     expect(r.code).toBe(1);
     expect(r.exchanges).toHaveLength(0);
+    expect(r.page).toContain("not the answer that was expected");
     expect(r.err).toContain("no answer came");
+  });
+});
+
+
+describe("saving a credential", () => {
+  const dirOf = () => mkdtemp(join(tmpdir(), "creds-"));
+
+  it("changes the line the reader reads when the file has two for the name, and leaves one", async () => {
+    const dir = await dirOf();
+    const path = join(dir, "gmail-reader.env");
+    await writeFile(path, "GMAIL_REFRESH_TOKEN=old-one\nGMAIL_CLIENT_ID=id\nGMAIL_REFRESH_TOKEN=old-two\n", { mode: 0o600 });
+    await setCredential(path, "GMAIL_REFRESH_TOKEN", "fresh");
+    const text = await readFile(path, "utf8");
+    expect(text.match(/GMAIL_REFRESH_TOKEN/g)).toHaveLength(1);
+    expect(text).toContain("GMAIL_CLIENT_ID=id");
+    expect((await readCredentialsFile(path)).get("GMAIL_REFRESH_TOKEN")).toBe("fresh");
+    expect((await stat(path)).mode & 0o777).toBe(0o600);
+    expect(await readdir(dir)).toEqual(["gmail-reader.env"]);
+  });
+
+  it("makes a new file with mode 600, and treats only a missing file as new", async () => {
+    const dir = await dirOf();
+    const path = join(dir, "new.env");
+    await setCredential(path, "GMAIL_REFRESH_TOKEN", "fresh");
+    expect(await readFile(path, "utf8")).toBe("GMAIL_REFRESH_TOKEN=fresh\n");
+    expect((await stat(path)).mode & 0o777).toBe(0o600);
+    // a path that exists but cannot be read as a file stops the save and is left alone
+    const odd = join(dir, "a-folder");
+    await mkdir(odd);
+    await expect(setCredential(odd, "GMAIL_REFRESH_TOKEN", "fresh")).rejects.toThrow(/cannot be read, so it was left alone/);
+    expect((await stat(odd)).isDirectory()).toBe(true);
+    expect((await readdir(dir)).sort()).toEqual(["a-folder", "new.env"]);
+  });
+
+  it("removes its scratch file when the rename fails", async () => {
+    const dir = await dirOf();
+    const target = join(dir, "target");
+    await mkdir(join(target, "inner"), { recursive: true });
+    // renaming a file over a non-empty folder fails
+    await expect(setCredential(target, "GMAIL_REFRESH_TOKEN", "x")).rejects.toThrow();
+    expect(await readdir(dir)).toEqual(["target"]);
+  });
+
+  it("refuses a file others can read, from the handle it reads", async () => {
+    const dir = await dirOf();
+    const path = join(dir, "open.env");
+    await writeFile(path, "A=1\n");
+    await chmod(path, 0o644);
+    await expect(readCredentialsFile(path)).rejects.toThrow(/can be read by others/);
+    await expect(readCredentialsFile(join(dir, "missing.env"))).rejects.toThrow(/does not exist/);
+  });
+});
+
+describe("a sign-in that replaces an earlier one is what the reader reads next", () => {
+  it("writes over a refresh token already in the file", async () => {
+    const { envPath } = await setup({ envText: `GMAIL_CLIENT_ID=id\nGMAIL_REFRESH_TOKEN=stale\nGMAIL_CLIENT_SECRET=s\nGMAIL_REFRESH_TOKEN=staler\n` });
+    await setCredential(envPath, "GMAIL_REFRESH_TOKEN", SECRETS.refresh);
+    expect((await readCredentialsFile(envPath)).get("GMAIL_REFRESH_TOKEN")).toBe(SECRETS.refresh);
+  });
+});
+
+describe("reading Authentication-Results", () => {
+  const verdict = async (value: string) => authenticationVerdict(await parseMessage(eml({ headers: { "Authentication-Results": value } })));
+
+  it("does not read a result out of a comment", async () => {
+    expect(await verdict("mx.example.net; dkim=fail (previously dkim=pass) header.d=example.org")).toBe("fail");
+    expect(await verdict("mx.example.net; dkim=fail header.d=example.org (dmarc=pass header.from=example.org)")).toBe("fail");
+  });
+
+  it("reads past a comment that nests", async () => {
+    expect(await verdict("mx.example.net; dkim=fail (outer (inner dkim=pass) still comment dkim=pass) header.d=example.org")).toBe("fail");
+    expect(await verdict("mx.example.net; dkim=pass (a (b (c)) d) header.d=example.org")).toBe("pass");
+  });
+
+  it("keeps a quoted string whole, with its semicolons, equals signs and parentheses", async () => {
+    expect(await verdict('mx.example.net; dkim=fail reason="bad; dkim=pass header.d=example.org (x)" header.d=example.org')).toBe("fail");
+    expect(await verdict('mx.example.net; dkim=pass reason="a=b" header.d=example.org')).toBe("pass");
+  });
+
+  it("says nothing about a header whose only mention is in a comment", async () => {
+    expect(await verdict("mx.example.net (dmarc=pass); spf=pass smtp.mailfrom=example.org")).toBe("absent");
+    expect(await verdict("mx.example.net; none")).toBe("absent");
+  });
+
+  it("takes a pass with properties in any order and any case", async () => {
+    expect(await verdict("MX.example.net 1; DKIM=Pass header.s=sel HEADER.D=Example.ORG")).toBe("pass");
+    expect(await verdict("mx.example.net; dmarc=pass (p=REJECT) header.from=example.org")).toBe("pass");
+  });
+
+  it("does not take a DMARC pass that speaks of another domain, or a DKIM pass for an unrelated one", async () => {
+    expect(await verdict("mx.example.net; dmarc=pass header.from=other.test")).toBe("fail");
+    expect(await verdict("mx.example.net; dkim=pass header.d=other.test")).toBe("fail");
+  });
+});
+
+describe("the reader's dealings with Gmail and the app", () => {
+  it("renews the access token before it runs out, over a long load", async () => {
+    const w = world();
+    for (const id of ["a1", "a2", "a3"]) add(w, id);
+    w.tokenAnswer = () => json(200, { access_token: SECRETS.access, expires_in: 120 });
+    let t = NOW.getTime();
+    // every look at the clock is a minute and a half later than the last
+    const r = await run(w, [], {}, () => new Date((t += 90_000)));
+    expect(r.out).toMatch(/summary: 3 sent/);
+    expect(w.tokenRequests).toBeGreaterThan(1);
+  });
+
+  it("renews the token once when Gmail answers 401, and only then complains", async () => {
+    const w = world();
+    add(w, "a1");
+    w.unauthorized = 1;
+    const ok = await run(w);
+    expect(ok.code).toBe(0);
+    expect(w.tokenRequests).toBe(2);
+    const w2 = world();
+    add(w2, "a1");
+    w2.unauthorized = 2;
+    const refused = await run(w2);
+    expect(refused.code).toBe(1);
+    expect(refused.err).toBe("Gmail refused the token (HTTP 401); sign in again with pnpm newsletters:sign-in\n");
+  });
+
+  it("does not count a 200 that is not the app's answer as sent", async () => {
+    const w = world();
+    add(w, "a1");
+    add(w, "a2");
+    add(w, "a3");
+    w.replies = [() => new Response("<html>a login page</html>", { status: 200 }), () => json(201, { created: true }), () => json(200, { created: true, files_missing: [], issue: {} })];
+    const r = await run(w);
+    expect(r.out).not.toMatch(/^(sent|unchanged) /m);
+    expect(r.out.match(/^failed .*not the app's answer/gm)).toHaveLength(3);
+    expect(r.out).toContain("summary: 0 sent, 0 unchanged, 0 waiting, 0 skipped, 3 failed");
+    expect(r.code).toBe(1);
+  });
+
+  it("gives each request a deadline, treats a timeout like a network failure, and retries", async () => {
+    const w = world();
+    add(w, "a1");
+    w.hang = 1;
+    const r = await run(w, [], {}, NOW, { requestTimeoutMs: 30 });
+    expect(w.sleeps).toEqual([10]);
+    expect(r.out).toContain("sent <a1@example.org>");
+    expect(r.code).toBe(0);
+    // and gives up like any network failure when it never answers
+    const w2 = world();
+    add(w2, "a1");
+    w2.hang = 99;
+    const down = await run(w2, [], {}, NOW, { requestTimeoutMs: 20 });
+    expect(down.code).toBe(1);
+    expect(down.err).toBe("Beeline could not be reached\n");
+  });
+
+  it("fails one message whose date is no date, and goes on", async () => {
+    const w = world();
+    add(w, "a1", {}, new Date(NaN));
+    add(w, "a2");
+    const r = await run(w);
+    expect(r.out).toMatch(/failed a1: could not be read \(Gmail's message a1 has no usable date\)/);
+    expect(r.out).toContain("sent <a2@example.org>");
+    expect(r.code).toBe(1);
+  });
+
+  it("finds the Beeline key through the settings file like any other setting, and a dry run needs none", async () => {
+    const w = world();
+    add(w, "a1");
+    const r = await run(w, [], { curlrcInFile: true });
+    expect(r.code).toBe(0);
+    expect(w.posts[0]!.authorization).toBe(`Bearer ${SECRETS.apiKey}`);
+    const w2 = world();
+    add(w2, "a1");
+    const dry = await run(w2, ["--dry-run"], { curlrcInFile: true, envText: `GMAIL_CLIENT_ID=i\nGMAIL_CLIENT_SECRET=s\nGMAIL_REFRESH_TOKEN=r\nNEWSLETTER_LIST_ID=${LIST}\nBEELINE_CURLRC=/nonexistent/curlrc\n` });
+    expect(dry.code).toBe(0);
+  });
+});
+
+describe("pictures that sharp reads badly", () => {
+  it("fails the issue with a clear line when the pixels cannot be decoded, and goes on", async () => {
+    const good = await noiseJpeg(1600, 1200);
+    const broken = good.subarray(0, Math.floor(good.length * 0.5));
+    expect((await sharp(broken).metadata()).width).toBe(1600);
+    expect((await shrinkPicture({ cid: "x", bytes: broken }, 0)).content_type).toBe("application/octet-stream");
+    const w = world();
+    add(w, "a1", { html: '<img src="cid:bad@example.org">', images: [{ cid: "bad@example.org", data: broken, type: "image/jpeg" }] });
+    add(w, "a2");
+    const r = await run(w);
+    expect(r.out).toMatch(/failed <a1@example.org> .*: picture "bad@example.org" cannot be read/);
+    expect(w.posts.map((p) => p.body.message_id)).toEqual(["<a2@example.org>"]);
+    expect(r.code).toBe(1);
+  });
+
+  it("measures a picture by the width it is shown at, allowing for its orientation", async () => {
+    // stored 1000 wide and 1600 tall, turned on its side when shown: 1600 wide
+    const turned = await noise(1000, 1600).withMetadata({ orientation: 6 }).jpeg({ quality: 90 }).toBuffer();
+    const s = await shrinkPicture({ cid: "a", bytes: turned }, 0);
+    expect(s.bytes.equals(turned)).toBe(false);
+    expect((await sharp(s.bytes).metadata()).width).toBe(1200);
+  });
+
+  it("keeps a picture that had to be narrowed even when its bytes grew", async () => {
+    // a coarse JPEG of hard edges is tiny; narrowed and re-encoded at a better quality it is larger
+    const checker = Buffer.alloc(1300 * 100 * 3);
+    for (let i = 0; i < 1300 * 100; i++) checker.fill((((i % 1300) >> 2) + (Math.floor(i / 1300) >> 2)) & 1 ? 255 : 0, i * 3, i * 3 + 3);
+    const coarse = await sharp(checker, { raw: { width: 1300, height: 100, channels: 3 } }).jpeg({ quality: 1 }).toBuffer();
+    const s = await shrinkPicture({ cid: "a", bytes: coarse }, 0);
+    expect((await sharp(s.bytes).metadata()).width).toBe(1200);
+    expect(s.bytes.length).toBeGreaterThan(coarse.length);
   });
 });

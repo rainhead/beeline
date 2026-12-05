@@ -73,11 +73,14 @@ export async function signIn(argv: readonly string[], io: Io): Promise<number> {
         res.end("This is not the answer that was expected. You can close this tab.\n");
         return;
       }
-      res.end(code === null ? "Google did not allow it. You can close this tab.\n" : "Signed in. You can close this tab and go back to the terminal.\n");
+      res.end(code === null ? "Google did not allow it. You can close this tab.\n" : "Google's answer has arrived. You can close this tab and look at the terminal to see whether sign-in worked.\n");
       clearTimeout(timer);
       resolve({ code, problem: code === null ? `Google answered ${/^[a-z_]{1,40}$/.test(error ?? "") ? error : "with an error"}` : null });
     });
-    server.on("error", reject);
+    server.on("error", (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
     server.listen(0, "127.0.0.1", () => {
       const port = (server.address() as AddressInfo).port;
       redirectUri = `http://127.0.0.1:${port}`;
@@ -113,7 +116,8 @@ export async function signIn(argv: readonly string[], io: Io): Promise<number> {
       redirect_uri: redirectUri,
     }),
   });
-  const answer = (await res.json().catch(() => ({}))) as { refresh_token?: unknown; error?: unknown };
+  const parsed: unknown = await res.json().catch(() => null);
+  const answer = (typeof parsed === "object" && parsed !== null ? parsed : {}) as { refresh_token?: unknown; error?: unknown };
   if (!res.ok) {
     const code = typeof answer.error === "string" && /^[a-z_]{1,40}$/.test(answer.error) ? answer.error : "no reason given";
     io.err(`sign-in failed: Google refused the code (HTTP ${res.status}, ${code})\n`);

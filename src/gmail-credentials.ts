@@ -1,4 +1,5 @@
-import { chmod, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { type FileHandle, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -38,38 +39,56 @@ export function parseEnvFile(text: string): Map<string, string> {
 /** Thrown for a file or setting that is wrong; the message never holds a value. */
 export class CredentialsError extends Error {}
 
-/** Reads the credentials file, refusing one that anyone but its owner can read. A missing file is an error. */
+/** Reads the credentials file, refusing one that anyone but its owner can read. A missing file is an error. The permissions are checked on the handle the text is read from. */
 export async function readCredentialsFile(path: string): Promise<Map<string, string>> {
-  let mode: number;
+  let handle: FileHandle;
   try {
-    mode = (await stat(path)).mode;
-  } catch {
-    throw new CredentialsError(`the credentials file ${path} does not exist (see docs/runbooks/newsletter-reader.md)`);
+    handle = await open(path, "r");
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") throw new CredentialsError(`the credentials file ${path} does not exist (see docs/runbooks/newsletter-reader.md)`);
+    throw new CredentialsError(`the credentials file ${path} cannot be opened`);
   }
-  if ((mode & 0o077) !== 0) throw new CredentialsError(`the credentials file ${path} can be read by others; run chmod 600 on it`);
-  return parseEnvFile(await readFile(path, "utf8"));
+  try {
+    if (((await handle.stat()).mode & 0o077) !== 0) throw new CredentialsError(`the credentials file ${path} can be read by others; run chmod 600 on it`);
+    return parseEnvFile(await handle.readFile("utf8"));
+  } finally {
+    await handle.close();
+  }
 }
 
 /**
- * Puts `NAME=value` into the file, replacing a line for NAME that is there and
- * keeping every other line as it is. It writes a file of its own beside the
- * original and renames it into place, with mode 600 from the start.
+ * Puts `NAME=value` into the file. The first line for NAME is replaced and any
+ * later line for it removed (the reader takes the last, so a duplicate left
+ * behind would win); every other line stays. Only a missing file is treated as
+ * a new one: any other failure to read it stops the save with the file as it
+ * was. The new text goes to a sibling file made exclusively with mode 600 and
+ * is renamed into place after the write succeeded; the sibling is removed if
+ * anything fails.
  */
 export async function setCredential(path: string, name: string, value: string): Promise<void> {
   let text = "";
   try {
     text = await readFile(path, "utf8");
-  } catch {
-    // a new file
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw new CredentialsError(`the credentials file ${path} cannot be read, so it was left alone`);
   }
-  const lines = text === "" ? [] : text.replace(/\n$/, "").split("\n");
   const own = new RegExp(`^\\s*(export\\s+)?${name}\\s*=`);
-  const at = lines.findIndex((l) => own.test(l));
-  const line = `${name}=${value}`;
-  if (at >= 0) lines[at] = line;
-  else lines.push(line);
-  const scratch = `${path}.${process.pid}.tmp`;
-  await writeFile(scratch, `${lines.join("\n")}\n`, { mode: 0o600 });
-  await chmod(scratch, 0o600);
-  await rename(scratch, path);
+  const lines: string[] = [];
+  let placed = false;
+  for (const l of text === "" ? [] : text.replace(/\n$/, "").split("\n")) {
+    if (!own.test(l)) lines.push(l);
+    else if (!placed) {
+      lines.push(`${name}=${value}`);
+      placed = true;
+    }
+  }
+  if (!placed) lines.push(`${name}=${value}`);
+  const scratch = `${path}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+  try {
+    await writeFile(scratch, `${lines.join("\n")}\n`, { mode: 0o600, flag: "wx" });
+    await rename(scratch, path);
+  } catch (e) {
+    await rm(scratch, { force: true });
+    throw e;
+  }
 }

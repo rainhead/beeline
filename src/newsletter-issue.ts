@@ -46,17 +46,91 @@ export function authenticationVerdict(m: ParsedMessage): "pass" | "fail" | "abse
   const value = header(m, "authentication-results");
   if (value === undefined) return "absent";
   const fromDomain = (m.from?.address ?? "").split("@").pop()?.toLowerCase() ?? "";
-  const dmarc = /\bdmarc=(\w+)/i.exec(value)?.[1]?.toLowerCase();
-  const dkims = [...value.matchAll(/\bdkim=(\w+)([^;]*)/gi)];
-  if (dmarc === undefined && dkims.length === 0) return "absent";
-  if (dmarc === "pass") return "pass";
-  for (const d of dkims) {
-    if (d[1]!.toLowerCase() !== "pass") continue;
-    const signer = /header\.(?:d|i)=@?([^\s;]+)/i.exec(d[2]!)?.[1]?.toLowerCase().split("@").pop();
+  const results = parseAuthenticationResults(value).filter((r) => r.method === "dmarc" || r.method === "dkim");
+  if (results.length === 0) return "absent";
+  for (const r of results) {
+    if (r.result !== "pass") continue;
+    if (r.method === "dmarc") {
+      // a DMARC result speaks of header.from; where it names another domain it is not about this message's From
+      const about = r.props.get("header.from");
+      if (about === undefined || about.split("@").pop() === fromDomain) return "pass";
+      continue;
+    }
+    const signer = (r.props.get("header.d") ?? r.props.get("header.i"))?.replace(/^@/, "").split("@").pop();
     if (signer !== undefined && fromDomain !== "" && (signer === fromDomain || signer.endsWith(`.${fromDomain}`) || fromDomain.endsWith(`.${signer}`))) return "pass";
   }
   return "fail";
 }
+
+/** `text` with the comments (RFC 5322, in parentheses, nesting) taken out; a quoted string keeps its parentheses. */
+export function stripComments(text: string): string {
+  let out = "";
+  let depth = 0;
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (c === "\\" && (quoted || depth > 0)) {
+      if (depth === 0) out += c + (text[i + 1] ?? "");
+      i += 1;
+    } else if (depth === 0 && c === '"') {
+      quoted = !quoted;
+      out += c;
+    } else if (!quoted && c === "(") {
+      if (depth === 0) out += " ";
+      depth += 1;
+    } else if (!quoted && c === ")" && depth > 0) depth -= 1;
+    else if (depth === 0) out += c;
+  }
+  return out;
+}
+
+export type AuthResult = { method: string; result: string; props: Map<string, string> };
+
+/**
+ * The results in an Authentication-Results header (RFC 8601): the comments are
+ * taken out first, then the text is split at semicolons outside quotes. The
+ * first part is the server's identifier and is skipped; each of the others is
+ * `method=result` followed by `ptype.property=value` pairs, whose values may be
+ * quoted. Methods, results and property names are lower-cased, and a property's
+ * value is lower-cased too (the properties kept are domains). A part with no
+ * `method=result` (the word "none") yields nothing.
+ */
+export function parseAuthenticationResults(value: string): AuthResult[] {
+  const clean = stripComments(value);
+  const parts: string[] = [];
+  let current = "";
+  let quoted = false;
+  for (let i = 0; i < clean.length; i++) {
+    const c = clean[i]!;
+    if (c === "\\" && quoted) {
+      current += c + (clean[i + 1] ?? "");
+      i += 1;
+    } else if (c === '"') {
+      quoted = !quoted;
+      current += c;
+    } else if (c === ";" && !quoted) {
+      parts.push(current);
+      current = "";
+    } else current += c;
+  }
+  parts.push(current);
+  const out: AuthResult[] = [];
+  for (const part of parts.slice(1)) {
+    const pairs = [...part.matchAll(/([^\s="]+)\s*=\s*("(?:[^"\\]|\\.)*"|[^\s]*)/g)];
+    const first = pairs[0];
+    if (first === undefined || first[1]!.includes(".") || !/^\s*[^\s="]+\s*=/.test(part)) continue;
+    const props = new Map<string, string>();
+    for (const pair of pairs.slice(1)) {
+      let v = pair[2]!;
+      if (v.startsWith('"')) v = v.slice(1, -1).replace(/\\(.)/g, "$1");
+      if (pair[1]!.includes(".")) props.set(pair[1]!.toLowerCase(), v.toLowerCase());
+    }
+    out.push({ method: first[1]!.toLowerCase().split("/")[0]!, result: unquote(first[2]!).toLowerCase(), props });
+  }
+  return out;
+}
+
+const unquote = (v: string): string => (v.startsWith('"') ? v.slice(1, -1) : v);
 
 export type Recognition = { issue: true } | { issue: false; reason: string };
 
@@ -136,20 +210,25 @@ export type Shrunk = { cid: string; content_type: string; bytes: Buffer };
  * lower quality. An unreadable picture is sent as it came, if it fits.
  */
 export async function shrinkPicture(p: Picture, step: number): Promise<Shrunk> {
-  const { width, quality } = STEPS[step]!;
-  let meta: Metadata;
+  const unreadable: Shrunk = { cid: p.cid, content_type: "application/octet-stream", bytes: p.bytes };
   try {
-    meta = await sharp(p.bytes, { animated: true }).metadata();
+    return await shrinkReadable(p, step, unreadable);
   } catch {
-    return { cid: p.cid, content_type: "application/octet-stream", bytes: p.bytes };
+    // sharp read the header and could not decode the pixels
+    return unreadable;
   }
+}
+
+async function shrinkReadable(p: Picture, step: number, unreadable: Shrunk): Promise<Shrunk> {
+  const { width, quality } = STEPS[step]!;
+  const meta = await sharp(p.bytes, { animated: true }).metadata();
   const format = meta.format ?? "";
   const type = TYPES[format];
-  if (type === undefined) return { cid: p.cid, content_type: "application/octet-stream", bytes: p.bytes };
-  if (step > 0 && p.bytes.length < SMALL) return shrinkPicture(p, 0);
-  // The width of one frame: an animated picture is as tall as all its frames.
-  const wide = meta.width ?? 0;
-  const resize = wide > width;
+  if (type === undefined) return unreadable;
+  if (step > 0 && p.bytes.length < SMALL) return shrinkReadable(p, 0, unreadable);
+  // The width as displayed: an orientation of 5 to 8 turns the picture on its side, so its stored height is what shows across.
+  const displayed = (meta.orientation ?? 1) >= 5 ? (meta.pageHeight ?? meta.height ?? 0) : (meta.width ?? 0);
+  const resize = displayed > width;
   const alpha = meta.hasAlpha === true;
   const make = () => sharp(p.bytes, { animated: true }).rotate().resize({ width, withoutEnlargement: true });
   const asJpeg = async () => make().flatten({ background: "#ffffff" }).jpeg({ quality, mozjpeg: true }).toBuffer();
@@ -157,7 +236,8 @@ export async function shrinkPicture(p: Picture, step: number): Promise<Shrunk> {
   if (format === "jpeg") {
     if (!resize && step === 0) return { cid: p.cid, content_type: type, bytes: p.bytes };
     const out = await asJpeg();
-    return out.length < p.bytes.length ? { cid: p.cid, content_type: "image/jpeg", bytes: out } : { cid: p.cid, content_type: type, bytes: p.bytes };
+    // a picture that had to be narrowed is sent narrowed, even if its bytes did not shrink
+    return resize || out.length < p.bytes.length ? { cid: p.cid, content_type: "image/jpeg", bytes: out } : { cid: p.cid, content_type: type, bytes: p.bytes };
   }
   if (step > 0 && !alpha && (meta.pages ?? 1) === 1) {
     return { cid: p.cid, content_type: "image/jpeg", bytes: await asJpeg() };
@@ -213,6 +293,8 @@ export async function buildBody(m: ParsedMessage, sentAt: Date): Promise<Built> 
   let last = "";
   for (let step = 0; step < STEPS.length; step++) {
     const shrunk = await Promise.all(pictures.map((p) => shrinkPicture(p, step)));
+    const unreadable = shrunk.find((x) => x.content_type === "application/octet-stream");
+    if (unreadable !== undefined) return { ok: false, why: `picture ${JSON.stringify(unreadable.cid)} cannot be read as a PNG, JPEG, GIF or WebP, so the issue is not sent` };
     body.images = shrunk.map((s) => ({ cid: s.cid, content_type: s.content_type, base64: s.bytes.toString("base64") }));
     const biggest = Math.max(0, ...shrunk.map((s) => s.bytes.length));
     const total = shrunk.reduce((n, s) => n + s.bytes.length, 0);

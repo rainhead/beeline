@@ -101,13 +101,8 @@ export function SelectField({
 }
 
 /**
- * A short choice drawn as a segmented control, like the scope toggle's (`.segmented`), but as radio buttons so that it
- * waits for Apply inside a filter form, where the toggle's links apply at once. A fieldset and its legend name the
- * group; the arrow keys move between segments, as they do between any radio buttons. The radio is hidden from the eye,
- * never from assistive technology: the label is the segment.
- *
- * Use it for two or three choices whose labels are a word or two, one of them "no filter". A longer list, or longer
- * labels, stay a `SelectField`.
+ * A short choice drawn as a segmented control: radio buttons in a fieldset with a legend, in the scope toggle's frame,
+ * waiting for Apply with the rest of its form. When to use it is on /design/components, under "Segmented choices".
  */
 export function SegmentedField({
   name,
@@ -131,7 +126,7 @@ export function SegmentedField({
         {options.map(([optionValue, optionLabel]) => (
           <label>
             <input type="radio" name={name} value={optionValue} checked={optionValue === value} />
-            <span>{optionLabel}</span>
+            {optionLabel}
           </label>
         ))}
       </div>

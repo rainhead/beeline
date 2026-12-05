@@ -349,6 +349,26 @@ describe("the sample page", () => {
     }
   });
 
+  it("names the recipient of the waiting reprint, not of an older label going elsewhere, when the waiting one goes to the collector", async () => {
+    const { app, conn, aliceSample, specimen, alice, bob, staffer } = await recordApp("alice");
+    // A label going to Bob has printed but not been mailed.
+    await conn.run(`INSERT INTO reprint_request (specimen_id, requested_by, send_to_person_id) VALUES (${specimen}, ${staffer}, ${bob})`);
+    await conn.run(`INSERT INTO print_run (prepared_by) VALUES (${staffer})`);
+    await conn.run(
+      `INSERT INTO printed_label (print_run_id, specimen_id, sheet, cell, location_text, coordinates_text, date_text, collector_text,
+                                  method_text, number_text, latitude, longitude, date_start, date_end, reprint_request_id)
+       SELECT (SELECT max(entity_id) FROM print_run), ${specimen}, 1, 0, 'l', 'c', 'd', 'c', 'm', 'OBA00001', 46.0646, -118.343, s.date_start, s.date_end,
+              (SELECT max(entity_id) FROM reprint_request)
+       FROM sample s WHERE s.entity_id = ${aliceSample}`,
+    );
+    expect(await get(app, `/samples/${aliceSample}`)).toContain(en.record.sample.specimens.label.reprintGoingTo("Bob Barnes"));
+    // A new reprint, for the collector, is now the one waiting: the page no longer says it goes to Bob.
+    await conn.run(`INSERT INTO reprint_request (specimen_id, requested_by, send_to_person_id) VALUES (${specimen}, ${staffer}, ${alice})`);
+    const page = await get(app, `/samples/${aliceSample}`);
+    expect(page).toContain(en.record.sample.specimens.label.reprintRequested);
+    expect(page).not.toContain("reprint going to");
+  });
+
   it("says Method once, adding the protocol only where it says more than the kind", async () => {
     const { app, conn, aliceSample } = await recordApp();
     await conn.run(`UPDATE sample SET protocol = 'aerial net' WHERE entity_id = ${aliceSample}`);

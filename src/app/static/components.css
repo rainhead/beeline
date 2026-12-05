@@ -802,6 +802,7 @@ dialog > :last-child { margin-bottom: 0; }
 .send-to:has(input[type="radio"][value="person"]:checked) .send-to-person { display: block; }
 .send-to > fieldset { border: 0; margin: 0; padding: 0; }
 .send-to > fieldset > legend { padding: 0; font-weight: 600; margin-bottom: var(--space-1); }
+/* role="list" on these (Safari's VoiceOver drops list semantics when markers are removed). */
 ul.compact { list-style: none; margin: var(--space-1) 0 0; padding: 0; }
 .send-to .send-to-choice { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-1) 0; }
 

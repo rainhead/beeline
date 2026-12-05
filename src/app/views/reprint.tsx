@@ -55,7 +55,7 @@ function Labels({ m, rows, single }: { m: Messages; rows: readonly ReprintCandid
   return (
     <details open={rows.length <= LISTED}>
       <summary>{single ? m.listings.specimens.bulk.decide.showLabel : m.listings.specimens.bulk.decide.showLabels}</summary>
-      <ul class="compact">
+      <ul class="compact" role="list">
         {rows.slice(0, LISTED).map((r) => (
           <li>
             <span class="mono">{r.field_number ?? m.listings.specimens.noFieldNumber}</span> <Meta>{m.format.list(r.collectors)}</Meta>
@@ -121,7 +121,7 @@ export function ReprintDecide({
         {blocked.length > 0 && (
           <Card as="section">
             <h2>{t.blockedHeading(blocked.length)}</h2>
-            <ul class="compact">
+            <ul class="compact" role="list">
               {blocked.map((r) => (
                 <li>
                   <span class="mono">{r.field_number ?? m.listings.specimens.noFieldNumber}</span>{" "}
@@ -194,7 +194,7 @@ export function ReprintDone({
       {!single && <span hidden data-clear-ticks={`beeline:ticks:reprint:${owner}`}></span>}
       <Progress label={t.progress} steps={single ? t.stepsOne : t.steps} current={(single ? t.stepsOne : t.steps).length - 1} />
       <PageHeader title={single ? r.titleOne : r.title(result.labels.length)} />
-      <ul class="compact">
+      <ul class="compact" role="list">
         {result.toCollectors > 0 && <li>{one ? r.toCollectorOne : r.toCollectors(result.toCollectors)}</li>}
         {result.toMe > 0 && <li>{one ? r.toMeOne : r.toMe(result.toMe)}</li>}
         {result.toPeople.map((p) => (
@@ -204,7 +204,7 @@ export function ReprintDone({
       {skipped > 0 && (
         <Card as="section">
           <h2>{r.notMarked(skipped)}</h2>
-          <ul class="compact">
+          <ul class="compact" role="list">
             {notMarked.unnumbered > 0 && <li>{r.unnumbered(notMarked.unnumbered)}</li>}
             {notMarked.asked > 0 && <li>{r.asked(notMarked.asked)}</li>}
             {notMarked.printing > 0 && <li>{r.printing(notMarked.printing)}</li>}

@@ -102,6 +102,17 @@ async function firstFieldNumber(conn: DuckDBConnection): Promise<string> {
   return first;
 }
 
+/** The texts of the buttons that submit the form posting to /specimens/reprint, however its attributes are ordered. */
+function submitButtons(html: string): string[] {
+  const form = html.match(/<form\b[^>]*\baction="\/specimens\/reprint"[^>]*>[\s\S]*?<\/form>/);
+  expect(form, "the form posting to /specimens/reprint").not.toBeNull();
+  const buttons = [...form![0].matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)]
+    .filter((b) => !/\btype="(?!submit")/.test(b[1]!))
+    .map((b) => b[2]!.replace(/<[^>]*>/g, "").trim());
+  const inputs = [...form![0].matchAll(/<input\b[^>]*\btype="submit"[^>]*>/g)].map((i) => i[0]);
+  return [...buttons, ...inputs];
+}
+
 describe("the print-run screens", () => {
   it("are staff tools: gated, and in the menu only for an admin", async () => {
     const volunteer = await printApp("ash");
@@ -714,6 +725,8 @@ describe("reprints (gh-218)", () => {
       // The blocked specimen is listed with the reason the listing gives.
       expect(html).toContain("1 specimen cannot be marked");
       expect(html).toContain("already waiting");
+      // Something can be marked: the form has its button.
+      expect(submitButtons(html)).toEqual(["Mark for reprint"]);
       // The name box is in the page for each group, hidden by the stylesheet unless another person is chosen.
       expect(html).toContain(`name="send_to_person_name_active"`);
       expect(html).toContain(`name="send_to_person_name_settled"`);
@@ -727,7 +740,7 @@ describe("reprints (gh-218)", () => {
       // Nothing that can be marked: no button to mark, and the way back.
       const none = await (await decide([ash[0]!])).text();
       expect(none).toContain("None of the ticked specimens can be marked.");
-      expect(none).not.toContain(`<button>Mark for reprint</button>`);
+      expect(submitButtons(none)).toEqual([]);
     });
 
     it("heads a group with the year its labels were collected, or the earliest and the latest", async () => {

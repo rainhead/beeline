@@ -995,19 +995,23 @@ export async function listSampleSpecimens(
       // and a canceled one carries no date at all (views/record.tsx).
       sql<Date | null>`coalesce(lbl.mailed_at, lbl.printed_at, lbl.prepared_at)`.as("label_at"),
       sql<boolean>`EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id)`.as("reprint_requested"),
-      sql<string | null>`coalesce(
-        (SELECT rcp.display_name
+      // The latest waiting request decides, whoever it goes to: one to the
+      // collector gives '' (turned back into NULL), which stops the older
+      // label's recipient being named. Only without a waiting request does
+      // the latest label of an unmailed run name its recipient.
+      sql<string | null>`nullif(coalesce(
+        (SELECT CASE WHEN EXISTS (SELECT 1 FROM sample_primary_collector pc WHERE pc.sample_id = sp.sample_id AND pc.person_id = pr.send_to_person_id)
+                     THEN '' ELSE rcp.display_name END
          FROM pending_reprint pr
          JOIN person rcp ON rcp.entity_id = pr.send_to_person_id
          WHERE pr.specimen_id = sp.entity_id
-           AND NOT EXISTS (SELECT 1 FROM sample_primary_collector pc WHERE pc.sample_id = sp.sample_id AND pc.person_id = pr.send_to_person_id)
          ORDER BY pr.requested_at DESC, pr.reprint_request_id DESC LIMIT 1),
         (SELECT rcp.display_name
          FROM printed_label_recipient lr
          JOIN print_run lrr ON lrr.entity_id = lr.print_run_id
          JOIN person rcp ON rcp.entity_id = lr.recipient_person_id
          WHERE lr.specimen_id = sp.entity_id AND lrr.canceled_at IS NULL AND lrr.mailed_at IS NULL
-         ORDER BY lrr.prepared_at DESC, lr.print_run_id DESC LIMIT 1))`.as("reprint_to"),
+         ORDER BY lrr.prepared_at DESC, lr.print_run_id DESC LIMIT 1)), '')`.as("reprint_to"),
       sql<boolean>`EXISTS (SELECT 1 FROM specimen_from_request fr WHERE fr.specimen_id = sp.entity_id)`.as("from_request"),
       "an.rank",
       "an.scientific_name",

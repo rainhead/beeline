@@ -58,7 +58,14 @@ export async function signIn(argv: readonly string[], io: Io): Promise<number> {
   const redirect = await new Promise<{ code: string | null; problem: string | null }>((resolve, reject) => {
     const timer = setTimeout(() => resolve({ code: null, problem: "no answer came within the time allowed" }), io.timeoutMs ?? 5 * 60_000);
     server.on("request", (req, res) => {
-      const url = new URL(req.url ?? "/", "http://127.0.0.1");
+      let url: URL;
+      try {
+        url = new URL(req.url ?? "/", "http://127.0.0.1");
+      } catch {
+        // a malformed request target ends nothing: answer it and keep waiting for the real redirect
+        res.writeHead(400).end();
+        return;
+      }
       if (url.pathname !== "/") {
         res.writeHead(404).end();
         return;

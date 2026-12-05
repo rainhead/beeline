@@ -114,9 +114,10 @@ WorkingDirectory=%h/dev/beeline
 # A user unit has no interactive shell, so it must be told where node and pnpm are. Put the
 # folders that `command -v node` and `command -v pnpm` print in this PATH (they are often under
 # ~/.nvm/versions/node/<version>/bin and ~/.local/share/pnpm), and name the version of Node
-# that .nvmrc asks for.
+# that .nvmrc asks for. systemd looks for the ExecStart program without using this PATH, so the
+# command goes through env, which does use it to find pnpm.
 Environment=PATH=%h/.nvm/versions/node/<version>/bin:%h/.local/share/pnpm:/usr/local/bin:/usr/bin:/bin
-ExecStart=pnpm newsletters:read
+ExecStart=/usr/bin/env pnpm newsletters:read
 ```
 
 `newsletter-reader.timer`

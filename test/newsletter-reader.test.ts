@@ -1221,3 +1221,35 @@ describe("the second review's findings", () => {
     expect((await shrinkPicture({ cid: "y", bytes: good }, 0)).bytes.equals(good)).toBe(true);
   });
 });
+
+describe("the sign-in listener and a malformed request", () => {
+  it("answers a request with a bad target with 400 and goes on waiting for the real redirect", async () => {
+    const { env, tokenPath } = await setup({ noToken: true });
+    const { connect } = await import("node:net");
+    let first = "";
+    let finished: Promise<unknown> = Promise.resolve();
+    const code = await signIn([], {
+      env,
+      out: (l) => {
+        const addr = /(https:\/\/accounts\.google\.com\S+)/.exec(l)?.[1];
+        if (!addr) return;
+        const u = new URL(addr);
+        const redirect = u.searchParams.get("redirect_uri")!;
+        const port = Number(new URL(redirect).port);
+        finished = new Promise<void>((resolve, reject) => {
+          const socket = connect(port, "127.0.0.1", () => socket.write("GET http://[bad HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"));
+          socket.on("data", (d) => (first += d.toString()));
+          socket.on("error", reject);
+          // once the bad request has been answered, the real redirect follows
+          socket.on("close", () => fetch(`${redirect}/?code=c&state=${u.searchParams.get("state")}`).then(() => resolve(), reject));
+        });
+      },
+      err: () => undefined,
+      fetchImpl: (async () => json(200, { refresh_token: SECRETS.refresh })) as typeof fetch,
+    });
+    await finished;
+    expect(first.startsWith("HTTP/1.1 400")).toBe(true);
+    expect(code).toBe(0);
+    expect(await readFile(tokenPath, "utf8")).toBe(`${SECRETS.refresh}\n`);
+  });
+});

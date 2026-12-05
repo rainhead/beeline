@@ -84,11 +84,12 @@ describe("a column menu's order rows", () => {
 describe("the rules that make a menu's order rows read as actions", () => {
   it("sets them in the link colour at medium weight with the icon slot, and lines a hint up with the words", async () => {
     const css = await readFile("src/app/static/components.css", "utf8");
-    const row = css.match(/\.col-menu \.menu-section > a \{[^}]*\}/);
+    // The download panel's rows share these rules, so each is a list of the two menus.
+    const row = css.match(/\.col-menu \.menu-section > a,\s*\.download-menu \.menu-section > a \{[^}]*\}/);
     expect(row![0]).toContain("color: var(--md-sys-color-primary)");
     expect(row![0]).toContain("font-weight: 500");
-    expect(css).toMatch(/\.col-menu \.menu-section \.row-icon \{[^}]*width: 1\.25rem/);
-    expect(css).toMatch(/\.col-menu \.menu-section > p\.quiet \{ padding-left: calc\(var\(--space-4\) \+ 1\.25rem \+ var\(--space-2\)\); \}/);
+    expect(css).toMatch(/\.col-menu \.menu-section \.row-icon,\s*\.download-menu \.menu-section \.row-icon \{[^}]*width: 1\.25rem/);
+    expect(css).toMatch(/\.col-menu \.menu-section > p\.quiet,\s*\.download-menu \.menu-section > p\.quiet \{ padding-left: calc\(var\(--space-4\) \+ 1\.25rem \+ var\(--space-2\)\); \}/);
     // Today's marking of the order in force is kept.
     expect(css).toMatch(/\.menu-panel a\[aria-current\] \{ font-weight: 700; \}/);
   });

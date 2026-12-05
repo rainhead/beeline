@@ -556,9 +556,12 @@ export function DesignComponents({ m }: { m: Messages }) {
       <h3>Columns that sort and filter</h3>
       <p>
         A listing describes its columns and the table draws them: a column with a <code>menu</code> gets a heading
-        that opens one, holding that column's two orders and its own filter. Every such heading wears the same
-        chevron, at a size that reads; the order in force is a separate arrow beside the label, and the heading cell
-        carries <code>aria-sort</code>. The filter's Apply is a real button — it submits a form, where everything
+        that opens one, holding that column's orders (two, or one with a hint saying what it puts first) and its own
+        filter. Every such heading wears the same chevron, at a size that reads; the order in force is a separate
+        arrow beside the label, and the heading cell carries <code>aria-sort</code>. A row of the menu that you
+        follow, an order, is told from the copy around it: the link colour, medium weight, and its arrow in a slot of
+        fixed width (the arrow is decoration, the words name the order). A hint under a row is <code>Quiet</code>,
+        lined up with the row's words. The order in force is bold. The filter's Apply is a real button — it submits a form, where everything
         else in a menu is a row. A heading that is read aloud and never drawn, for a column of links out, is{" "}
         <code>hidden</code>.
       </p>
@@ -583,6 +586,20 @@ export function DesignComponents({ m }: { m: Messages }) {
                   fields: ["from"],
                   applyLabel: "Apply",
                   controls: <TextField id="proof-from" name="from" label="Collected from" value="" />,
+                },
+              },
+            },
+            {
+              label: "Recently determined",
+              menu: {
+                menuLabel: "Recently determined: sort",
+                sort: {
+                  current: null,
+                  ascHref: "#",
+                  descHref: "#",
+                  ascLabel: "Oldest first",
+                  descLabel: "Recently determined",
+                  onlyDesc: { hint: "Puts first what experts named most recently." },
                 },
               },
             },
@@ -614,6 +631,7 @@ export function DesignComponents({ m }: { m: Messages }) {
           <tr>
             <td>3</td>
             <td>Jul 14, 2026</td>
+            <td>Jul 20, 2026</td>
             <td>
               <Absent label={m.people.notAdmin} />
             </td>

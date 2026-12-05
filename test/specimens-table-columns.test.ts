@@ -174,7 +174,7 @@ describe("the Field number cell", () => {
       specimen_number: 1,
     });
     expect(line).toMatch(/^1\.VI-20\.VI\d{4}-WABS00020\.1$/);
-    expect(cell).toContain(`<a href="/samples/${ids.trap}">${line}</a>`);
+    expect(cell).toContain(`<a href="/samples/${ids.trap}"><span class="visually-hidden">${copy.sampleLabelPrefix}</span>${line}</a>`);
     expect(cell).not.toContain("pill");
   });
 
@@ -182,9 +182,9 @@ describe("the Field number cell", () => {
     const { staff, text, ids } = await setup();
     const html = await text(staff, "/specimens?scope=all");
     // The label says 14 July; the sample now says 15 July.
-    expect(cellsOf(rowOf(html, "26091201"))[0]).toContain(`<a href="/samples/${ids.oba}">14.VII${CURRENT_SEASON}-OBAS00611.1</a>`);
+    expect(cellsOf(rowOf(html, "26091201"))[0]).toContain(`<a href="/samples/${ids.oba}"><span class="visually-hidden">${copy.sampleLabelPrefix}</span>14.VII${CURRENT_SEASON}-OBAS00611.1</a>`);
     // A specimen with no label is composed from the sample as it is now.
-    expect(cellsOf(rowOf(html, "26091202"))[0]).toContain(`>15.VII${CURRENT_SEASON}-OBAS00611.2</a>`);
+    expect(cellsOf(rowOf(html, "26091202"))[0]).toContain(`</span>15.VII${CURRENT_SEASON}-OBAS00611.2</a>`);
   });
 
   it("reads the newest printed run, and ignores a run that has not printed", async () => {
@@ -204,10 +204,57 @@ describe("the Field number cell", () => {
     expect(await text(staff, "/specimens?scope=all")).not.toContain("NOT-PRINTED");
   });
 
+  it("orders printed runs by when they printed, then by run id, and ignores a canceled run", async () => {
+    const { db, conn, ids } = await setup();
+    const label = (run: string, text: string) =>
+      conn.run(
+        `INSERT INTO printed_label (print_run_id, specimen_id, sheet, cell, location_text, coordinates_text, date_text, collector_text, method_text, number_text,
+                                    latitude, longitude, date_start, date_end)
+         SELECT ${run}, ${ids.first}, 1, 0, 'l', 'c', '${text}', 'c', 'm', '26091201', 44.5, -123.2, s.date_start, s.date_end FROM sample s WHERE s.entity_id = ${ids.oba}`,
+      );
+    const newRun = async (printedAt: string | null) => {
+      const id = await idOf(conn, `INSERT INTO print_run (prepared_by) VALUES (${ids.sam}) RETURNING entity_id`);
+      if (printedAt !== null) {
+        await conn.run(`UPDATE print_run SET approved_by = ${ids.sam}, approved_at = now(), printed_by = ${ids.sam}, printed_at = TIMESTAMPTZ '${printedAt}' WHERE entity_id = ${id}`);
+      }
+      return String(id);
+    };
+    const read = async () =>
+      (await nameLabelLines(db, [{ specimen_id: ids.first, specimen_number: 1, sample_number: "OBAS-00611", date_start: new Date("2026-07-15"), date_end: new Date("2026-07-15") }])).get(ids.first);
+    // setup() already printed one run now. Two later-printed runs hold different text: the later one shows, whatever the run ids say.
+    const later = await newRun("2099-01-02");
+    const earlier = await newRun("2099-01-01");
+    await label(later, "LATER-PRINTED");
+    await label(earlier, "EARLIER-PRINTED");
+    expect(await read()).toBe("LATER-PRINTED");
+    // A tie on printed_at goes to the higher run id.
+    const tieLow = await newRun("2100-01-01");
+    const tieHigh = await newRun("2100-01-01");
+    await label(tieHigh, "TIE-HIGH-ID");
+    await label(tieLow, "TIE-LOW-ID");
+    expect(await read()).toBe("TIE-HIGH-ID");
+    // A canceled run (never printed) is ignored, even though it is newest by id.
+    const canceled = await newRun(null);
+    await conn.run(`UPDATE print_run SET canceled_by = ${ids.sam}, canceled_at = now() WHERE entity_id = ${canceled}`);
+    await label(canceled, "CANCELED");
+    expect(await read()).toBe("TIE-HIGH-ID");
+  });
+
+  it("refuses to draw the cells without the page's own reads", async () => {
+    const { db } = await setup();
+    const { SpecimenListing } = await import("../src/app/views/listings.js");
+    const page = await listSpecimens(db, { ...EMPTY_QUERY, scope: "all" }, 0, STAFF_READER, { withDeterminations: true });
+    const draw = (p: typeof page) => String(SpecimenListing({ m: en, query: { ...EMPTY_QUERY, scope: "all" }, years: [], currentYear: 2026, page: p, atlases: [], admin: true }));
+    const lines = new Map(page.rows.map((r) => [r.specimen_id, "x"] as const));
+    expect(() => draw(page)).toThrow(/needs page\.(labelLines|programNames)/);
+    expect(() => draw({ ...page, labelLines: lines })).toThrow(/page\.programNames/);
+    expect(() => draw({ ...page, programNames: new Map() })).toThrow(/page\.labelLines/);
+  });
+
   it("says 'reprint requested' after the line, where it shows today", async () => {
     const { staff, text } = await setup();
     const html = await text(staff, "/specimens?scope=all");
-    expect(plain(cellsOf(rowOf(html, "26091202"))[0]!)).toBe(`26091202 15.VII${CURRENT_SEASON}-OBAS00611.2 · ${copy.reprintRequested}`);
+    expect(plain(cellsOf(rowOf(html, "26091202"))[0]!)).toBe(`26091202 ${copy.sampleLabelPrefix} 15.VII${CURRENT_SEASON}-OBAS00611.2 · ${copy.reprintRequested}`);
     expect(cellsOf(rowOf(html, "26091201"))[0]).not.toContain(copy.reprintRequested);
   });
 

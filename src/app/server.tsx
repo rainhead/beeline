@@ -1341,7 +1341,8 @@ export function createApp({
     const m = c.get("m");
     const listed = await listingRequest(c);
     const { personId, admin, reader, atlases, programs, homeAtlas } = listed;
-    // The page has no column for the orders that belonged to Determined by and to the determination's name.
+    // The page's menus no longer offer the orders by sample number, collector, place, host plant, program,
+    // determination name and determiner; specimenPageQuery rewrites each to the date order (the API still takes them).
     // The usage counter below deliberately records the sort as asked (listed.query), not as rewritten.
     const query = specimenPageQuery(listed.query);
     countListingView(listingAttributes("specimens", "page", listed.query, viewer(c)));

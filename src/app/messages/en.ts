@@ -767,6 +767,8 @@ export const en = {
       awaitingNumber: "awaiting a number",
       /** Beside the number: asked for again, and no run has taken it yet (gh-218). */
       reprintRequested: "reprint requested",
+      /** Read only by a screen reader, inside the link under the field number, which opens the sample. */
+      sampleLabelPrefix: "Sample label:",
       /**
        * Ticking specimens and marking their labels for reprint (beeline-1kb.23).
        * Staff only. The selection is kept while the person pages and filters,

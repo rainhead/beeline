@@ -443,8 +443,7 @@ describe("sample listing", () => {
     }
     // Sorting by atlas sorts by what the column shows, on both listings.
     expect(await get(app, "/samples?scope=all&sort=atlas")).toContain(">WABA<");
-    // The Specimens page has no Atlas column or order since beeline-wpqm.5: it names the program in full under the place.
-    expect(await get(app, "/specimens?scope=all")).toContain("Washington Bee Atlas");
+    // The Specimens page has no Atlas column or order since beeline-wpqm.5; its program line is checked row by row in specimens-table-columns.test.ts.
     expect(await get(app, "/programs/WaBA")).toContain(en.programs.meta("WABA", true));
   });
 

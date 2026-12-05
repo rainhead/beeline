@@ -1221,26 +1221,22 @@ function DeterminationLine({ m, det, prefix, missing }: { m: Messages; det: List
  * The address is the person's id, which /people takes as it takes a login: the listing does not read logins.
  */
 function CollectorNames({ m, collectors, link }: { m: Messages; collectors: readonly ListedCollector[]; link: boolean }) {
-  // The punctuation comes from the catalog's list formatter, applied to placeholders that are then swapped for the names.
-  const mark = (i: number) => `\u2063${i}\u2063`;
+  // The parts are the catalog's own list punctuation (literals) and one element per name, in order, as the record page does.
+  let i = 0;
   return (
     <>
-      {m.format
-        .list(collectors.map((_, i) => mark(i)))
-        .split(/(\u2063\d+\u2063)/)
-        .map((part) => {
-          const hit = /^\u2063(\d+)\u2063$/.exec(part);
-          if (hit === null) return part;
-          const who = collectors[Number(hit[1])]!;
-          const title = m.listings.specimens.collectorTitle(who.display, who.program_abbreviation ?? null);
-          return link && who.person_id !== undefined ? (
-            <a href={`/people/${encodeURIComponent(personHandle({ person_id: who.person_id, login: null }))}`} title={title}>
-              {who.label}
-            </a>
-          ) : (
-            <span title={title}>{who.label}</span>
-          );
-        })}
+      {m.format.listParts(collectors.map((c) => c.label)).map((part) => {
+        if (part.type === "literal") return part.value;
+        const who = collectors[i++]!;
+        const title = m.listings.specimens.collectorTitle(who.display, who.program_abbreviation ?? null);
+        return link && who.person_id !== undefined ? (
+          <a href={`/people/${encodeURIComponent(personHandle({ person_id: who.person_id, login: null }))}`} title={title}>
+            {part.value}
+          </a>
+        ) : (
+          <span title={title}>{part.value}</span>
+        );
+      })}
     </>
   );
 }
@@ -1251,6 +1247,9 @@ function CollectorNames({ m, collectors, link }: { m: Messages; collectors: read
  */
 function FieldNumberCell({ m, row, line, marking }: { m: Messages; row: SpecimenRow; line: string | undefined; marking: boolean }) {
   const copy = m.listings.specimens;
+  // The route always asks for the lines (withTableCells); a page without them would print empty links, so absence is
+  // a programming error, not a cell.
+  if (line === undefined) throw new Error("SpecimenListing needs page.labelLines (listSpecimens withTableCells)");
   return (
     <>
       {row.field_number !== null ? (
@@ -1261,7 +1260,10 @@ function FieldNumberCell({ m, row, line, marking }: { m: Messages; row: Specimen
         </a>
       )}
       <p class="fn-label">
-        <a href={sampleHref(row.sample_id)}>{line}</a>
+        <a href={sampleHref(row.sample_id)}>
+          <span class="visually-hidden">{copy.sampleLabelPrefix}</span>
+          {line}
+        </a>
         {/* While marking, the tick column already says so. */}
         {row.reprint_requested && !marking && (
           <>
@@ -1373,14 +1375,19 @@ export function SpecimenListing(
               },
               {
                 ...placeAndProgramColumn({ ...col, label: copy.colPlaceAndProgram, programs: props.programs ?? atlases }),
-                cell: (row) => (
-                  <>
-                    <div>
-                      <PlaceCell m={m} row={row} />
-                    </div>
-                    <div>{page.programNames?.get(row.sample_id) ?? m.listings.scope.outside}</div>
-                  </>
-                ),
+                cell: (row) => {
+                  // The route always asks for the names (withTableCells); without them every program line would read
+                  // "At large", a claim about the sample, so absence is a programming error, not a cell.
+                  if (page.programNames === undefined) throw new Error("SpecimenListing needs page.programNames (listSpecimens withTableCells)");
+                  return (
+                    <>
+                      <div>
+                        <PlaceCell m={m} row={row} />
+                      </div>
+                      <div>{page.programNames.get(row.sample_id) ?? m.listings.scope.outside}</div>
+                    </>
+                  );
+                },
               },
               { ...hostColumn({ ...col, label: copy.colHost, noOrder: true }), cell: (row) => <HostCell m={m} row={row} /> },
               // One column for the specimen's two lines, the newest volunteer determination and the newest

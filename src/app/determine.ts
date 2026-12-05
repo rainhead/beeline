@@ -4,6 +4,7 @@ import { BEE_FAMILIES, notABee } from "../bee-families.js";
 import { DETERMINATION_STATES, inRankBand, observationGone, type DeterminationState } from "./listings.js";
 import { NumberIndex, type NumberEntry, type NumberProblem } from "../determination-numbers.js";
 import { nearTrapSql } from "../trap-method.js";
+import { loadTaxonSpellings, type TaxonSpellingRow } from "../taxon-spellings.js";
 
 /**
  * Volunteers naming their own specimens (beeline-bcq): what the entry screen
@@ -79,6 +80,8 @@ export interface EntryTaxon {
   order: string | null;
   bee: boolean;
   castes: boolean;
+  /** Other spellings of this name that the picker does not list (ingest/taxon-spellings.csv): typing one finds this name. */
+  alsoWritten?: string[];
 }
 
 const SHOWN_RANK = "(SELECT x.rank FROM animal x WHERE x.entity_id = coalesce(dd.animal_id, vol.animal_id))";
@@ -270,7 +273,11 @@ const TAXA_TTL_MS = 10 * 60_000;
  * when it is promoted, so it is remembered for a few minutes rather than
  * recounted on every page.
  */
-export async function entryTaxa(db: Kysely<Database>, now = Date.now()): Promise<EntryTaxon[]> {
+export async function entryTaxa(
+  db: Kysely<Database>,
+  now = Date.now(),
+  spellings: readonly TaxonSpellingRow[] = loadTaxonSpellings(),
+): Promise<EntryTaxon[]> {
   if (taxaMemo !== null && now - taxaMemo.at < TAXA_TTL_MS) return taxaMemo.taxa;
   const nodes = (
     await sql<{ id: number; rank: string; name: string; filed_under_id: number | null; castes: boolean }>`
@@ -285,12 +292,28 @@ export async function entryTaxa(db: Kysely<Database>, now = Date.now()): Promise
     }
     return null;
   };
+  // A spelling the picker does not offer (src/taxon-spellings.ts) is left out of the list, and typing it finds the spelling
+  // offered. Only the list changes: the node stays in the tree and in every determination that names it, and a row whose
+  // names this store lacks does nothing.
+  const left = new Map(spellings.map((s) => [`${s.rank} ${s.name}`, s.offered_name]));
+  const stored = new Set(nodes.map((n) => `${n.rank} ${n.name}`));
+  const hidden = new Set<number>();
+  const alsoWritten = new Map<string, string[]>();
+  for (const n of nodes) {
+    const offered = left.get(`${n.rank} ${n.name}`);
+    if (offered === undefined || !stored.has(`${n.rank} ${offered}`)) continue;
+    hidden.add(n.id);
+    const key = `${n.rank} ${offered}`;
+    alsoWritten.set(key, [...(alsoWritten.get(key) ?? []), n.name]);
+  }
   const taxa = nodes
     // Kingdom to class are scaffolding: nobody names a pinned insect "Insecta".
-    .filter((n) => !["kingdom", "phylum", "class"].includes(n.rank))
+    .filter((n) => !["kingdom", "phylum", "class"].includes(n.rank) && !hidden.has(n.id))
     .map((n) => {
       const f = above(n.id, "family");
+      const other = alsoWritten.get(`${n.rank} ${n.name}`);
       return {
+        ...(other === undefined ? {} : { alsoWritten: other }),
         id: n.id,
         rank: n.rank,
         name: n.name,

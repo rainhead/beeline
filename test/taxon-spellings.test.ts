@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { CURATED_TAXON_SPELLINGS, loadTaxonSpellings, parseTaxonSpellings } from "../src/taxon-spellings.js";
+
+/** The file of spellings the Identify specimens picker leaves out (beeline-4e8c), read strictly. */
+
+const HEADER = "rank,name,offered_name,decided_by,decided_on,reason";
+const line = (name: string, offered: string, over: Partial<Record<"rank" | "date" | "by" | "reason", string>> = {}) =>
+  `${over.rank ?? "species"},${name},${offered},${over.by ?? "Peter"},${over.date ?? "2026-12-04"},${over.reason ?? "Ecdysis has one."}`;
+const file = (...lines: string[]) => [HEADER, ...lines].join("\n") + "\n";
+
+describe("reading the spellings file", () => {
+  it("reads a row", () => {
+    expect(parseTaxonSpellings(file(line("Lasioglossum aspilurum", "Lasioglossum aspilurus")), "f.csv")).toEqual([
+      {
+        rank: "species",
+        name: "Lasioglossum aspilurum",
+        offered_name: "Lasioglossum aspilurus",
+        decided_by: "Peter",
+        decided_on: "2026-12-04",
+        reason: "Ecdysis has one.",
+      },
+    ]);
+  });
+
+  it.each([
+    ["a wrong header", "rank,name\nspecies,A b", /header is/],
+    ["a row of the wrong width", `${HEADER}\nspecies,Lasioglossum aspilurum`, /line 2: 2 fields, expected 6/],
+    ["a rank other than species", file(line("Lasioglossum aspilurum", "Lasioglossum aspilurus", { rank: "genus" })), /line 2: 'genus' is not a rank/],
+    ["names in different genera", file(line("Lasioglossum aspilurum", "Dufourea aspilurus")), /line 2: .* different genera/],
+    ["the same name twice over", file(line("Lasioglossum aspilurum", "Lasioglossum aspilurum")), /line 2: the two names are the same/],
+    ["names that differ by more than the ending", file(line("Lasioglossum aspilurum", "Lasioglossum albipes")), /line 2: .* more than the ending/],
+    ["a bad date", file(line("Lasioglossum aspilurum", "Lasioglossum aspilurus", { date: "2026-13-45" })), /line 2: decided_on/],
+    ["no one who decided", file(line("Lasioglossum aspilurum", "Lasioglossum aspilurus", { by: " " })), /line 2: every row names who decided/],
+    ["no reason", file(line("Lasioglossum aspilurum", "Lasioglossum aspilurus", { reason: "" })), /line 2: every row says why/],
+    [
+      "a name left out twice",
+      file(line("Lasioglossum aspilurum", "Lasioglossum aspilurus"), line("Lasioglossum aspilurum", "Lasioglossum aspiluro")),
+      /line 3: 'Lasioglossum aspilurum' is decided twice \(line 2\)/,
+    ],
+    [
+      "an offered name that is itself left out",
+      file(line("Lasioglossum zonulus", "Lasioglossum zonulum"), line("Lasioglossum zonulum", "Lasioglossum zonula")),
+      /line 2: 'Lasioglossum zonulum' is offered here but is itself left out on line 3/,
+    ],
+  ])("refuses %s, naming the line", (_what, text, message) => {
+    expect(() => parseTaxonSpellings(text, "f.csv")).toThrow(message);
+  });
+});
+
+describe("the real file", () => {
+  it("parses and passes every check", () => {
+    const rows = loadTaxonSpellings();
+    expect(CURATED_TAXON_SPELLINGS).toBe("ingest/taxon-spellings.csv");
+    expect(rows).toHaveLength(readFileSync(CURATED_TAXON_SPELLINGS, "utf8").trim().split("\n").length - 1);
+    expect(rows.find((r) => r.name === "Lasioglossum aspilurum")?.offered_name).toBe("Lasioglossum aspilurus");
+  });
+});

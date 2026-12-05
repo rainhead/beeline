@@ -1,14 +1,17 @@
+import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import { createKysely } from "../src/db.js";
 import {
   addSpecimensToBatch,
   addToBatch,
   batchRows,
+  entryRowsFor,
   entrySeasons,
   entryTaxa,
   forgetEntryTaxa,
   locateSpecimen,
   removeFromBatch,
+  rowTaxa,
   saveDrafts,
   seasonRows,
   UnknownTaxon,
@@ -388,6 +391,59 @@ describe("the names offered", () => {
     expect(by.get("Bombus vosnesenskii")).toMatchObject({ bee: true, castes: true, family: "Apidae" });
     expect(by.get("Vespula")).toMatchObject({ bee: false, castes: false });
     expect(by.get("Bombus flavidus")).toMatchObject({ castes: false });
+  });
+});
+
+describe("the names offered when two spellings are one species (beeline-4e8c)", () => {
+  const spellings = [
+    {
+      rank: "species",
+      name: "Bombus flavidum",
+      offered_name: "Bombus flavidus",
+      decided_by: "Peter",
+      decided_on: "2026-12-04",
+      reason: "Ecdysis has one.",
+    },
+  ];
+
+  async function withBothSpellings() {
+    const f = await fixture();
+    await f.conn.run(`INSERT INTO animal (rank, scientific_name, parent_id) VALUES ('species', 'Bombus flavidum', ${await f.animal("Bombus")})`);
+    forgetEntryTaxa();
+    return f;
+  }
+
+  it("lists the offered spelling only, which also answers to the other", async () => {
+    const { db } = await withBothSpellings();
+    const names = (await entryTaxa(db, Date.now(), spellings)).map((t) => t.name);
+    expect(names).toContain("Bombus flavidus");
+    expect(names).not.toContain("Bombus flavidum");
+    forgetEntryTaxa();
+    const offered = (await entryTaxa(db, Date.now(), spellings)).find((t) => t.name === "Bombus flavidus");
+    expect(offered?.alsoWritten).toEqual(["Bombus flavidum"]);
+    // The node itself stays in the tree.
+    expect(await sql`SELECT 1 FROM animal WHERE scientific_name = 'Bombus flavidum'`.execute(db).then((r) => r.rows.length)).toBe(1);
+  });
+
+  it("lists both when no row applies, and ignores a row whose names the store lacks", async () => {
+    const { db } = await withBothSpellings();
+    expect((await entryTaxa(db, Date.now(), [])).map((t) => t.name)).toContain("Bombus flavidum");
+    forgetEntryTaxa();
+    const absent = [{ ...spellings[0]!, name: "Apis melliferum", offered_name: "Apis mellifera" }];
+    const names = (await entryTaxa(db, Date.now(), absent)).map((t) => t.name);
+    expect(names).toContain("Bombus flavidum");
+    expect(names).toContain("Apis mellifera");
+  });
+
+  it("keeps a draft on the spelling no longer offered: it saves, and the page still shows its name", async () => {
+    const { db, ada, animal, spec } = await withBothSpellings();
+    const s = await spec("26000101");
+    const [saved] = await saveDrafts(db, ada, ada, [{ specimenId: s, animalId: await animal("Bombus flavidum") }]);
+    expect(saved).toBeDefined();
+    const rows = await entryRowsFor(db, ada, ada, [s]);
+    expect(rows[0]?.draft?.animalId).toBe(await animal("Bombus flavidum"));
+    const named = await rowTaxa(db, rows);
+    expect(named[await animal("Bombus flavidum")]).toMatchObject({ name: "Bombus flavidum", rank: "species" });
   });
 });
 

@@ -513,6 +513,8 @@ describe("the floral host on the sample page", () => {
     lookups: Array<[nameKey: string, id: number, hitName: string]> = [],
     /** The sample's method, where the test needs one. */
     protocol?: string,
+    /** Which page to read; the specimen's prints the common name, the sample's keeps it in the tooltip. */
+    page: "sample" | "specimen" = "sample",
   ) {
     const t = await recordApp();
     if (protocol !== undefined) await setMethodText(t.conn, `entity_id = ${t.aliceSample}`, protocol);
@@ -545,7 +547,7 @@ describe("the floral host on the sample page", () => {
     // After the host is set: a host with a name and no id is read through the copy of the taxon its name
     // comes to, which the refresh fills from the samples' host names as they stand (beeline-rfkj.5).
     await refreshPlantCommonNames(t.conn);
-    return get(t.app, `/samples/${t.aliceSample}`);
+    return get(t.app, page === "sample" ? `/samples/${t.aliceSample}` : `/specimens/${t.specimen}`);
   }
 
   const family: Taxon = { id: 100, name: "Familia alpha", rank: "family", active: true };
@@ -586,6 +588,20 @@ describe("the floral host on the sample page", () => {
     expect(firstLine(row)).toBe(NAMED("<i>Alpha</i> <i>one</i>", "listed one"));
     expect(seen(firstLine(row) ?? "")).toBe(NAME("<i>Alpha</i> <i>one</i>"));
     expect(lines(row)).toEqual([]);
+  });
+
+  it("prints the common name on a quiet line on the specimen page, once, and none where there is none (beeline-h0hs)", async () => {
+    const taxa = [...lineage, species(1, "Alpha one", alpha, { oregon: "alpha plant" })];
+    const row = hostRow(await withHost({ id: 1, name: "Alpha one", rank: "species" }, taxa, [], [], undefined, "specimen"));
+    // The title stays; the hidden copy goes, since the text is on the screen.
+    expect(row).toContain(`<span class="taxon" title="alpha plant"><i>Alpha</i> <i>one</i></span><p class="quiet">alpha plant</p>`);
+    expect(row).not.toContain("visually-hidden");
+    expect(row.split("alpha plant").length - 1).toBe(2);
+    // The sample page is as it was: a tooltip and hidden text, no line.
+    expect(hostRow(await withHost({ id: 1, name: "Alpha one", rank: "species" }, taxa))).not.toContain(`class="quiet"`);
+    const none = hostRow(await withHost({ id: 1, name: "Alpha one", rank: "species" }, [...lineage, species(1, "Alpha one", alpha)], [], [], undefined, "specimen"));
+    expect(none).not.toContain(`class="quiet"`);
+    expect(none).not.toContain("title=");
   });
 
   it("shows iNaturalist's name for Oregon where the list has none", async () => {
@@ -751,7 +767,8 @@ describe("the floral host on the sample page", () => {
     await t.conn.run(`UPDATE sample SET host_inat_taxon_id = 2, host_name_as_observed = 'Alpha old', host_rank = 'species' WHERE entity_id = ${t.aliceSample}`);
     const [[specimenId]] = (await (await t.conn.run(`SELECT min(entity_id) FROM specimen WHERE sample_id = ${t.aliceSample}`)).getRows()) as [[number]];
     const row = hostRow(await get(t.app, `/specimens/${specimenId}`));
-    expect(firstLine(row)).toBe(NAMED("<i>Alpha</i> <i>old</i>", "alpha plant"));
+    // The specimen page prints the common name (beeline-h0hs): the title stays, the hidden copy goes.
+    expect(firstLine(row)).toBe(`<span class="taxon" title="alpha plant"><i>Alpha</i> <i>old</i></span><p class="quiet">alpha plant</p>`);
     expect(lines(row)).toEqual([NOW("<i>Alpha</i> <i>one</i>")]);
   });
 });

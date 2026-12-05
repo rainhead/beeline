@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { parseCsv } from "./corrections.js";
 
 /**
@@ -26,7 +27,7 @@ export interface TaxonSpellingRow {
   reason: string;
 }
 
-export const CURATED_TAXON_SPELLINGS = "ingest/taxon-spellings.csv";
+export const CURATED_TAXON_SPELLINGS = fileURLToPath(new URL("../ingest/taxon-spellings.csv", import.meta.url));
 
 export const SPELLING_COLUMNS = ["rank", "name", "offered_name", "decided_by", "decided_on", "reason"] as const;
 const HEADER = SPELLING_COLUMNS.join(",");
@@ -94,8 +95,8 @@ export function parseTaxonSpellings(text: string, where: string): TaxonSpellingR
 
 let memo: TaxonSpellingRow[] | null = null;
 
-/** The curated file, read once from the working directory (the image's app folder in production). */
-export function loadTaxonSpellings(path = CURATED_TAXON_SPELLINGS): TaxonSpellingRow[] {
-  memo ??= parseTaxonSpellings(readFileSync(path, "utf8"), path);
+/** The curated file beside the source, read once per process: it changes only with a deploy. */
+export function loadTaxonSpellings(): TaxonSpellingRow[] {
+  memo ??= parseTaxonSpellings(readFileSync(CURATED_TAXON_SPELLINGS, "utf8"), CURATED_TAXON_SPELLINGS);
   return memo;
 }

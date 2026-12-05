@@ -51,7 +51,7 @@ describe("reading the spellings file", () => {
 describe("the real file", () => {
   it("parses and passes every check", () => {
     const rows = loadTaxonSpellings();
-    expect(CURATED_TAXON_SPELLINGS).toBe("ingest/taxon-spellings.csv");
+    expect(CURATED_TAXON_SPELLINGS.endsWith("/ingest/taxon-spellings.csv")).toBe(true);
     expect(rows).toHaveLength(readFileSync(CURATED_TAXON_SPELLINGS, "utf8").trim().split("\n").length - 1);
     expect(rows.find((r) => r.name === "Lasioglossum aspilurum")?.offered_name).toBe("Lasioglossum aspilurus");
   });

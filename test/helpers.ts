@@ -133,6 +133,7 @@ export async function scratchPaths() {
     programContactsPath: join(dir, "program-contacts.csv"),
     printRunsDir: join(dir, "print-runs"),
     uploadsDir: join(dir, "uploads"),
+    newsletterFilesDir: join(dir, "newsletter-files"),
     registryMarkPath: join(dir, "registry-mark.json"),
     ecdysisDir: join(dir, "ecdysis"),
   };

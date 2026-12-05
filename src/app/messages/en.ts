@@ -70,6 +70,8 @@ const dateTime = (d: Date | string) =>
         timeZone: ZONE,
         timeZoneName: "short",
       });
+// The time of day alone, in Pacific time, with its zone: "8:00 AM PST". Like dateTime, it passes a string through, which the string-proofing page gives every function.
+const timeOfDay = (d: Date | string) => (typeof d === "string" ? d : d.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit", timeZone: ZONE, timeZoneName: "short" }));
 // A print run's name (GitHub #105): the moment it was prepared, to the
 // second, in Pacific time, beside its scope. It used to be the run's
 // entity_id — "Print run 804,984" — which says nothing to the people holding
@@ -144,7 +146,7 @@ export const en = {
   },
 
   /** Locale-aware value formatters, for views composing values into markup. */
-  format: { date, datePrecise, day, dateTime, dateRange, number: n, list, listParts, place },
+  format: { date, datePrecise, day, dateTime, timeOfDay, dateRange, number: n, list, listParts, place },
 
   /** The combobox's own words (src/app/islands/combobox.ts, beeline-wn2). */
   combobox: {
@@ -2389,6 +2391,48 @@ export const en = {
     ecdysis: "Expert determinations",
     ecdysisDataset: (source: string) =>
       `Read back every night at 3am Pacific from Ecdysis, the museum database, ${source}.`,
+  },
+
+  /**
+   * The program's emailed newsletters, kept on the site (beeline-2zej.7): the
+   * weekly communique first. Staff write the email; Beeline only shows it.
+   * Read by everyone signed in, never public, since an issue can carry Zoom
+   * links with passcodes and staff phone numbers.
+   */
+  newsletters: {
+    /** On the program's page. */
+    programHeading: "Newsletters",
+    programNote: "Each issue the program emailed, to read again here.",
+    /** The title of a newsletter's page; the issue's own subject heads the issue. */
+    latestTitle: (name: string) => `${name}, latest issue`,
+    /** The heading of an issue: the newsletter and the day it was sent, as a day in Pacific time. The email subject shows under it only where it says more. */
+    heading: (name: string, day: string) => `${name}, ${day}`,
+    /** An earlier issue of the same day, in the list on a later one: the time it was sent, then what its subject adds. */
+    earlierLink: (time: string, extra: string) => `${time}${extra === "" ? "" : `, ${extra}`}`,
+    allIssues: "All issues",
+    latestIssue: "Latest issue",
+    nothingYet: (name: string) => `No issue of the ${name.toLowerCase()} has been added yet.`,
+    archiveTitle: (name: string) => `${name}, all issues`,
+    archiveIntro: "Every issue, newest first.",
+    colDate: "Date",
+    colSubject: "Details",
+    /** The link in the archive for an issue whose subject adds nothing to the standing title. */
+    openIssue: "Read this issue",
+    /** Said on an issue sent after another one on the same day, which links to each earlier one. */
+    earlierSameDay: "Also sent that day, earlier:",
+    /** Said on an issue that is not the last of its day, linking to the one the day's address shows. */
+    laterSameDay: "A later issue was sent the same day.",
+    laterLink: "Read it",
+    notFound: "There is no such issue.",
+    /** The image's description when the email gave none. */
+    imageAlt: "Picture from the email",
+    /** On the front page: "The latest Master Melittology weekly communique was sent on 1 Dec 2026." with the middle linked. The program is the name its page shows, from the program row. */
+    front: (programName: string, name: string, day: string) => ({ link: `latest ${programName} ${name.toLowerCase()}`, before: "The ", after: ` was sent on ${day}.` }),
+    /** Staff only, on an issue's page. */
+    withdraw: {
+      button: "Withdraw this issue",
+      hint: "Takes the issue off the site for everyone. It cannot be put back here.",
+    },
   },
 
   /**

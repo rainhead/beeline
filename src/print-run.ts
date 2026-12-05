@@ -302,19 +302,31 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
     }
     // The reprints the same scope takes (gh-218), one row per specimen
     // however many requests name it, and every sample either list touches.
+    // When two requests name one specimen the latest answers (ties go to the
+    // later entity id), chosen here so the label can carry that request's id
+    // and the recipient is read from it.
     await conn.run(`DROP TABLE IF EXISTS freeze_reprint`);
     await conn.run(`DROP TABLE IF EXISTS freeze_samples`);
     if (opts.atlasId === null) {
       await conn.run(
-        `CREATE TEMP TABLE freeze_reprint AS SELECT DISTINCT specimen_id, sample_id FROM print_scope_reprint`,
+        `CREATE TEMP TABLE freeze_reprint AS
+           SELECT specimen_id, sample_id, reprint_request_id, send_to_person_id
+           FROM (SELECT p.*, row_number() OVER (
+                   PARTITION BY p.specimen_id ORDER BY p.requested_at DESC, p.reprint_request_id DESC) AS rn
+                 FROM print_scope_reprint p) t
+           WHERE rn = 1`,
       );
     } else {
       await conn.run(
         `CREATE TEMP TABLE freeze_reprint AS
-           SELECT DISTINCT p.specimen_id, p.sample_id
-           FROM printable_reprint p
-           JOIN sample_atlas sa ON sa.sample_id = p.sample_id
-           WHERE sa.atlas_id = $1`,
+           SELECT specimen_id, sample_id, reprint_request_id, send_to_person_id
+           FROM (SELECT p.*, row_number() OVER (
+                   PARTITION BY p.specimen_id ORDER BY p.requested_at DESC, p.reprint_request_id DESC) AS rn
+                 FROM printable_reprint p) t
+           -- The atlas filter comes after the window, which changes nothing (a specimen
+           -- has one sample) and avoids a DuckDB planning failure when the filter sits
+           -- beneath the window.
+           WHERE rn = 1 AND t.sample_id IN (SELECT sa.sample_id FROM sample_atlas sa WHERE sa.atlas_id = $1)`,
         [opts.atlasId],
       );
     }
@@ -386,6 +398,8 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
     const allReprintRows = await rows<{
       specimen_id: number;
       sample_id: number;
+      reprint_request_id: number;
+      send_to_person_id: number | null;
       specimen_number: number;
       field_number: string;
       location_text: string | null;
@@ -395,7 +409,7 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
       method_text: string | null;
     }>(
       conn,
-      `SELECT fr.specimen_id, fr.sample_id, sp.specimen_number, sp.field_number,
+      `SELECT fr.specimen_id, fr.sample_id, fr.reprint_request_id, fr.send_to_person_id, sp.specimen_number, sp.field_number,
               last.location_text, last.coordinates_text, last.date_text, last.collector_text, last.method_text
        FROM freeze_reprint fr
        JOIN specimen sp ON sp.entity_id = fr.specimen_id
@@ -501,6 +515,15 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
       specimen_id: number | null;
       /** A reprint: the number it already carries, and the lines that read differently from its last label. */
       reprint: { field_number: string; differs: string[] } | null;
+      /** A reprint: the request it answers, written on its label. */
+      reprint_request_id: number | null;
+      /**
+       * A reprint that goes to someone other than the sample's collector: that
+       * person. The rule printed_label_recipient (schema/155) states for
+       * stored labels: the request names a person, and that person is not
+       * the sample's primary collector.
+       */
+      recipient: number | null;
       /** The request for additional specimens this label answers, or null for a declared place or a reprint. */
       request_id: number | null;
     };
@@ -524,6 +547,8 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
           // A row a canceled run left behind is re-adopted, above the count too.
           specimen_id: orphans.get(Number(sample.sample_id))?.get(n) ?? null,
           reprint: null,
+          reprint_request_id: null,
+          recipient: null,
           request_id: requestId,
         });
         have.add(n);
@@ -567,6 +592,11 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
         collector: text.collector,
         specimen_id: Number(r.specimen_id),
         reprint: { field_number: r.field_number, differs },
+        reprint_request_id: Number(r.reprint_request_id),
+        recipient:
+          r.send_to_person_id !== null && Number(r.send_to_person_id) !== Number(sample.primary_id)
+            ? Number(r.send_to_person_id)
+            : null,
         request_id: null,
       };
     });
@@ -577,7 +607,14 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
       compareNatural(a.sample.sample_number, b.sample.sample_number) ||
       a.specimen_number - b.specimen_number;
     toMint.sort(sheetOrder);
-    reprints.sort(sheetOrder);
+    // The reprints for their collectors come first, then those going to
+    // someone else, a person's together and in the usual order within them.
+    reprints.sort(
+      (a, b) =>
+        Number(a.recipient !== null) - Number(b.recipient !== null) ||
+        (a.recipient ?? 0) - (b.recipient ?? 0) ||
+        sheetOrder(a, b),
+    );
 
     const [run] = await rows<{ entity_id: number }>(
       conn,
@@ -590,8 +627,10 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
     let number = await nextFieldNumber(conn, now);
     // The reprints are set off from the new labels by one blank cell, the gap
     // between two collectors, rather than a fresh sheet (Peter, 2026-10-30).
+    // A label going to someone else is cut apart by who gets it, not by whose
+    // sample it is, so the sheets can be divided into the envelopes.
     const laidOut = layoutSheets([...toMint, ...reprints], (l) =>
-      `${l.reprint === null ? "new" : "reprint"} ${l.collector}`,
+      l.recipient !== null ? `to ${l.recipient}` : `${l.reprint === null ? "new" : "reprint"} ${l.collector}`,
     );
 
     // Written in bulk, not label by label: three statements per label was
@@ -658,6 +697,7 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
         label.input.state_province,
         label.input.country,
         warnings,
+        label.reprint_request_id,
       ]);
       sheets = Math.max(sheets, sheet);
       samples.add(label.sample.sample_id);
@@ -688,8 +728,8 @@ async function prepareRunUnlocked(conn: DuckDBConnection, opts: PrepareOptions):
          print_run_id, specimen_id, sheet, cell,
          location_text, coordinates_text, date_text, collector_text, method_text, number_text,
          latitude, longitude, elevation_m, date_start, date_end,
-         locality, county, state_province, country, warnings)`,
-      ["", "", "", "", "", "", "", "", "", "", "", "", "INTEGER", "DATE", "DATE", "TEXT", "TEXT", "TEXT", "TEXT", "TEXT"],
+         locality, county, state_province, country, warnings, reprint_request_id)`,
+      ["", "", "", "", "", "", "", "", "", "", "", "", "INTEGER", "DATE", "DATE", "TEXT", "TEXT", "TEXT", "TEXT", "TEXT", "INTEGER"],
       labelRows,
     );
     // Which specimens each request made, so the request reads as answered
@@ -835,8 +875,22 @@ export const cancelRun = (conn: DuckDBConnection, id: number, opts: TransitionOp
  */
 export type ReprintTarget = { specimenId: number } | { specimenIds: readonly number[] };
 
+/**
+ * Who a reprint request asks the label to go to: the sample's collector, a
+ * named person, or by_season, the default, which is settled for each
+ * specimen as the request is written. For a sample from a settled season
+ * (settled_sample) the label goes to the admin who marks it, since its bees
+ * have been turned in; for one from an active season it goes to its
+ * collector. Nothing else about the sample counts, a release for printing
+ * included (Peter, 2026-12-04). What is stored is the person's id, or NULL
+ * for the collector (reprint_request.send_to_person_id).
+ */
+export type ReprintSendTo = "collector" | "by_season" | { personId: number };
+
 export interface ReprintOptions {
   personId: number;
+  /** Who the label goes to; by_season when left out. */
+  sendTo?: ReprintSendTo;
   /** Optional: a quick choice, or nothing (Peter, 2026-10-30). */
   reason?: ReprintReason | null;
   note?: string | null;
@@ -888,37 +942,137 @@ END`;
  * is wholly before or wholly after any freeze: pending_reprint compares the
  * request's instant with the run's.
  */
-export const requestReprint = (conn: DuckDBConnection, target: ReprintTarget, opts: ReprintOptions) =>
+export const requestReprint = async (conn: DuckDBConnection, target: ReprintTarget, opts: ReprintOptions) => {
+  const { requested, of, toCollector, toSomeoneElse } = await requestReprints(conn, [{ target, sendTo: opts.sendTo }], opts);
+  return { requested, of, toCollector, toSomeoneElse };
+};
+
+/** One group of a request that has several: its own specimens and its own recipient. */
+export interface ReprintGroup {
+  target: ReprintTarget;
+  /** Who this group's labels go to; by_season when left out. */
+  sendTo?: ReprintSendTo;
+}
+
+/**
+ * Ask for several groups of labels at once, each with its own recipient
+ * (beeline-k039). One lock, one transaction and one `requested_at` for all
+ * of them, so a failure part way cannot leave one group marked, and the
+ * instant names the request as a whole. Every recipient is checked before
+ * anything is written. A group with nothing left to mark is counted, not
+ * refused; the refusal comes only when no group had anything to mark. A
+ * specimen in two groups is marked by the first and counted as asked by the
+ * second. `beforeCommit` runs inside the transaction after the last group,
+ * and a failure in it undoes them all.
+ */
+export const requestReprints = (
+  conn: DuckDBConnection,
+  groups: readonly ReprintGroup[],
+  opts: Omit<ReprintOptions, "sendTo"> & { beforeCommit?: (conn: DuckDBConnection) => Promise<void> },
+) =>
   withPrintRunLock(async () => {
-    const where = targetWhere(target);
-    const [counts] = await rows<{ total: bigint; unnumbered: bigint; asked: bigint; printing: bigint; can: bigint }>(
-      conn,
-      `SELECT count(*) AS total,
-              count(*) FILTER (WHERE blocker = 'unnumbered') AS unnumbered,
-              count(*) FILTER (WHERE blocker = 'asked') AS asked,
-              count(*) FILTER (WHERE blocker = 'printing') AS printing,
-              count(*) FILTER (WHERE blocker IS NULL) AS can
-       FROM (SELECT ${REPRINT_BLOCKER} AS blocker FROM specimen sp WHERE ${where.sql}) t`,
-      [where.id],
-    );
-    const can = Number(counts?.can ?? 0);
-    if (can === 0) {
-      throw new PrintRunRefused({
-        code: "reprint_refused",
-        specimens: Number(counts?.total ?? 0),
-        unnumbered: Number(counts?.unnumbered ?? 0),
-        asked: Number(counts?.asked ?? 0),
-        printing: Number(counts?.printing ?? 0),
-      });
+    const wheres = groups.map((g) => targetWhere(g.target));
+    const sendTos = groups.map((g) => g.sendTo ?? "by_season");
+    // A recipient nobody knows is refused before anything is written.
+    for (const sendTo of sendTos) {
+      if (typeof sendTo === "object") {
+        const safe = Number.isSafeInteger(sendTo.personId);
+        const [known] = safe ? await rows<{ n: bigint }>(conn, `SELECT count(*) AS n FROM person WHERE entity_id = $1`, [sendTo.personId]) : [];
+        if (!safe || Number(known?.n ?? 0) === 0) {
+          throw new Error(`no person ${String(sendTo.personId)} to send the reprint to`);
+        }
+      } else if (sendTo !== "collector" && sendTo !== "by_season") {
+        throw new Error(`unknown send_to: ${String(sendTo)}`);
+      }
     }
-    await conn.run(
-      `INSERT INTO reprint_request (specimen_id, requested_by, requested_at, reason, note)
-       SELECT sp.entity_id, $2, CAST($3 AS TIMESTAMPTZ), $4, $5
-       FROM specimen sp
-       WHERE ${where.sql} AND (${REPRINT_BLOCKER}) IS NULL`,
-      [where.id, opts.personId, (opts.now ?? new Date()).toISOString(), opts.reason ?? null, opts.note ?? null],
-    );
-    return { requested: can, of: Number(counts?.total ?? 0) };
+    const at = (opts.now ?? new Date()).toISOString();
+    const sum = { total: 0, unnumbered: 0, asked: 0, printing: 0, can: 0, toSomeoneElse: 0, written: 0 };
+    await conn.run("BEGIN TRANSACTION");
+    try {
+      for (const [i, where] of wheres.entries()) {
+        const sendTo = sendTos[i]!;
+        const [counts] = await rows<{ total: bigint; unnumbered: bigint; asked: bigint; printing: bigint; can: bigint }>(
+          conn,
+          `SELECT count(*) AS total,
+                  count(*) FILTER (WHERE blocker = 'unnumbered') AS unnumbered,
+                  count(*) FILTER (WHERE blocker = 'asked') AS asked,
+                  count(*) FILTER (WHERE blocker = 'printing') AS printing,
+                  count(*) FILTER (WHERE blocker IS NULL) AS can
+           FROM (SELECT ${REPRINT_BLOCKER} AS blocker FROM specimen sp WHERE ${where.sql}) t`,
+          [where.id],
+        );
+        sum.total += Number(counts?.total ?? 0);
+        sum.unnumbered += Number(counts?.unnumbered ?? 0);
+        sum.asked += Number(counts?.asked ?? 0);
+        sum.printing += Number(counts?.printing ?? 0);
+        const can = Number(counts?.can ?? 0);
+        if (can === 0) continue;
+        sum.can += can;
+        const written = await rows<{ entity_id: number }>(
+          conn,
+          `INSERT INTO reprint_request (specimen_id, requested_by, requested_at, reason, note, send_to_person_id)
+           SELECT sp.entity_id, $2, CAST($3 AS TIMESTAMPTZ), $4, $5,
+                  CASE WHEN CAST($6 AS TEXT) = 'collector' THEN NULL
+                       WHEN CAST($6 AS TEXT) = 'by_season'
+                         THEN CASE WHEN EXISTS (SELECT 1 FROM settled_sample ss WHERE ss.sample_id = sp.sample_id)
+                                   THEN $2 END
+                       ELSE TRY_CAST($6 AS INTEGER) END
+           FROM specimen sp
+           WHERE ${where.sql} AND (${REPRINT_BLOCKER}) IS NULL
+           RETURNING entity_id`,
+          [
+            where.id,
+            opts.personId,
+            at,
+            opts.reason ?? null,
+            opts.note ?? null,
+            typeof sendTo === "object" ? String(sendTo.personId) : sendTo,
+          ],
+        );
+        // Counted as the sheets will treat them: a label sent to a person who is
+        // its own sample's primary collector goes to its collector
+        // (printed_label_recipient states the rule for stored labels).
+        const ids = written.map((w) => w.entity_id).join(",");
+        const [else_] = await rows<{ n: bigint }>(
+          conn,
+          `SELECT count(*) AS n
+           FROM reprint_request q
+           JOIN specimen sp ON sp.entity_id = q.specimen_id
+           WHERE CAST(q.entity_id AS TEXT) IN (SELECT unnest(string_split($1, ',')))
+             AND q.send_to_person_id IS NOT NULL
+             AND NOT EXISTS (SELECT 1 FROM sample_primary_collector pc WHERE pc.sample_id = sp.sample_id AND pc.person_id = q.send_to_person_id)`,
+          [ids],
+        );
+        sum.toSomeoneElse += Number(else_?.n ?? 0);
+        sum.written += written.length;
+      }
+      if (sum.can === 0) {
+        throw new PrintRunRefused({
+          code: "reprint_refused",
+          specimens: sum.total,
+          unnumbered: sum.unnumbered,
+          asked: sum.asked,
+          printing: sum.printing,
+        });
+      }
+      await opts.beforeCommit?.(conn);
+      await conn.run("COMMIT");
+    } catch (err) {
+      await conn.run("ROLLBACK");
+      throw err;
+    }
+    return {
+      requested: sum.can,
+      of: sum.total,
+      toCollector: sum.written - sum.toSomeoneElse,
+      toSomeoneElse: sum.toSomeoneElse,
+      /** The specimens not marked, by the reason (REPRINT_BLOCKER). */
+      unnumbered: sum.unnumbered,
+      asked: sum.asked,
+      printing: sum.printing,
+      /** The one instant every row of this request carries. */
+      requestedAt: at,
+    };
   });
 
 /**

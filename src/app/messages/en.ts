@@ -775,14 +775,58 @@ export const en = {
         countNone: "Nothing ticked yet",
         countOne: "1 specimen ticked",
         countOther: "{n} specimens ticked",
-        hint: "Their labels go into the next print run under the field numbers they already have, after that run's new labels. A reason is optional.",
+        hint: "Their labels go into the next print run under the field numbers they already have. Next you choose who receives them.",
+        /** The bar's one button: on to deciding where the labels go. */
+        continue: "Continue",
         button: "Mark for reprint",
         clear: "Untick all",
-        /** After the marking, back on the listing. */
-        done: (requested: number, of: number) =>
-          requested === of
-            ? `Marked ${n(requested)} ${requested === 1 ? "label" : "labels"} for reprint.`
-            : `Marked ${n(requested)} of ${n(of)} ${of === 1 ? "label" : "labels"} for reprint. The rest were already waiting, are in a run that has not printed, or have no field number.`,
+        /** The page after the bar: where each group of labels goes, once for the whole request (beeline-k039). */
+        decide: {
+          /** The steps of marking labels for reprint, in the Progress component. */
+          progress: "Marking labels for reprint",
+          steps: ["Choose specimens", "Decide where they go", "Done"] as readonly string[],
+          title: (labels: number) => `Reprint ${n(labels)} ${labels === 1 ? "label" : "labels"}`,
+          /** Marking one specimen's label, from its page: nothing was chosen, so there is no first step. */
+          stepsOne: ["Decide where it goes", "Done"] as readonly string[],
+          titleOne: "Reprint this label",
+          /** A group's heading: how many labels, and the years they were collected (one year, or the earliest and latest). */
+          group: (labels: number, first: number, last: number) =>
+            `${n(labels)} ${labels === 1 ? "label" : "labels"} from ${first === last ? String(first) : `${first}\u2013${last}`}`,
+          /** After the first eight labels of a group. */
+          andMore: (more: number) => `and ${n(more)} more`,
+          /** The summary of the closed list of a group's labels. */
+          showLabels: "Show the labels",
+          showLabel: "Show the label",
+          sendTo: "Send to",
+          toCollectors: "Their collectors",
+          toCollector: "Its collector",
+          toMe: "Me",
+          toPerson: "Another person",
+          personName: "Name of the person",
+          /** Specimens ticked that cannot be marked, each with the reason in `blocker`. */
+          blockedHeading: (count: number) => `${n(count)} ${count === 1 ? "specimen" : "specimens"} cannot be marked`,
+          nothingToMark: "None of the ticked specimens can be marked.",
+          backToListing: "Back to the specimens",
+          backToSpecimen: "Back to the specimen",
+        },
+        /** The page that ends the flow: what was marked, who it goes to, and what was not marked. */
+        result: {
+          title: (marked: number) => `Marked ${n(marked)} ${marked === 1 ? "label" : "labels"} for reprint`,
+          titleOne: "Marked this label for reprint",
+          toCollectors: (count: number) => (count === 1 ? "1 goes to its collector." : `${n(count)} go to their collectors.`),
+          toMe: (count: number) => (count === 1 ? "1 goes to you." : `${n(count)} go to you.`),
+          toPerson: (count: number, name: string) => `${count === 1 ? "1 goes" : `${n(count)} go`} to ${name}.`,
+          toCollectorOne: "It goes to its collector.",
+          toMeOne: "It goes to you.",
+          toPersonOne: (name: string) => `It goes to ${name}.`,
+          notMarked: (count: number) => `${n(count)} ${count === 1 ? "label was" : "labels were"} not marked`,
+          /** Why, as a count of the labels it applies to (REPRINT_BLOCKER). */
+          unnumbered: (count: number) => (count === 1 ? "1 has no field number." : `${n(count)} have no field number.`),
+          asked: (count: number) => (count === 1 ? "1 was already waiting." : `${n(count)} were already waiting.`),
+          printing: (count: number) =>
+            count === 1 ? "1 is in a run that has not printed." : `${n(count)} are in a run that has not printed.`,
+          viewSpecimen: "Open the specimen",
+        },
       },
     },
 
@@ -1723,6 +1767,8 @@ export const en = {
           legacy: "printed before Beeline",
           /** Under the state: a reprint someone asked for that no run has taken yet (gh-218). */
           reprintRequested: "reprint requested",
+          /** Said to staff instead: the waiting reprint, or one in a print run not yet mailed, is going to someone other than the collector. */
+          reprintGoingTo: (name: string) => `reprint going to ${name}`,
         },
       },
     },
@@ -1789,6 +1835,8 @@ export const en = {
         reprint: "reprint",
         requestedBy: (name: string, reason: string | null, note: string | null) =>
           `Asked for by ${name}${reason === null ? "" : `: ${reason.toLowerCase()}`}${note === null ? "" : ` — ${note}`}.`,
+        /** Under a label that went to someone other than the sample's collector. */
+        sentTo: (name: string) => `Goes to ${name} instead of the collector.`,
       },
       /** Asking for this label again (gh-218): the form is for staff, the state for everyone. */
       reprint: {
@@ -1796,13 +1844,15 @@ export const en = {
         pending: (name: string, when: string) => `${name} asked on ${when} for this label to be printed again. It goes into the next print run, under the same field number.`,
         because: (reason: string) => `Reason: ${reason}.`,
         noteSaid: (note: string) => `Note: ${note}`,
+        /** Under a waiting request that goes to someone other than the sample's collector. */
+        sendsTo: (name: string) => `It goes to ${name} instead of the collector.`,
         /** A flag no waiver can set aside stops it, as it would stop a new label: a hold, a missing field, a hidden point. */
         waiting: "It will wait while the sample has a flag that blocks printing (shown beside the sample below).",
-        hint: "For staff. The label is printed in the next print run, after that run's new labels, with the field number it already has and the record as it stands then.",
+        hint: "For staff. The label is printed in the next print run, after that run's new labels, with the field number it already has and the record as it stands then. The next page asks who receives it.",
         reason: "Reason",
         noReason: "No reason given",
         note: "Note (optional)",
-        button: "Reprint this label",
+        button: "Reprint this label…",
         withdraw: "Take back the reprint",
         /** Why there is no form: there is nothing to print, or a run is about to print it. */
         cannotUnnumbered: "This specimen has no field number, so there is no label to reprint.",
@@ -3543,6 +3593,8 @@ export const en = {
           : ` ${n(reprints)} of the labels ${reprints === 1 ? "is a reprint" : "are reprints"}, after the new ones.`),
       /** Beside a label that is a second print under the number it already had. */
       reprint: "reprint",
+      /** Under the number of a label that goes to someone other than its sample's collector. */
+      goesTo: (name: string) => `goes to ${name}`,
       download: "Download the sheets (PDF)",
       /** The mailing addresses of the run's collectors, fetched from Ideal Logic as the file is made (beeline-w8ab.3). */
       addresses: {
@@ -3585,6 +3637,8 @@ export const en = {
           },
           incompleteAddress: (missing: string) =>
             `Incomplete address: ${missing}. Finish it by hand before mailing.`,
+          includesOthersLabels: (labels: number) =>
+            `${n(labels)} of this person's ${labels === 1 ? "labels is a reprint" : "labels are reprints"} of ${labels === 1 ? "another collector's specimen" : "other collectors' specimens"}, sent to them to pass on.`,
           unaccountedLabels: (labels: number) =>
             `${n(labels)} ${labels === 1 ? "label of this run is" : "labels of this run are"} not in this file, because their sample no longer has exactly one primary collector, or has a different one. Find ${labels === 1 ? "it" : "them"} on the sheets.`,
         },

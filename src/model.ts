@@ -1263,6 +1263,8 @@ export interface PrintedLabelTable {
   state_province: string | null;
   country: string | null;
   warnings: string | null;
+  /** The reprint_request this label answered; NULL for a first print and for a reprint made before requests named a recipient. A plain INTEGER, not a foreign key. */
+  reprint_request_id: number | null;
 }
 
 export type ReprintReason = "never_received" | "damaged" | "data_corrected";
@@ -1276,6 +1278,8 @@ export interface ReprintRequestTable {
   /** Optional (Peter, 2026-10-30): a quick choice, or nothing. */
   reason: ReprintReason | null;
   note: string | null;
+  /** The person the label goes to, or NULL for the sample's primary collector. A person id without a foreign key. */
+  send_to_person_id: number | null;
   /** A person id without a foreign key, as on print_run. */
   withdrawn_by: number | null;
   withdrawn_at: Date | null;
@@ -2122,6 +2126,15 @@ export interface PendingReprintView {
   requested_at: Date;
   reason: ReprintReason | null;
   note: string | null;
+  send_to_person_id: number | null;
+}
+
+/** A label that goes to someone other than its sample's collector, and who. */
+export interface PrintedLabelRecipientView {
+  print_run_id: number;
+  specimen_id: number;
+  reprint_request_id: number;
+  recipient_person_id: number;
 }
 
 /** The pending samples an unscoped run freezes. */
@@ -2142,6 +2155,10 @@ export interface SampleLabelInProgressView {
   printing_count: number;
   printed_count: number;
   printed_at: Date | null;
+  /** The same counts for the labels going to the sample's collector alone: what the front page reads. */
+  collector_printing_count: number;
+  collector_printed_count: number;
+  collector_printed_at: Date | null;
 }
 
 export interface SpecimenLabelView {
@@ -2539,6 +2556,7 @@ export interface Database {
   printed_label_reprint: PrintedLabelReprintView;
   printed_label_out_of_date: PrintedLabelOutOfDateView;
   pending_reprint: PendingReprintView;
+  printed_label_recipient: PrintedLabelRecipientView;
   printable_reprint: PendingReprintView;
   print_scope_reprint: PendingReprintView;
   print_run_state: PrintRunStateView;

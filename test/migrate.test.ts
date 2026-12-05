@@ -252,6 +252,66 @@ describe("removing the Oklahoma Bee Atlas (0071)", () => {
   });
 });
 
+describe("naming who a reprint goes to (0138)", () => {
+  test("adds the two columns and restates the views, keeping every request and label as it was", async () => {
+    // The store as it was before: no recipient column or view, and the views
+    // as they read then.
+    for (const view of ["print_scope_reprint", "printable_reprint", "pending_reprint", "sample_label_in_progress", "printed_label_recipient"]) {
+      await conn.run(`DROP VIEW ${view}`);
+    }
+    await conn.run("ALTER TABLE reprint_request DROP COLUMN send_to_person_id");
+    await conn.run("ALTER TABLE printed_label DROP COLUMN reprint_request_id");
+    await conn.run(`CREATE VIEW pending_reprint AS
+      SELECT q.entity_id AS reprint_request_id, q.specimen_id, sp.sample_id, q.requested_by, q.requested_at, q.reason, q.note
+      FROM reprint_request q JOIN specimen sp ON sp.entity_id = q.specimen_id
+      WHERE q.withdrawn_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM printed_label pl JOIN print_run r ON r.entity_id = pl.print_run_id
+                        WHERE pl.specimen_id = q.specimen_id AND r.canceled_at IS NULL AND r.prepared_at >= q.requested_at)`);
+    await conn.run("CREATE VIEW printable_reprint AS SELECT p.* FROM pending_reprint p");
+    await conn.run("CREATE VIEW print_scope_reprint AS SELECT p.* FROM printable_reprint p");
+    await conn.run(`CREATE VIEW sample_label_in_progress AS
+      SELECT sp.sample_id,
+             CAST(count(*) FILTER (WHERE r.printed_at IS NULL) AS INTEGER) AS printing_count,
+             CAST(count(*) FILTER (WHERE r.printed_at IS NOT NULL) AS INTEGER) AS printed_count,
+             max(r.printed_at) AS printed_at
+      FROM printed_label pl JOIN print_run r ON r.entity_id = pl.print_run_id JOIN specimen sp ON sp.entity_id = pl.specimen_id
+      WHERE r.canceled_at IS NULL AND r.mailed_at IS NULL GROUP BY sp.sample_id`);
+    await conn.run("COMMENT ON VIEW pending_reprint IS 'old'");
+    await conn.run("COMMENT ON VIEW printable_reprint IS 'old'");
+    await conn.run("COMMENT ON VIEW print_scope_reprint IS 'old'");
+    await conn.run("COMMENT ON VIEW sample_label_in_progress IS 'old'");
+
+    await conn.run("INSERT INTO person (display_name) VALUES ('Ada Collector')");
+    const sampleId = await insertCleanSample(conn, { specimen_count: "1" });
+    await conn.run(`INSERT INTO specimen (sample_id, specimen_number, field_number) VALUES (${sampleId}, 1, '25000001')`);
+    await conn.run("INSERT INTO print_run (prepared_by) SELECT min(entity_id) FROM person");
+    await conn.run(
+      `INSERT INTO printed_label (print_run_id, specimen_id, sheet, cell, location_text, coordinates_text, date_text,
+                                  collector_text, method_text, number_text, latitude, longitude, date_start, date_end)
+       SELECT (SELECT max(entity_id) FROM print_run), sp.entity_id, 1, 0, 'l', 'c', 'd', 'c', 'm', 'n', 46.0, -118.0, s.date_start, s.date_end
+       FROM specimen sp JOIN sample s ON s.entity_id = sp.sample_id`,
+    );
+    await conn.run(
+      `INSERT INTO reprint_request (specimen_id, requested_by, requested_at)
+       SELECT sp.entity_id, (SELECT min(entity_id) FROM person), now() + INTERVAL 1 DAY FROM specimen sp`,
+    );
+
+    const name = "0138-reprint-goes-to-a-named-person.sql";
+    await copyFile(join(MIGRATIONS_DIR, name), join(dir, name));
+    expect(await migrate(conn, { dir })).toEqual([name]);
+
+    // Every old request and label reads as going to the collector.
+    expect(await rows(conn, "SELECT send_to_person_id FROM reprint_request")).toEqual([[null]]);
+    expect(await rows(conn, "SELECT reprint_request_id FROM printed_label")).toEqual([[null]]);
+    expect(await rows(conn, "SELECT send_to_person_id FROM print_scope_reprint")).toEqual([[null]]);
+    expect(await rows(conn, "SELECT count(*) FROM printed_label_recipient")).toEqual([[0n]]);
+    expect(
+      await rows(conn, "SELECT printing_count, collector_printing_count FROM sample_label_in_progress"),
+    ).toEqual([[1, 1]]);
+    expect(await schemaDrift(conn)).toEqual([]);
+  });
+});
+
 describe("removing the rare host plant rule (0113, 0114)", () => {
   const RULE = "taxon_obscured_awaiting_atlas";
   const viewSql = async (c: DuckDBConnection, name: string) =>

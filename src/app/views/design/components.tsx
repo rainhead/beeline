@@ -13,6 +13,7 @@ import {
   FilterBar,
   LinkButton,
   Pager,
+  Progress,
   Step,
   Steps,
   CheckboxField,
@@ -327,6 +328,33 @@ export function DesignComponents({ m }: { m: Messages }) {
           "Don't use steps for a ranked list. The order there is a result, not something to follow.",
           "Don't use steps for a single action. Say it, and give it a button.",
           "Don't number the steps in their own text, or write “Step 1:”. The list numbers them.",
+        ]}
+      />
+
+      <h2>Progress</h2>
+      <p>
+        Where a person is in a task that takes several pages, such as choosing specimens, deciding where their labels
+        go, and marking them. The steps are named in order, the page the person is on is filled in and marked
+        <code> aria-current="step"</code>, the ones before it are done and the ones after it are faint. It sits at the top of
+        each page of the task, above the page's own heading. It is a heading, not the way to move: each page has its own
+        button forward and its own way back, and nothing here remembers anything, so the ticked specimens or the file's
+        id travel from page to page in the form. Each way into a task names its own steps: the caller passes them, so a task entered from a page where nothing was chosen leaves the first step out. A real <code>&lt;ol&gt;</code>, so a screen reader says "2 of 3".
+      </p>
+      <Specimen>
+        <Progress label="Marking labels for reprint" steps={["Choose specimens", "Decide where they go", "Done"]} current={1} />
+        <Progress label="Marking labels for reprint" steps={["Choose specimens", "Decide where they go", "Done"]} current={0} />
+        <Progress label="Marking one label for reprint" steps={["Decide where it goes", "Done"]} current={1} />
+      </Specimen>
+      <DoDont
+        dos={[
+          "Name each step for what the person does on it, in two to four words.",
+          "Keep it to the pages of one task, three to five steps.",
+          "Put it above the page heading, on every page of the task.",
+        ]}
+        donts={[
+          "Don't make the steps links: going back keeps what was chosen only where the page says so.",
+          "Don't use it for a list of instructions to follow. That is Steps.",
+          "Don't number the steps in their own text. The list numbers them.",
         ]}
       />
 

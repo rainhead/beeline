@@ -1298,7 +1298,13 @@ function SampleSpecimens({
                   <>
                     <LabelState m={m} state={row.label_state} at={row.label_at} />
                     {row.from_request && <Meta block>{m.record.sample.additionalSpecimens.fromRequest}</Meta>}
-                    {row.reprint_requested && <Meta block>{c.label.reprintRequested}</Meta>}
+                    {/* Everyone who can see the page is told where a reprint is going when that is not the collector.
+                        The collector's front page still does not count it as labels on their way. */}
+                    {row.reprint_to !== null ? (
+                      <Meta block>{c.label.reprintGoingTo(row.reprint_to)}</Meta>
+                    ) : (
+                      row.reprint_requested && row.reprint_to === null && <Meta block>{c.label.reprintRequested}</Meta>
+                    )}
                   </>
                 ),
               },
@@ -1637,21 +1643,6 @@ export function Determinations({ m, events }: { m: Messages; events: readonly De
   );
 }
 
-/** The optional quick choice for why, with "no reason" first (Peter, 2026-10-30: a reason is optional). */
-function ReprintReasonField({ m, id }: { m: Messages; id: string }) {
-  const t = m.record.specimen.reprint;
-  const reasons = m.printRuns.reprintReason;
-  return (
-    <SelectField
-      id={id}
-      name="reason"
-      label={t.reason}
-      value=""
-      options={[["", t.noReason], ...Object.entries(reasons).map(([key, label]) => [key, label] as const)]}
-    />
-  );
-}
-
 /**
  * Asking for this specimen's label again (gh-218). Everyone sees a request
  * that is waiting, since it is their label coming; only staff get the form,
@@ -1682,6 +1673,7 @@ function SpecimenReprintBlock({
             {pending.reason !== null && <> {t.because(m.printRuns.reprintReason[pending.reason] ?? pending.reason)}</>}
           </Meta>
           {pending.note !== null && <Meta block>{t.noteSaid(pending.note)}</Meta>}
+          {pending.send_to !== null && <Meta block>{t.sendsTo(pending.send_to)}</Meta>}
           {pending.waiting && <Meta block>{t.waiting}</Meta>}
           {admin && (
             <form method="post" action={action}>
@@ -1691,10 +1683,10 @@ function SpecimenReprintBlock({
           )}
         </>
       ) : reprint.blocker === null ? (
-        <form method="post" action={action} class="form-column">
+        <form method="get" action="/specimens/reprint/decide" class="form-column">
           <Meta block>{t.hint}</Meta>
-          <ReprintReasonField m={m} id="reprint-reason" />
-          <TextField id="reprint-note" name="note" label={t.note} />
+          <input type="hidden" name="specimen" value={String(specimenId)} />
+          <input type="hidden" name="back" value={`/specimens/${specimenId}`} />
           <p class="row">
             <Button>{t.button}</Button>
           </p>
@@ -1752,6 +1744,7 @@ function SpecimenLabels({ m, labels, admin }: { m: Messages; labels: readonly Sp
                         )}
                       </Meta>
                     )}
+                    {l.recipient !== null && <Meta block>{c.sentTo(l.recipient)}</Meta>}
                   </>
                 ),
               },

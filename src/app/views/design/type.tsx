@@ -1,3 +1,4 @@
+import { Meta, Quiet } from "../components/index.js";
 import { DesignPage, DoDont, Reference, Specimen } from "./shell.js";
 
 const TYPE_SCALE = [
@@ -47,11 +48,51 @@ export function DesignType() {
         italic, not bold.
       </p>
 
-      <h2>Monospace means "machine value"</h2>
+      <h2>Quiet text</h2>
       <p>
-        Monospace is a semantic register in this system, not a decoration. It marks a value a machine produced or
-        consumes: a job name, an observation id, a coordinate, a timestamp, a raw field name, a QC rule's detail
-        string. If a human wrote it or a human is expected to read it as prose, it is not monospace.
+        Quiet is the label size at regular weight, in <code>on-surface-quiet</code>, a colour lighter than{" "}
+        <code>on-surface-variant</code>. It adds a colour and no size: the scale above is unchanged. There is a
+        component for it, <code>Quiet</code>.
+      </p>
+      <p>
+        Quiet and <code>Meta</code> are two levels with separate jobs, not two ways to write the same thing.{" "}
+        <code>Meta</code> (label size, medium weight, <code>on-surface-variant</code>) stays for headings, chips and
+        labels. Quiet is for supporting detail next to a value, a missing value written in words, and hints. Inside a
+        table cell the value is body text and what accompanies it is quiet, so a cell has two levels and not three.
+      </p>
+      <Specimen>
+        <p>
+          <i>Andrena prunorum</i> <Quiet>(Ana Bee, Mar 3, 2026)</Quiet>
+        </p>
+        <p>
+          <Quiet>no expert determination</Quiet>
+        </p>
+        <p>
+          <Meta>Label size, medium weight</Meta> beside <Quiet>label size, regular weight</Quiet>
+        </p>
+      </Specimen>
+      <Reference
+        rows={[
+          ["Supporting detail", "The determiner and date after a name, in parentheses or on a second line."],
+          [
+            "A missing value in words",
+            "Where it repeats down a column and the words tell the reader which thing is missing, as “no expert determination” does.",
+          ],
+          ["Hints", "The line of help under a row in a menu or a panel."],
+        ]}
+      />
+      <p>
+        Quiet keeps at least 4.5 to 1 against the plain surface and against a hovered table row, in both themes;{" "}
+        <code>test/theme-contrast.test.ts</code> holds it there. The colour is generated in{" "}
+        <code>src/app/theme/tokens.ts</code> and is listed on <a href="/design/color">Color</a>.
+      </p>
+
+      <h2>Monospace means a value read exactly</h2>
+      <p>
+        Monospace is a semantic register in this system, not a decoration. It marks a value that is read exactly,
+        character by character: an identifier, a coordinate, a timestamp, a job name, a raw field name, a QC rule's
+        detail string, the text printed on a label. Most of these are values a machine produced or consumes, which is
+        why the rest of the code calls them machine values. Anything read as prose is not monospace.
       </p>
       <Specimen>
         <p>
@@ -74,14 +115,15 @@ export function DesignType() {
       <DoDont
         dos={[
           "Let the scale carry hierarchy — pick the step that fits the role, not the size you want.",
-          "Set secondary text as label weight in on-surface-variant. There is a component for it.",
+          "Set secondary text as label weight in on-surface-variant (Meta) for headings, chips and labels, and as Quiet for detail beside a value, a missing value in words, and hints.",
           "Use italic for emphasis inside prose, and for scientific names.",
           "Write buttons as sentence-case verbs: “Fix on iNaturalist”, “Save changes”.",
         ]}
         donts={[
           "Don't introduce a second family, including for headings.",
           "Don't set long copy in 500 or 700 — weight is for scanning, not for reading.",
-          "Don't use monospace as a texture. It means a machine value, and overusing it destroys the signal.",
+          "Don't use Quiet and Meta side by side in one cell: pick the one the rule gives, so a cell has two levels.",
+          "Don't use monospace as a texture. It means a value read exactly, and overusing it destroys the signal.",
           "Don't put a scientific name in <code>, even when it is data.",
           "Don't title-case a heading or a button.",
         ]}

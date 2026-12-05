@@ -750,6 +750,44 @@ samples / staff / filter det=from_genus / countSamples by atlas
 samples / staff / filter det=from_genus / countSamples by kind
   1. 0114deee  []
 
+samples / staff / filter genus=agreed / listSamples
+  1. 02a55fec  ["agreed"]
+  2. 9cd800da  ["agreed", 50, 0, 11, 11, 11]
+
+samples / staff / filter genus=agreed / samplesCountQuery
+  1. 02a55fec  ["agreed"]
+
+samples / staff / filter genus=agreed / countSamples
+  1. 02a55fec  ["agreed"]
+
+samples / staff / filter genus=agreed / countSamples by season
+  1. 4a8311e5  ["agreed"]
+
+samples / staff / filter genus=agreed / countSamples by atlas
+  1. 1bee4440  ["agreed"]
+
+samples / staff / filter genus=agreed / countSamples by kind
+  1. 75e8b648  ["agreed"]
+
+samples / staff / filter genus=disagreed / listSamples
+  1. 02a55fec  ["disagreed"]
+  2. 9cd800da  ["disagreed", 50, 0, 11, 11, 11]
+
+samples / staff / filter genus=disagreed / samplesCountQuery
+  1. 02a55fec  ["disagreed"]
+
+samples / staff / filter genus=disagreed / countSamples
+  1. 02a55fec  ["disagreed"]
+
+samples / staff / filter genus=disagreed / countSamples by season
+  1. 4a8311e5  ["disagreed"]
+
+samples / staff / filter genus=disagreed / countSamples by atlas
+  1. 1bee4440  ["disagreed"]
+
+samples / staff / filter genus=disagreed / countSamples by kind
+  1. 75e8b648  ["disagreed"]
+
 samples / staff / filter labels=waiting / listSamples
   1. 0efb6872  [50, 0, 11, 11, 11]
   2. 99099fe2  [15, 22, 29, 36]
@@ -1764,6 +1802,32 @@ samples / staff / combo det=undetermined+taxon / countSamples by kind
   1. 197f8a2d  ["bombus", "bombus%"]
   2. 80747fa7  [13, 14]
 
+samples / staff / combo genus=agreed+taxon+det=species / listSamples
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 197f8a2d  ["bombus", "bombus%"]
+  3. 9cf6b4cc  [13, 14, "agreed"]
+  4. b16e5fab  [13, 14, "agreed", 50, 0, 11, 11, 11]
+
+samples / staff / combo genus=agreed+taxon+det=species / samplesCountQuery
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 9cf6b4cc  [13, 14, "agreed"]
+
+samples / staff / combo genus=agreed+taxon+det=species / countSamples
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 9cf6b4cc  [13, 14, "agreed"]
+
+samples / staff / combo genus=agreed+taxon+det=species / countSamples by season
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 78effc45  [13, 14, "agreed"]
+
+samples / staff / combo genus=agreed+taxon+det=species / countSamples by atlas
+  1. 166fda3d  [13, 14, "agreed"]
+  2. 197f8a2d  ["bombus", "bombus%"]
+
+samples / staff / combo genus=agreed+taxon+det=species / countSamples by kind
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 8e7496be  [13, 14, "agreed"]
+
 samples / staff / combo det=genus+taxon / listSamples
   1. 0ba569da  [13, 14, 50, 0, 11, 11, 11]
   2. 197f8a2d  ["bombus", "bombus%"]
@@ -2764,6 +2828,44 @@ samples / volunteer / filter det=from_genus / countSamples by atlas
 
 samples / volunteer / filter det=from_genus / countSamples by kind
   1. 5b8791d9  [9]
+
+samples / volunteer / filter genus=agreed / listSamples
+  1. 13fdcf09  [9, "agreed"]
+  2. 56458cfe  [9, "agreed", 50, 0, 9, 9, 9, 9]
+
+samples / volunteer / filter genus=agreed / samplesCountQuery
+  1. 13fdcf09  [9, "agreed"]
+
+samples / volunteer / filter genus=agreed / countSamples
+  1. 13fdcf09  [9, "agreed"]
+
+samples / volunteer / filter genus=agreed / countSamples by season
+  1. 44b71acc  [9, "agreed"]
+
+samples / volunteer / filter genus=agreed / countSamples by atlas
+  1. b5736eb6  [9, "agreed"]
+
+samples / volunteer / filter genus=agreed / countSamples by kind
+  1. a5fad75c  [9, "agreed"]
+
+samples / volunteer / filter genus=disagreed / listSamples
+  1. 13fdcf09  [9, "disagreed"]
+  2. 56458cfe  [9, "disagreed", 50, 0, 9, 9, 9, 9]
+
+samples / volunteer / filter genus=disagreed / samplesCountQuery
+  1. 13fdcf09  [9, "disagreed"]
+
+samples / volunteer / filter genus=disagreed / countSamples
+  1. 13fdcf09  [9, "disagreed"]
+
+samples / volunteer / filter genus=disagreed / countSamples by season
+  1. 44b71acc  [9, "disagreed"]
+
+samples / volunteer / filter genus=disagreed / countSamples by atlas
+  1. b5736eb6  [9, "disagreed"]
+
+samples / volunteer / filter genus=disagreed / countSamples by kind
+  1. a5fad75c  [9, "disagreed"]
 
 samples / volunteer / filter labels=waiting / listSamples
   1. 1d33517c  [9, 50, 0, 9, 9, 9, 9]
@@ -3778,6 +3880,32 @@ samples / volunteer / combo det=undetermined+taxon / countSamples by atlas
 samples / volunteer / combo det=undetermined+taxon / countSamples by kind
   1. 197f8a2d  ["bombus", "bombus%"]
   2. 566670f4  [9, 13, 14]
+
+samples / volunteer / combo genus=agreed+taxon+det=species / listSamples
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 197f8a2d  ["bombus", "bombus%"]
+  3. 2374f5e4  [9, 13, 14, "agreed", 50, 0, 9, 9, 9, 9]
+  4. bd7b4fe6  [9, 13, 14, "agreed"]
+
+samples / volunteer / combo genus=agreed+taxon+det=species / samplesCountQuery
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. bd7b4fe6  [9, 13, 14, "agreed"]
+
+samples / volunteer / combo genus=agreed+taxon+det=species / countSamples
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. bd7b4fe6  [9, 13, 14, "agreed"]
+
+samples / volunteer / combo genus=agreed+taxon+det=species / countSamples by season
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. a9de46d7  [9, 13, 14, "agreed"]
+
+samples / volunteer / combo genus=agreed+taxon+det=species / countSamples by atlas
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 330bfabd  [9, 13, 14, "agreed"]
+
+samples / volunteer / combo genus=agreed+taxon+det=species / countSamples by kind
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. ffb00d97  [9, 13, 14, "agreed"]
 
 samples / volunteer / combo det=genus+taxon / listSamples
   1. 197f8a2d  ["bombus", "bombus%"]

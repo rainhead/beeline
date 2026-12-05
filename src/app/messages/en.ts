@@ -920,6 +920,15 @@ export const en = {
       detSpecies: "Named to species",
       detFromGenus: "Named to genus or finer",
       detHint: "Judged on the name of record. On samples, at least one specimen is that far.",
+      /** Whether the expert's genus is the volunteer's (beeline-d0tl). On samples it means one of the sample's specimens, which the pill says. */
+      genus: "Genus",
+      genusAny: "Any",
+      genusAgreed: "Expert agreed",
+      genusDisagreed: "Expert disagreed",
+      genusHint: "Compares the genus of the newest volunteer name with the expert's. Left out: a name that stops above genus, and a specimen the expert collected.",
+      genusOfASpecimen: "A specimen's genus",
+      genusAgreedOfASpecimen: "expert agreed",
+      genusDisagreedOfASpecimen: "expert disagreed",
       /** One collection year (beeline-kgyd.8); the Identify page says it this way too. */
       year: "Collection year",
       yearAny: "Any year",

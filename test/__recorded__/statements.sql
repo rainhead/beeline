@@ -86,11 +86,73 @@ select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"
   OR EXISTS (SELECT 1 FROM sample_legacy_observation lo WHERE lo.sample_id = s.entity_id AND lo.inat_observation_id = ?)
 )
 
+-- 02a55fec
+select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?))
+
 -- 02b6e20c
 with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."animal_id" in (?, ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
 -- 03833b70
 with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where NOT EXISTS (SELECT 1 FROM specimen_on_paper op WHERE op.specimen_id = sp.entity_id)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 03e6a44b
+with "g" as materialized (select s.kind as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
 -- 03e966c1
 with "g" as materialized (select a.code as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning", string_agg(DISTINCT concat(f.rule_name, ':', r.severity), ',') as "flag_list" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" where coalesce(qc.blocking, 0) = 0 AND coalesce(qc.warning, 0) = 0) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
@@ -179,6 +241,37 @@ select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_nu
                     AND own.sample_id IS NULL) THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
                     AND own.sample_id IS NULL) THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
                     AND own.sample_id IS NULL) as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where s.host_rank IN (?, ?, ?, ?, ?, ?) order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number"
+
+-- 079b4d61
+with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
 -- 07ee002e
 select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where extract(year from s.date_start) = ? and not exists (select "sp"."entity_id" from "specimen" as "sp" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" where "sp"."sample_id" = "s"."entity_id" and "d"."specimen_id" is null) and exists (select "sp"."entity_id" from "specimen" as "sp" where "sp"."sample_id" = "s"."entity_id")
@@ -635,6 +728,37 @@ select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"
 -- 11b843b4
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where exists (select "mine"."sample_id" from "sample_collector" as "mine" where "mine"."sample_id" = "s"."entity_id" and "mine"."person_id" = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
+-- 11ca5d63
+select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."animal_id" in (?, ?) and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)
+
 -- 11f3506f
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 180 AND ordinal < 220))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
@@ -649,6 +773,43 @@ with "g" as materialized (select s.kind as "group_key" from "specimen" as "sp" i
 -- 1207a63d
 select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id"
 
+-- 120818f5
+with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (
+  SELECT 1 FROM sample_collector c
+  JOIN person p ON p.entity_id = c.person_id
+  LEFT JOIN inat_account a ON a.person_id = p.entity_id
+  WHERE c.sample_id = s.entity_id
+    AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
+) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
 -- 1226aa04
 with "g" as materialized (select a.code as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where (lower(s.host_name_as_observed) LIKE ? ESCAPE '\'
     OR coalesce(s.host_inat_taxon_id, hnt.inat_taxon_id) IN (SELECT h.inat_taxon_id FROM inat_taxon_current_named h
@@ -660,6 +821,38 @@ select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_nu
 
 -- 125c3386
 with "g" as materialized (select s.kind as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where s.host_rank IS NOT NULL and s.host_rank NOT IN (?, ?, ?, ?, ?, ?) and s.taxon_geoprivacy IS NOT NULL and "s"."kind" = ?) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 1278b53a
+select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN FALSE THEN NULL ELSE s.locality END as "locality", CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
+                                    THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "s"."kind" as "sample_kind", (SELECT c.catalog_number FROM specimen_catalog_number c WHERE c.specimen_id = sp.entity_id) as "catalog_number", (SELECT sd.disposition FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "disposition", (SELECT sd.remarks FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "occurrence_remarks", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", "an"."entity_id" as "animal_id", "an"."rank" as "taxon_rank", "an"."scientific_name", "an"."authorship", "d"."qualifier", "d"."verbatim_identification", "d"."sex", "d"."caste", "d"."entity_id" as "determination_id", "d"."is_expert", "d"."determined_on", "d"."determined_on_precision", CASE WHEN FALSE THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN FALSE THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN FALSE THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN FALSE THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN FALSE THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", FALSE as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "d"."animal_id" in (?, ?) and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?) order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number"
 
 -- 127a58fe
 with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "blocking", CAST(NULL AS INTEGER) as "warning", CAST(NULL AS TEXT) as "flag_list" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where (lower(s.sample_number) LIKE ? ESCAPE '\' or EXISTS (
@@ -708,6 +901,37 @@ select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"
 
 -- 13f3347d
 with "g" as materialized (select s.kind as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."animal_id" in (?, ?) and "d"."specimen_id" is null) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 13fdcf09
+select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?))
 
 -- 141b35b4
 select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
@@ -812,6 +1036,37 @@ select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as
                    AND NOT EXISTS (SELECT 1 FROM additional_specimen_request_state q
                                    WHERE q.sample_id = s.entity_id AND q.state IN ('open', 'printing'))
 
+-- 166fda3d
+with "g" as materialized (select a.code as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where exists (select "d"."entity_id" from "determination_of_record" as "d" inner join "specimen" as "sp" on "sp"."entity_id" = "d"."specimen_id" where "sp"."sample_id" = "s"."entity_id" and "d"."animal_id" in (?, ?)) and exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" and "d"."entity_id" is not null inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220)) and s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
 -- 168f9e0c
 with "g" as materialized (select a.code as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where s.specimen_count > 0
                    AND (SELECT count(*) FROM specimen_on_paper op
@@ -826,6 +1081,37 @@ with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" i
           JOIN program ma ON ma.entity_id = mm.program_id
           WHERE mc.sample_id = s.entity_id AND ma.code = 'MM'
         )) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 16954d34
+with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
 -- 169724ea
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where "sa"."atlas_id" is null) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
@@ -1151,6 +1437,37 @@ with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "b
 
 -- 1bea6bfe
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where EXISTS (SELECT 1 FROM specimen_on_paper op WHERE op.specimen_id = sp.entity_id)
+
+-- 1bee4440
+with "g" as materialized (select a.code as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
 -- 1bfd6564
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (
@@ -1483,6 +1800,53 @@ select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_nu
                     AND own.sample_id IS NULL) THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
                     AND own.sample_id IS NULL) as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where s.taxon_geoprivacy IS NOT NULL order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number"
 
+-- 2374f5e4
+with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "blocking", CAST(NULL AS INTEGER) as "warning", CAST(NULL AS TEXT) as "flag_list" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where exists (select "d"."entity_id" from "determination_of_record" as "d" inner join "specimen" as "sp" on "sp"."entity_id" = "d"."specimen_id" where "sp"."sample_id" = "s"."entity_id" and "d"."animal_id" in (?, ?)) and exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" and "d"."entity_id" is not null inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220)) and s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id" limit ? offset ?) select "s"."entity_id" as "sample_id", "s"."sample_number", "s"."kind", "s"."date_start", "s"."date_end", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE s.locality END as "locality", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
+                                    THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "smt"."trap_count" as "trap_count", "s"."specimen_count", (SELECT t.specimen_total FROM sample_specimen_total t WHERE t.sample_id = s.entity_id) as "specimen_total", CAST(coalesce((SELECT sum(q.outstanding) FROM additional_specimen_request_state q
+                                   WHERE q.sample_id = s.entity_id AND q.state = 'open'), 0) AS INTEGER) as "specimens_pending", "s"."inat_observation_id", EXISTS (
+  SELECT 1 FROM observation_absent ab
+  WHERE ab.inat_id = s.inat_observation_id
+    AND NOT EXISTS (SELECT 1 FROM observation_field gf WHERE gf.inat_id = s.inat_observation_id)) as "observation_gone", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) as "location_withheld", coalesce(qc.blocking, 0) as "blocking", coalesce(qc.warning, 0) as "warning", qc.flag_list as "flag_list", EXISTS (SELECT 1 FROM sample_collector mine
+                             WHERE mine.sample_id = s.entity_id AND mine.person_id = ?) as "mine", EXISTS (SELECT 1 FROM printed_sample ps WHERE ps.sample_id = s.entity_id) as "printed", coalesce((SELECT w.waiting FROM sample_labels_waiting w WHERE w.sample_id = s.entity_id), 0) as "labels_waiting", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE (SELECT ol.locality FROM observation_locality ol WHERE ol.inat_id = s.inat_observation_id) END as "observed_locality", EXISTS (SELECT 1 FROM sample_locality_override lo
+                             WHERE lo.sample_id = s.entity_id AND lo.set_by IS DISTINCT FROM ?) as "locality_set_by_other", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id) as "entered", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id AND e.entered_by = ?) as "entered_by_me", EXISTS (SELECT 1 FROM sample_entry e JOIN settled_sample ss ON ss.sample_id = e.sample_id WHERE e.sample_id = s.entity_id) as "entered_settled" from "pg" inner join "sample" as "s" on "s"."entity_id" = "pg"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning", string_agg(DISTINCT concat(f.rule_name, ':', r.severity), ',') as "flag_list" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id"
+
 -- 23840a75
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 180 AND ordinal < 220))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
@@ -1605,6 +1969,43 @@ with "pg" as (select "s"."entity_id" as "sample_id", qc.blocking as "blocking", 
 select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN FALSE THEN NULL ELSE s.locality END as "locality", CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
                                     THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "s"."kind" as "sample_kind", (SELECT c.catalog_number FROM specimen_catalog_number c WHERE c.specimen_id = sp.entity_id) as "catalog_number", (SELECT sd.disposition FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "disposition", (SELECT sd.remarks FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "occurrence_remarks", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", "an"."entity_id" as "animal_id", "an"."rank" as "taxon_rank", "an"."scientific_name", "an"."authorship", "d"."qualifier", "d"."verbatim_identification", "d"."sex", "d"."caste", "d"."entity_id" as "determination_id", "d"."is_expert", "d"."determined_on", "d"."determined_on_precision", CASE WHEN FALSE THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN FALSE THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN FALSE THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN FALSE THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN FALSE THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", FALSE as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" order by length(sp.field_number) DESC NULLS LAST, sp.field_number DESC NULLS LAST, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by length(sp.field_number) DESC NULLS LAST, sp.field_number DESC NULLS LAST, "sp"."sample_id", "sp"."specimen_number"
 
+-- 2593d6b2
+with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (
+  SELECT 1 FROM sample_collector c
+  JOIN person p ON p.entity_id = c.person_id
+  LEFT JOIN inat_account a ON a.person_id = p.entity_id
+  WHERE c.sample_id = s.entity_id
+    AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
+) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
 -- 25a3182e
 with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "blocking", CAST(NULL AS INTEGER) as "warning", CAST(NULL AS TEXT) as "flag_list" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id" limit ? offset ?) select "s"."entity_id" as "sample_id", "s"."sample_number", "s"."kind", "s"."date_start", "s"."date_end", CASE WHEN FALSE THEN NULL ELSE s.locality END as "locality", CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
                                     THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "smt"."trap_count" as "trap_count", "s"."specimen_count", (SELECT t.specimen_total FROM sample_specimen_total t WHERE t.sample_id = s.entity_id) as "specimen_total", CAST(coalesce((SELECT sum(q.outstanding) FROM additional_specimen_request_state q
@@ -1704,6 +2105,37 @@ with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER
 
 -- 264caaa7
 with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."animal_id" in (?, ?) and coalesce(qc.blocking, 0) = 0 AND coalesce(qc.warning, 0) = 0) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 264df035
+with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."animal_id" in (?, ?) and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
 -- 2673d3d9
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where EXISTS (
@@ -1925,6 +2357,37 @@ select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_nu
                     AND own.sample_id IS NULL) THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
                     AND own.sample_id IS NULL) THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
                     AND own.sample_id IS NULL) as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where extract(year from s.date_start) = ? and "sp"."entity_id" in (?, ?, ?) order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number"
+
+-- 2c8e05d6
+select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)
 
 -- 2d499284
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where (NOT FALSE AND EXISTS (
@@ -2250,6 +2713,37 @@ with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "b
                     AND own.sample_id IS NULL) THEN NULL ELSE (SELECT ol.locality FROM observation_locality ol WHERE ol.inat_id = s.inat_observation_id) END as "observed_locality", EXISTS (SELECT 1 FROM sample_locality_override lo
                              WHERE lo.sample_id = s.entity_id AND lo.set_by IS DISTINCT FROM ?) as "locality_set_by_other", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id) as "entered", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id AND e.entered_by = ?) as "entered_by_me", EXISTS (SELECT 1 FROM sample_entry e JOIN settled_sample ss ON ss.sample_id = e.sample_id WHERE e.sample_id = s.entity_id) as "entered_settled" from "pg" inner join "sample" as "s" on "s"."entity_id" = "pg"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning", string_agg(DISTINCT concat(f.rule_name, ':', r.severity), ',') as "flag_list" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id"
 
+-- 330bfabd
+with "g" as materialized (select a.code as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where exists (select "d"."entity_id" from "determination_of_record" as "d" inner join "specimen" as "sp" on "sp"."entity_id" = "d"."specimen_id" where "sp"."sample_id" = "s"."entity_id" and "d"."animal_id" in (?, ?)) and exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" and "d"."entity_id" is not null inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220)) and s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
 -- 330e8815
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220)
 
@@ -2312,6 +2806,37 @@ select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_nu
 
 -- 33b4d4e9
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (SELECT 1 FROM specimen_catalog_number xc WHERE xc.specimen_id = sp.entity_id AND lower(xc.catalog_number) = ?) and EXISTS (SELECT 1 FROM specimen_on_paper op WHERE op.specimen_id = sp.entity_id)
+
+-- 33bd3f9f
+with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."animal_id" in (?, ?) and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
 -- 3421dd40
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."animal_id" in (?, ?) and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 180 AND ordinal < 220)
@@ -2444,6 +2969,37 @@ with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "b
     AND NOT EXISTS (SELECT 1 FROM observation_field gf WHERE gf.inat_id = s.inat_observation_id)) as "observation_gone", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", CASE WHEN FALSE THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN FALSE THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN FALSE THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN FALSE THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN FALSE THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", FALSE as "location_withheld", coalesce(qc.blocking, 0) as "blocking", coalesce(qc.warning, 0) as "warning", qc.flag_list as "flag_list", EXISTS (SELECT 1 FROM sample_collector mine
                              WHERE mine.sample_id = s.entity_id AND mine.person_id = ?) as "mine", EXISTS (SELECT 1 FROM printed_sample ps WHERE ps.sample_id = s.entity_id) as "printed", coalesce((SELECT w.waiting FROM sample_labels_waiting w WHERE w.sample_id = s.entity_id), 0) as "labels_waiting", CASE WHEN FALSE THEN NULL ELSE (SELECT ol.locality FROM observation_locality ol WHERE ol.inat_id = s.inat_observation_id) END as "observed_locality", EXISTS (SELECT 1 FROM sample_locality_override lo
                              WHERE lo.sample_id = s.entity_id AND lo.set_by IS DISTINCT FROM ?) as "locality_set_by_other", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id) as "entered", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id AND e.entered_by = ?) as "entered_by_me", EXISTS (SELECT 1 FROM sample_entry e JOIN settled_sample ss ON ss.sample_id = e.sample_id WHERE e.sample_id = s.entity_id) as "entered_settled" from "pg" inner join "sample" as "s" on "s"."entity_id" = "pg"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning", string_agg(DISTINCT concat(f.rule_name, ':', r.severity), ',') as "flag_list" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id"
+
+-- 3662510a
+select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "d"."animal_id" in (?, ?) and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)
 
 -- 36969025
 select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where EXISTS (SELECT 1 FROM specimen xsp WHERE xsp.sample_id = s.entity_id AND NOT EXISTS (SELECT 1 FROM specimen_catalog_number ec WHERE ec.specimen_id = xsp.entity_id)
@@ -2600,6 +3156,44 @@ with "g" as materialized (select s.kind as "group_key" from "sample" as "s" left
       AND TRUE
     ORDER BY lower(display_name) ASC, samples DESC, display_name, person_id
     LIMIT ? OFFSET ?
+
+-- 38583b31
+select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN FALSE THEN NULL ELSE s.locality END as "locality", CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
+                                    THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "s"."kind" as "sample_kind", (SELECT c.catalog_number FROM specimen_catalog_number c WHERE c.specimen_id = sp.entity_id) as "catalog_number", (SELECT sd.disposition FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "disposition", (SELECT sd.remarks FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "occurrence_remarks", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", "an"."entity_id" as "animal_id", "an"."rank" as "taxon_rank", "an"."scientific_name", "an"."authorship", "d"."qualifier", "d"."verbatim_identification", "d"."sex", "d"."caste", "d"."entity_id" as "determination_id", "d"."is_expert", "d"."determined_on", "d"."determined_on_precision", CASE WHEN FALSE THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN FALSE THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN FALSE THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN FALSE THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN FALSE THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", FALSE as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where EXISTS (
+  SELECT 1 FROM sample_collector c
+  JOIN person p ON p.entity_id = c.person_id
+  LEFT JOIN inat_account a ON a.person_id = p.entity_id
+  WHERE c.sample_id = s.entity_id
+    AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
+) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?) order by CASE WHEN d.is_expert THEN d.recorded_at END DESC NULLS LAST, s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by CASE WHEN d.is_expert THEN d.recorded_at END DESC NULLS LAST, s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number"
 
 -- 386849b5
 with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "blocking", CAST(NULL AS INTEGER) as "warning", CAST(NULL AS TEXT) as "flag_list" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where "a"."code" = ? order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id" limit ? offset ?) select "s"."entity_id" as "sample_id", "s"."sample_number", "s"."kind", "s"."date_start", "s"."date_end", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
@@ -3049,6 +3643,37 @@ with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "b
 -- 44ae3b16
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where (coalesce(qc.blocking, 0) > 0 OR coalesce(qc.warning, 0) > 0)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
+-- 44b71acc
+with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
 -- 450708e3
 select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220)) and s.specimen_count > 0
                    AND (SELECT count(*) FROM specimen_on_paper op
@@ -3319,6 +3944,37 @@ select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as
                         WHERE op.sample_id = s.entity_id AND op.specimen_number <= s.specimen_count) >= s.specimen_count
                    AND NOT EXISTS (SELECT 1 FROM additional_specimen_request_state q
                                    WHERE q.sample_id = s.entity_id AND q.state IN ('open', 'printing'))
+
+-- 4a8311e5
+with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
 -- 4afb5951
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "s"."kind" = ? and EXISTS (SELECT 1 FROM specimen_catalog_number xc WHERE xc.specimen_id = sp.entity_id AND lower(xc.catalog_number) = ?)
@@ -3971,6 +4627,84 @@ select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_nu
 -- 56112447
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where s.host_rank IN (?, ?, ?, ?, ?, ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
+-- 56175457
+with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."animal_id" in (?, ?) and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 56458cfe
+with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "blocking", CAST(NULL AS INTEGER) as "warning", CAST(NULL AS TEXT) as "flag_list" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id" limit ? offset ?) select "s"."entity_id" as "sample_id", "s"."sample_number", "s"."kind", "s"."date_start", "s"."date_end", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE s.locality END as "locality", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
+                                    THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "smt"."trap_count" as "trap_count", "s"."specimen_count", (SELECT t.specimen_total FROM sample_specimen_total t WHERE t.sample_id = s.entity_id) as "specimen_total", CAST(coalesce((SELECT sum(q.outstanding) FROM additional_specimen_request_state q
+                                   WHERE q.sample_id = s.entity_id AND q.state = 'open'), 0) AS INTEGER) as "specimens_pending", "s"."inat_observation_id", EXISTS (
+  SELECT 1 FROM observation_absent ab
+  WHERE ab.inat_id = s.inat_observation_id
+    AND NOT EXISTS (SELECT 1 FROM observation_field gf WHERE gf.inat_id = s.inat_observation_id)) as "observation_gone", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) as "location_withheld", coalesce(qc.blocking, 0) as "blocking", coalesce(qc.warning, 0) as "warning", qc.flag_list as "flag_list", EXISTS (SELECT 1 FROM sample_collector mine
+                             WHERE mine.sample_id = s.entity_id AND mine.person_id = ?) as "mine", EXISTS (SELECT 1 FROM printed_sample ps WHERE ps.sample_id = s.entity_id) as "printed", coalesce((SELECT w.waiting FROM sample_labels_waiting w WHERE w.sample_id = s.entity_id), 0) as "labels_waiting", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE (SELECT ol.locality FROM observation_locality ol WHERE ol.inat_id = s.inat_observation_id) END as "observed_locality", EXISTS (SELECT 1 FROM sample_locality_override lo
+                             WHERE lo.sample_id = s.entity_id AND lo.set_by IS DISTINCT FROM ?) as "locality_set_by_other", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id) as "entered", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id AND e.entered_by = ?) as "entered_by_me", EXISTS (SELECT 1 FROM sample_entry e JOIN settled_sample ss ON ss.sample_id = e.sample_id WHERE e.sample_id = s.entity_id) as "entered_settled" from "pg" inner join "sample" as "s" on "s"."entity_id" = "pg"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning", string_agg(DISTINCT concat(f.rule_name, ':', r.severity), ',') as "flag_list" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id"
+
 -- 564b4192
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where s.host_rank IS NOT NULL and s.host_rank NOT IN (?, ?, ?, ?, ?, ?)
 
@@ -4459,6 +5193,43 @@ select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"
 -- 62aa0226
 with "g" as materialized (select s.kind as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
+-- 62b40291
+select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where EXISTS (
+  SELECT 1 FROM sample_collector c
+  JOIN person p ON p.entity_id = c.person_id
+  LEFT JOIN inat_account a ON a.person_id = p.entity_id
+  WHERE c.sample_id = s.entity_id
+    AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
+) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)
+
 -- 62d93044
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (
   SELECT 1 FROM sample_collector c
@@ -4560,6 +5331,37 @@ with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" i
   WHERE c.sample_id = s.entity_id
     AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
 ))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 6508c597
+select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)
 
 -- 65a1b9e9
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where "s"."date_start" <= CAST(? AS DATE)
@@ -4829,6 +5631,83 @@ select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_nu
                     AND own.sample_id IS NULL) THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
                     AND own.sample_id IS NULL) as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "d"."animal_id" in (?, ?) and "d"."specimen_id" is null order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number"
 
+-- 6d51004a
+with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (
+  SELECT 1 FROM sample_collector c
+  JOIN person p ON p.entity_id = c.person_id
+  LEFT JOIN inat_account a ON a.person_id = p.entity_id
+  WHERE c.sample_id = s.entity_id
+    AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
+) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 6d93165b
+select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE s.locality END as "locality", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
+                                    THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "s"."kind" as "sample_kind", (SELECT c.catalog_number FROM specimen_catalog_number c WHERE c.specimen_id = sp.entity_id) as "catalog_number", (SELECT sd.disposition FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "disposition", (SELECT sd.remarks FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "occurrence_remarks", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", "an"."entity_id" as "animal_id", "an"."rank" as "taxon_rank", "an"."scientific_name", "an"."authorship", "d"."qualifier", "d"."verbatim_identification", "d"."sex", "d"."caste", "d"."entity_id" as "determination_id", "d"."is_expert", "d"."determined_on", "d"."determined_on_precision", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "d"."animal_id" in (?, ?) and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?) order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number"
+
 -- 6e064589
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "s"."date_end" >= CAST(? AS DATE)
 
@@ -4963,6 +5842,43 @@ select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_nu
 
 -- 71387259
 select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where exists (select "mine"."sample_id" from "sample_collector" as "mine" where "mine"."sample_id" = "s"."entity_id" and "mine"."person_id" = ?) and extract(year from s.date_start) = ?
+
+-- 715b5d92
+select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where EXISTS (
+  SELECT 1 FROM sample_collector c
+  JOIN person p ON p.entity_id = c.person_id
+  LEFT JOIN inat_account a ON a.person_id = p.entity_id
+  WHERE c.sample_id = s.entity_id
+    AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
+) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)
 
 -- 71bbbdba
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where coalesce(qc.blocking, 0) > 0
@@ -5279,6 +6195,37 @@ select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"
     ORDER BY greatest(last_visit, last_login) ASC NULLS LAST, samples DESC, display_name, person_id
     LIMIT ? OFFSET ?
 
+-- 75e8b648
+with "g" as materialized (select s.kind as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
 -- 760cfab2
 with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "blocking", CAST(NULL AS INTEGER) as "warning", CAST(NULL AS TEXT) as "flag_list" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id" limit ? offset ?) select "s"."entity_id" as "sample_id", "s"."sample_number", "s"."kind", "s"."date_start", "s"."date_end", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
                     AND own.sample_id IS NULL) THEN NULL ELSE s.locality END as "locality", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
@@ -5379,6 +6326,37 @@ select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"
 -- 7791c346
 select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where "s"."date_start" <= CAST(? AS DATE)
 
+-- 77921f9a
+with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."animal_id" in (?, ?) and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
 -- 779e8787
 select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
                     AND own.sample_id IS NULL) THEN NULL ELSE s.locality END as "locality", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
@@ -5451,6 +6429,37 @@ with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "b
 
 -- 78d9ac0f
 select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning", string_agg(DISTINCT concat(f.rule_name, ':', r.severity), ',') as "flag_list" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" where (coalesce(qc.blocking, 0) > 0 OR coalesce(qc.warning, 0) > 0)
+
+-- 78effc45
+with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where exists (select "d"."entity_id" from "determination_of_record" as "d" inner join "specimen" as "sp" on "sp"."entity_id" = "d"."specimen_id" where "sp"."sample_id" = "s"."entity_id" and "d"."animal_id" in (?, ?)) and exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" and "d"."entity_id" is not null inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220)) and s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
 -- 790710e3
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning", string_agg(DISTINCT concat(f.rule_name, ':', r.severity), ',') as "flag_list" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" where coalesce(qc.blocking, 0) = 0 AND coalesce(qc.warning, 0) > 0) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
@@ -5865,6 +6874,37 @@ with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "b
 -- 82e4e637
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "a"."code" = ?) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
+-- 8346a830
+with "g" as materialized (select s.kind as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."animal_id" in (?, ?) and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
 -- 834d201f
 select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
                     AND own.sample_id IS NULL) THEN NULL ELSE s.locality END as "locality", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
@@ -5939,6 +6979,37 @@ with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" i
 
 -- 861f8684
 with "g" as materialized (select a.code as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where EXISTS (SELECT 1 FROM specimen xsp WHERE xsp.sample_id = s.entity_id AND EXISTS (SELECT 1 FROM specimen_catalog_number ec WHERE ec.specimen_id = xsp.entity_id))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 8622b1d3
+with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
 -- 865b8d1e
 select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
@@ -6151,6 +7222,37 @@ with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER
 -- 8d056506
 with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
+-- 8d26a32b
+with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
 -- 8d9010f6
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (SELECT 1 FROM specimen_catalog_number ec WHERE ec.specimen_id = sp.entity_id)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
@@ -6203,6 +7305,37 @@ with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "b
                              WHERE mine.sample_id = s.entity_id AND mine.person_id = ?) as "mine", EXISTS (SELECT 1 FROM printed_sample ps WHERE ps.sample_id = s.entity_id) as "printed", coalesce((SELECT w.waiting FROM sample_labels_waiting w WHERE w.sample_id = s.entity_id), 0) as "labels_waiting", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
                     AND own.sample_id IS NULL) THEN NULL ELSE (SELECT ol.locality FROM observation_locality ol WHERE ol.inat_id = s.inat_observation_id) END as "observed_locality", EXISTS (SELECT 1 FROM sample_locality_override lo
                              WHERE lo.sample_id = s.entity_id AND lo.set_by IS DISTINCT FROM ?) as "locality_set_by_other", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id) as "entered", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id AND e.entered_by = ?) as "entered_by_me", EXISTS (SELECT 1 FROM sample_entry e JOIN settled_sample ss ON ss.sample_id = e.sample_id WHERE e.sample_id = s.entity_id) as "entered_settled" from "pg" inner join "sample" as "s" on "s"."entity_id" = "pg"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning", string_agg(DISTINCT concat(f.rule_name, ':', r.severity), ',') as "flag_list" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id"
+
+-- 8e7496be
+with "g" as materialized (select s.kind as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where exists (select "d"."entity_id" from "determination_of_record" as "d" inner join "specimen" as "sp" on "sp"."entity_id" = "d"."specimen_id" where "sp"."sample_id" = "s"."entity_id" and "d"."animal_id" in (?, ?)) and exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" and "d"."entity_id" is not null inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220)) and s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
 -- 8eaa7af7
 select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where exists (select "d"."entity_id" from "determination_of_record" as "d" inner join "specimen" as "sp" on "sp"."entity_id" = "d"."specimen_id" where "sp"."sample_id" = "s"."entity_id" and "d"."animal_id" in (?, ?)) and exists (select "sp"."entity_id" from "specimen" as "sp" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" and "d"."entity_id" is not null where "sp"."sample_id" = "s"."entity_id" and "d"."specimen_id" is null)
@@ -6473,6 +7606,43 @@ select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"
 
 -- 97ccda04
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where s.host_rank IS NOT NULL and s.host_rank NOT IN (?, ?, ?, ?, ?, ?) and s.taxon_geoprivacy IS NOT NULL and "s"."kind" = ?) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 97f58496
+select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (
+  SELECT 1 FROM sample_collector c
+  JOIN person p ON p.entity_id = c.person_id
+  LEFT JOIN inat_account a ON a.person_id = p.entity_id
+  WHERE c.sample_id = s.entity_id
+    AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
+) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)
 
 -- 9839492f
 with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (SELECT 1 FROM sample_qc_finding kf WHERE kf.sample_id = s.entity_id AND kf.rule_name = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
@@ -6829,8 +7999,77 @@ with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" i
       JOIN program ep ON ep.entity_id = esa.atlas_id
       WHERE ep.code IN (?, ?))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
+-- 9cd800da
+with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "blocking", CAST(NULL AS INTEGER) as "warning", CAST(NULL AS TEXT) as "flag_list" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id" limit ? offset ?) select "s"."entity_id" as "sample_id", "s"."sample_number", "s"."kind", "s"."date_start", "s"."date_end", CASE WHEN FALSE THEN NULL ELSE s.locality END as "locality", CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
+                                    THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "smt"."trap_count" as "trap_count", "s"."specimen_count", (SELECT t.specimen_total FROM sample_specimen_total t WHERE t.sample_id = s.entity_id) as "specimen_total", CAST(coalesce((SELECT sum(q.outstanding) FROM additional_specimen_request_state q
+                                   WHERE q.sample_id = s.entity_id AND q.state = 'open'), 0) AS INTEGER) as "specimens_pending", "s"."inat_observation_id", EXISTS (
+  SELECT 1 FROM observation_absent ab
+  WHERE ab.inat_id = s.inat_observation_id
+    AND NOT EXISTS (SELECT 1 FROM observation_field gf WHERE gf.inat_id = s.inat_observation_id)) as "observation_gone", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", CASE WHEN FALSE THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN FALSE THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN FALSE THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN FALSE THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN FALSE THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", FALSE as "location_withheld", coalesce(qc.blocking, 0) as "blocking", coalesce(qc.warning, 0) as "warning", qc.flag_list as "flag_list", EXISTS (SELECT 1 FROM sample_collector mine
+                             WHERE mine.sample_id = s.entity_id AND mine.person_id = ?) as "mine", EXISTS (SELECT 1 FROM printed_sample ps WHERE ps.sample_id = s.entity_id) as "printed", coalesce((SELECT w.waiting FROM sample_labels_waiting w WHERE w.sample_id = s.entity_id), 0) as "labels_waiting", CASE WHEN FALSE THEN NULL ELSE (SELECT ol.locality FROM observation_locality ol WHERE ol.inat_id = s.inat_observation_id) END as "observed_locality", EXISTS (SELECT 1 FROM sample_locality_override lo
+                             WHERE lo.sample_id = s.entity_id AND lo.set_by IS DISTINCT FROM ?) as "locality_set_by_other", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id) as "entered", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id AND e.entered_by = ?) as "entered_by_me", EXISTS (SELECT 1 FROM sample_entry e JOIN settled_sample ss ON ss.sample_id = e.sample_id WHERE e.sample_id = s.entity_id) as "entered_settled" from "pg" inner join "sample" as "s" on "s"."entity_id" = "pg"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning", string_agg(DISTINCT concat(f.rule_name, ':', r.severity), ',') as "flag_list" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id"
+
 -- 9ce06e8e
 with "g" as materialized (select a.code as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning", string_agg(DISTINCT concat(f.rule_name, ':', r.severity), ',') as "flag_list" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" where coalesce(qc.blocking, 0) > 0) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- 9cf6b4cc
+select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where exists (select "d"."entity_id" from "determination_of_record" as "d" inner join "specimen" as "sp" on "sp"."entity_id" = "d"."specimen_id" where "sp"."sample_id" = "s"."entity_id" and "d"."animal_id" in (?, ?)) and exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" and "d"."entity_id" is not null inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220)) and s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?))
 
 -- 9ddf0988
 select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
@@ -7435,6 +8674,68 @@ with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER
         WHERE mc.sample_id = s.entity_id
       )) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
+-- a5d564de
+select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."animal_id" in (?, ?) and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)
+
+-- a5fad75c
+with "g" as materialized (select s.kind as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
 -- a5ff3682
 with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "s"."kind" = ?) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
@@ -7511,6 +8812,43 @@ with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "b
 
 -- a6e584b1
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 180 AND ordinal < 220)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- a70d24c6
+with "g" as materialized (select s.kind as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (
+  SELECT 1 FROM sample_collector c
+  JOIN person p ON p.entity_id = c.person_id
+  LEFT JOIN inat_account a ON a.person_id = p.entity_id
+  WHERE c.sample_id = s.entity_id
+    AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
+) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
 -- a7527143
 with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "blocking", CAST(NULL AS INTEGER) as "warning", CAST(NULL AS TEXT) as "flag_list" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" order by (SELECT t.specimen_total FROM sample_specimen_total t WHERE t.sample_id = s.entity_id) DESC, s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id" limit ? offset ?) select "s"."entity_id" as "sample_id", "s"."sample_number", "s"."kind", "s"."date_start", "s"."date_end", CASE WHEN FALSE THEN NULL ELSE s.locality END as "locality", CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
@@ -7761,6 +9099,37 @@ with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER
           JOIN program ma ON ma.entity_id = mm.program_id
           WHERE mc.sample_id = s.entity_id AND ma.code = 'MM'
         )) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- a9de46d7
+with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where exists (select "d"."entity_id" from "determination_of_record" as "d" inner join "specimen" as "sp" on "sp"."entity_id" = "d"."specimen_id" where "sp"."sample_id" = "s"."entity_id" and "d"."animal_id" in (?, ?)) and exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" and "d"."entity_id" is not null inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220)) and s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
 -- a9fb7bac
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "s"."kind" = ? and lower(s.sample_number) = ?
@@ -8108,6 +9477,37 @@ with "g" as materialized (select s.kind as "group_key" from "specimen" as "sp" i
 -- b0bca4a8
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220) and EXISTS (SELECT 1 FROM specimen_on_paper op WHERE op.specimen_id = sp.entity_id) and extract(year from s.date_start) = ? and "sp"."entity_id" in (?, ?, ?)
 
+-- b0c9a0ae
+select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "d"."animal_id" in (?, ?) and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)
+
 -- b0d95649
 select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN FALSE THEN NULL ELSE s.locality END as "locality", CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
                                     THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "s"."kind" as "sample_kind", (SELECT c.catalog_number FROM specimen_catalog_number c WHERE c.specimen_id = sp.entity_id) as "catalog_number", (SELECT sd.disposition FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "disposition", (SELECT sd.remarks FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "occurrence_remarks", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", "an"."entity_id" as "animal_id", "an"."rank" as "taxon_rank", "an"."scientific_name", "an"."authorship", "d"."qualifier", "d"."verbatim_identification", "d"."sex", "d"."caste", "d"."entity_id" as "determination_id", "d"."is_expert", "d"."determined_on", "d"."determined_on_precision", CASE WHEN FALSE THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN FALSE THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN FALSE THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN FALSE THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN FALSE THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", FALSE as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" order by length(sp.field_number) ASC NULLS LAST, sp.field_number ASC NULLS LAST, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by length(sp.field_number) ASC NULLS LAST, sp.field_number ASC NULLS LAST, "sp"."sample_id", "sp"."specimen_number"
@@ -8131,6 +9531,44 @@ with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER
 
 -- b15dde5f
 select "s"."entity_id" as "sample_id" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where "s"."entity_id" in (?, ?, ?)
+
+-- b16e5fab
+with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "blocking", CAST(NULL AS INTEGER) as "warning", CAST(NULL AS TEXT) as "flag_list" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where exists (select "d"."entity_id" from "determination_of_record" as "d" inner join "specimen" as "sp" on "sp"."entity_id" = "d"."specimen_id" where "sp"."sample_id" = "s"."entity_id" and "d"."animal_id" in (?, ?)) and exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" and "d"."entity_id" is not null inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220)) and s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id" limit ? offset ?) select "s"."entity_id" as "sample_id", "s"."sample_number", "s"."kind", "s"."date_start", "s"."date_end", CASE WHEN FALSE THEN NULL ELSE s.locality END as "locality", CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
+                                    THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "smt"."trap_count" as "trap_count", "s"."specimen_count", (SELECT t.specimen_total FROM sample_specimen_total t WHERE t.sample_id = s.entity_id) as "specimen_total", CAST(coalesce((SELECT sum(q.outstanding) FROM additional_specimen_request_state q
+                                   WHERE q.sample_id = s.entity_id AND q.state = 'open'), 0) AS INTEGER) as "specimens_pending", "s"."inat_observation_id", EXISTS (
+  SELECT 1 FROM observation_absent ab
+  WHERE ab.inat_id = s.inat_observation_id
+    AND NOT EXISTS (SELECT 1 FROM observation_field gf WHERE gf.inat_id = s.inat_observation_id)) as "observation_gone", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", CASE WHEN FALSE THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN FALSE THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN FALSE THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN FALSE THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN FALSE THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", FALSE as "location_withheld", coalesce(qc.blocking, 0) as "blocking", coalesce(qc.warning, 0) as "warning", qc.flag_list as "flag_list", EXISTS (SELECT 1 FROM sample_collector mine
+                             WHERE mine.sample_id = s.entity_id AND mine.person_id = ?) as "mine", EXISTS (SELECT 1 FROM printed_sample ps WHERE ps.sample_id = s.entity_id) as "printed", coalesce((SELECT w.waiting FROM sample_labels_waiting w WHERE w.sample_id = s.entity_id), 0) as "labels_waiting", CASE WHEN FALSE THEN NULL ELSE (SELECT ol.locality FROM observation_locality ol WHERE ol.inat_id = s.inat_observation_id) END as "observed_locality", EXISTS (SELECT 1 FROM sample_locality_override lo
+                             WHERE lo.sample_id = s.entity_id AND lo.set_by IS DISTINCT FROM ?) as "locality_set_by_other", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id) as "entered", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id AND e.entered_by = ?) as "entered_by_me", EXISTS (SELECT 1 FROM sample_entry e JOIN settled_sample ss ON ss.sample_id = e.sample_id WHERE e.sample_id = s.entity_id) as "entered_settled" from "pg" inner join "sample" as "s" on "s"."entity_id" = "pg"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning", string_agg(DISTINCT concat(f.rule_name, ':', r.severity), ',') as "flag_list" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id"
 
 -- b18573f0
 select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220))
@@ -8349,6 +9787,37 @@ select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"
   WHERE c.sample_id = s.entity_id
     AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
 )
+
+-- b5736eb6
+with "g" as materialized (select a.code as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
 -- b575ef84
 with "g" as materialized (select a.code as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where (lower(concat_ws(' ', CASE WHEN FALSE THEN NULL ELSE s.locality END, CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
@@ -8894,6 +10363,37 @@ with "g" as materialized (select s.kind as "group_key" from "sample" as "s" left
 -- bcc451ed
 with "g" as materialized (select s.kind as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where EXISTS (SELECT 1 FROM sample_labels_waiting w WHERE w.sample_id = s.entity_id)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
+-- bd7b4fe6
+select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where exists (select "d"."entity_id" from "determination_of_record" as "d" inner join "specimen" as "sp" on "sp"."entity_id" = "d"."specimen_id" where "sp"."sample_id" = "s"."entity_id" and "d"."animal_id" in (?, ?)) and exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" and "d"."entity_id" is not null inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220)) and s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?))
+
 -- bd95ea06
 select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where (lower(s.sample_number) LIKE ? ESCAPE '\' or EXISTS (
   SELECT 1 FROM sample_collector c
@@ -9356,6 +10856,37 @@ SELECT count(*) AS n FROM (
 -- c506b940
 select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where exists (select "d"."entity_id" from "determination_of_record" as "d" inner join "specimen" as "sp" on "sp"."entity_id" = "d"."specimen_id" where "sp"."sample_id" = "s"."entity_id" and "d"."animal_id" in (?, ?)) and exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" and "d"."entity_id" is not null inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 180 AND ordinal < 220))
 
+-- c51d3f76
+select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)
+
 -- c54a6c53
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where s.host_name_as_observed IS NULL) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
@@ -9510,6 +11041,52 @@ with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER
           WHERE mc.sample_id = s.entity_id AND ma.code = ?
         ) and "d"."specimen_id" is not null) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
+-- c9920fd0
+select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE s.locality END as "locality", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
+                                    THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "s"."kind" as "sample_kind", (SELECT c.catalog_number FROM specimen_catalog_number c WHERE c.specimen_id = sp.entity_id) as "catalog_number", (SELECT sd.disposition FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "disposition", (SELECT sd.remarks FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "occurrence_remarks", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", "an"."entity_id" as "animal_id", "an"."rank" as "taxon_rank", "an"."scientific_name", "an"."authorship", "d"."qualifier", "d"."verbatim_identification", "d"."sex", "d"."caste", "d"."entity_id" as "determination_id", "d"."is_expert", "d"."determined_on", "d"."determined_on_precision", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where EXISTS (
+  SELECT 1 FROM sample_collector c
+  JOIN person p ON p.entity_id = c.person_id
+  LEFT JOIN inat_account a ON a.person_id = p.entity_id
+  WHERE c.sample_id = s.entity_id
+    AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
+) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?) order by CASE WHEN d.is_expert THEN d.recorded_at END DESC NULLS LAST, s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by CASE WHEN d.is_expert THEN d.recorded_at END DESC NULLS LAST, s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number"
+
 -- c9e6b70b
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "s"."kind" = ?) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
@@ -9531,6 +11108,37 @@ select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_nu
                     AND own.sample_id IS NULL) THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
                     AND own.sample_id IS NULL) THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
                     AND own.sample_id IS NULL) as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "d"."specimen_id" is not null order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number"
+
+-- cabb1440
+with "g" as materialized (select s.kind as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
 -- cace527b
 
@@ -9689,6 +11297,38 @@ select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"
 select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN FALSE THEN NULL ELSE s.locality END as "locality", CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
                                     THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "s"."kind" as "sample_kind", (SELECT c.catalog_number FROM specimen_catalog_number c WHERE c.specimen_id = sp.entity_id) as "catalog_number", (SELECT sd.disposition FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "disposition", (SELECT sd.remarks FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "occurrence_remarks", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", "an"."entity_id" as "animal_id", "an"."rank" as "taxon_rank", "an"."scientific_name", "an"."authorship", "d"."qualifier", "d"."verbatim_identification", "d"."sex", "d"."caste", "d"."entity_id" as "determination_id", "d"."is_expert", "d"."determined_on", "d"."determined_on_precision", CASE WHEN FALSE THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN FALSE THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN FALSE THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN FALSE THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN FALSE THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", FALSE as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number"
 
+-- ce586e19
+select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN FALSE THEN NULL ELSE s.locality END as "locality", CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
+                                    THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "s"."kind" as "sample_kind", (SELECT c.catalog_number FROM specimen_catalog_number c WHERE c.specimen_id = sp.entity_id) as "catalog_number", (SELECT sd.disposition FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "disposition", (SELECT sd.remarks FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "occurrence_remarks", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", "an"."entity_id" as "animal_id", "an"."rank" as "taxon_rank", "an"."scientific_name", "an"."authorship", "d"."qualifier", "d"."verbatim_identification", "d"."sex", "d"."caste", "d"."entity_id" as "determination_id", "d"."is_expert", "d"."determined_on", "d"."determined_on_precision", CASE WHEN FALSE THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN FALSE THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN FALSE THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN FALSE THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN FALSE THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", FALSE as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?) order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number"
+
 -- ced78a50
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "s"."date_end" >= CAST(? AS DATE) and "s"."date_start" <= CAST(? AS DATE) and "s"."kind" = ?) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
@@ -9743,6 +11383,46 @@ select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_nu
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where (lower(s.host_name_as_observed) LIKE ? ESCAPE '\'
     OR coalesce(s.host_inat_taxon_id, hnt.inat_taxon_id) IN (SELECT h.inat_taxon_id FROM inat_taxon_current_named h
                                 WHERE lower(h.current_name) LIKE ? ESCAPE '\' OR lower(h.common_name) LIKE ? ESCAPE '\'))
+
+-- d0745150
+select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE s.locality END as "locality", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
+                                    THEN NULL ELSE s.county END as "county", "s"."state_province", "s"."country", "s"."protocol", coalesce(mth.is_trap, false) as "near_trap", "s"."kind" as "sample_kind", (SELECT c.catalog_number FROM specimen_catalog_number c WHERE c.specimen_id = sp.entity_id) as "catalog_number", (SELECT sd.disposition FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "disposition", (SELECT sd.remarks FROM specimen_disposition sd WHERE sd.specimen_id = sp.entity_id) as "occurrence_remarks", coalesce(pab.abbreviation, a.code) as "atlas_abbreviation", "s"."host_name_as_observed" as "host_name", "s"."host_rank", "s"."host_inat_taxon_id", "hnt"."inat_taxon_id" as "host_name_taxon_id", "an"."entity_id" as "animal_id", "an"."rank" as "taxon_rank", "an"."scientific_name", "an"."authorship", "d"."qualifier", "d"."verbatim_identification", "d"."sex", "d"."caste", "d"."entity_id" as "determination_id", "d"."is_expert", "d"."determined_on", "d"."determined_on_precision", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.latitude END as "latitude", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.longitude END as "longitude", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.coordinate_uncertainty_m END as "coordinate_uncertainty_m", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.elevation_m END as "elevation_m", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) THEN NULL ELSE loc.source END as "location_source", "s"."geoprivacy", "s"."taxon_geoprivacy", ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
+                    AND own.sample_id IS NULL) as "location_withheld", coalesce(det.display_name, d.determiner_name) as "determiner", "det_orcid"."orcid" as "determiner_orcid" from (select "sp"."entity_id" as "specimen_id" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?) order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number" limit ? offset ?) as "pg" inner join "specimen" as "sp" on "sp"."entity_id" = "pg"."specimen_id" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "sp"."sample_id", "sp"."specimen_number"
 
 -- d0d657c5
 select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_number", sp.field_number IS NULL AND EXISTS (SELECT 1 FROM printed_label pl WHERE pl.specimen_id = sp.entity_id) as "awaiting_number", EXISTS (SELECT 1 FROM pending_reprint pr WHERE pr.specimen_id = sp.entity_id) as "reprint_requested", CAST(NULL AS TEXT) as "reprint_blocker", "s"."entity_id" as "sample_id", "s"."sample_number", "s"."date_start", "s"."date_end", CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)
@@ -9836,6 +11516,43 @@ select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"
 
 -- d251f081
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where s.host_rank IS NOT NULL and s.host_rank NOT IN (?, ?, ?, ?, ?, ?) and s.taxon_geoprivacy IS NOT NULL and "s"."kind" = ?
+
+-- d251f342
+with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (
+  SELECT 1 FROM sample_collector c
+  JOIN person p ON p.entity_id = c.person_id
+  LEFT JOIN inat_account a ON a.person_id = p.entity_id
+  WHERE c.sample_id = s.entity_id
+    AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
+) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
 -- d26ac016
 select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 180 AND ordinal < 220))
@@ -10653,6 +12370,37 @@ select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_nu
     LEFT JOIN person p ON p.entity_id = d.determiner_id
     WHERE d.rn = 1
 
+-- e9f3debb
+select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)
+
 -- ea2d343a
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where s.host_rank IN (?, ?, ?, ?, ?, ?)
 
@@ -11102,6 +12850,37 @@ select "c"."sample_id", "p"."display_name", "p"."given_name", "p"."family_name",
 -- f28f1e7c
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
+-- f2a3d0ac
+with "g" as materialized (select s.kind as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."animal_id" in (?, ?) and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
 -- f2ba8664
 select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where EXISTS (SELECT 1 FROM sample_labels_waiting w WHERE w.sample_id = s.entity_id)
 
@@ -11143,6 +12922,43 @@ select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as
                         WHERE op.sample_id = s.entity_id AND op.specimen_number <= s.specimen_count) >= s.specimen_count
                    AND NOT EXISTS (SELECT 1 FROM additional_specimen_request_state q
                                    WHERE q.sample_id = s.entity_id AND q.state IN ('open', 'printing'))
+
+-- f43498e1
+with "g" as materialized (select s.kind as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (
+  SELECT 1 FROM sample_collector c
+  JOIN person p ON p.entity_id = c.person_id
+  LEFT JOIN inat_account a ON a.person_id = p.entity_id
+  WHERE c.sample_id = s.entity_id
+    AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
+) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
 -- f437257b
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where (NOT FALSE AND EXISTS (
@@ -11461,6 +13277,43 @@ with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "b
                     AND own.sample_id IS NULL) THEN NULL ELSE (SELECT ol.locality FROM observation_locality ol WHERE ol.inat_id = s.inat_observation_id) END as "observed_locality", EXISTS (SELECT 1 FROM sample_locality_override lo
                              WHERE lo.sample_id = s.entity_id AND lo.set_by IS DISTINCT FROM ?) as "locality_set_by_other", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id) as "entered", EXISTS (SELECT 1 FROM sample_entry e WHERE e.sample_id = s.entity_id AND e.entered_by = ?) as "entered_by_me", EXISTS (SELECT 1 FROM sample_entry e JOIN settled_sample ss ON ss.sample_id = e.sample_id WHERE e.sample_id = s.entity_id) as "entered_settled" from "pg" inner join "sample" as "s" on "s"."entity_id" = "pg"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "sample_location" as "loc" on "loc"."sample_id" = "s"."entity_id" left join "sample_method" as "smt" on "smt"."sample_id" = "s"."entity_id" left join "method" as "mth" on "mth"."code" = "smt"."method_code" left join (select "f"."sample_id" as "sample_id", CAST(sum(CASE WHEN r.severity = 'blocking' THEN 1 ELSE 0 END) AS INTEGER) as "blocking", CAST(sum(CASE WHEN r.severity = 'warning' THEN 1 ELSE 0 END) AS INTEGER) as "warning", string_agg(DISTINCT concat(f.rule_name, ':', r.severity), ',') as "flag_list" from "sample_qc_finding" as "f" inner join "qc_rule" as "r" on "r"."name" = "f"."rule_name" where "f"."sample_id" is not null group by "f"."sample_id") as "qc" on "qc"."sample_id" = "s"."entity_id" order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id"
 
+-- fb828742
+select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (
+  SELECT 1 FROM sample_collector c
+  JOIN person p ON p.entity_id = c.person_id
+  LEFT JOIN inat_account a ON a.person_id = p.entity_id
+  WHERE c.sample_id = s.entity_id
+    AND (lower(p.display_name) LIKE ? ESCAPE '\' OR lower(a.login) LIKE ? ESCAPE '\')
+) and sp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?)
+
 -- fbbd8109
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220) and EXISTS (SELECT 1 FROM specimen_on_paper op WHERE op.specimen_id = sp.entity_id)
 
@@ -11583,3 +13436,34 @@ with "g" as materialized (select a.code as "group_key" from "sample" as "s" left
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where (lower(concat_ws(' ', CASE WHEN FALSE THEN NULL ELSE s.locality END, CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
                                     THEN NULL ELSE s.county END, s.state_province, s.country, CASE WHEN FALSE THEN NULL ELSE
       (SELECT string_agg(sac.name, ' ') FROM sample_area_current sac WHERE sac.sample_id = s.entity_id) END)) LIKE ? ESCAPE '\')) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- ffb00d97
+with "g" as materialized (select s.kind as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where exists (select "d"."entity_id" from "determination_of_record" as "d" inner join "specimen" as "sp" on "sp"."entity_id" = "d"."specimen_id" where "sp"."sample_id" = "s"."entity_id" and "d"."animal_id" in (?, ?)) and exists (select "sp"."entity_id" from "specimen" as "sp" inner join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" and "d"."entity_id" is not null inner join "animal" as "an" on "an"."entity_id" = "d"."animal_id" where "sp"."sample_id" = "s"."entity_id" and an.rank IN (SELECT rank FROM animal_rank WHERE ordinal >= 220)) and s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN (SELECT g.specimen_id FROM (
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.expert.recorded_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)) g WHERE g.agreement = ?))) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"

@@ -72,6 +72,11 @@ describe("listingAttributes", () => {
     expect(attrs).not.toHaveProperty("filter.protectedPlant");
   });
 
+  it("counts the genus filter under its own name", () => {
+    const attrs = listingAttributes("specimens", "page", { ...EMPTY_QUERY, genus: "disagreed" }, volunteer);
+    expect(attrs).toMatchObject({ filter_count: 1, filters: "genus", "filter.genus": true });
+  });
+
   it("names every filter in use and the enumerated values, and none of the text", () => {
     const attrs = listingAttributes("specimens", "csv", everyFilter, staff);
     expect(attrs).toMatchObject({

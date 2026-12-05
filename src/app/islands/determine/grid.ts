@@ -893,6 +893,8 @@ class DetermineGrid extends LitElement {
               const input = e.target as HTMLInputElement;
               const entries = pastedEntries(e.clipboardData?.getData("text") ?? "");
               if (entries.length > 1) {
+                // A new question, though refused: a lookup still on its way must not replace this message or move the page.
+                this.#search++;
                 this.message = d.jump.oneNumber;
                 return;
               }

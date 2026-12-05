@@ -665,6 +665,9 @@ th details.col-menu > .menu-panel {
 /* A text box and a select fill the panel. A checkbox or radio button keeps the width it has, so the box and its label
    share a line: stretched to the panel, the box pushed its label onto the next line. */
 .col-filter input:not([type="checkbox"], [type="radio"]), .col-filter select { width: 100%; max-width: none; }
+/* A label longer than the room beside its box (a 390-wide window) wrapped as a whole onto the next line, leaving the box
+   alone above it. The row does not wrap, so the label's own words do. */
+.col-filter .field > .row { flex-wrap: nowrap; align-items: baseline; }
 .nowrap { white-space: nowrap; }
 /* A value that is not there (components/text.tsx). Positioned, so the
    screen-reader text inside it is placed against the absence itself: left

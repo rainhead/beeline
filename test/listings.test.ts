@@ -1431,7 +1431,7 @@ describe("the toolbar", () => {
     expect(body).toContain("Place: Fallon");
     expect(body).toContain("Flags: Clean");
     // A named group, so assistive technology announces what the pills are.
-    expect(body).toContain(`<div class="active-filters" role="group" aria-label="Filters in force">`);
+    expect(body).toContain(`<span class="active-filters active-filters-inline" role="group" aria-label="Filters in force">`);
     // Dismissing one keeps the other.
     const remove = /href="([^"]*)"[^>]*aria-label="Remove the Place filter"/.exec(body)?.[1] ?? "";
     expect(remove).toContain("qc=clean");
@@ -1450,17 +1450,17 @@ describe("the toolbar", () => {
       const body = await get(app, path);
       const menus = body.match(/<details class="menu col-menu">/g) ?? [];
       expect(menus.length, path).toBeGreaterThan(5);
-      // The Download menu above the table wears the same mark (Peter, 2026-10-31).
-      // The samples have it, with their one CSV; the specimens' one download is a button (beeline-kgyd.5), not a menu.
+      // The Download menu above the table wears the same mark (Peter, 2026-10-31), on both listings (beeline-wpqm.4).
       const download = body.match(/<details class="menu download-menu">/g) ?? [];
       const [listing, search] = path.split("?");
+      expect(download, path).toHaveLength(1);
       if (listing === "/samples") {
-        expect(download, path).toHaveLength(1);
-        // It holds the CSV of exactly this listing, and what a download holds.
-        const item = `href="${listing}.csv?${search!.replaceAll("&", "&amp;")}">Download as CSV</a><p class="meta download-note">The CSV holds`;
-        expect(body.indexOf(item, body.indexOf(`<details class="menu download-menu">`)), path).toBeGreaterThan(0);
+        // It holds the CSV of exactly this listing, and what a download holds, as a hint under the row.
+        const item = `href="${listing}.csv?${search!.replaceAll("&", "&amp;")}"><span class="row-icon">`;
+        const at = body.indexOf(item, body.indexOf(`<details class="menu download-menu">`));
+        expect(at, path).toBeGreaterThan(0);
+        expect(body.indexOf(`</span>Download as CSV</a><p class="quiet">The CSV holds`, at), path).toBeGreaterThan(at);
       } else {
-        expect(download, path).toHaveLength(0);
         expect(body, path).toContain(`href="/specimens.xlsx?${search!.replaceAll("&", "&amp;")}"`);
       }
       expect(body.match(new RegExp(CHEVRON.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")), path).toHaveLength(
@@ -2350,8 +2350,8 @@ describe("the specimens Excel download (beeline-kgyd)", () => {
     const specimens = await get(app, "/specimens?scope=all&q=barnes");
     expect(specimens).not.toContain(".csv");
     expect(specimens).not.toContain(en.listings.csv.download);
-    // A single button, not a menu of one.
-    expect(specimens).not.toContain("download-menu");
+    // One row in the panel the download button opens (beeline-wpqm.4).
+    expect(specimens.match(/<details class="menu download-menu">/g)).toHaveLength(1);
     expect(specimens.match(/href="\/specimens\.[a-z]+\?/g)).toEqual(['href="/specimens.xlsx?']);
     expect(specimens).toMatch(/href="\/specimens\.xlsx\?[^"]*q=barnes/);
     expect(specimens).toContain(en.listings.csv.edit);

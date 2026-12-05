@@ -27,7 +27,7 @@ import {
   type SpecimenRow,
 } from "../listings.js";
 import { sampleHref, specimenHref, type LocalitySuggestion } from "../record.js";
-import { ChevronDownIcon } from "./icons.js";
+import { ArrowDownTrayIcon, ArrowUpTrayIcon, ChevronDownIcon } from "./icons.js";
 import { MAX_ROWS as UPLOAD_MAX_ROWS } from "../upload-plan.js";
 import type { Messages } from "../messages/index.js";
 import {
@@ -47,6 +47,7 @@ import {
   OrAbsent,
   PageHeader,
   Pager,
+  PanelRow,
   Pill,
   CheckboxField,
   SearchForm,
@@ -135,16 +136,80 @@ export function placeEditable(row: SampleRow, admin: boolean): boolean {
   return row.mine && !row.locality_set_by_other && (row.locality_choices !== null || row.inat_observation_id !== null);
 }
 
-/** How a listing describes itself, given who is looking and at what. */
-function lede(
-  copy: { ledeMine: string; ledeAtlas: (atlas: string) => string; ledeAll: string; ledeOutside: string },
-  query: ListingQuery,
-  atlases: readonly AtlasOption[],
-): string {
-  if (query.scope === MINE) return copy.ledeMine;
-  if (query.scope === ALL) return copy.ledeAll;
-  if (query.scope === OUTSIDE) return copy.ledeOutside;
-  return copy.ledeAtlas(atlases.find((a) => a.code === query.scope)?.name ?? query.scope);
+/** The words a listing's line under its heading is made from, in the listing's own catalog. */
+type LedeCopy = {
+  ledeMine: string;
+  ledeAtlas: (atlas: string) => string;
+  ledeAll: string;
+  narrowedMine: string;
+  narrowedAtlas: (atlas: string) => string;
+  narrowedAll: string;
+  narrowedProgram: string;
+};
+
+/**
+ * The line under a listing's heading (beeline-wpqm.4, beeline-f2q4). Whether anything narrows the list is decided by
+ * whether there is a pill, not by `isFiltered`: a program chosen in a column menu is the scope, which `isFiltered`
+ * does not count, and it has a pill. With no pill the line says whose records, as it always did. With any, it drops
+ * "Every" and runs on into the pills, then "Clear all". A program that is itself the scope is in the pills, so the
+ * sentence does not name it a second time, and "Clear all" is left out when it is the only pill, since it clears
+ * the filters and not the scope. Under "My records" the link to Identify specimens goes with the unnarrowed line only.
+ */
+function Lede({
+  m,
+  path,
+  copy,
+  query,
+  atlases,
+  pills,
+  identify,
+}: {
+  m: Messages;
+  path: string;
+  copy: LedeCopy;
+  query: ListingQuery;
+  atlases: readonly AtlasOption[];
+  pills: readonly ScopedPill[];
+  /** The words of the link to Identify specimens that follows the unnarrowed "My records" line, on the specimens listing. */
+  identify?: string;
+}) {
+  const atlasName = (): string => atlases.find((a) => a.code === query.scope)?.name ?? query.scope;
+  if (pills.length === 0) {
+    if (query.scope === MINE) {
+      return (
+        <>
+          {copy.ledeMine}
+          {identify !== undefined && (
+            <>
+              {" "}
+              <a href="/determinations">{identify}</a>
+            </>
+          )}
+        </>
+      );
+    }
+    return <>{query.scope === ALL ? copy.ledeAll : copy.ledeAtlas(atlasName())}</>;
+  }
+  const sentence = pills.some((p) => p.key === "scope")
+    ? copy.narrowedProgram
+    : query.scope === MINE
+      ? copy.narrowedMine
+      : query.scope === ALL
+        ? copy.narrowedAll
+        : copy.narrowedAtlas(atlasName());
+  return (
+    <>
+      {sentence}{" "}
+      <FilterPills
+        inline
+        filters={pills}
+        clearAllHref={pills.some((p) => p.key !== "scope") ? listingHref(path, query, { ...LISTING.clearFilters, page: 1 }) : null}
+        clearAllLabel={m.listings.filters.clear}
+        groupLabel={m.listings.filters.inForce}
+        removeLabel={m.listings.filters.remove}
+      />
+    </>
+  );
 }
 
 /**
@@ -196,6 +261,8 @@ function ScopeNote({ m, query, admin }: { m: Messages; query: ListingQuery; admi
  * (`LISTING` in src/app/listings.ts), each linking to the listing without it. The scope comes first, as a pill
  * only where the toggle has no position for it.
  */
+type ScopedPill = FilterPill & { key: string };
+
 function activeFilters(
   m: Messages,
   path: string,
@@ -203,13 +270,14 @@ function activeFilters(
   atlases: readonly AtlasOption[],
   homeAtlas: AtlasOption | null,
   area: ListedArea | null | undefined,
-): FilterPill[] {
+): ScopedPill[] {
   return LISTING.pills(query, m, {
     homeAtlasCode: homeAtlas?.code,
     grain: path === "/specimens" ? "specimen" : "sample",
     atlasName: (code) => atlases.find((a) => a.code === code)?.name ?? code,
     area,
   }).map((pill) => ({
+    key: pill.key,
     label: pill.label,
     value: pill.value,
     clearHref: listingHref(path, query, { ...pill.clear, page: 1 }),
@@ -363,103 +431,128 @@ function FlagsCell({
   return <FlagChips m={m} flags={ordered} sampleId={sampleId} />;
 }
 
-function ResultsHeader({
-  m,
-  path,
-  query,
-  total,
-  count,
-}: {
-  m: Messages;
-  path: string;
-  query: ListingQuery;
-  total: number;
-  count: (total: number) => string;
-}) {
-  return (
-    <div class="results-header">
-      <p class="row baseline">
-        <span class="results-count">{count(total)}</span>
-      </p>
-    </div>
-  );
-}
+/** The words a listing's row of actions needs, in the listing's own catalog. */
+type ActionsCopy = { count: (total: number) => string; downloadCount: (total: number) => string };
 
 /**
- * What can be done with the listing's rows, immediately above the table
- * they act on (Peter, 2026-10-31): Download for everyone, and on the
- * specimens listing the bulk actions staff choose first (beeline-1kb.23).
+ * The row directly above the table (beeline-wpqm.4, Peter 2026-12-04), as wide as the table with its ends in line with
+ * the first and last columns. At the left the actions on a selection of rows (the specimens listing's bulk actions, or
+ * while one is chosen its note); at the right the actions on the whole list: one button, "Download N specimens", that
+ * holds the listing's own count and opens the panel of files, then Upload, which is its own button. An empty result
+ * shows its count as plain text where the download button would be, and so does the listing while it is marking, with
+ * the two buttons left out.
+ *
+ * The count is also written as text a screen reader meets in reading order (a visually hidden paragraph): inside the
+ * button's label it is read only where the button is. It is hidden text rather than a live region because nothing on
+ * the page changes it; a new count is a new page.
  */
 function ListingActions({
   m,
+  copy,
   path,
   query,
   total,
   staff,
+  marking = false,
+  upload,
   children,
 }: {
   m: Messages;
+  copy: ActionsCopy;
   path: string;
   query: ListingQuery;
   total: number;
   /** Staff's file carries the identification of record; anyone else's their own (beeline-kgyd.7). */
   staff: boolean;
+  /** An action is chosen, so the row is that action's: the count is plain text and the buttons are left out. */
+  marking?: boolean;
+  /** Whether the Upload button is offered. */
+  upload: boolean;
+  /** What acts on a selection of rows, at the left. */
   children?: Child;
 }) {
+  const download = total > 0 && !marking;
   return (
-    <div class="row listing-actions">
-      {total > 0 && <DownloadMenu m={m} path={path} query={query} staff={staff} total={total} />}
-      {children}
+    <div class="table-bar">
+      <div class="table-bar-left">{children}</div>
+      <div class="table-bar-right">
+        {download ? (
+          <>
+            <p class="visually-hidden">{copy.count(total)}</p>
+            <DownloadMenu m={m} path={path} query={query} staff={staff} total={total} label={copy.downloadCount(total)} />
+          </>
+        ) : (
+          <p class="table-count">{copy.count(total)}</p>
+        )}
+        {upload && !marking && (
+          <LinkButton href="/uploads" variant="tonal" label={m.uploads.linkFromSpecimens}>
+            <ArrowUpTrayIcon /> {m.listings.csv.upload}
+          </LinkButton>
+        )}
+      </div>
     </div>
   );
 }
 
 /**
- * Download. The samples listing offers a CSV in a menu, with what it holds
- * said inside it rather than as a paragraph above every table (the header's
- * <details class="menu">, so the menus island closes it on a click elsewhere
- * or Escape, and it works without scripting). The specimens listing has one
- * download, the Excel file for editing specimens (beeline-kgyd.5), so it is a
- * button with its note beside it, the way a single file is offered elsewhere.
+ * Download: a button holding the listing's count that opens a panel (the header's <details class="menu">, so the menus
+ * island closes it on a click elsewhere or Escape, and it works without scripting), with a row for each file and its
+ * hints under it in the quiet style, as a column menu's rows are drawn. The specimens listing has one file, the Excel
+ * file for editing specimens (beeline-kgyd.5), and says in words that fit who is asking: staff's carries the name of
+ * record, a volunteer's their own. The samples listing has the CSV for all, and for staff the Excel file for editing
+ * samples (beeline-kgyd.4.9). The upload reads at most MAX_ROWS rows, so where the filters select more the panel says so.
  */
-function DownloadMenu({ m, path, query, staff, total }: { m: Messages; path: string; query: ListingQuery; staff: boolean; total: number }) {
+function DownloadMenu({
+  m,
+  path,
+  query,
+  staff,
+  total,
+  label,
+}: {
+  m: Messages;
+  path: string;
+  query: ListingQuery;
+  staff: boolean;
+  total: number;
+  label: string;
+}) {
   const d = m.listings.csv;
+  const file = (extension: "csv" | "xlsx") => listingHref(`${path}.${extension}`, query, { page: 1 });
+  const rows: Array<{ href: string; name: string; hints: string[] }> = [];
   if (path === "/specimens") {
-    return (
-      <>
-        <LinkButton href={listingHref(`${path}.xlsx`, query, { page: 1 })} variant="tonal">
-          {d.edit}
-        </LinkButton>
-        <Meta>{staff ? d.editNote : d.editNoteVolunteer}</Meta>
-      </>
-    );
+    rows.push({
+      href: file("xlsx"),
+      name: d.edit,
+      hints: [staff ? d.editNote : d.editNoteVolunteer, ...(total > UPLOAD_MAX_ROWS ? [d.editSpecimensCut(total, UPLOAD_MAX_ROWS)] : [])],
+    });
+  } else {
+    rows.push({ href: file("csv"), name: d.download, hints: [d.note] });
+    // Staff's Excel file for editing samples, which stops at the rows an upload reads.
+    if (path === "/samples" && staff) {
+      rows.push({
+        href: file("xlsx"),
+        name: d.editSamples,
+        hints: [d.editSamplesNote, ...(total > UPLOAD_MAX_ROWS ? [d.editSamplesCut(total, UPLOAD_MAX_ROWS)] : [])],
+      });
+    }
   }
-  const menu = (
+  return (
     <details class="menu download-menu">
       <summary class="button tonal">
-        {d.menu} <ChevronDownIcon />
+        <ArrowDownTrayIcon /> {label} <ChevronDownIcon />
       </summary>
       <div class="menu-panel">
-        <a href={listingHref(`${path}.csv`, query, { page: 1 })}>{d.download}</a>
-        <p class="meta download-note">{d.note}</p>
+        <div class="menu-section">
+          {rows.map((row) => (
+            <PanelRow href={row.href} icon={<ArrowDownTrayIcon />} hints={row.hints}>
+              {row.name}
+            </PanelRow>
+          ))}
+        </div>
       </div>
     </details>
   );
-  // Staff's Excel file for editing samples (beeline-kgyd.4.9), beside the CSV.
-  if (path === "/samples" && staff) {
-    return (
-      <>
-        {menu}
-        <LinkButton href={listingHref(`${path}.xlsx`, query, { page: 1 })} variant="tonal">
-          {d.editSamples}
-        </LinkButton>
-        <Meta>{d.editSamplesNote}</Meta>
-        {/* The upload reads at most MAX_ROWS rows, so the file stops there: say so where the filters select more. */}
-        {total > UPLOAD_MAX_ROWS && <Meta>{d.editSamplesCut(total, UPLOAD_MAX_ROWS)}</Meta>}
-      </>
-    );
-  }
-  return menu;
 }
 
 function ListingPager({ m, path, query, total }: { m: Messages; path: string; query: ListingQuery; total: number }) {
@@ -547,28 +640,27 @@ function QuickFilters({ m, path, query, currentYear }: { m: Messages; path: stri
   );
 }
 
-/** The part above the table that both listings share. */
+/**
+ * The part above the table that both listings share: the search box on a line of its own, wide enough for its whole
+ * placeholder, then whose records and the collection year. The filters in force are not here but in the line under the
+ * heading (`Lede`).
+ */
 function Toolbar<Row>({
-  copy,
   path,
   props,
   quick = false,
 }: {
-  copy: { count: (total: number) => string };
   path: string;
   props: ListingProps<Row>;
   /** Whether the one-click filters are offered (the specimens listing's). */
   quick?: boolean;
 }) {
   const { m, query, admin } = props;
-  const atlases = props.programs ?? props.atlases;
   const homeAtlas = props.homeAtlas ?? null;
-  const filters = activeFilters(m, path, query, atlases, homeAtlas, props.page.area);
   return (
     <>
       <ScopeNote m={m} query={query} admin={admin} />
-      <div class="listing-toolbar">
-        <ScopeToggle m={m} path={path} query={query} homeAtlas={homeAtlas} />
+      <div class="search-line">
         <SearchForm
           action={path}
           params={listingParams(query)}
@@ -576,19 +668,12 @@ function Toolbar<Row>({
           label={m.listings.filters.search}
           placeholder={m.listings.filters.searchHint}
         />
+      </div>
+      <div class="listing-toolbar">
+        <ScopeToggle m={m} path={path} query={query} homeAtlas={homeAtlas} />
         <YearForm m={m} path={path} query={query} years={props.years} />
       </div>
       {quick && <QuickFilters m={m} path={path} query={query} currentYear={props.currentYear} />}
-      <FilterPills
-        filters={filters}
-        clearAllHref={isFiltered(query) ? listingHref(path, query, { ...LISTING.clearFilters, page: 1 }) : null}
-        clearAllLabel={m.listings.filters.clear}
-        groupLabel={m.listings.filters.inForce}
-        removeLabel={m.listings.filters.remove}
-      />
-      {props.page.rows.length > 0 && (
-        <ResultsHeader m={m} path={path} query={query} total={props.page.total} count={copy.count} />
-      )}
     </>
   );
 }
@@ -774,18 +859,18 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
   const f = m.listings.filters;
   const path = "/samples";
   const col = { m, path, query, homeAtlasCode: props.homeAtlas?.code };
+  const pills = activeFilters(m, path, query, props.programs ?? atlases, props.homeAtlas ?? null, page.area);
   return (
     <>
-      <PageHeader title={copy.heading} lede={lede(copy, query, props.programs ?? atlases)} />
+      <PageHeader title={copy.heading} lede={<Lede m={m} path={path} copy={copy} query={query} atlases={props.programs ?? atlases} pills={pills} />} />
       {props.mayEnterTrapSamples && (
         <p class="row">
           <LinkButton href="/trap-samples/new" variant="tonal">{m.trapSample.enterLink}</LinkButton>
         </p>
       )}
-      <Toolbar copy={copy} path={path} props={props} />
-      <ListingActions m={m} path={path} query={query} total={page.total} staff={admin}>
-        {admin && <a href="/uploads">{m.uploads.linkFromSpecimens}</a>}
-      </ListingActions>
+      <Toolbar path={path} props={props} />
+      {/* Staff alone upload an edited samples file for now (staff_only_samples). */}
+      <ListingActions m={m} copy={copy} path={path} query={query} total={page.total} staff={admin} upload={admin} />
       {page.rows.length === 0 ? (
         <EmptyState heading={copy.emptyHeading}>{isFiltered(query) ? copy.emptyFiltered : copy.emptyMine}</EmptyState>
       ) : (
@@ -1103,6 +1188,7 @@ export function SpecimenListing(
   const f = m.listings.filters;
   const path = "/specimens";
   const col = { m, path, query, homeAtlasCode: props.homeAtlas?.code };
+  const pills = activeFilters(m, path, query, props.programs ?? atlases, props.homeAtlas ?? null, page.area);
   // The reprint action's mode (query.act, cleared by the route for anyone
   // but staff): a tick column, whose heading box ticks every row on the page
   // that can be marked and is drawn hidden for the island to reveal.
@@ -1114,27 +1200,14 @@ export function SpecimenListing(
     <>
       <PageHeader
         title={copy.heading}
-        lede={
-          query.scope === MINE ? (
-            <>
-              {copy.ledeMine} <a href="/determinations">{copy.identify}</a>
-            </>
-          ) : (
-            lede(copy, query, props.programs ?? atlases)
-          )
-        }
+        lede={<Lede m={m} path={path} copy={copy} query={query} atlases={props.programs ?? atlases} pills={pills} identify={copy.identify} />}
       />
-      <Toolbar copy={copy} path={path} props={props} quick />
-      {/* Immediately above the table, since they act on its rows (Peter,
-          2026-10-31). While an action is chosen its note takes the row's place. */}
-      {marking ? (
-        <BulkModeNote m={m} path={path} query={query} />
-      ) : (
-        <ListingActions m={m} path={path} query={query} total={page.total} staff={admin}>
-          {admin && <BulkActions m={m} path={path} query={query} />}
-          {path === "/specimens" && <a href="/uploads">{m.uploads.linkFromSpecimens}</a>}
-        </ListingActions>
-      )}
+      <Toolbar path={path} props={props} quick />
+      {/* Immediately above the table, since they act on its rows (Peter, 2026-10-31). While an action is chosen its
+          note takes the Mark button's place. */}
+      <ListingActions m={m} copy={copy} path={path} query={query} total={page.total} staff={admin} marking={marking} upload>
+        {marking ? <BulkModeNote m={m} path={path} query={query} /> : admin && <BulkActions m={m} path={path} query={query} />}
+      </ListingActions>
       {page.rows.length === 0 ? (
         <EmptyState heading={copy.emptyHeading}>{isFiltered(query) ? copy.emptyFiltered : copy.emptyMine}</EmptyState>
       ) : (

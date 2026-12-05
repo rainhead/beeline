@@ -108,7 +108,7 @@ function submitButtons(html: string): string[] {
   expect(form, "the form posting to /specimens/reprint").not.toBeNull();
   const buttons = [...form![0].matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)]
     .filter((b) => !/\btype="(?!submit")/.test(b[1]!))
-    .map((b) => b[2]!.replace(/<[^>]*>/g, "").trim());
+    .map((b) => b[2]!.trim());
   const inputs = [...form![0].matchAll(/<input\b[^>]*\btype="submit"[^>]*>/g)].map((i) => i[0]);
   return [...buttons, ...inputs];
 }

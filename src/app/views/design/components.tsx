@@ -72,14 +72,15 @@ export function DesignComponents({ m }: { m: Messages }) {
         the label size at regular weight in a lighter colour than <code>Meta</code>, which stays for headings, chips
         and labels. See <a href="/design/type">Typography</a> for the rule. A missing value is still drawn by{" "}
         <code>Absent</code> (below), so that every absence is marked the same way for a screen reader; quiet is how its
-        words look when they are written out in a column, which no page does yet.
+        words look when they are written out in a column, which the Determination column of the Specimens listing does:
+        <code> &lt;Absent spelled quiet /&gt;</code>.
       </p>
       <Specimen>
         <p>
           <i>Andrena prunorum</i> <Quiet>(Ana Bee, Mar 3, 2026)</Quiet>
         </p>
         <p>
-          <Quiet>no expert determination</Quiet>
+          <Absent label="no expert determination" spelled quiet />
         </p>
         <Quiet block>Holds the specimens these filters select, so filter first.</Quiet>
       </Specimen>

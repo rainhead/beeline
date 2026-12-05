@@ -412,28 +412,59 @@ tbody tr.flag:hover { background: inherit; }
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }
-/* A segmented control: one choice among a few, all visible. Links, since
-   each is a listing of its own. */
+/* A segmented control: one choice among a few, all visible. Two kinds share one frame and one set of rules, so they
+   cannot drift: the scope toggle's links (each a listing of its own, applied at once) and SegmentedField's radio
+   buttons (the label is the segment; they wait for Apply inside a form). */
 .segmented {
   display: inline-flex;
   border: 1px solid var(--md-sys-color-outline);
   border-radius: var(--radius-full);
   overflow: hidden;
 }
-.segmented a {
+.segmented a, .segmented label {
   font: var(--md-sys-typescale-label);
   padding: var(--space-2) var(--space-4);
-  text-decoration: none;
   color: var(--md-sys-color-on-surface);
   border-left: 1px solid var(--md-sys-color-outline);
 }
-.segmented a:first-child { border-left: none; }
+.segmented a { text-decoration: none; }
+.segmented a:first-child, .segmented label:first-child { border-left: none; }
 .segmented a:visited { color: var(--md-sys-color-on-surface); }
-.segmented a:hover { background: var(--md-sys-color-surface-variant); }
-.segmented a[aria-current] {
+.segmented a:hover, .segmented label:hover { background: var(--md-sys-color-surface-variant); }
+.segmented a[aria-current], .segmented label:has(input:checked) {
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }
+/* Forced colours (Windows high contrast) replace the chosen segment's background and colour, and a radio's dot is
+   hidden, so nothing would show which segment is chosen. The system's highlight pair marks it instead. */
+@media (forced-colors: active) {
+  .segmented a[aria-current], .segmented label:has(input:checked) {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}
+/* The radio form: a label is the segment, and the radio is hidden from the eye, not from assistive technology. The
+   frame clips what is outside it, so the focus ring is drawn inside the segment. */
+.segmented-field { border: none; padding: 0; min-width: 0; margin-inline: 0; }
+.segmented-field legend {
+  font: var(--md-sys-typescale-label);
+  color: var(--md-sys-color-on-surface-variant);
+  padding: 0;
+  margin: 0 0 var(--space-1);
+}
+.segmented label {
+  position: relative;
+  margin: 0;
+  display: block;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.segmented label:has(input:focus-visible) { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
+/* In a column menu the segments are packed closer, so that three of them are no wider than the narrowest panel the menu
+   opens as (14rem): a wider frame made the panel too wide to be placed inside the window at phone width. */
+.col-filter .segmented label { padding-inline: var(--space-2); }
+.segmented input[type="radio"] { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
 /* The search box: an input and its button as one control. */
 .search {
   display: flex;

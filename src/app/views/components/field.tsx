@@ -101,6 +101,41 @@ export function SelectField({
 }
 
 /**
+ * A short choice drawn as a segmented control: radio buttons in a fieldset with a legend, in the scope toggle's frame,
+ * waiting for Apply with the rest of its form. When to use it is on /design/components, under "Segmented choices".
+ */
+export function SegmentedField({
+  name,
+  label,
+  value,
+  options,
+  hint,
+}: {
+  name: string;
+  label: Child;
+  /** The value now chosen. */
+  value: string;
+  /** (value, label) pairs, the values being what the form sends. */
+  options: ReadonlyArray<readonly [string, Child]>;
+  hint?: Child;
+}) {
+  return (
+    <fieldset class="field segmented-field">
+      <legend>{label}</legend>
+      <div class="segmented">
+        {options.map(([optionValue, optionLabel]) => (
+          <label>
+            <input type="radio" name={name} value={optionValue} checked={optionValue === value} />
+            {optionLabel}
+          </label>
+        ))}
+      </div>
+      {hint !== undefined && <p class="field-hint">{hint}</p>}
+    </fieldset>
+  );
+}
+
+/**
  * A checkbox and its label, on one line.
  *
  * The label goes *after* the control here, against the pattern every other

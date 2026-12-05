@@ -26,6 +26,8 @@ type Io = {
   fetchImpl?: typeof fetch;
   /** Milliseconds to wait for the redirect before giving up. */
   timeoutMs?: number;
+  /** Milliseconds allowed for the token exchange, answer included (60 seconds). */
+  exchangeTimeoutMs?: number;
 };
 
 const base64url = (b: Buffer) => b.toString("base64url");
@@ -100,19 +102,34 @@ export async function signIn(argv: readonly string[], io: Io): Promise<number> {
     return 1;
   }
 
-  const res = await fetchImpl(TOKEN_URL, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      code: redirect.code,
-      code_verifier: verifier,
-      grant_type: "authorization_code",
-      redirect_uri: redirectUri,
-    }),
-  });
-  const parsed: unknown = await res.json().catch(() => null);
+  // a deadline covers the exchange and the reading of its answer; a timeout says nothing of what came back
+  let res: { status: number; ok: boolean };
+  let parsed: unknown = null;
+  try {
+    const sent = await fetchImpl(TOKEN_URL, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      signal: AbortSignal.timeout(io.exchangeTimeoutMs ?? 60_000),
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        code: redirect.code,
+        code_verifier: verifier,
+        grant_type: "authorization_code",
+        redirect_uri: redirectUri,
+      }),
+    });
+    res = { status: sent.status, ok: sent.ok };
+    const text = await sent.text();
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      // not JSON
+    }
+  } catch {
+    io.err("sign-in failed: Google's token endpoint did not answer in time\n");
+    return 1;
+  }
   const answer = (typeof parsed === "object" && parsed !== null ? parsed : {}) as { refresh_token?: unknown; error?: unknown };
   if (!res.ok) {
     const code = typeof answer.error === "string" && /^[a-z_]{1,40}$/.test(answer.error) ? answer.error : "no reason given";

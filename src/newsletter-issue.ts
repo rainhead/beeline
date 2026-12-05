@@ -116,9 +116,11 @@ export function parseAuthenticationResults(value: string): AuthResult[] {
   parts.push(current);
   const out: AuthResult[] = [];
   for (const part of parts.slice(1)) {
-    const pairs = [...part.matchAll(/([^\s="]+)\s*=\s*("(?:[^"\\]|\\.)*"|[^\s]*)/g)];
+    // folding whitespace is allowed around the dot of a property name: `header . d=` reads as `header.d=`
+    const compact = part.replace(/([A-Za-z0-9_-]+)\s*\.\s*([A-Za-z0-9_-]+)(?=\s*=)/g, "$1.$2");
+    const pairs = [...compact.matchAll(/([^\s="]+)\s*=\s*("(?:[^"\\]|\\.)*"|[^\s]*)/g)];
     const first = pairs[0];
-    if (first === undefined || first[1]!.includes(".") || !/^\s*[^\s="]+\s*=/.test(part)) continue;
+    if (first === undefined || first[1]!.includes(".") || !/^\s*[^\s="]+\s*=/.test(compact)) continue;
     const props = new Map<string, string>();
     for (const pair of pairs.slice(1)) {
       let v = pair[2]!;
@@ -250,7 +252,11 @@ async function shrinkReadable(p: Picture, step: number, unreadable: Shrunk): Pro
   const asJpeg = async () => make().flatten({ background: "#ffffff" }).jpeg({ quality, mozjpeg: true }).toBuffer();
 
   if (format === "jpeg") {
-    if (!resize && step === 0) return { cid: p.cid, content_type: type, bytes: p.bytes };
+    if (!resize && step === 0) {
+      // passed through as it came, but only once its pixels are known to decode
+      await sharp(p.bytes).raw().toBuffer();
+      return { cid: p.cid, content_type: type, bytes: p.bytes };
+    }
     const out = await asJpeg();
     // a picture that had to be narrowed is sent narrowed, even if its bytes did not shrink
     return resize || out.length < p.bytes.length ? { cid: p.cid, content_type: "image/jpeg", bytes: out } : { cid: p.cid, content_type: type, bytes: p.bytes };

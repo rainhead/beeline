@@ -11,7 +11,7 @@ The program signs in as the mailbox's owner with an OAuth client of type Desktop
 1. In the Google Cloud console, pick or make a project. Under APIs and Services, enable the Gmail API.
 2. Under Google Auth Platform (the OAuth consent screen), set the audience to External if the mailbox is a personal Gmail account, and fill in the app name and your own address.
 3. Set the publishing status to **In production**. While it says **Testing**, Google expires the refresh token seven days after you consent, and the reader would complain once a week ([Google's wording](https://support.google.com/cloud/answer/15549945): "Authorizations by a test user will expire seven days from the time of consent"; also [the OAuth overview](https://developers.google.com/identity/protocols/oauth2#expiration)). An app in production that Google has not verified shows an "unverified app" warning once, at consent; for one account the owner's own, choose Advanced, then continue. If the mailbox later belongs to a Workspace organisation, the audience can be Internal, which has neither the warning nor the seven days.
-4. Under Clients, create a client of type **Desktop app**, and use the Download JSON button on its page. The download holds the client id and the client secret; step 2 puts it in place with `put-secret`, so you do not copy either value by hand.
+4. Under Clients, create a client of type **Desktop app** (the sign-in in step 3 does not work with a Web client: it listens on a port that is chosen when it runs, and a Web client accepts only redirect addresses registered in advance, so the redirect would not match), and use the Download JSON button on its page. The download holds the client id and the client secret; step 2 puts it in place with `put-secret`, so you do not copy either value by hand.
 
 ## 2. Put the settings and the secret in place
 
@@ -75,7 +75,7 @@ The run is safe to repeat: the app answers a message it already has as `unchange
 
 ## Loading issues from downloaded messages
 
-Some Google accounts (Advanced Protection, for one) refuse any unverified program access to Gmail ("Error 400: policy_enforced"), so steps 1 to 3 cannot be done for them. The reader can instead read message files you download from Gmail's web page. This needs none of the Gmail files: the `api-key` and `token` files are not opened, and it is no error if they are missing. It still needs `NEWSLETTER_LIST_ID` in `settings.env`, and the Beeline key unless you run with `--dry-run`.
+Some Google accounts (Advanced Protection, for one) refuse any unverified program access to Gmail ("Error 400: policy_enforced"), so steps 1 to 3 cannot be done for them. The reader can instead read message files you download from Gmail's web page. This needs none of the Gmail files: no `put-secret`, no sign-in, and the `api-key` and `token` files are not opened (it is no error if they are missing). All it needs is the settings file: make the folder with `mkdir -p -m 700 ~/.config/beeline-gmail` and write `~/.config/beeline-gmail/settings.env` by hand with one line, `NEWSLETTER_LIST_ID=<the list's List-Id>` (see step 2 for where to find it). It also needs the Beeline key unless you run with `--dry-run`.
 
 1. In Gmail's web page, open a message of the list, open the three-dot menu at the top right of the message, and choose **Download message**. Gmail saves one `.eml` file (the raw message).
 2. Put the files in a folder outside any checkout, such as `~/communique-eml/`. Only files whose names end in `.eml` are read, and only in that folder, not in folders inside it.
@@ -94,6 +94,8 @@ Some Google accounts (Advanced Protection, for one) refuse any unverified progra
 
    It is safe to repeat: the app answers a message it has as `unchanged`.
 
+**Where the files can come from besides the web page.** A mail program that keeps fetched messages as files is a source of such files. Evolution, for one, keeps each message as a file under `~/.cache/evolution/mail/<account>/folders/.../cur/`. Copy (never move) the files whose `List-Id` header names the list into the folder, giving each an `.eml` ending, and leave the originals where they are. Check the choice with the dry run.
+
 The time an issue is shown to have been sent is the date in the message's topmost `Received:` header, which is when Gmail took the message. When that header is missing or has no usable date, the `Date:` header is used and the log line says so. There is no nine-day complaint for this kind of run. Everything else is as for Gmail: the same recognition, the one-hour wait, the pictures and the retries.
 
 ## 5. Install the timer
@@ -109,8 +111,12 @@ Description=Send the communique's new issues to Beeline
 [Service]
 Type=oneshot
 WorkingDirectory=%h/dev/beeline
-# A login shell finds node and pnpm the way a terminal does.
-ExecStart=/bin/bash -lc 'pnpm newsletters:read'
+# A user unit has no interactive shell, so it must be told where node and pnpm are. Put the
+# folders that `command -v node` and `command -v pnpm` print in this PATH (they are often under
+# ~/.nvm/versions/node/<version>/bin and ~/.local/share/pnpm), and name the version of Node
+# that .nvmrc asks for.
+Environment=PATH=%h/.nvm/versions/node/<version>/bin:%h/.local/share/pnpm:/usr/local/bin:/usr/bin:/bin
+ExecStart=pnpm newsletters:read
 ```
 
 `newsletter-reader.timer`
@@ -128,10 +134,17 @@ Persistent=true
 WantedBy=timers.target
 ```
 
-Then:
+Then reload, **start the service once by hand and read its journal before enabling the timer**, so that a wrong path or a missing file shows now and not at three in the morning:
 
 ```sh
 systemctl --user daemon-reload
+systemctl --user start newsletter-reader.service
+journalctl --user -u newsletter-reader.service -e
+```
+
+When that shows a `summary:` line and none of the failures below, enable the timer:
+
+```sh
 systemctl --user enable --now newsletter-reader.timer
 ```
 

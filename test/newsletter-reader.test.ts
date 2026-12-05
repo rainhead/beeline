@@ -79,13 +79,17 @@ type World = {
   hang: number;
   tokenRequests: number;
   tokenBodies: URLSearchParams[];
+  /** When set, Gmail's list call is answered with this. */
+  listError: (() => Response) | null;
+  /** When set, the token request never answers until its deadline. */
+  hangGmail: boolean;
 };
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const created = () => json(201, { created: true, files_written: 0, files_missing: [], issue: { id: 1 } });
 
 function world(): World {
-  return { messages: new Map(), replies: [created], tokenAnswer: () => json(200, { access_token: SECRETS.access, expires_in: 3600 }), posts: [], seenQueries: [], sleeps: [], unauthorized: 0, hang: 0, tokenRequests: 0, tokenBodies: [] };
+  return { messages: new Map(), replies: [created], tokenAnswer: () => json(200, { access_token: SECRETS.access, expires_in: 3600 }), posts: [], seenQueries: [], sleeps: [], unauthorized: 0, hang: 0, tokenRequests: 0, tokenBodies: [], listError: null, hangGmail: false };
 }
 
 function stubFetch(w: World): typeof fetch {
@@ -96,10 +100,12 @@ function stubFetch(w: World): typeof fetch {
     if (url === TOKEN_URL) {
       w.tokenRequests += 1;
       w.tokenBodies.push(new URLSearchParams(String(init?.body)));
+      if (w.hangGmail) return new Promise<Response>((_resolve, reject) => init!.signal!.addEventListener("abort", () => reject(new Error("aborted"))));
       return w.tokenAnswer();
     }
     if (url.startsWith("https://gmail.googleapis.com/gmail/v1/users/me/messages?")) {
       expect(authorization).toBe(`Bearer ${SECRETS.access}`);
+      if (w.listError) return w.listError();
       if (w.unauthorized > 0) {
         w.unauthorized -= 1;
         return json(401, {});
@@ -1084,5 +1090,134 @@ describe("loading issues from downloaded .eml files", () => {
       expect(r.out).not.toContain(marker);
       expect(r.err).not.toContain(marker);
     }
+  });
+});
+
+describe("the second review's findings", () => {
+  const google = (fields: Record<string, unknown>) => JSON.stringify({ installed: fields });
+  const noSettingsId = `NEWSLETTER_LIST_ID=${LIST}\n`;
+
+  it("trims the client JSON's fields before checking, comparing and using them", async () => {
+    const w = world();
+    add(w, "a1");
+    const padded = google({ client_id: `  ${SECRETS.clientId}\n`, client_secret: `\t${SECRETS.clientSecret}  ` });
+    const ok = await run(w, [], { clientFile: padded, envText: `GMAIL_CLIENT_ID=${SECRETS.clientId}\n${noSettingsId}` });
+    expect(ok.code).toBe(0);
+    expect(w.tokenBodies[0]!.get("client_id")).toBe(SECRETS.clientId);
+    expect(w.tokenBodies[0]!.get("client_secret")).toBe(SECRETS.clientSecret);
+    const blank = await run(world(), [], { clientFile: google({ client_id: SECRETS.clientId, client_secret: "   " }), envText: noSettingsId });
+    expect(blank.code).toBe(2);
+    expect(blank.err).toContain("has no client_secret");
+  });
+
+  it("does not take an array as the app's issue", async () => {
+    const w = world();
+    add(w, "a1");
+    w.replies = [() => json(201, { created: true, files_missing: [], issue: [] })];
+    const r = await run(w);
+    expect(r.out).toContain("not the app's answer");
+    expect(r.code).toBe(1);
+  });
+
+  it("counts a Message-ID as seen only after it was sent, so a failed attempt leaves the second copy eligible", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "eml-"));
+    const withReceived = (name: string, when: string) => writeFile(join(folder, name), eml({ messageId: "<same@example.org>", headers: { Received: `from x; ${new Date(when).toUTCString().replace("GMT", "+0000")}` } }));
+    await withReceived("a.eml", "2026-12-01T10:00:00Z");
+    await withReceived("b.eml", "2026-12-01T11:00:00Z");
+    const w = world();
+    w.replies = [() => json(500, { error: "oops" }), created];
+    const r = await run(w, ["--eml", folder], { noGmail: true });
+    expect(w.posts).toHaveLength(2);
+    expect(r.out).toContain("failed <same@example.org>");
+    expect(r.out).toMatch(/sent <same@example.org> .*\[b\.eml\]/);
+    // a duplicate after a good send is still a duplicate, in a dry run too
+    const dry = await run(world(), ["--eml", folder, "--dry-run"], { noGmail: true });
+    expect(dry.out).toContain("would send <same@example.org>");
+    expect(dry.out).toMatch(/skipped <same@example.org> .*\[b\.eml\]: a duplicate of a\.eml/);
+  });
+
+  it("says a Gmail rate limit is a rate limit, and leaves other 403s as a refused token", async () => {
+    const w = world();
+    add(w, "a1");
+    w.listError = () => json(403, { error: { code: 403, errors: [{ reason: "userRateLimitExceeded" }], status: "PERMISSION_DENIED" } });
+    const limited = await run(w);
+    expect(limited.code).toBe(1);
+    expect(limited.err).toBe("Gmail reported a rate or quota limit (userRateLimitExceeded); the token is fine, try again later\n");
+    w.listError = () => json(403, { error: { code: 403, errors: [{ reason: "insufficientPermissions" }] } });
+    const refused = await run(w);
+    expect(refused.err).toBe("Gmail refused the token (HTTP 403); sign in again with pnpm newsletters:sign-in\n");
+  });
+
+  it("gives Gmail requests a deadline, and a timeout is a network failure and not a refused token", async () => {
+    const w = world();
+    add(w, "a1");
+    w.hangGmail = true;
+    const r = await run(w, [], {}, NOW, { requestTimeoutMs: 30 });
+    expect(r.code).toBe(1);
+    expect(r.err).toBe("Gmail could not be reached to get an access token\n");
+    expect(r.err).not.toContain("refused");
+  });
+
+  it("treats --eml followed by a flag, or by nothing, as a usage error, but accepts ./--dry-run as a path", async () => {
+    for (const argv of [["--eml", "--dry-run"], ["--eml"], ["--dry-run", "--eml"]]) {
+      const r = await run(world(), argv, { noGmail: true });
+      expect(r.code).toBe(2);
+      expect(r.err).toContain("usage: pnpm newsletters:read");
+    }
+    const odd = await run(world(), ["--eml", "./--dry-run-not-here"], { noGmail: true });
+    expect(odd.err).not.toContain("usage:");
+    expect(odd.code).toBe(1);
+  });
+
+  it("reads folding whitespace around the dot of a property name", async () => {
+    const verdict = async (value: string) => authenticationVerdict(await parseMessage(eml({ headers: { "Authentication-Results": value } })));
+    expect(await verdict("mx.example.net; dkim=pass header . d=example.org")).toBe("pass");
+    expect(await verdict("mx.example.net; dkim=pass header.d = example.org")).toBe("pass");
+    expect(await verdict("mx.example.net; dmarc=pass header .from= example.org")).toBe("pass");
+    expect(await verdict("mx.example.net; dmarc=pass header . from=other.test")).toBe("fail");
+    expect(await verdict("mx.example.net; dkim=pass header . d=other.test")).toBe("fail");
+  });
+
+  it("reads the clock when deciding whether a message has waited its hour", async () => {
+    const w = world();
+    add(w, "a1", {}, new Date(NOW.getTime() - 30 * 60_000));
+    let calls = 0;
+    // the first look at the clock is NOW, and each later one is 40 minutes after the one before
+    const r = await run(w, [], {}, () => new Date(NOW.getTime() + 40 * 60_000 * calls++));
+    expect(r.out).toContain("sent <a1@example.org>");
+    expect(r.out).not.toMatch(/^waiting /m);
+  });
+
+  it("gives the sign-in's token exchange a deadline, and says nothing of what came back", async () => {
+    const { env, tokenPath } = await setup({ noToken: true });
+    const out: string[] = [];
+    const err: string[] = [];
+    let browsed: Promise<string> = Promise.resolve("");
+    const code = await signIn([], {
+      env,
+      exchangeTimeoutMs: 30,
+      out: (l) => {
+        out.push(l);
+        const addr = /(https:\/\/accounts\.google\.com\S+)/.exec(l)?.[1];
+        if (addr) {
+          const u = new URL(addr);
+          browsed = fetch(`${u.searchParams.get("redirect_uri")}/?code=c&state=${u.searchParams.get("state")}`).then((res) => res.text());
+        }
+      },
+      err: (l) => err.push(l),
+      fetchImpl: ((_input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => init!.signal!.addEventListener("abort", () => reject(new Error("aborted"))))) as typeof fetch,
+    });
+    await browsed;
+    expect(code).toBe(1);
+    expect(err.join("")).toBe("sign-in failed: Google's token endpoint did not answer in time\n");
+    await expect(stat(tokenPath)).rejects.toThrow();
+  });
+
+  it("does not pass a truncated JPEG through unchanged at step zero", async () => {
+    const good = await noiseJpeg(600, 400);
+    const broken = good.subarray(0, Math.floor(good.length * 0.5));
+    expect((await sharp(broken).metadata()).width).toBe(600);
+    expect((await shrinkPicture({ cid: "x", bytes: broken }, 0)).content_type).toBe("application/octet-stream");
+    expect((await shrinkPicture({ cid: "y", bytes: good }, 0)).bytes.equals(good)).toBe(true);
   });
 });

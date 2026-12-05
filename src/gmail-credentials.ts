@@ -155,10 +155,14 @@ export async function readClient(path: string, settingsClientId: string | undefi
   const inner = top.installed ?? top.web;
   if (typeof inner !== "object" || inner === null) throw new CredentialsError(`the OAuth client JSON in ${path} has no "installed" or "web" object`);
   const fields = inner as Record<string, unknown>;
+  // each field is trimmed before it is checked, and the trimmed values are the ones compared and returned
+  const got: Record<string, string> = {};
   for (const name of ["client_id", "client_secret"]) {
-    if (typeof fields[name] !== "string" || fields[name] === "") throw new CredentialsError(`the OAuth client JSON in ${path} has no ${name}`);
+    const v = typeof fields[name] === "string" ? (fields[name] as string).trim() : "";
+    if (v === "") throw new CredentialsError(`the OAuth client JSON in ${path} has no ${name}`);
+    got[name] = v;
   }
-  const clientId = (fields.client_id as string).trim();
+  const clientId = got.client_id!;
   if (settingsClientId && settingsClientId !== clientId) throw new CredentialsError(`GMAIL_CLIENT_ID in the settings differs from the client_id in ${path}; remove it from the settings or fix the file`);
-  return { clientId, clientSecret: (fields.client_secret as string).trim() };
+  return { clientId, clientSecret: got.client_secret! };
 }

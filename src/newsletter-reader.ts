@@ -58,6 +58,8 @@ export type Io = {
 
 /** Thrown when Gmail will not let the program in. */
 class GmailRefused extends Error {}
+/** Thrown when Gmail says it is being asked too often; the token is fine. */
+class GmailBusy extends Error {}
 /** Thrown when Beeline could not be reached after the waits. */
 class GaveUp extends Error {}
 /** Thrown when Beeline refuses the API key. */
@@ -121,22 +123,36 @@ async function loadSettings(env: NodeJS.ProcessEnv, needKey: boolean, needGmail:
  * (from `expires_in`) and once more if Gmail answers a call with 401. Only a
  * refused refresh token is "sign in again".
  */
-function gmailClient(s: Settings, fetchImpl: typeof fetch, clock: () => Date) {
+function gmailClient(s: Settings, fetchImpl: typeof fetch, clock: () => Date, timeoutMs: number) {
+  /** One request with a deadline that covers reading the body; a timeout is a network failure. */
+  const exchange = async (url: string, init: RequestInit, what: string): Promise<{ status: number; ok: boolean; body: unknown }> => {
+    try {
+      const res = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+      const text = await res.text();
+      let body: unknown = null;
+      try {
+        body = JSON.parse(text);
+      } catch {
+        // not JSON
+      }
+      return { status: res.status, ok: res.ok, body };
+    } catch {
+      throw new Error(`Gmail could not be reached${what}`);
+    }
+  };
   let access: { token: string; expiresAt: number } | null = null;
   const token = async (): Promise<string> => {
     if (access !== null && clock().getTime() < access.expiresAt) return access.token;
-    let res: Response;
-    try {
-      res = await fetchImpl(TOKEN_URL, {
+    const res = await exchange(
+      TOKEN_URL,
+      {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ client_id: s.clientId, client_secret: s.clientSecret, refresh_token: s.refreshToken, grant_type: "refresh_token" }),
-      });
-    } catch {
-      throw new Error("Gmail could not be reached to get an access token");
-    }
-    const parsed: unknown = await res.json().catch(() => null);
-    const answer = (typeof parsed === "object" && parsed !== null ? parsed : {}) as { access_token?: unknown; expires_in?: unknown; error?: unknown };
+      },
+      " to get an access token",
+    );
+    const answer = (typeof res.body === "object" && res.body !== null ? res.body : {}) as { access_token?: unknown; expires_in?: unknown; error?: unknown };
     if (res.status === 400 || res.status === 401) throw new GmailRefused(`Gmail refused the token (${shortCode(answer.error)}); sign in again with pnpm newsletters:sign-in`);
     if (!res.ok || typeof answer.access_token !== "string") throw new Error(`Gmail's token endpoint answered HTTP ${res.status}`);
     const lives = typeof answer.expires_in === "number" && answer.expires_in > 0 ? answer.expires_in : 3600;
@@ -145,20 +161,20 @@ function gmailClient(s: Settings, fetchImpl: typeof fetch, clock: () => Date) {
   };
   const call = async (path: string): Promise<unknown> => {
     for (let renewed = false; ; renewed = true) {
-      let res: Response;
-      try {
-        res = await fetchImpl(`${GMAIL_API}/${encodeURIComponent(s.user)}/${path}`, { headers: { authorization: `Bearer ${await token()}` } });
-      } catch (e) {
-        if (e instanceof GmailRefused) throw e;
-        throw new Error("Gmail could not be reached");
-      }
+      const res = await exchange(`${GMAIL_API}/${encodeURIComponent(s.user)}/${path}`, { headers: { authorization: `Bearer ${await token()}` } }, "");
       if (res.status === 401 && !renewed) {
         access = null;
         continue;
       }
+      if (res.status === 403) {
+        // a 403 that reports a rate or quota limit is not a refused token
+        const reasons = JSON.stringify(res.body ?? "");
+        const limit = /userRateLimitExceeded|rateLimitExceeded|quotaExceeded/.exec(reasons)?.[0];
+        if (limit !== undefined) throw new GmailBusy(`Gmail reported a rate or quota limit (${limit}); the token is fine, try again later`);
+      }
       if (res.status === 401 || res.status === 403) throw new GmailRefused(`Gmail refused the token (HTTP ${res.status}); sign in again with pnpm newsletters:sign-in`);
       if (!res.ok) throw new Error(`Gmail answered HTTP ${res.status}`);
-      return res.json();
+      return res.body;
     }
   };
   return {
@@ -221,7 +237,7 @@ async function post(s: Settings, body: unknown, fetchImpl: typeof fetch, sleep: 
     if (status === 403) throw new KeyRefused(`Beeline refused the API key for this endpoint (HTTP 403, ${shortCode(answer.error)})`);
     if (status !== 200 && status !== 201) return { kind: "failed", why: `HTTP ${status}, ${shortCode(answer.error)}` };
     // Only the app's own answer counts: { created, files_written, files_missing, issue }.
-    const genuine = answer.created === (status === 201) && Array.isArray(answer.files_missing) && typeof answer.issue === "object" && answer.issue !== null;
+    const genuine = answer.created === (status === 201) && Array.isArray(answer.files_missing) && typeof answer.issue === "object" && answer.issue !== null && !Array.isArray(answer.issue);
     if (!genuine) return { kind: "failed", why: `HTTP ${status} but not the app's answer, so not counted as sent` };
     const filesMissing = (answer.files_missing as unknown[]).map((h) => (typeof h === "string" && /^[0-9a-f]{4,64}$/.test(h) ? h : "unknown"));
     return { kind: status === 201 ? "sent" : "unchanged", filesMissing };
@@ -252,8 +268,8 @@ export interface MessageSource {
   ignored?(): number;
 }
 
-function gmailSource(settings: Settings, fetchImpl: typeof fetch, clock: () => Date, all: boolean): MessageSource {
-  const gmail = gmailClient(settings, fetchImpl, clock);
+function gmailSource(settings: Settings, fetchImpl: typeof fetch, clock: () => Date, all: boolean, timeoutMs: number): MessageSource {
+  const gmail = gmailClient(settings, fetchImpl, clock, timeoutMs);
   return {
     async *messages() {
       const ids = await gmail.list(all);
@@ -262,7 +278,7 @@ function gmailSource(settings: Settings, fetchImpl: typeof fetch, clock: () => D
           const raw = await gmail.raw(id);
           yield { id, bytes: raw.bytes, time: raw.internalDate };
         } catch (e) {
-          if (e instanceof GmailRefused) throw e;
+          if (e instanceof GmailRefused || e instanceof GmailBusy) throw e;
           yield { id, problem: `could not be read (${e instanceof Error ? e.message : "unknown"})` };
         }
       }
@@ -318,7 +334,8 @@ export async function readNewsletters(argv: readonly string[], io: Io): Promise<
     const a = argv[i]!;
     if (a === "--all") all = true;
     else if (a === "--dry-run") dryRun = true;
-    else if (a === "--eml" && argv[i + 1] !== undefined) emlDir = argv[++i]!;
+    // the folder is the next word, and a flag in its place is a mistake (a path such as ./--dry-run is still a path)
+    else if (a === "--eml" && argv[i + 1] !== undefined && !argv[i + 1]!.startsWith("--")) emlDir = argv[++i]!;
     else {
       io.err(`${USAGE}\n`);
       return 2;
@@ -330,7 +347,6 @@ export async function readNewsletters(argv: readonly string[], io: Io): Promise<
   }
   const fetchImpl = io.fetchImpl ?? fetch;
   const clock = io.now ?? (() => new Date());
-  const now = clock();
   const sleep = io.sleep ?? ((s: number) => new Promise<void>((r) => setTimeout(r, s * 1000)));
   let settings: Settings;
   try {
@@ -340,7 +356,7 @@ export async function readNewsletters(argv: readonly string[], io: Io): Promise<
     io.err(`${e.message}\n`);
     return 2;
   }
-  const source = emlDir !== null ? folderSource(emlDir) : gmailSource(settings, fetchImpl, clock, all);
+  const source = emlDir !== null ? folderSource(emlDir) : gmailSource(settings, fetchImpl, clock, all, io.requestTimeoutMs ?? 60_000);
 
   const counts = { sent: 0, unchanged: 0, wouldSend: 0, skipped: 0, failed: 0, waiting: 0, filesMissing: 0 };
   let newestIssue: Date | null = null;
@@ -375,10 +391,9 @@ export async function readNewsletters(argv: readonly string[], io: Io): Promise<
         io.out(`skipped ${message.messageId} ${label(message)}${where}: a duplicate of ${first}\n`);
         continue;
       }
-      seenIds.set(message.messageId!, raw.name ?? raw.id);
       if (newestIssue === null || internalDate > newestIssue) newestIssue = internalDate;
       const sentOn = internalDate.toISOString() + (raw.timeNote ? ` (${raw.timeNote})` : "");
-      if (now.getTime() - internalDate.getTime() < WAIT_MS) {
+      if (clock().getTime() - internalDate.getTime() < WAIT_MS) {
         counts.waiting += 1;
         io.out(`waiting ${message.messageId} ${label(message)}${where}: sent ${sentOn}, not yet an hour old\n`);
         continue;
@@ -392,12 +407,14 @@ export async function readNewsletters(argv: readonly string[], io: Io): Promise<
       const shrinkNote = built.step > 0 ? `, pictures shrunk to step ${built.step}` : "";
       if (dryRun) {
         counts.wouldSend += 1;
+        seenIds.set(message.messageId!, raw.name ?? raw.id);
         io.out(`would send ${message.messageId} ${label(message)}${where} sent ${sentOn}, ${built.pictures} pictures${shrinkNote}\n`);
         continue;
       }
       const result = await post(settings, built.body, fetchImpl, sleep, io.requestTimeoutMs ?? 60_000);
       if (!("why" in result)) {
         counts[result.kind] += 1;
+        seenIds.set(message.messageId!, raw.name ?? raw.id);
         io.out(`${result.kind} ${message.messageId} ${label(message)}${where} sent ${sentOn}, ${built.pictures} pictures${shrinkNote}\n`);
         if (result.filesMissing.length > 0) {
           counts.filesMissing += 1;
@@ -414,10 +431,10 @@ export async function readNewsletters(argv: readonly string[], io: Io): Promise<
     // The nine-day complaint belongs to the timer's runs; a load from files is a one-off.
     if (emlDir === null) {
       if (newestIssue === null) complaint = `no issue of the newsletter in ${all ? "the mailbox" : `the last ${WINDOW_DAYS} days`}`;
-      else if (now.getTime() - newestIssue.getTime() > STALE_MS) complaint = `the newest issue seen was sent ${newestIssue.toISOString()}, more than nine days ago`;
+      else if (clock().getTime() - newestIssue.getTime() > STALE_MS) complaint = `the newest issue seen was sent ${newestIssue.toISOString()}, more than nine days ago`;
     }
   } catch (e) {
-    if (e instanceof GmailRefused || e instanceof KeyRefused || e instanceof GaveUp) complaint = e.message;
+    if (e instanceof GmailRefused || e instanceof GmailBusy || e instanceof KeyRefused || e instanceof GaveUp) complaint = e.message;
     else complaint = e instanceof Error ? e.message : "unknown error";
     io.err(`${complaint}\n`);
     io.out(summary(counts, dryRun, true, source.ignored?.() ?? 0));

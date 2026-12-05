@@ -345,6 +345,27 @@ describe("the listings", () => {
     }
   });
 
+  it("filters by how far the host plant is identified and by a protected plant", async () => {
+    const w = await world({ extras: true });
+    await w.conn.run(`UPDATE sample SET host_name_as_observed = 'Salvia', host_rank = 'genus' WHERE sample_number = 'A-1'`);
+    await w.conn.run(`UPDATE sample SET host_name_as_observed = 'Salvia officinalis', host_rank = 'species' WHERE sample_number = 'B-1'`);
+    const numbers = (b: any) => b.rows.map((r: any) => r.fieldNumber).sort();
+    expect(numbers(await w.json(w.keys.alice, "/samples?scope=all&host_rank=genus"))).toEqual(["A-1"]);
+    expect(numbers(await w.json(w.keys.alice, "/samples?scope=all&host_rank=species"))).toEqual(["B-1"]);
+    const none = numbers(await w.json(w.keys.alice, "/samples?scope=all&host_rank=none"));
+    expect(none).toContain("B-5");
+    expect(none).not.toContain("A-1");
+    expect(none).not.toContain("B-1");
+    // B-5's plant is protected on iNaturalist, and Alice, who is neither staff nor its collector, still does not see where it was.
+    const protectedOnes = await w.json(w.keys.alice, "/samples?scope=all&protected_plant=1");
+    expect(numbers(protectedOnes)).toEqual(["B-5"]);
+    expect(protectedOnes.rows[0]).toMatchObject({ locality: null, decimalLatitude: null, location_withheld: true });
+    expect((await w.json(w.keys.alice, "/samples/count?scope=all&protected_plant=1")).total).toBe(1);
+    const bad = await w.json(w.keys.alice, "/samples?host_rank=nope", 400);
+    expect(bad.message).toContain('"nope" is not a host_rank. Use one of: any, none, species, genus.');
+    expect((await w.json(w.keys.alice, "/specimens?protected_plant=yes", 400)).message).toContain("protected_plant");
+  });
+
   it("filter, sort, scope and page as the page does", async () => {
     const w = await world();
     const numbers = (b: any) => b.rows.map((r: any) => r.fieldNumber);
@@ -391,7 +412,7 @@ describe("the listings", () => {
       expect(body.error, path).toBe("invalid_request");
     }
     expect((await w.json(w.keys.alice, "/samples?colour=red", 400)).message).toContain('"colour"');
-    for (const bad of ["scope=nowhere", "qc=flaged", "sort=size", "dir=up", "from=2026-13-99", "page=0", "kind=wing", "flag=nope", "member=zzz", "year=1850", "year=20x5", "det=nope", "labels=nope", "ecdysis=nope", "area=x:1"]) {
+    for (const bad of ["scope=nowhere", "qc=flaged", "sort=size", "dir=up", "from=2026-13-99", "page=0", "kind=wing", "flag=nope", "member=zzz", "year=1850", "year=20x5", "det=nope", "host_rank=nope", "protected_plant=yes", "labels=nope", "ecdysis=nope", "area=x:1"]) {
       const body = await w.json(w.keys.alice, `/samples?${bad}`, 400);
       expect(body.message, bad).toContain(bad.split("=")[0]!);
     }
@@ -1146,7 +1167,7 @@ describe("how much the API lets one person ask of the machine", () => {
 describe("which parameters the listing endpoints take", () => {
   // A filter is offered by the API only when its definition (src/app/listings.ts) carries an `api` text. This
   // list is the whole of what is offered, so a new filter is not exposed to programs without somebody changing it here.
-  const FILTERS_AND_ORDER = ["scope", "q", "from", "to", "place", "collector", "member", "taxon", "host", "det", "year", "labels", "ecdysis", "kind", "qc", "flag"];
+  const FILTERS_AND_ORDER = ["scope", "q", "from", "to", "place", "collector", "member", "taxon", "host", "host_rank", "protected_plant", "det", "year", "labels", "ecdysis", "kind", "qc", "flag"];
   const LOOKUPS = ["sample_number", "field_number", "catalog_number", "inat_observation_id"];
 
   it("describes exactly these parameters for the samples and specimens listings and their counts", () => {

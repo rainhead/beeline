@@ -269,7 +269,7 @@ function column({
     filter:
       fields.length === 0
         ? null
-        : { action: "/people", params: rosterParams(query), fields, applyLabel: m.people.apply, controls: controls ?? null },
+        : { action: "/people", params: rosterParams(query), fields: fields.map((key) => ROSTER.fields[key].param), applyLabel: m.people.apply, controls: controls ?? null },
   });
 }
 

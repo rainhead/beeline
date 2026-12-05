@@ -228,6 +228,11 @@ main > .table-scroll {
      own cell, and the cell to its right, later in the page at the same level, painted its background over the panel's
      border (beeline-0w61). The cell whose menu is open is raised to the menu layer, above the cells beside it. */
   main > .table-scroll thead th:has(details[open]) { z-index: var(--layer-menu); }
+  /* Once the heading has stuck, a column menu's panel stays under it however far the page scrolls, so a panel taller than
+     the window less the heading row could never be seen whole: its lower part, and its Apply button, were out of reach
+     (beeline-d77w). It is held to the window less 3rem (the stuck heading is about 2.25rem down to the panel's top, and
+     the rest is its margin and a gap), and scrolls inside itself beyond that. A panel that already fits is unchanged. */
+  main > .table-scroll thead th details.col-menu > .menu-panel { max-height: calc(100vh - 3rem); overflow-y: auto; }
 }
 
 table {

@@ -84,3 +84,21 @@ describe("listing layout rules", () => {
     expect(css).not.toMatch(/\.col-filter input\s*[,{]/);
   });
 });
+
+/**
+ * Where the heading row is sticky (64rem and wider) a column menu's panel stays under the stuck heading, so a panel
+ * taller than the window less the heading could not be seen whole and its Apply button was out of reach (beeline-d77w).
+ * It is held to the window less the heading and scrolls inside itself, only in that block. The geometry was measured in
+ * a browser.
+ */
+describe("column menu panel under a sticky heading", () => {
+  it("is capped and scrolls inside itself, in the wide-window block only", async () => {
+    const css = await readFile("src/app/static/components.css", "utf8");
+    const block = css.match(/@media \(min-width: 64rem\) \{[\s\S]*?\n\}\n/);
+    expect(block, "the sticky-heading block").not.toBeNull();
+    expect(block![0]).toContain("position: sticky");
+    expect(block![0]).toMatch(/th details\.col-menu > \.menu-panel \{ max-height: calc\(100vh - 3rem\); overflow-y: auto; \}/);
+    // Nothing for a narrower window, where the panel goes with the page.
+    expect(css.replace(block![0], "")).not.toMatch(/col-menu > \.menu-panel \{[^}]*max-height/);
+  });
+});

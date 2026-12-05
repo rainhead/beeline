@@ -247,6 +247,26 @@ describe("cleaning an issue", () => {
   describe("the size of a picture", () => {
     const img = (attrs: string) => clean(`<p>x <img src="cid:photo002" alt="a" ${attrs}></p>`);
 
+    it("ignores a later declaration that is not a size, and still honours a later size the page does not support", () => {
+      expect(img('style="width:24px;width:banana"')).toContain('width="24"');
+      expect(img('style="width:24px;width:"')).toContain('width="24"');
+      expect(img('style="width:24px;width:12."')).toContain('width="24"');
+      expect(img('style="width:24px;width:50%"')).not.toContain("width=");
+      expect(img('style="width:24px;width:auto"')).not.toContain("width=");
+      expect(img('style="width:24px;width:2em"')).not.toContain("width=");
+      expect(img('style="width:24px;width:12px"')).toContain('width="12"');
+    });
+
+    it("reads 12, 0.25, .25 and 12.5 sizes, and a 200,000-digit value quickly", () => {
+      expect(img('style="width:12px"')).toContain('width="12"');
+      expect(img('style="width:12.5px"')).toContain('width="13"');
+      expect(img('style="width:.25in"')).toContain('width="24"');
+      expect(img('style="width:0.25in"')).toContain('width="24"');
+      const started = Date.now();
+      expect(img(`style="width:${"1".repeat(200000)}px;height:${"1".repeat(200000)}"`)).not.toContain("width=");
+      expect(Date.now() - started).toBeLessThan(1000);
+    });
+
     it("keeps a width and height that are plain whole numbers", () => {
       const out = img('width="24" height="1200"');
       expect(out).toContain('width="24"');

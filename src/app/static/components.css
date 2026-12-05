@@ -159,11 +159,14 @@ button, .button, a.button:visited {
   display: inline-block;
 }
 button:hover, .button:hover { filter: brightness(1.08); }
-.tonal {
+/* :visited again, for the same reason as above: `a.button:visited` outranks a bare `.tonal` or `.outlined`, so a
+   link dressed as a tonal button turned into a filled one once its address had been visited. The Mark labels
+   button's address carries the listing's filters, so it changed colour as filters were applied. */
+.tonal, a.button.tonal:visited {
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }
-.outlined {
+.outlined, a.button.outlined:visited {
   background: transparent;
   color: var(--md-sys-color-primary);
   border: 1px solid var(--md-sys-color-outline);

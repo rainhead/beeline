@@ -38,6 +38,15 @@ export function selectMore(selection: Selection, ids: Iterable<number>, anchor?:
   };
 }
 
+/**
+ * Tick the rows an Add on By field number brought in, those already on the
+ * list included, so a pasted column can be named at once. Rows added before a
+ * name is applied join the current selection; the first Add after it was
+ * named starts a new one. The last row added is the anchor.
+ */
+export const selectAdded = (selection: Selection, named: readonly number[]): Selection =>
+  named.length === 0 ? selection : selectMore(selection, named, named[named.length - 1]);
+
 /** Whether selecting this row would start a new selection, so that no block may run to it from the old one. */
 export const startsNew = (selection: Selection, id: number): boolean => selection.used && !selection.ids.has(id);
 

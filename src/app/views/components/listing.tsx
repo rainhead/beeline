@@ -83,8 +83,11 @@ export function FilterPills({
   clearAllLabel,
   groupLabel,
   removeLabel,
+  inline = false,
 }: {
   filters: readonly FilterPill[];
+  /** Set inside a sentence (the line under a listing's heading): the pills run on with its words and wrap with them. */
+  inline?: boolean;
   /** Null when there is nothing to clear beyond the pills themselves. */
   clearAllHref: string | null;
   clearAllLabel: string;
@@ -92,8 +95,8 @@ export function FilterPills({
   removeLabel: (filter: string) => string;
 }) {
   if (filters.length === 0) return null;
-  return (
-    <div class="active-filters" role="group" aria-label={groupLabel}>
+  const pills = (
+    <>
       {filters.map((filter) => (
         <span class="chip">
           {filter.label}: {filter.value}{" "}
@@ -103,7 +106,36 @@ export function FilterPills({
         </span>
       ))}
       {clearAllHref !== null && <a href={clearAllHref}>{clearAllLabel}</a>}
+    </>
+  );
+  // A span, since it sits inside a paragraph, where a div is not allowed.
+  return inline ? (
+    <span class="active-filters active-filters-inline" role="group" aria-label={groupLabel}>
+      {pills}
+    </span>
+  ) : (
+    <div class="active-filters" role="group" aria-label={groupLabel}>
+      {pills}
     </div>
+  );
+}
+
+/**
+ * One row of a panel that opens from a button (the download panel above a listing's table): a link in the link colour
+ * with its icon in a slot of fixed width, and under it the hints that belong to it in the quiet style, lined up with
+ * the row's words. The icon is decoration; the words name the row. A row of a column menu (`OrderRow`) is the same shape.
+ */
+export function PanelRow({ href, icon, hints = [], children }: { href: string; icon: Child; hints?: readonly Child[]; children: Child }) {
+  return (
+    <>
+      <a href={href}>
+        <span class="row-icon">{icon}</span>
+        {children}
+      </a>
+      {hints.map((hint) => (
+        <Quiet block>{hint}</Quiet>
+      ))}
+    </>
   );
 }
 

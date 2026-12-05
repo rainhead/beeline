@@ -13,6 +13,7 @@ import {
   FilterBar,
   LinkButton,
   Pager,
+  PanelRow,
   Progress,
   Step,
   Steps,
@@ -29,6 +30,7 @@ import {
   Term,
   TextField,
 } from "../components/index.js";
+import { ArrowDownTrayIcon, ChevronDownIcon } from "../icons.js";
 import { PROGRAM_PHOTOS } from "../../program-photos.js";
 import { DesignPage, DoDont, Specimen } from "./shell.js";
 
@@ -569,6 +571,39 @@ export function DesignComponents({ m }: { m: Messages }) {
           previousLabel="← Previous"
           nextLabel="Next →"
         />
+      </Specimen>
+
+      <h2>Panel row with a hint</h2>
+      <p>
+        A button that opens a panel of rows, such as the download button above a listing's table. A row is a link in the
+        link colour with its icon in a slot of fixed width, which is what a row of a column menu is. What a reader needs to
+        know before choosing it goes under the row as <code>Quiet</code> hints, lined up with the row's words: one or two
+        short sentences, and a further hint where something else is true of this row, such as a limit the file has. The
+        panel is a <code>details</code> element, so it opens without scripting; the menus script closes it on a click
+        elsewhere or Escape. It is as wide as its words need, up to 24rem, and on a phone it spans the row.
+      </p>
+      <Specimen>
+        <div style="min-height: 15rem">
+          <details class="menu download-menu">
+            <summary class="button tonal">
+              <ArrowDownTrayIcon /> Download 1,240 specimens <ChevronDownIcon />
+            </summary>
+            <div class="menu-panel">
+              <div class="menu-section">
+                <PanelRow
+                  href="/design/components"
+                  icon={<ArrowDownTrayIcon />}
+                  hints={[
+                    "Holds the specimens these filters select, so filter first, for example to one collection year. Give specimens their names or record what became of them, then upload the file.",
+                    "These filters select 24,000 specimens, and an upload reads at most 20,000 rows. Filter further before you edit.",
+                  ]}
+                >
+                  Excel file, for editing
+                </PanelRow>
+              </div>
+            </div>
+          </details>
+        </div>
       </Specimen>
 
       <h2>Breadcrumbs</h2>

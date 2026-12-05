@@ -22,6 +22,7 @@ export {
   FilterPills,
   HiddenParams,
   Pager,
+  PanelRow,
   Pill,
   SearchForm,
   type ColumnFilter,

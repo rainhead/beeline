@@ -644,8 +644,18 @@ export const en = {
       ledeMine: "Every sample you collected.",
       ledeAtlas: (atlas: string) => `Every sample in the ${atlas}.`,
       ledeAll: "Every sample in every atlas.",
-      ledeOutside: "Every sample at large: collected where no member atlas reaches.",
+      /**
+       * The same line once a filter narrows the list: it names the scope without claiming every record, and ends where
+       * the filters in force begin. A program chosen from the Program column's menu is one of the filters in force, so
+       * its line does not name it a second time (beeline-wpqm.4).
+       */
+      narrowedMine: "Samples you collected, narrowed to",
+      narrowedAtlas: (atlas: string) => `Samples in the ${atlas}, narrowed to`,
+      narrowedAll: "Samples in every atlas, narrowed to",
+      narrowedProgram: "Samples, narrowed to",
       count: (total: number) => `${n(total)} ${total === 1 ? "sample" : "samples"}`,
+      /** The label of the button above the table that opens the downloads: it holds the listing's own count. */
+      downloadCount: (total: number) => `Download ${n(total)} ${total === 1 ? "sample" : "samples"}`,
       emptyHeading: "Nothing here yet",
       emptyMine: "None of your collecting has reached Beeline yet. Samples arrive from iNaturalist during scheduled syncs.",
       emptyFiltered: "No samples match these filters. Widen the dates, clear the taxon, or broaden the search.",
@@ -721,8 +731,14 @@ export const en = {
       identify: "Identify them.",
       ledeAtlas: (atlas: string) => `Every specimen in the ${atlas}.`,
       ledeAll: "Every specimen in every atlas.",
-      ledeOutside: "Every specimen at large: collected where no member atlas reaches.",
+      /** See the samples' narrowed lines. Under "My records" the link to Identify specimens goes with the unnarrowed line only. */
+      narrowedMine: "Specimens from your samples, narrowed to",
+      narrowedAtlas: (atlas: string) => `Specimens in the ${atlas}, narrowed to`,
+      narrowedAll: "Specimens in every atlas, narrowed to",
+      narrowedProgram: "Specimens, narrowed to",
       count: (total: number) => `${n(total)} ${total === 1 ? "specimen" : "specimens"}`,
+      /** The label of the button above the table that opens the downloads: it holds the listing's own count. */
+      downloadCount: (total: number) => `Download ${n(total)} ${total === 1 ? "specimen" : "specimens"}`,
       emptyHeading: "Nothing here yet",
       emptyMine:
         "No specimens recorded yet. A specimen becomes its own record when its label is printed.",
@@ -1030,21 +1046,30 @@ export const en = {
       next: "Next →",
     },
 
-    /** The download above a listing's table: the samples' menu with its CSV and what it holds, and the specimens' one Excel file for editing. */
+    /**
+     * The downloads above a listing's table (beeline-wpqm.4): one button, "Download N specimens" (the listing's
+     * `downloadCount`), opens a panel of rows, one for each file, each with a hint under it. The Excel files are
+     * for editing and uploading back with the Upload button beside the download button.
+     */
     csv: {
-      menu: "Download",
       download: "Download as CSV",
-      edit: "Download the Excel file for editing specimens",
+      edit: "Excel file, for editing",
+      /** Staff's file carries the identification of record. How its columns are laid out, and that every cell is text, are said in the file's about tab. */
       editNote:
-        "To give specimens their names and record what became of them: the columns that help you recognise each bee, then the ones to fill in. The file holds what these filters select, so filter first, for example to one collection year. Every cell is kept as text, so Excel leaves it as it is. A staff upload only lists what differs from what Beeline holds.",
-      editSamples: "Download the Excel file for editing samples",
+        "Holds the specimens these filters select, so filter first, for example to one collection year. Give specimens their names or record what became of them, then upload the file.",
+      /** Said under the staff row, and the volunteer's, when the filters select more rows than an upload reads. */
+      editSpecimensCut: (total: number, max: number) =>
+        `These filters select ${total.toLocaleString("en-US")} specimens, and an upload reads at most ${max.toLocaleString("en-US")} rows. Filter further before you edit.`,
+      /** The volunteer's file carries their own identification, not the name of record (beeline-kgyd.7). */
+      editNoteVolunteer:
+        "The file has the specimens these filters select, so filter first, for example to one collection year. Each one carries your own identification: name your bees, then upload the file.",
+      editSamples: "Excel file, for editing",
       editSamplesNote:
-        "One row for each sample, to edit when and how it was collected, who collected it, how many specimens it has, and where, or to add new trap samples. The file holds what these filters select, at most 20,000 samples, so filter first. Every cell is kept as text, so Excel leaves it as it is. Upload it back with the link beside this button: Beeline makes the new trap samples when you apply the file, and only shows what differs on existing samples, which it doesn't change yet.",
+        "One row for each sample, to edit when and how it was collected, who collected it, how many specimens it has, and where, or to add new trap samples. The file holds what these filters select, at most 20,000 samples, so filter first. Every cell is kept as text, so Excel leaves it as it is. Upload it back with the Upload button: Beeline makes the new trap samples when you apply the file, and only shows what differs on existing samples, which it doesn't change yet.",
       editSamplesCut: (total: number, max: number) =>
         `These filters select ${total.toLocaleString("en-US")} samples, and the file holds only the first ${max.toLocaleString("en-US")} in this page's order. Filter further to get the rest.`,
-      editNoteVolunteer:
-        "To name your own bees in a spreadsheet: the columns that help you recognise each bee, then your own identification of each, to fill in. The file has what these filters select, so filter first, for example to your specimens of one collection year. Every cell is kept as text, so Excel leaves it as it is. Upload it back with the link beside this button: Beeline says how many identifications it can save, and saves them to Identify specimens when you choose.",
-
+      /** The button beside the download, to the page that reads an edited file back. */
+      upload: "Upload",
       note:
         "The CSV holds exactly what these filters select, coordinates and all, in Darwin Core columns, " +
         "less any location hidden here. Where iNaturalist obscures a record, its own columns say so — worth a look before anything is republished.",
@@ -2658,7 +2683,7 @@ export const en = {
         "This file is for editing specimens: giving them their names, and recording what became of them. Fill in the white columns. When you upload it on the Edited downloads page, Beeline counts what differs from what it has and gives the file back with a note on each row. It does not change any record from a staff upload yet. The grey columns are there to help you recognise each bee.",
       columnsTopic: "White and grey columns",
       columns:
-        "Beeline reads the white columns when the file is uploaded, and their headings are in bold. The grey columns are for reference: Beeline ignores what is in them, and tells you if you changed one, apart from fieldNumber and the two named below. Leave fieldNumber as it is: Beeline checks it against the specimen the row is for, and sets the whole row aside if the two disagree. Nothing is locked, so you can still sort and filter on any column.",
+        "Beeline reads the white columns when the file is uploaded, and their headings are in bold. The grey columns are for reference: Beeline ignores what is in them, and tells you if you changed one, apart from fieldNumber and the two named below. Leave fieldNumber as it is: Beeline checks it against the specimen the row is for, and sets the whole row aside if the two disagree. Nothing is locked, so you can still sort and filter on any column. Every cell is kept as text, so Excel leaves it as it is: keep the cells you edit as text, and type a date as YYYY-MM-DD.",
       leaveTopic: "specimenId and specimenVersion",
       leave:
         "These two are grey, but Beeline does read them: it finds each row by them and uses them to see whether the record changed since you downloaded the file. Leave them as they are.",

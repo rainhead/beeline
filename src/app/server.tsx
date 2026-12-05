@@ -253,6 +253,7 @@ import {
   hostNamesOnce,
   listSamples,
   listSpecimens,
+  specimenPageQuery,
   type Reader,
   type Page,
   type SpecimenRow,
@@ -1330,9 +1331,13 @@ export function createApp({
   };
   app.get("/specimens", async (c) => {
     const m = c.get("m");
-    const { personId, admin, reader, atlases, programs, query, homeAtlas } = await listingRequest(c);
-    countListingView(listingAttributes("specimens", "page", query, viewer(c)));
-    const results = await listSpecimens(db, query, personId, reader, { hostNames: "common" });
+    const listed = await listingRequest(c);
+    const { personId, admin, reader, atlases, programs, homeAtlas } = listed;
+    // The page has no column for the orders that belonged to Determined by and to the determination's name.
+    // The usage counter below deliberately records the sort as asked (listed.query), not as rewritten.
+    const query = specimenPageQuery(listed.query);
+    countListingView(listingAttributes("specimens", "page", listed.query, viewer(c)));
+    const results = await listSpecimens(db, query, personId, reader, { hostNames: "common", withDeterminations: true });
     return c.html(
       await page(
         c,

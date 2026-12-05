@@ -1,6 +1,7 @@
 import type { Child } from "hono/jsx";
 import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, SearchIcon } from "../icons.js";
 import { Button } from "./button.js";
+import { Quiet } from "./text.js";
 
 /**
  * The furniture a long list needs: the filter bar above it, the column
@@ -124,6 +125,11 @@ export interface ColumnSort {
   /** Named for what the values are: "A to Z", "Oldest first", "Lowest first". */
   ascLabel: string;
   descLabel: string;
+  /**
+   * A column with one useful order offers only the descending row, worded by `descLabel`, with this hint under it
+   * saying in plain words what the order puts first. The ascending order stays valid in an address.
+   */
+  onlyDesc?: { hint: string };
 }
 
 /** The filter a column offers: a GET form that keeps the rest of the query. */
@@ -176,7 +182,7 @@ export function ColumnMenu({ label, spec }: { label: Child; spec: ColumnMenuSpec
       <div class="menu-panel">
         {sort !== undefined && (
           <div class="menu-section">
-            {sort.current === "asc" ? (
+            {sort.onlyDesc !== undefined ? null : sort.current === "asc" ? (
               <a href={sort.ascHref} aria-current="true">
                 {sort.ascLabel}
               </a>
@@ -190,6 +196,7 @@ export function ColumnMenu({ label, spec }: { label: Child; spec: ColumnMenuSpec
             ) : (
               <a href={sort.descHref}>{sort.descLabel}</a>
             )}
+            {sort.onlyDesc !== undefined && <Quiet block>{sort.onlyDesc.hint}</Quiet>}
           </div>
         )}
         {filter !== undefined && (

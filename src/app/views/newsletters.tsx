@@ -85,6 +85,7 @@ export function NewsletterIssuePage({
         title={t.heading(newsletter.name, dayText(m, issue.date))}
         lede={extraSubject(issue.subject, newsletter.name, programName) || undefined}
       />
+      <Links m={m} newsletter={newsletter} here={here} />
       {later !== null && (
         <p>
           {t.laterSameDay} <a href={dayHref(newsletter, later.date)}>{t.laterLink}</a>
@@ -102,7 +103,6 @@ export function NewsletterIssuePage({
         </p>
       )}
       <div class="newsletter-body">{textOnly ? body.split(/\n{2,}/).map((paragraph) => <p class="newsletter-text">{paragraph}</p>) : raw(body)}</div>
-      <Links m={m} newsletter={newsletter} here={here} />
       {withdraw && (
         <form method="post" action={withdrawHref(newsletter, issue)} class="form-column">
           <Meta block>{t.withdraw.hint}</Meta>

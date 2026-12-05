@@ -507,6 +507,18 @@ describe("the pages: the latest issue, the archive and a day", () => {
     expect(secondBody.issue.id).toBeGreaterThan(first.body.issue.id);
   });
 
+  it("puts the link to the other page under the heading, before the body, on the latest page and on a day page", async () => {
+    const f = await fixture();
+    await post(f, { sent_at: "2026-12-01T16:00:00Z" });
+    const latest = (await get(f, COMMUNIQUE)).html;
+    const archived = (await get(f, `${COMMUNIQUE}/archive/2026-12-01`)).html;
+    for (const [html, label] of [[latest, en.newsletters.allIssues], [archived, en.newsletters.latestIssue]] as const) {
+      expect(html.split(`>${label}</a>`).length - 1).toBe(1);
+      expect(html.indexOf(`>${label}</a>`)).toBeGreaterThan(html.indexOf("<h1"));
+      expect(html.indexOf(`>${label}</a>`)).toBeLessThan(html.indexOf('class="newsletter-body"'));
+    }
+  });
+
   it("draws the body cleaned, inside the page, and never the source", async () => {
     const f = await fixture();
     await post(f, {

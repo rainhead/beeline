@@ -646,7 +646,8 @@ describe("the exact place filter (place_kind and area)", () => {
     const app = await f.appFor(f.sam);
     const chip = async (path: string, query: string) => {
       const html = await (await app.request(`${path}?scope=all&${query}`)).text();
-      return (html.match(/<span class="chip">(.*?) <a /)?.[1] ?? "").replace(/<[^>]*>/g, "");
+      // The pill's text holds no markup, so the capture stops at the first tag.
+      return html.match(/<span class="chip">([^<]*) <a /)?.[1] ?? "";
     };
     for (const path of ["/samples", "/specimens"]) {
       expect(await chip(path, "place=Benton+County%2C+OR&place_kind=county"), path).toBe("Place: Benton County, OR");

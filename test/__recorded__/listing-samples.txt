@@ -463,6 +463,43 @@ samples / staff / filter taxon / countSamples by kind
   1. 197f8a2d  ["bombus", "bombus%"]
   2. ea388cfd  [13, 14]
 
+samples / staff / filter taxon_id / listSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 2bac0e3f  [13, 14]
+  4. 477b613e  [13]
+  5. 99099fe2  [15, 22, 29, 36]
+  6. a46f6465  [13]
+  7. a46f6465  [13]
+  8. ae3e9604  [13, 14, 50, 0, 11, 11, 11]
+  9. c28c29a5  [15, 22, 29, 36]
+  10. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
+
+samples / staff / filter taxon_id / samplesCountQuery
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 2bac0e3f  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / filter taxon_id / countSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 2bac0e3f  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / filter taxon_id / countSamples by season
+  1. 25f13a2f  [13, 14]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. a46f6465  [13]
+
+samples / staff / filter taxon_id / countSamples by atlas
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. bb855527  [13, 14]
+
+samples / staff / filter taxon_id / countSamples by kind
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. ea388cfd  [13, 14]
+
 samples / staff / filter host / listSamples
   1. 1f6fa98a  ["%salvia%", "%salvia%", "%salvia%"]
   2. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
@@ -1892,6 +1929,355 @@ samples / staff / combo from+to+sort=place+kind / countSamples by atlas
 samples / staff / combo from+to+sort=place+kind / countSamples by kind
   1. 76eb4b18  ["2024-06-01", "2024-09-30", "net"]
 
+samples / staff / combo taxon_id+det=determined / listSamples
+  1. 0c7fa0da  [13, 14, 50, 0, 11, 11, 11]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  4. 477b613e  [13]
+  5. 51b0810b  [13, 14]
+  6. 99099fe2  [15, 22, 29, 36]
+  7. a46f6465  [13]
+  8. a46f6465  [13]
+  9. c28c29a5  [15, 22, 29, 36]
+  10. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
+
+samples / staff / combo taxon_id+det=determined / samplesCountQuery
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 51b0810b  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=determined / countSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 51b0810b  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=determined / countSamples by season
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 60bb3765  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=determined / countSamples by atlas
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. e127ab99  [13, 14]
+
+samples / staff / combo taxon_id+det=determined / countSamples by kind
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 49378596  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=undetermined / listSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 2b879c39  [13, 14]
+  4. 477b613e  [13]
+  5. 5cc9b711  [13, 14, 50, 0, 11, 11, 11]
+  6. a46f6465  [13]
+  7. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=undetermined / samplesCountQuery
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 2b879c39  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=undetermined / countSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 2b879c39  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=undetermined / countSamples by season
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. c20f8b53  [13, 14]
+
+samples / staff / combo taxon_id+det=undetermined / countSamples by atlas
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 745cf235  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=undetermined / countSamples by kind
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 80747fa7  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=coarse / listSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 477b613e  [13]
+  4. 4bbdbc39  [13, 14]
+  5. 96ad5a91  [13, 14, 50, 0, 11, 11, 11]
+  6. a46f6465  [13]
+  7. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=coarse / samplesCountQuery
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 4bbdbc39  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=coarse / countSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 4bbdbc39  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=coarse / countSamples by season
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. edf6f06a  [13, 14]
+
+samples / staff / combo taxon_id+det=coarse / countSamples by atlas
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 87097bbe  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=coarse / countSamples by kind
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. f38d2442  [13, 14]
+
+samples / staff / combo taxon_id+det=genus / listSamples
+  1. 0ba569da  [13, 14, 50, 0, 11, 11, 11]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  4. 477b613e  [13]
+  5. a46f6465  [13]
+  6. a46f6465  [13]
+  7. e74e4792  [13, 14]
+
+samples / staff / combo taxon_id+det=genus / samplesCountQuery
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. e74e4792  [13, 14]
+
+samples / staff / combo taxon_id+det=genus / countSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. e74e4792  [13, 14]
+
+samples / staff / combo taxon_id+det=genus / countSamples by season
+  1. 08083997  [13, 14]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=genus / countSamples by atlas
+  1. 247f6dcc  [13, 14]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=genus / countSamples by kind
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 54291773  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=species / listSamples
+  1. 10afeadc  [13, 14]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  4. 477b613e  [13]
+  5. 99099fe2  [15, 22, 29, 36]
+  6. a46f6465  [13]
+  7. a46f6465  [13]
+  8. b8da9757  [13, 14, 50, 0, 11, 11, 11]
+  9. c28c29a5  [15, 22, 29, 36]
+  10. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
+
+samples / staff / combo taxon_id+det=species / samplesCountQuery
+  1. 10afeadc  [13, 14]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=species / countSamples
+  1. 10afeadc  [13, 14]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=species / countSamples by season
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 46ee8cd5  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=species / countSamples by atlas
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 399622de  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=species / countSamples by kind
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 4d337150  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=from_genus / listSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 477b613e  [13]
+  4. 6230d793  [13, 14]
+  5. 99099fe2  [15, 22, 29, 36]
+  6. a46f6465  [13]
+  7. a46f6465  [13]
+  8. c28c29a5  [15, 22, 29, 36]
+  9. c39f562b  [13, 14, 50, 0, 11, 11, 11]
+  10. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
+
+samples / staff / combo taxon_id+det=from_genus / samplesCountQuery
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 6230d793  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=from_genus / countSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 6230d793  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=from_genus / countSamples by season
+  1. 087c80f4  [13, 14]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=from_genus / countSamples by atlas
+  1. 119d9a42  [13, 14]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+det=from_genus / countSamples by kind
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. e2437b47  [13, 14]
+
+samples / staff / combo taxon_id+genus_agreement=agreed / listSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 2d0c4ccf  [13, 14, "agreed"]
+  4. 477b613e  [13]
+  5. a46f6465  [13]
+  6. a46f6465  [13]
+  7. cdd4dd82  [13, 14, "agreed", 50, 0, 11, 11, 11]
+
+samples / staff / combo taxon_id+genus_agreement=agreed / samplesCountQuery
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 2d0c4ccf  [13, 14, "agreed"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+genus_agreement=agreed / countSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 2d0c4ccf  [13, 14, "agreed"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+genus_agreement=agreed / countSamples by season
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 5c5f5125  [13, 14, "agreed"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+genus_agreement=agreed / countSamples by atlas
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. abcedebd  [13, 14, "agreed"]
+
+samples / staff / combo taxon_id+genus_agreement=agreed / countSamples by kind
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 4bf95a87  [13, 14, "agreed"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+genus_agreement=disagreed+det=species / listSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 3bb430e8  [13, 14, "disagreed", 50, 0, 11, 11, 11]
+  4. 477b613e  [13]
+  5. 737399fe  [13, 14, "disagreed"]
+  6. a46f6465  [13]
+  7. a46f6465  [13]
+
+samples / staff / combo taxon_id+genus_agreement=disagreed+det=species / samplesCountQuery
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 737399fe  [13, 14, "disagreed"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+genus_agreement=disagreed+det=species / countSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 737399fe  [13, 14, "disagreed"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+genus_agreement=disagreed+det=species / countSamples by season
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 780c7e74  [13, 14, "disagreed"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+genus_agreement=disagreed+det=species / countSamples by atlas
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 67ed91ad  [13, 14, "disagreed"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+genus_agreement=disagreed+det=species / countSamples by kind
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a425dc9e  [13, 14, "disagreed"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+host_rank=species / listSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 477b613e  [13]
+  4. 5f3bb7f4  [13, 14, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 11, 11, 11]
+  5. 7ec4612b  [13, 14, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  6. a46f6465  [13]
+  7. a46f6465  [13]
+
+samples / staff / combo taxon_id+host_rank=species / samplesCountQuery
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 7ec4612b  [13, 14, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+host_rank=species / countSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 7ec4612b  [13, 14, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+host_rank=species / countSamples by season
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 5f9f50a7  [13, 14, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+host_rank=species / countSamples by atlas
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. fa79d2be  [13, 14, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+samples / staff / combo taxon_id+host_rank=species / countSamples by kind
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 6082e53a  [13, 14, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+host_rank=none+det=undetermined / listSamples
+  1. 101908e9  [13, 14]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  4. 477b613e  [13]
+  5. 8594ec19  [13, 14, 50, 0, 11, 11, 11]
+  6. a46f6465  [13]
+  7. a46f6465  [13]
+
+samples / staff / combo taxon_id+host_rank=none+det=undetermined / samplesCountQuery
+  1. 101908e9  [13, 14]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+host_rank=none+det=undetermined / countSamples
+  1. 101908e9  [13, 14]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+host_rank=none+det=undetermined / countSamples by season
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 9babe803  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+host_rank=none+det=undetermined / countSamples by atlas
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 42cd565d  [13, 14]
+  3. a46f6465  [13]
+
+samples / staff / combo taxon_id+host_rank=none+det=undetermined / countSamples by kind
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 5c2c4f9d  [13, 14]
+  3. a46f6465  [13]
+
 samples / staff / combo scope=mine+year+sort=atlas asc / listSamples
   1. 0b8ddd4e  [11, 2024, 50, 0, 11, 11, 11]
   2. 8dc6a43e  [11, 2024]
@@ -2541,6 +2927,43 @@ samples / volunteer / filter taxon / countSamples by atlas
 samples / volunteer / filter taxon / countSamples by kind
   1. 197f8a2d  ["bombus", "bombus%"]
   2. 4d77b32e  [9, 13, 14]
+
+samples / volunteer / filter taxon_id / listSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 477b613e  [13]
+  4. 99099fe2  [15, 22, 29, 36]
+  5. a46f6465  [13]
+  6. a46f6465  [13]
+  7. a9c2a18c  [9, 13, 14, 50, 0, 9, 9, 9, 9]
+  8. c28c29a5  [15, 22, 29, 36]
+  9. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
+  10. e5fcb687  [9, 13, 14]
+
+samples / volunteer / filter taxon_id / samplesCountQuery
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. e5fcb687  [9, 13, 14]
+
+samples / volunteer / filter taxon_id / countSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. e5fcb687  [9, 13, 14]
+
+samples / volunteer / filter taxon_id / countSamples by season
+  1. 1850e27e  [9, 13, 14]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. a46f6465  [13]
+
+samples / volunteer / filter taxon_id / countSamples by atlas
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 55c3b628  [9, 13, 14]
+  3. a46f6465  [13]
+
+samples / volunteer / filter taxon_id / countSamples by kind
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 4d77b32e  [9, 13, 14]
+  3. a46f6465  [13]
 
 samples / volunteer / filter host / listSamples
   1. 19321ce2  [9, "%salvia%", "%salvia%", "%salvia%", 50, 0, 9, 9, 9, 9]
@@ -3970,6 +4393,355 @@ samples / volunteer / combo from+to+sort=place+kind / countSamples by atlas
 
 samples / volunteer / combo from+to+sort=place+kind / countSamples by kind
   1. 0ebbdb3c  [9, "2024-06-01", "2024-09-30", "net"]
+
+samples / volunteer / combo taxon_id+det=determined / listSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 2d9138a5  [9, 13, 14, 50, 0, 9, 9, 9, 9]
+  4. 477b613e  [13]
+  5. 92eadcf1  [9, 13, 14]
+  6. 99099fe2  [15, 22, 29, 36]
+  7. a46f6465  [13]
+  8. a46f6465  [13]
+  9. c28c29a5  [15, 22, 29, 36]
+  10. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
+
+samples / volunteer / combo taxon_id+det=determined / samplesCountQuery
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 92eadcf1  [9, 13, 14]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=determined / countSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 92eadcf1  [9, 13, 14]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=determined / countSamples by season
+  1. 0dd9c2a2  [9, 13, 14]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=determined / countSamples by atlas
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. d8b09723  [9, 13, 14]
+
+samples / volunteer / combo taxon_id+det=determined / countSamples by kind
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. ebc9177e  [9, 13, 14]
+
+samples / volunteer / combo taxon_id+det=undetermined / listSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 448d4ec9  [9, 13, 14, 50, 0, 9, 9, 9, 9]
+  4. 477b613e  [13]
+  5. 8eaa7af7  [9, 13, 14]
+  6. a46f6465  [13]
+  7. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=undetermined / samplesCountQuery
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 8eaa7af7  [9, 13, 14]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=undetermined / countSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 8eaa7af7  [9, 13, 14]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=undetermined / countSamples by season
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 84955cce  [9, 13, 14]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=undetermined / countSamples by atlas
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 6d24cd65  [9, 13, 14]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=undetermined / countSamples by kind
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 566670f4  [9, 13, 14]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=coarse / listSamples
+  1. 165302e1  [9, 13, 14]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  4. 477b613e  [13]
+  5. 5676ff62  [9, 13, 14, 50, 0, 9, 9, 9, 9]
+  6. a46f6465  [13]
+  7. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=coarse / samplesCountQuery
+  1. 165302e1  [9, 13, 14]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=coarse / countSamples
+  1. 165302e1  [9, 13, 14]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=coarse / countSamples by season
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 674b7e47  [9, 13, 14]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=coarse / countSamples by atlas
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 5e4cc0c1  [9, 13, 14]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=coarse / countSamples by kind
+  1. 0143c0d5  [9, 13, 14]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=genus / listSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 477b613e  [13]
+  4. 634c5f73  [9, 13, 14, 50, 0, 9, 9, 9, 9]
+  5. a46f6465  [13]
+  6. a46f6465  [13]
+  7. c506b940  [9, 13, 14]
+
+samples / volunteer / combo taxon_id+det=genus / samplesCountQuery
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. c506b940  [9, 13, 14]
+
+samples / volunteer / combo taxon_id+det=genus / countSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. c506b940  [9, 13, 14]
+
+samples / volunteer / combo taxon_id+det=genus / countSamples by season
+  1. 0922d7c9  [9, 13, 14]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=genus / countSamples by atlas
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. fc2562a5  [9, 13, 14]
+
+samples / volunteer / combo taxon_id+det=genus / countSamples by kind
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. d419c971  [9, 13, 14]
+
+samples / volunteer / combo taxon_id+det=species / listSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 477b613e  [13]
+  4. 797db001  [9, 13, 14]
+  5. 99099fe2  [15, 22, 29, 36]
+  6. a46f6465  [13]
+  7. a46f6465  [13]
+  8. aa1d6274  [9, 13, 14, 50, 0, 9, 9, 9, 9]
+  9. c28c29a5  [15, 22, 29, 36]
+  10. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
+
+samples / volunteer / combo taxon_id+det=species / samplesCountQuery
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 797db001  [9, 13, 14]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=species / countSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 797db001  [9, 13, 14]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=species / countSamples by season
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. a97da548  [9, 13, 14]
+
+samples / volunteer / combo taxon_id+det=species / countSamples by atlas
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 797fbab3  [9, 13, 14]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=species / countSamples by kind
+  1. 11c2f30c  [9, 13, 14]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=from_genus / listSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 477b613e  [13]
+  4. 7731cb23  [9, 13, 14, 50, 0, 9, 9, 9, 9]
+  5. 99099fe2  [15, 22, 29, 36]
+  6. a46f6465  [13]
+  7. a46f6465  [13]
+  8. aa50424c  [9, 13, 14]
+  9. c28c29a5  [15, 22, 29, 36]
+  10. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
+
+samples / volunteer / combo taxon_id+det=from_genus / samplesCountQuery
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. aa50424c  [9, 13, 14]
+
+samples / volunteer / combo taxon_id+det=from_genus / countSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. aa50424c  [9, 13, 14]
+
+samples / volunteer / combo taxon_id+det=from_genus / countSamples by season
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 78c81e8e  [9, 13, 14]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+det=from_genus / countSamples by atlas
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. da46227e  [9, 13, 14]
+
+samples / volunteer / combo taxon_id+det=from_genus / countSamples by kind
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 42e9b455  [9, 13, 14]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+genus_agreement=agreed / listSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 2ba963a9  [9, 13, 14, "agreed", 50, 0, 9, 9, 9, 9]
+  4. 477b613e  [13]
+  5. a46f6465  [13]
+  6. a46f6465  [13]
+  7. c0ba032b  [9, 13, 14, "agreed"]
+
+samples / volunteer / combo taxon_id+genus_agreement=agreed / samplesCountQuery
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. c0ba032b  [9, 13, 14, "agreed"]
+
+samples / volunteer / combo taxon_id+genus_agreement=agreed / countSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. c0ba032b  [9, 13, 14, "agreed"]
+
+samples / volunteer / combo taxon_id+genus_agreement=agreed / countSamples by season
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 3ff4f6fa  [9, 13, 14, "agreed"]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+genus_agreement=agreed / countSamples by atlas
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 48a0a267  [9, 13, 14, "agreed"]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+genus_agreement=agreed / countSamples by kind
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a3ef84d5  [9, 13, 14, "agreed"]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+genus_agreement=disagreed+det=species / listSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 3a2fd422  [9, 13, 14, "disagreed"]
+  4. 477b613e  [13]
+  5. 505f4ea4  [9, 13, 14, "disagreed", 50, 0, 9, 9, 9, 9]
+  6. a46f6465  [13]
+  7. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+genus_agreement=disagreed+det=species / samplesCountQuery
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 3a2fd422  [9, 13, 14, "disagreed"]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+genus_agreement=disagreed+det=species / countSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 3a2fd422  [9, 13, 14, "disagreed"]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+genus_agreement=disagreed+det=species / countSamples by season
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 7f562b09  [9, 13, 14, "disagreed"]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+genus_agreement=disagreed+det=species / countSamples by atlas
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a30981c9  [9, 13, 14, "disagreed"]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+genus_agreement=disagreed+det=species / countSamples by kind
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. ffbbcb74  [9, 13, 14, "disagreed"]
+
+samples / volunteer / combo taxon_id+host_rank=species / listSamples
+  1. 10384b2b  [9, 13, 14, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 9, 9, 9, 9]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  4. 477b613e  [13]
+  5. 5fb6c3fc  [9, 13, 14, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  6. a46f6465  [13]
+  7. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+host_rank=species / samplesCountQuery
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 5fb6c3fc  [9, 13, 14, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+host_rank=species / countSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 5fb6c3fc  [9, 13, 14, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+host_rank=species / countSamples by season
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 99d14feb  [9, 13, 14, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+host_rank=species / countSamples by atlas
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. fe91e62d  [9, 13, 14, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+samples / volunteer / combo taxon_id+host_rank=species / countSamples by kind
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 39c401c2  [9, 13, 14, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+host_rank=none+det=undetermined / listSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. 477b613e  [13]
+  4. 700f1960  [9, 13, 14, 50, 0, 9, 9, 9, 9]
+  5. a46f6465  [13]
+  6. a46f6465  [13]
+  7. f1e99fb0  [9, 13, 14]
+
+samples / volunteer / combo taxon_id+host_rank=none+det=undetermined / samplesCountQuery
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. f1e99fb0  [9, 13, 14]
+
+samples / volunteer / combo taxon_id+host_rank=none+det=undetermined / countSamples
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. f1e99fb0  [9, 13, 14]
+
+samples / volunteer / combo taxon_id+host_rank=none+det=undetermined / countSamples by season
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. a46f6465  [13]
+  3. ece70720  [9, 13, 14]
+
+samples / volunteer / combo taxon_id+host_rank=none+det=undetermined / countSamples by atlas
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 3e8b2c65  [9, 13, 14]
+  3. a46f6465  [13]
+
+samples / volunteer / combo taxon_id+host_rank=none+det=undetermined / countSamples by kind
+  1. 26a9276c  [13, "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  2. 603117f5  [9, 13, 14]
+  3. a46f6465  [13]
 
 samples / volunteer / combo scope=mine+year+sort=atlas asc / listSamples
   1. 19abadd8  [9, 9, 2024, 50, 0, 9, 9, 9, 9]

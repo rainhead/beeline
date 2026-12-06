@@ -268,6 +268,7 @@ import {
   OUTSIDE,
   STAFF_READER,
   parseListingQuery,
+  withoutUnknownTaxon,
   csvStream,
   xlsxStream,
   XLSX_CONTENT_TYPE,
@@ -1239,8 +1240,8 @@ export function createApp({
       programCodes: programs.map((a) => a.code),
       preferred: cookies.get(c, SCOPE_COOKIE),
     });
-    // Every bulk action so far is staff's (beeline-1kb.23).
-    const query = admin ? parsed : { ...parsed, act: "" as const };
+    // Every bulk action so far is staff's (beeline-1kb.23). A taxon id the taxonomy lacks is no filter here.
+    const query = await withoutUnknownTaxon(db, admin ? parsed : { ...parsed, act: "" as const });
     // Remember an explicit choice only — a bare /samples keeps the cookie.
     if (c.req.query("scope") !== undefined) {
       cookies.set(c, SCOPE_COOKIE, query.scope);

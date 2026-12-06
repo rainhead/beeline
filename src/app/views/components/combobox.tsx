@@ -108,3 +108,39 @@ export function Combobox({
     </Field>
   );
 }
+
+/**
+ * The Taxon box of a listing's column menu (beeline-xngl.1): a text box that
+ * suggests taxa as someone types (the `taxon-filter-box` island,
+ * src/app/islands/taxon-filter.ts) and, when one is picked, sends its id under
+ * `idName` beside the text. The id decides the filter and the text is only what
+ * the box shows, so `text` is the picked taxon's name where the address holds
+ * an id. Without scripting it is a plain text box, which filters by the start
+ * of a name.
+ */
+export function TaxonFilterField({
+  id,
+  name,
+  idName,
+  label,
+  text,
+  pickedId,
+  hint,
+}: {
+  id: string;
+  name: string;
+  idName: string;
+  label: Child;
+  text: string;
+  /** The taxon the address names, if any. */
+  pickedId: number | null;
+  hint?: Child;
+}) {
+  return (
+    <Field id={id} label={label} hint={hint}>
+      <taxon-filter-box id-name={idName} picked={pickedId === null ? undefined : String(pickedId)}>
+        <input id={id} name={name} type="text" value={text} autocomplete="off" />
+      </taxon-filter-box>
+    </Field>
+  );
+}

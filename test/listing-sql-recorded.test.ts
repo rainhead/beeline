@@ -31,6 +31,8 @@ import {
   samplesCountQuery,
   specimenListingBase,
   taxonIds,
+  taxonIdsUnder,
+  DETERMINATION_STATES,
   type CountGroup,
   type ListingPageOptions,
   type ListingQuery,
@@ -101,6 +103,8 @@ function compiled(label: string, built: { compile(): { sql: string; parameters: 
 }
 
 let people: Record<string, number>;
+/** Bombus's id in the fixture's tree, which the taxon_id cases pick. */
+let bombusId: number;
 interface Who {
   name: string;
   personId: number;
@@ -138,6 +142,7 @@ beforeAll(async () => {
   await conn.run(`INSERT INTO animal (rank, scientific_name) VALUES ('family', 'Apidae')`);
   await conn.run(`INSERT INTO animal (rank, scientific_name, parent_id) SELECT 'genus', 'Bombus', entity_id FROM animal WHERE scientific_name = 'Apidae'`);
   await conn.run(`INSERT INTO animal (rank, scientific_name, parent_id) SELECT 'species', 'Bombus vosnesenskii', entity_id FROM animal WHERE scientific_name = 'Bombus'`);
+  bombusId = Number(((await (await conn.run(`SELECT entity_id FROM animal WHERE scientific_name = 'Bombus'`)).getRows()) as [[number]])[0]![0]);
   const collectors = [people.alice!, people.bob!];
   const atlases = [atlas("OBA"), atlas("WaBA"), atlas("BC"), "NULL"];
   for (let i = 0; i < 8; i++) {
@@ -187,6 +192,7 @@ function listingCases(sorts: readonly ListingQuery["sort"][]): Case[] {
     q("filter member=program", { member: PROGRAM_MEMBERSHIP }),
     q("filter member=unrecorded", { member: MEMBER_UNRECORDED }),
     q("filter taxon", { taxon: "Bombus" }),
+    q("filter taxon_id", { taxonId: bombusId }),
     q("filter host", { host: "salvia" }),
     q("filter host_rank=none", { hostRank: "none" }),
     q("filter host_rank=species", { hostRank: "species" }),
@@ -221,6 +227,15 @@ function listingCases(sorts: readonly ListingQuery["sort"][]): Case[] {
     q("combo member+det+sort=collector", { member: "WaBA", det: "determined", sort: "collector" }),
     q("combo from+to+sort=place+kind", { from: "2024-06-01", to: "2024-09-30", sort: "place", kind: "net" }),
     q("combo qc=clean+taxon+sort=determiner", { qc: "clean", taxon: "Bombus", sort: "determiner" }),
+    // A picked taxon with each of the filters that read the name of record or the same table (beeline-75b5), and a sort that does.
+    ...DETERMINATION_STATES.filter((det) => det !== "any").map((det) => q(`combo taxon_id+det=${det}`, { taxonId: bombusId, det })),
+    q("combo taxon_id+genus_agreement=agreed", { taxonId: bombusId, genus: "agreed" }),
+    q("combo taxon_id+genus_agreement=disagreed+det=species", { taxonId: bombusId, genus: "disagreed", det: "species" }),
+    q("combo taxon_id+host_rank=species", { taxonId: bombusId, hostRank: "species" }),
+    q("combo taxon_id+host_rank=none+det=undetermined", { taxonId: bombusId, hostRank: "none", det: "undetermined" }),
+    q("combo taxon_id+sort=determined", { taxonId: bombusId, sort: "determined" }),
+    q("combo taxon_id+det=undetermined+sort=determined desc", { taxonId: bombusId, det: "undetermined", sort: "determined", dir: "desc" }),
+    q("combo taxon_id+sort=determination", { taxonId: bombusId, sort: "determination" }),
     q("combo scope=mine+year+sort=atlas asc", { scope: "mine", year: 2024, sort: "atlas", dir: "asc" }),
   ];
   // A sort the listing has no column for is not asked of it (the page falls back to the default order).
@@ -294,7 +309,8 @@ describe("the compiled SQL of every caller of the filtered listing queries", () 
         const at = `specimens / ${who.name} / ${c.label}`;
         out.push(await recorded(`${at} / listSpecimens`, () => listSpecimens(log, c.query, who.personId, who.reader, { hostNames })));
         const taxa = c.query.taxon === "" ? null : await taxonIds(log, c.query.taxon);
-        out.push(compiled(`${at} / specimenListingBase total`, (await specimenListingBase(log, c.query, who.personId, who.reader, {}, taxa)).select(({ fn }) => fn.countAll().as("n"))));
+        const picked = c.query.taxonId === null ? null : await taxonIdsUnder(log, c.query.taxonId);
+        out.push(compiled(`${at} / specimenListingBase total`, (await specimenListingBase(log, c.query, who.personId, who.reader, {}, taxa, picked)).select(({ fn }) => fn.countAll().as("n"))));
         out.push(await recorded(`${at} / countSpecimens`, () => countSpecimens(log, c.query, who.personId, who.reader)));
         for (const g of COUNT_GROUPS) out.push(await recorded(`${at} / countSpecimens by ${g}`, () => countSpecimens(log, c.query, who.personId, who.reader, g as CountGroup)));
       }

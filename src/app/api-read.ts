@@ -14,6 +14,7 @@ import {
   listSpecimens,
   PAGE_SIZE,
   parseListingQuery,
+  taxonProblem,
   SAMPLE_CSV_HEADER,
   sampleCsvRow,
   SAMPLE_SORT_KEYS,
@@ -358,6 +359,11 @@ export function registerReadRoutes(api: Hono<ApiEnv>, db: Kysely<Database>, read
   const unavailable = (c: Context<ApiEnv>) => apiError(c, 503, "unavailable", "Reading is not available on this instance.");
 
   const params = (c: Context<ApiEnv>) => new URL(c.req.url).searchParams;
+  /** A taxon_id the taxonomy does not hold is refused, where the pages read it as no filter. */
+  const refuseUnknownTaxon = async (query: ListingQuery) => {
+    const problem = await taxonProblem(db, query);
+    if (problem !== null) throw new BadRequest(problem);
+  };
   const atlasCodes = async () => (await atlasOptions(db)).map((a) => a.code);
   const programCodes = async () => (await scopePrograms(db)).map((a) => a.code);
 
@@ -372,6 +378,7 @@ export function registerReadRoutes(api: Hono<ApiEnv>, db: Kysely<Database>, read
       let pageSize: number;
       try {
         parsed = readQuery(params(c), LISTING_PARAMETERS, await atlasCodes(), sortKeys, await programCodes());
+        await refuseUnknownTaxon(parsed.query);
         pageSize = readPageSize(params(c));
       } catch (err) {
         return refuse(c, err);
@@ -413,6 +420,7 @@ export function registerReadRoutes(api: Hono<ApiEnv>, db: Kysely<Database>, read
       let group: CountGroup | undefined;
       try {
         parsed = readQuery(params(c), COUNT_PARAMETERS, await atlasCodes(), sortKeys, await programCodes());
+        await refuseUnknownTaxon(parsed.query);
         group = readGroup(params(c));
       } catch (err) {
         return refuse(c, err);

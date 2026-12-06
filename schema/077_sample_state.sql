@@ -1,24 +1,27 @@
 -- What the sample change log last said about each sample (beeline-j5bd). The
--- log (data/sample-change.csv) is written by comparing the store against this
+-- log (data/sample-change.csv) is written by comparing the store against a
 -- snapshot, and until now the snapshot was a file (data/sample-state.csv) that
 -- every correction read and rewrote whole. This file creates the table that
--- replaces it. Nothing reads or writes the table yet: it is created on its
--- own so that its migration, which costs a deployed store about two minutes
--- of downtime, is deployed apart from the code that uses it. Described in
--- docs/architecture/and-to-a-sample.md.
+-- is to replace it. Nothing reads or writes the table yet: it is created on
+-- its own so that its migration, which costs a deployed store about two
+-- minutes of downtime, is deployed apart from the code that uses it. Described
+-- in docs/architecture/and-to-a-sample.md.
 --
--- Production is migrated and never rebuilt (ADR 0006), and DuckDB refuses
--- some changes to a table that another table refers to, so two choices are
--- made on the first day:
+-- Production is migrated and never rebuilt (ADR 0006), so two choices are made
+-- on the first day:
 --   * There is no foreign key to `sample`. A row has to outlive a deleted
---     sample until a full pass drops it, and a foreign key would also fix this
---     table's columns for good (see the top of schema/075_events.sql: DuckDB
---     cannot drop a column of a table that is referred to).
+--     sample until a full pass drops it, and a foreign key would refuse to let
+--     the sample go first. (Measured on DuckDB 2.0.1: a table that refers to
+--     another can still have its other columns dropped or renamed, so this is
+--     not about keeping the columns changeable; schema/075_events.sql states
+--     the stricter rule for the version it was written under.)
 --   * Every column but the key is nullable text with no CHECK, so a field the
 --     log learns to speak of later is a bare ADD COLUMN.
--- The columns are `sample_id` and then, in this order, the columns of the
--- snapshot file: STATE_COLUMNS in src/sample-change.ts, which a test holds to
--- this list.
+-- The columns are `sample_id` and then the columns of the snapshot file,
+-- STATE_COLUMNS in src/sample-change.ts, whose names a test holds to this list.
+-- A later ADD COLUMN appends, so a deployed store's column order can differ
+-- from a fresh build's: code must always name this table's columns and never
+-- write by position.
 
 CREATE TABLE sample_state (
   sample_id         INTEGER PRIMARY KEY,
@@ -48,7 +51,7 @@ CREATE TABLE sample_state (
   hold              TEXT,
   waivers           TEXT
 );
-COMMENT ON TABLE sample_state IS 'What the sample change log last said about each sample, one row per sample: the snapshot the next pass compares the store against to find what changed. It replaces data/sample-state.csv. It is derived from the store (src/sample-change.ts, SAMPLE_STATE_SQL) and is never an input to promotion, so it can be rebuilt from the store, at the cost of the changes made since it was last written. There is no foreign key to sample: a row has to outlive a deleted sample until a full pass drops it, and a foreign key would also fix this table''s columns for good, because DuckDB cannot drop a column of a table that is referred to. Every column but the key is text, because the log''s vocabulary is strings and a difference is string inequality. NULL means the log has never stated that field for this sample, which is how a field added later is filled without an entry in the log; the code that fills a column writes an empty string for a value that is empty.';
+COMMENT ON TABLE sample_state IS 'What the sample change log last said about each sample, one row per sample: the snapshot the passes in src/sample-change.ts compare the store against to find what changed. It is derived from the store (SAMPLE_STATE_SQL) and is never an input to promotion, so it can be rebuilt from the store, at the cost of the changes made since it was last written. There is no foreign key to sample: a row has to outlive a deleted sample until a full pass drops it, and a foreign key would refuse to let the sample go first. Every column but the key is text, because the log''s vocabulary is strings and a difference is string inequality. NULL means the log has never stated that field for the sample, which is how a field added later is filled without an entry in the log; the code that fills a column writes an empty string for a value that is empty.';
 COMMENT ON COLUMN sample_state.sample_id IS 'The sample''s entity_id. Not a foreign key; see the table.';
 COMMENT ON COLUMN sample_state.collector IS 'The primary collector as the person overlay names them (name:<display name>, or inat:<user id> where two people share a name): the first part of the reference the log files each entry under. NULL until the log has stated it.';
 COMMENT ON COLUMN sample_state.sample_number IS 'The sample number, free text: the second part of the reference. NULL until the log has stated it.';

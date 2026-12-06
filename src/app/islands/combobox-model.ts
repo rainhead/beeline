@@ -43,6 +43,28 @@ export function filterOptions<T>(options: readonly ComboboxOption<T>[], query: s
   return options.filter((o) => matchesWords(q, o.value) || (o.label !== undefined && matchesWords(q, o.label)));
 }
 
+/** The most a list fetched from the server shows at once: a place list holds thousands, and the rest is reached by typing more. */
+export const LOADED_LIMIT = 50;
+
+/**
+ * The options of a list fetched from the server (a combobox's `src`) that the
+ * typed words find, at most {@link LOADED_LIMIT}, in the list's own order. A
+ * word may be found in the value or in the note beside it ("blackberry" finds
+ * Rubus ursinus by its common name), but an option found in its value comes
+ * before one found only through its note, so "benton" meets Benton County
+ * before the localities that merely lie in it.
+ */
+export function searchLoaded<T>(options: readonly ComboboxOption<T>[], query: string): ComboboxOption<T>[] {
+  const own: ComboboxOption<T>[] = [];
+  const throughNote: ComboboxOption<T>[] = [];
+  for (const o of options) {
+    if (matchesWords(query, o.value) || (o.label !== undefined && matchesWords(query, o.label))) own.push(o);
+    else if (o.note !== undefined && matchesWords(query, `${o.value} ${o.note}`)) throughNote.push(o);
+    if (own.length >= LOADED_LIMIT) break;
+  }
+  return [...own, ...throughNote].slice(0, LOADED_LIMIT);
+}
+
 /** The list's state as the keys see it. */
 export interface KeyState {
   open: boolean;

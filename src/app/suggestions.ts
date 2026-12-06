@@ -1,4 +1,4 @@
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import type { Database } from "../model.js";
 
 /**
@@ -60,7 +60,46 @@ export async function collectorSuggestions(db: Kysely<Database>, ctx: Suggestion
   }));
 }
 
+/**
+ * The host plants in use on samples, one row for each plant, for the Host
+ * plant filter (beeline-f32m). `hostMatches` (src/app/listings.ts) finds a
+ * sample by the name as observed, by what iNaturalist calls the host now, and
+ * by that taxon's common name, so each row fills the text that finds the
+ * plant: its current name where the host resolves to a taxon (`sample_host`,
+ * which reads a host with a name and no id through the taxon its name comes
+ * to, as the filter does), with the common name as the note; otherwise the
+ * name as observed, which has no note. Two rows never fill the same text,
+ * whatever the case, and the row for a resolved plant wins over an as-observed
+ * name that spells it the same. A plant that resolves is not also offered by
+ * the names its samples were observed under: typing one of those still filters,
+ * but is not suggested. The same list for every reader: the listings show a
+ * sample's host to everyone, whether or not its location is withheld.
+ */
+export async function hostPlantSuggestions(db: Kysely<Database>): Promise<Suggestion[]> {
+  const resolved = await sql<{ name: string; common: string | null }>`
+    SELECT h.current_name AS name, min(h.common_name) AS common
+    FROM sample_host h WHERE h.current_name IS NOT NULL AND trim(h.current_name) <> ''
+    GROUP BY h.current_name`.execute(db);
+  const observed = await sql<{ name: string }>`
+    SELECT DISTINCT trim(s.host_name_as_observed) AS name
+    FROM sample s
+    WHERE trim(coalesce(s.host_name_as_observed, '')) <> ''
+      AND NOT EXISTS (SELECT 1 FROM sample_host h WHERE h.sample_id = s.entity_id AND h.current_name IS NOT NULL)`.execute(db);
+  const seen = new Set<string>();
+  const out: Suggestion[] = [];
+  const add = (value: string, note: string | null) => {
+    const key = value.trim().toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ value: value.trim(), ...(note !== null && note.trim() !== "" ? { note: note.trim() } : {}) });
+  };
+  for (const r of resolved.rows) add(r.name, r.common);
+  for (const r of observed.rows) add(r.name, null);
+  return out.sort((a, b) => a.value.toLowerCase().localeCompare(b.value.toLowerCase()) || a.value.localeCompare(b.value));
+}
+
 /** The lists there are, by the name in their address. */
 export const SUGGESTION_KINDS: Readonly<Record<string, SuggestionKind>> = {
   collectors: collectorSuggestions,
+  "host-plants": (db) => hostPlantSuggestions(db),
 };

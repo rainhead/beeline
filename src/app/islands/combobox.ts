@@ -39,7 +39,7 @@
  * option) and `cancel` (Escape).
  */
 import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { filterOptions, keyAction, matchesWords, type ComboboxOption } from "./combobox-model.js";
+import { filterOptions, keyAction, searchLoaded, type ComboboxOption } from "./combobox-model.js";
 import { loadSuggestions } from "./suggestions.js";
 import { messagesFor } from "../messages/index.js";
 
@@ -281,7 +281,7 @@ export class BeelineCombobox extends LitElement {
 
   /** The options shown for what is in the box now. */
   #shown(): ComboboxOption[] {
-    if (this.src !== "") return this.query.trim() === "" ? [] : this.#loaded.filter((o) => matchesWords(this.query, o.value) || (o.label !== undefined && matchesWords(this.query, o.label)));
+    if (this.src !== "") return this.query.trim() === "" ? [] : searchLoaded(this.#loaded, this.query);
     if (this.search !== undefined) return this.query.trim() === "" ? [] : this.search(this.query);
     return this.#all ? [...this.options] : filterOptions(this.options, this.query);
   }

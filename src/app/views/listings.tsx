@@ -768,7 +768,7 @@ function hostColumn({ m, path, query, label, noOrder }: Shared): TableColumn {
     fields: ["host", "hostRank", "protectedPlant"],
     controls: (
       <>
-        <TextField id="host" name="host" label={f.host} value={query.host} hint={f.hostHint} />
+        <Combobox id="host" name="host" label={f.host} value={query.host} src="/suggestions/host-plants.json" free hint={f.hostHint} />
         <SelectField
           id="host-rank"
           name="host_rank"

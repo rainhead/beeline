@@ -490,7 +490,10 @@ export function DesignComponents({ m }: { m: Messages }) {
         and if it does not come the box says that and offers Try again; either way it stays a text box. Without
         scripting it is a plain text box with no <code>&lt;datalist&gt;</code>. In a <em>free</em> box nothing is
         highlighted as the person types, so Enter submits the text as typed and Down then Enter picks. In a column menu
-        the first Escape closes the list, the second puts back the text, and only a third closes the menu.
+        the first Escape closes the list, the second puts back the text, and only a third closes the menu. A suggestion
+        may carry a note, shown beside it in quieter text, and the box finds a word in the note as well as in the
+        suggestion itself (typing a plant's common name finds its scientific name), with suggestions that match
+        in their own words first. At most fifty are shown at once.
       </p>
       <Specimen>
         <div class="form-column">

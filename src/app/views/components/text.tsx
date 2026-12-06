@@ -48,7 +48,7 @@ export function PageHeader({
   const text = (
     <>
       <h1>{title}</h1>
-      {intro !== undefined && <p>{intro}</p>}
+      {intro !== undefined && <p class="intro">{intro}</p>}
       {lede !== undefined && <p>{lede}</p>}
       {meta !== undefined && <Meta block>{meta}</Meta>}
     </>

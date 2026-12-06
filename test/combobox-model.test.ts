@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterOptions, keyAction, matchesWords, type KeyState } from "../src/app/islands/combobox-model.js";
+import { filterOptions, indexLoaded, keyAction, LOADED_LIMIT, matchesWords, searchLoaded, type KeyState } from "../src/app/islands/combobox-model.js";
 
 /** The combobox's rules (beeline-wn2), apart from any DOM. */
 
@@ -62,5 +62,66 @@ describe("keyAction", () => {
     const withFooter = { ...open, footer: true };
     expect(keyAction(withFooter, "Tab")).toMatchObject({ open: true, pick: false, prevent: false });
     expect(keyAction(withFooter, "Tab", false, true)).toMatchObject({ open: false, pick: false, prevent: false });
+  });
+});
+
+describe("searchLoaded (a list fetched from the server)", () => {
+  const find = (options: Array<{ value: string; note?: string; label?: string }>, q: string) =>
+    searchLoaded(indexLoaded(options), q).map((o) => o.value);
+
+  it("ignores commas, so a typed county and state find the county", () => {
+    const options = [{ value: "Benton County, OR", note: "Oregon" }, { value: "Corvallis", note: "Benton, OR" }];
+    expect(find(options, "benton, or")).toEqual(["Benton County, OR", "Corvallis"]);
+    expect(find(options, "benton,or")).toEqual(["Benton County, OR", "Corvallis"]);
+    expect(find(options, ",")).toEqual([]);
+  });
+
+  it.each([
+    ["oak", "Bald Hill/Oak Creek"],
+    ["creek", "Bald Hill/Oak Creek"],
+    ["lewis", "Lewis' mock-orange"],
+    ["orange", "Lewis' mock-orange"],
+    ["pyro", "Bombus (Pyrobombus)"],
+    ["st", "Mary's Peak \u201cSt. Helens\u201d"],
+  ])("finds %s at a word after a slash, hyphen, quote or bracket in %s", (query, value) => {
+    expect(find([{ value }], query)).toEqual([value]);
+  });
+
+  it("takes words in any order, from the value and the note together", () => {
+    const options = [{ value: "Benton County, OR", note: "Oregon" }, { value: "Rubus ursinus", note: "pacific blackberry" }];
+    expect(find(options, "oregon benton")).toEqual(["Benton County, OR"]);
+    expect(find(options, "blackberry rubus")).toEqual(["Rubus ursinus"]);
+    expect(find(options, "benton washington")).toEqual([]);
+  });
+
+  it("puts values that start with the text first, then later words of the value, then the note", () => {
+    const options = [
+      { value: "Benton County, WA", note: "Washington" },
+      { value: "Corvallis", note: "Benton, WA" },
+      { value: "WA", note: "Washington" },
+      { value: "Wasco County, OR", note: "Oregon" },
+      { value: "Lake Washington", note: "King, WA" },
+      { value: "Wallowa County, OR", note: "Oregon" },
+    ];
+    expect(find(options, "wa")).toEqual(["WA", "Wasco County, OR", "Wallowa County, OR", "Benton County, WA", "Lake Washington", "Corvallis"]);
+    const co = [
+      { value: "Benton County, OR" },
+      { value: "Lane County, OR" },
+      { value: "Coos County, OR" },
+      { value: "Corvallis", note: "Benton, OR" },
+    ];
+    expect(find(co, "co")).toEqual(["Coos County, OR", "Corvallis", "Benton County, OR", "Lane County, OR"]);
+  });
+
+  it("shows at most the limit, and nothing for an empty query", () => {
+    const many = Array.from({ length: 400 }, (_, i) => ({ value: `Locality ${i}` }));
+    expect(find(many, "loc")).toHaveLength(LOADED_LIMIT);
+    expect(find(many, "")).toEqual([]);
+  });
+
+  it("leaves the fixed lists' matching as it was: a hyphenated epithet is one word, and a comma still counts", () => {
+    expect(matchesWords("orange", "mock-orange")).toBe(false);
+    expect(matchesWords("mock-or", "mock-orange")).toBe(true);
+    expect(matchesWords("pyro", "Bombus (Pyrobombus)")).toBe(true);
   });
 });

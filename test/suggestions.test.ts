@@ -85,6 +85,8 @@ describe("the collectors suggestion list", () => {
     const b = await ask("staffer");
     expect(a.status).toBe(200);
     expect(a.headers.get("cache-control")).toBe("private, max-age=600");
+    // Kept only for requests with the same cookies, so not after signing out.
+    expect(a.headers.get("vary")).toContain("Cookie");
     expect(await a.json()).toEqual(await b.json());
   });
 

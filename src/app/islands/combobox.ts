@@ -39,7 +39,7 @@
  * option) and `cancel` (Escape).
  */
 import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { filterOptions, keyAction, searchLoaded, type ComboboxOption } from "./combobox-model.js";
+import { filterOptions, indexLoaded, keyAction, searchLoaded, type IndexedOption, type ComboboxOption } from "./combobox-model.js";
 import { loadSuggestions } from "./suggestions.js";
 import { messagesFor } from "../messages/index.js";
 
@@ -90,7 +90,7 @@ export class BeelineCombobox extends LitElement {
   declare src: string;
   /** The `src` list: not asked for yet, on its way, failed, or here. */
   declare loadState: "idle" | "pending" | "failed" | "ready";
-  #loaded: ComboboxOption[] = [];
+  #loaded: IndexedOption[] = [];
   declare options: ComboboxOption[];
   declare search: ((query: string) => ComboboxOption[]) | undefined;
   declare renderOption: ((option: ComboboxOption) => TemplateResult | string) | undefined;
@@ -311,7 +311,7 @@ export class BeelineCombobox extends LitElement {
         // An answer for an address the box no longer names is dropped, and the
         // state cleared so the next focus asks for the current one.
         if (src !== this.src) return void (this.loadState = "idle");
-        this.#loaded = list;
+        this.#loaded = indexLoaded(list);
         this.loadState = "ready";
       },
       () => {

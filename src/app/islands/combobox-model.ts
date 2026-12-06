@@ -47,22 +47,54 @@ export function filterOptions<T>(options: readonly ComboboxOption<T>[], query: s
 export const LOADED_LIMIT = 50;
 
 /**
- * The options of a list fetched from the server (a combobox's `src`) that the
- * typed words find, at most {@link LOADED_LIMIT}, in the list's own order. A
- * word may be found in the value or in the note beside it ("blackberry" finds
- * Rubus ursinus by its common name), but an option found in its value comes
- * before one found only through its note, so "benton" meets Benton County
- * before the localities that merely lie in it.
+ * The words of a loaded list's text: lower case, split on whitespace and on
+ * the marks a name carries between its words (commas, slashes, hyphens,
+ * quotes, brackets, full stops), so "Bald Hill/Oak Creek" has the word `oak`
+ * and a typed "benton, or" is the words `benton` and `or`. Not
+ * {@link matchesWords}' splitter, which the taxon picker and the fixed lists
+ * keep as it was (a hyphenated epithet stays one word there).
  */
-export function searchLoaded<T>(options: readonly ComboboxOption<T>[], query: string): ComboboxOption<T>[] {
-  const own: ComboboxOption<T>[] = [];
-  const throughNote: ComboboxOption<T>[] = [];
-  for (const o of options) {
-    if (matchesWords(query, o.value) || (o.label !== undefined && matchesWords(query, o.label))) own.push(o);
-    else if (o.note !== undefined && matchesWords(query, `${o.value} ${o.note}`)) throughNote.push(o);
-    if (own.length >= LOADED_LIMIT) break;
+const searchWords = (s: string) => s.toLowerCase().split(/[\s,/\-'"\u2018\u2019\u201c\u201d()[\]{}.;:]+/).filter(Boolean);
+
+/** A loaded option with its words, split once when the list arrives and not on every key press. */
+export interface IndexedOption<T = unknown> {
+  option: ComboboxOption<T>;
+  /** The words of the value (and of the label shown in its place), the first word of the value first. */
+  own: string[];
+  note: string[];
+}
+
+export function indexLoaded<T>(options: readonly ComboboxOption<T>[]): IndexedOption<T>[] {
+  return options.map((option) => ({
+    option,
+    own: [...searchWords(option.value), ...(option.label === undefined ? [] : searchWords(option.label))],
+    note: option.note === undefined ? [] : searchWords(option.note),
+  }));
+}
+
+/**
+ * The options of a loaded list (a combobox's `src`) that the typed words find,
+ * at most {@link LOADED_LIMIT}. Every typed word must start some word of the
+ * option, in any order ("oregon benton" and "benton oregon" are the same), and
+ * the words may be in the value or in the note beside it ("blackberry" finds
+ * Rubus ursinus by its common name). Three groups, each in the list's own
+ * order: options whose value starts with what was typed (the first typed word
+ * starts the value's first word), then options found at a later word of the
+ * value, then options found only with the help of the note. So "wa" shows WA
+ * and the counties that start with it before the counties that merely lie in
+ * WA, and "co" is not buried in every "County".
+ */
+export function searchLoaded<T>(index: readonly IndexedOption<T>[], query: string): ComboboxOption<T>[] {
+  const q = searchWords(query);
+  if (q.length === 0) return [];
+  const found = (words: readonly string[]) => q.every((t) => words.some((w) => w.startsWith(t)));
+  const groups: ComboboxOption<T>[][] = [[], [], []];
+  for (const e of index) {
+    if (found(e.own)) groups[e.own[0]!.startsWith(q[0]!) ? 0 : 1]!.push(e.option);
+    else if (e.note.length > 0 && found([...e.own, ...e.note])) groups[2]!.push(e.option);
+    if (groups[0]!.length >= LOADED_LIMIT) break;
   }
-  return [...own, ...throughNote].slice(0, LOADED_LIMIT);
+  return groups.flat().slice(0, LOADED_LIMIT);
 }
 
 /** The list's state as the keys see it. */

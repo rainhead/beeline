@@ -2456,6 +2456,9 @@ export function createApp({
     const list = await kind(db, { personId: c.get("acting").personId, noProgram: c.get("m").combobox.noProgram, reader: readerOf(c), m: c.get("m") });
     // A list that depends on the reader is never kept: the address is the same for the person someone acts as.
     c.header("cache-control", READER_KINDS.has(name) ? "private, no-store" : "private, max-age=600");
+    // A kept copy is read back only for a request with the same cookies, so after signing out, or switching to
+    // another person, the browser asks the server again (which refuses, or answers for that person).
+    c.header("vary", "Cookie");
     return c.json(list);
   });
 

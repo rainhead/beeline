@@ -19,6 +19,8 @@ import {
   actorFor,
   type CorrectionDeps,
 } from "../src/app/sample-corrections.js";
+import { promoteObservations } from "../src/promote-observations.js";
+import { refreshObservationPlaces } from "../src/refresh-observation-fields.js";
 import { withPromotionLock } from "../src/app/promotion-lock.js";
 import { onSample } from "../src/app/sample-queue.js";
 import { approveRun, cancelRun, markPrinted, prepareRun } from "../src/print-run.js";
@@ -219,6 +221,69 @@ describe("sample corrections: a correction that saves", () => {
     expect((await readSampleOverlay(s.paths.sampleOverlayPath)).map((r) => [r.field, r.value, r.reason])).toEqual([["locality", "Finley NWR", "because (From upload 7)"]]);
     const entry = (await readSampleChanges(s.paths.sampleChangesPath)).find((c) => c.field === "locality" && c.new_value === "Finley NWR");
     expect(entry).toMatchObject({ source: "upload", author: "samstaff", reason: "because (From upload 7)" });
+  });
+
+  it("keeps the caller's note as the reason of a written-in locality, in the overlay row and the history", async () => {
+    const s = await withSuggestions();
+    expect(await setPlace(s.deps, s.sam, s.linked, { locality: "Staff's name", reasonFor, note: "  per the field notebook " })).toEqual({ ok: true, outcome: "saved" });
+    expect((await readSampleOverlay(s.paths.sampleOverlayPath)).map((r) => [r.field, r.value, r.reason])).toEqual([["locality", "Staff's name", "per the field notebook"]]);
+    const entry = (await readSampleChanges(s.paths.sampleChangesPath)).find((c) => c.field === "locality" && c.new_value === "Staff's name");
+    expect(entry).toMatchObject({ author: "samstaff", reason: "per the field notebook" });
+  });
+
+  describe("a printed sample whose locality is the old Beeline's quoted text", () => {
+    const QUOTED = '"Some Place, Town, OR, US""';
+    /** A printed sample (a specimen no run minted, as an imported one is) whose observation yields "Some Place". */
+    async function printedQuoted() {
+      const s = await withSuggestions();
+      await s.conn.run(`INSERT INTO specimen (sample_id, specimen_number) VALUES (${s.linked}, 1)`);
+      await s.conn.run(`UPDATE sample SET locality = $1 WHERE entity_id = ${s.linked}`, [QUOTED] as never);
+      await s.conn.run(`INSERT INTO observation_field (inat_id, place_guess) VALUES (998877, 'Some Place, Town, OR, US')`);
+      await refreshObservationPlaces(s.conn);
+      expect(await rows(s.conn, `SELECT locality FROM observation_locality WHERE inat_id = 998877`)).toEqual([["Some Place"]]);
+      // The history's baseline is taken with the sample as it stands.
+      await recordSampleChanges(duckdbReader(s.conn), s.deps.samplePaths, { source: "observation_promotion" });
+      return s;
+    }
+    const staffNote = { locality: "Some Place", reasonFor, note: "quotes from the old Beeline" };
+
+    it("lets staff set the observation's own name, keeps it through the overlay and the follow rule, and answers unchanged the second time", async () => {
+      const s = await printedQuoted();
+      expect(await setPlace(s.deps, s.sam, s.linked, staffNote)).toEqual({ ok: true, outcome: "saved" });
+      expect(await localityOf(s.conn, s.linked)).toBe("Some Place");
+      const entry = (await readSampleChanges(s.paths.sampleChangesPath)).find((c) => c.field === "locality" && c.new_value === "Some Place");
+      expect(entry).toMatchObject({ old_value: QUOTED, new_value: "Some Place", author: "samstaff", reason: "quotes from the old Beeline" });
+      const overlay = await readSampleOverlay(s.paths.sampleOverlayPath);
+      expect(overlay.map((r) => [r.field, r.value, r.base_value, r.reason])).toEqual([["locality", "Some Place", "Some Place", "quotes from the old Beeline"]]);
+
+      // The nightly's follow rule skips the sample, and a replay of the overlay changes nothing.
+      await promoteObservations(s.conn, { sampleOverlayPath: s.paths.sampleOverlayPath, refreshFields: false });
+      await promoteObservations(s.conn, { sampleOverlayPath: s.paths.sampleOverlayPath, refreshFields: false });
+      expect(await localityOf(s.conn, s.linked)).toBe("Some Place");
+      expect(await rows(s.conn, `SELECT 1 FROM sample_locality_override WHERE sample_id = ${s.linked}`)).toHaveLength(1);
+      // Neither stale nor diverged, and no label is out of date.
+      expect(await rows(s.conn, `SELECT 1 FROM sample_locality_override_stale`)).toEqual([]);
+      expect(await rows(s.conn, `SELECT 1 FROM sample_locality_override_diverged`)).toEqual([]);
+      expect(await rows(s.conn, `SELECT 1 FROM printed_label_out_of_date`)).toEqual([]);
+
+      expect(await setPlace(s.deps, s.sam, s.linked, staffNote)).toEqual({ ok: true, outcome: "unchanged" });
+      expect(await readSampleOverlay(s.paths.sampleOverlayPath)).toHaveLength(1);
+    });
+
+    it("still refuses a collector, and an unprinted sample still follows the observation", async () => {
+      const s = await printedQuoted();
+      expect(await setPlace(s.deps, s.alice, s.linked, staffNote)).toEqual({ ok: false, refusal: "printed" });
+      expect(await localityOf(s.conn, s.linked)).toBe(QUOTED);
+
+      // Unprinted: no specimen, a standing override, and choosing the observation's name takes the override away.
+      const open = await insertCleanSample(s.conn, { collector_id: String(s.alice.personId), sample_number: "'A-9'", inat_observation_id: "998879" });
+      await s.conn.run(`INSERT INTO observation_field (inat_id, place_guess) VALUES (998879, 'Some Place, Town, OR, US')`);
+      await refreshObservationPlaces(s.conn);
+      expect(await setPlace(s.deps, s.sam, open, { locality: "Some Place", reasonFor })).toEqual({ ok: true, outcome: "unchanged" });
+      expect(await setPlace(s.deps, s.sam, open, { locality: "Elsewhere", reasonFor })).toEqual({ ok: true, outcome: "saved" });
+      expect(await setPlace(s.deps, s.sam, open, { locality: "Some Place", reasonFor })).toEqual({ ok: true, outcome: "removed" });
+      expect(await rows(s.conn, `SELECT 1 FROM sample_locality_override WHERE sample_id = ${open}`)).toHaveLength(0);
+    });
   });
 
   it("holds a sample and lifts the hold, logged under staff's login", async () => {

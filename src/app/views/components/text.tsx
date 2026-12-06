@@ -32,11 +32,14 @@ export function Quiet({ children, block }: { children: Child; block?: boolean })
  */
 export function PageHeader({
   title,
+  intro,
   lede,
   meta,
   mark,
 }: {
   title: Child;
+  /** What the page lists, in a paragraph of its own under the heading and above the lede. */
+  intro?: Child;
   lede?: Child;
   meta?: Child;
   /** An atlas mark set beside the text, where the page is about someone in that atlas. */
@@ -45,6 +48,7 @@ export function PageHeader({
   const text = (
     <>
       <h1>{title}</h1>
+      {intro !== undefined && <p class="intro">{intro}</p>}
       {lede !== undefined && <p>{lede}</p>}
       {meta !== undefined && <Meta block>{meta}</Meta>}
     </>

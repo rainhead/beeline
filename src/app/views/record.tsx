@@ -37,6 +37,7 @@ import {
   EmptyState,
   LinkButton,
   Meta,
+  Quiet,
   OrAbsent,
   PageHeader,
   Pager,
@@ -366,7 +367,9 @@ export function SampleFacts({
  * sample stores, and under it what iNaturalist says about the taxon today.
  *
  * In this order: the name as observed, with the common name in its tooltip
- * and read by screen readers (TaxonName's `vernacular`; it is the current
+ * and printed on a quiet line under the name (TaxonName's `vernacular`, with
+ * `vernacularShown`, so the hidden copy goes and a screen reader reads it
+ * once, beeline-h0hs; the common name is the current
  * taxon's); then "now
  * X on iNaturalist" wherever X, the current name, differs from it (not only
  * where the taxon was replaced: a taxon can be renamed under the same id, and
@@ -409,13 +412,16 @@ function HostValue({
         t.none
       )
     ) : (
-      <TaxonName rank={sample.host_rank ?? ""} scientificName={observed} vernacular={sample.host_common_name} />
+      <TaxonName rank={sample.host_rank ?? ""} scientificName={observed} vernacular={sample.host_common_name} vernacularShown />
     );
   return (
     <>
       {/* The name gives way to the form while the pencil is open; a reader with no pencil gets the name as it always was. */}
       {edit === null ? name : <span class="inline-edit-text">{name}</span>}
       {edit}
+      {observed !== null && sample.host_common_name !== null && sample.host_common_name !== "" && (
+        <Quiet block>{sample.host_common_name}</Quiet>
+      )}
       {changed ? (
         <Meta block>{s.hostNow(<TaxonName rank={sample.host_current_rank ?? ""} scientificName={current} />)}</Meta>
       ) : null}

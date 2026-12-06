@@ -210,14 +210,13 @@ export function DesignNames() {
         records, prints, and exports is always the scientific name.
       </p>
       <p>
-        The scientific name is what the screen shows. A host&rsquo;s common name is in the name&rsquo;s tooltip (a{" "}
-        <code>title</code> attribute) and is read out by screen readers, so it costs no space (Peter, 2026-11-15). It
-        is set by <code>TaxonName</code>, through its <code>vernacular</code> prop, so every page and listing does it
-        one way. It never leads, and it never replaces the scientific name. It never reaches a printed label or the
-        Darwin Core archive, which goes to Ecdysis and GBIF. The listings&rsquo; downloads and the API carry it only as
-        a column of its own beside the scientific name, so a program reading them can ignore it. The known limit:
-        phones and tablets do not show a <code>title</code> tooltip, so there the common name can be reached only
-        through the host filter, which finds a host by it, and through the downloads.
+        A plant&rsquo;s common name may be shown, on a quiet line under the scientific name. The listings&rsquo; Host
+        plant cell and the record pages (a sample and a specimen) do so today (Peter, 2026-12-05, replacing the 2026-11-15 rule that
+        it go only in a tooltip). Elsewhere it stays in the name&rsquo;s tooltip (a <code>title</code> attribute), which
+        phones and tablets cannot show. <code>TaxonName</code> sets both through its <code>vernacular</code> prop; where
+        the line is printed, <code>vernacularShown</code> drops the hidden copy, so a screen reader hears the name once.
+        The common name never leads, never replaces the scientific name, and never reaches a printed label or the Darwin
+        Core archive.
       </p>
       <Specimen>
         <dl class="reference">
@@ -248,8 +247,8 @@ export function DesignNames() {
           an italic context.
         </li>
         <li>
-          <strong>When iNaturalist now calls the taxon something else,</strong> the common name stays in the tooltip of
-          the first line, and the next line says what iNaturalist calls it now. The common name is the current plant&rsquo;s,
+          <strong>When iNaturalist now calls the taxon something else,</strong> the common name stays with the
+          first line, and the next line says what iNaturalist calls it now. The common name is the current plant&rsquo;s,
           which for a replacement is the same plant under another name.
         </li>
         <li>
@@ -328,8 +327,8 @@ export function DesignNames() {
           "Treat a genus-rank determination as a complete answer and set it “Bombus sp.”, not “Bombus (unknown)”.",
           "Keep authorship when the data has it — it disambiguates homonyms.",
           <>
-            Put a common name in the scientific name&rsquo;s tooltip through <code>TaxonName</code>&rsquo;s{" "}
-            <code>vernacular</code> option.
+            Give a common name to <code>TaxonName</code>&rsquo;s <code>vernacular</code> option, and where it is shown,
+            set it on a quiet line under the name.
           </>,
           "Say why a name is uncertain with cf. or aff. rather than dropping to genus.",
           <>
@@ -343,7 +342,7 @@ export function DesignNames() {
           "Don't put cf. after the epithet, or sp. before it.",
           "Don't lead with an English name, and don't put one on a label or in an export.",
           "Don't put a common name in parentheses or quotation marks after a scientific name.",
-          "Don't set a common name inline beside the scientific name.",
+          "Don't set a common name on the same line as the scientific name.",
           "Don't set a scientific name in monospace, even inside a technical detail string.",
           "Don't split a family name at print time — particles and second surnames belong to it.",
         ]}

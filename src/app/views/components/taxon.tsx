@@ -66,6 +66,12 @@ export interface TaxonNameProps {
    * reliably. Absent or empty, nothing is added.
    */
   vernacular?: string | null;
+  /**
+   * Set where the page prints the common name itself, in text beside the
+   * name (the listings' Host plant cell). The `title` stays, and the hidden
+   * copy goes, so a screen reader does not hear the common name twice.
+   */
+  vernacularShown?: boolean;
 }
 
 export function isItalicRank(rank: string): boolean {
@@ -73,7 +79,7 @@ export function isItalicRank(rank: string): boolean {
 }
 
 export function TaxonName(props: TaxonNameProps) {
-  const { rank, scientificName, subgenus, authorship, qualifier, vernacular } = props;
+  const { rank, scientificName, subgenus, authorship, qualifier, vernacular, vernacularShown } = props;
   const italic = isItalicRank(rank);
   const words = scientificName.trim().split(/\s+/);
   const head = words[0] ?? "";
@@ -107,7 +113,7 @@ export function TaxonName(props: TaxonNameProps) {
             <span class="taxon-authorship">{authorship}</span>
           </>
         ) : null}
-        {vernacular ? <span class="visually-hidden">, {vernacular}</span> : null}
+        {vernacular && !vernacularShown ? <span class="visually-hidden">, {vernacular}</span> : null}
       </span>
     </>
   );

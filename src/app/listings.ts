@@ -218,6 +218,13 @@ export const HOST_SPECIES_OR_FINER_RANKS = ["species", "hybrid", "subspecies", "
 export const COLLECTED_FROM_PROTECTED_PLANT = sql<boolean>`s.taxon_geoprivacy IS NOT NULL`;
 
 /**
+ * Whether the expert's genus is the volunteer's (beeline-d0tl, Peter, 2026-12-05); the rule is
+ * {@link genusAgreement}. `any` is no filter. The address parameter is `genus_agreement`; the query's key is `genus`.
+ */
+export const GENUS_AGREEMENTS = ["any", "agreed", "disagreed"] as const;
+export type GenusAgreementFilter = (typeof GENUS_AGREEMENTS)[number];
+
+/**
  * Whether labels are on paper (beeline-3v33, Peter 2026-11-04): what is still
  * waiting for labels, held back or not, against what has printed. On a
  * sample, "waiting" is any specimen of an active season without a label on
@@ -671,6 +678,16 @@ const FILTER_FIELDS = {
     label: m.listings.filters.det,
     value: detLabel(m.listings.filters, v),
   }), { meaning: "How far the determination of record goes. determined is any name, undetermined none. coarse is a name above genus only (family, order and so on), genus a genus or subgenus and no finer, species a species or subspecies, and from_genus a genus or anything finer. On samples, coarse, genus, species and from_genus need at least one specimen so named, undetermined means at least one is still waiting for a name, and determined means the sample has specimens and every one has a name.", values: DETERMINATION_STATES }),
+  /**
+   * Whether the expert's genus is the volunteer's (GenusAgreementFilter), by {@link genusAgreement}. On samples it means
+   * at least one of the sample's specimens, so a sample can match both values.
+   */
+  genus: choiceField<GenusAgreementFilter>("genus_agreement", "any", GENUS_AGREEMENTS, (v, m, view) => {
+    const f = m.listings.filters;
+    return view.grain === "specimen"
+      ? { label: f.genus, value: v === "agreed" ? f.genusAgreed : f.genusDisagreed }
+      : { label: f.genusOfASpecimen, value: v === "agreed" ? f.genusAgreedOfASpecimen : f.genusDisagreedOfASpecimen };
+  }, { meaning: "Whether the expert's genus is the volunteer's, per specimen: agreed when both names sit in the same genus, disagreed when in different genera. Left out of both are a specimen where either name stops above genus, where either determination is missing, or where the expert is one of the sample's collectors. On samples, at least one of the sample's specimens matches.", values: GENUS_AGREEMENTS }),
   /**
    * One collection year, the calendar year of a sample's first day (the season, as the Identify page says
    * "collection year"); null for any. Beside the from and to dates, which it does not replace.
@@ -1858,6 +1875,8 @@ const SAMPLE_WHERE: WhereTable<SampleCond> = {
   host: (v) => [hostMatches(v)],
   hostRank: (v) => hostRankConditions(v as HostRankFilter),
   protectedPlant: () => [COLLECTED_FROM_PROTECTED_PLANT],
+  // At least one of the sample's specimens, so a sample with one agreed and one disagreed specimen is under both.
+  genus: (v) => [sql<boolean>`s.entity_id IN (SELECT gsp.sample_id FROM specimen gsp WHERE gsp.entity_id IN ${genusAgreementIs(v as GenusAgreementFilter)})`],
   kind: (v) => [(eb) => eb("s.kind", "=", v as SampleKind)],
   // "Printed" is every label on paper, counted against the specimen count in any season: a settled sample printed
   // only in part is not waiting unless staff released it, since a settled sample staff have not released never
@@ -1888,7 +1907,7 @@ const SAMPLE_WHERE: WhereTable<SampleCond> = {
  */
 const SAMPLE_STEPS: readonly Step[] = [
   "from", "to", "place", "area", "collector", "member", "q", "taxon",
-  ["det", "band"], "year", ["det", "state"], "host", "hostRank", "protectedPlant", "kind", "exact", "labels", "ecdysis", "qc", "flag",
+  ["det", "band"], "year", ["det", "state"], "genus", "host", "hostRank", "protectedPlant", "kind", "exact", "labels", "ecdysis", "qc", "flag",
 ];
 checkSteps("samples", SAMPLE_STEPS);
 
@@ -2003,6 +2022,74 @@ export async function nameDeterminations(db: Kysely<Database>, specimenIds: read
     found.set(id, entry);
   }
   return found;
+}
+
+/**
+ * Which specimens the expert and the volunteer name in the same genus, and which in different genera (beeline-d0tl,
+ * Peter, 2026-12-05): a SELECT of `(specimen_id, agreement)`, `agreement` being 'agreed' or 'disagreed', for every
+ * specimen that has a value. It is computed inside the listing's statement and only while the genus filter is in use,
+ * as `sp.entity_id IN (SELECT specimen_id FROM (...) WHERE agreement = ?)`: no table keeps it.
+ *
+ * THE RULE. A specimen's expert name is its newest expert determination (`is_expert`) by `recorded_at` then
+ * `entity_id` that is not a nomenclatural adjustment (an `ecdysis_identification` row flagged so: Symbiota renaming
+ * the record, as Your bees skips it). Its volunteer name is its newest volunteer determination by the same order,
+ * not counting one entered in the new Beeline (`channel = 'in_app'`) and recorded after the FIRST expert
+ * determination (the earliest `recorded_at` among the specimen's expert determinations that are not adjustments), so a
+ * volunteer agreeing afterwards changes nothing, and does not start to count when a second expert event arrives. The
+ * comparison is strict: an in-app row recorded at the very instant of the first expert row is kept. One from the old
+ * Beeline or from a worksheet is trusted to have been made before the expert's, since its `recorded_at` is import
+ * order. A name's genus is the node itself where its rank is genus,
+ * else its ancestor of rank genus, walking `animal_tree.filed_under_id`. Agreed: both names have a genus and it is
+ * the same one. Disagreed: both have a genus and they differ. No value: either name has no genus (it stops above
+ * genus), either determination is missing, or the expert determination's `determiner_id` is one of the sample's
+ * collectors (`sample_collector.person_id`).
+ *
+ * KNOWN LIMITS. An expert determination with no `determiner_id` (old Beeline imports, 2,629 pairs on the backup of
+ * 2026-12-04) cannot be tested against the collectors, so it is compared; 10 pairs match a collector by name only.
+ * The Determination cell shows the newest volunteer name, which can differ from the one compared here. Qualifiers
+ * are ignored. A synonym is its own node in the tree, so a pair across a synonym and its accepted name in other
+ * genera reads disagreed. The old Beeline takes volunteer determinations until 2026-12-31 and they are trusted as
+ * earlier than the expert's.
+ *
+ * `arg_max` skips a NULL argument, so each newest row is carried as a struct, which is never NULL: a newest expert
+ * row with a NULL `determiner_id` stays NULL and does not fall back to an older row's. The tree is walked down from
+ * the genera with UNION, so a cycle ends; a genus filed under a genus keeps its own genus.
+ */
+export function genusAgreement(): RawBuilder<unknown> {
+  return sql`
+    WITH RECURSIVE genus_of(node_id, genus_id) AS (
+      SELECT t.entity_id, t.entity_id FROM animal_tree t WHERE t.rank = 'genus'
+      UNION
+      SELECT t.entity_id, g.genus_id FROM animal_tree t JOIN genus_of g ON t.filed_under_id = g.node_id WHERE t.rank <> 'genus'
+    ),
+    newest AS (
+      SELECT x.specimen_id, min(x.recorded_at) AS first_at,
+             arg_max(struct_pack(recorded_at := x.recorded_at, animal_id := x.animal_id, determiner_id := x.determiner_id),
+                     struct_pack(r := x.recorded_at, i := x.entity_id)) AS expert
+      FROM determination x
+      WHERE x.is_expert AND x.entity_id NOT IN (SELECT i.determination_id FROM ecdysis_identification i WHERE i.nomenclatural_adjustment)
+      GROUP BY x.specimen_id
+    ),
+    volunteer AS (
+      SELECT v.specimen_id, arg_max(struct_pack(animal_id := v.animal_id), struct_pack(r := v.recorded_at, i := v.entity_id)) AS name
+      FROM determination v JOIN newest n ON n.specimen_id = v.specimen_id
+      WHERE NOT v.is_expert AND NOT (v.channel = 'in_app' AND v.recorded_at > n.first_at)
+      GROUP BY v.specimen_id
+    )
+    SELECT n.specimen_id,
+           CASE WHEN ge.genus_id = gv.genus_id THEN 'agreed' ELSE 'disagreed' END AS agreement
+    FROM newest n
+    JOIN volunteer v ON v.specimen_id = n.specimen_id
+    JOIN genus_of ge ON ge.node_id = n.expert.animal_id
+    JOIN genus_of gv ON gv.node_id = v.name.animal_id
+    WHERE NOT EXISTS (
+      SELECT 1 FROM specimen xsp JOIN sample_collector sc ON sc.sample_id = xsp.sample_id
+      WHERE xsp.entity_id = n.specimen_id AND sc.person_id = n.expert.determiner_id)`;
+}
+
+/** The specimens whose genus comparison has this value, as an uncorrelated `IN` list on a specimen's id. */
+function genusAgreementIs(value: GenusAgreementFilter): RawBuilder<unknown> {
+  return sql`(SELECT g.specimen_id FROM (${genusAgreement()}) g WHERE g.agreement = ${value})`;
 }
 
 /**
@@ -2375,6 +2462,7 @@ const SPECIMEN_WHERE: WhereTable<SpecimenCond> = {
   host: (v) => [hostMatches(v)],
   hostRank: (v) => hostRankConditions(v as HostRankFilter),
   protectedPlant: () => [COLLECTED_FROM_PROTECTED_PLANT],
+  genus: (v) => [sql<boolean>`sp.entity_id IN ${genusAgreementIs(v as GenusAgreementFilter)}`],
   kind: (v) => [(eb) => eb("s.kind", "=", v as SampleKind)],
   // A specimen's own label: in a run not yet printed, or numbered by a run since canceled, it is waiting;
   // printed or imported, it is on paper.
@@ -2392,7 +2480,7 @@ const SPECIMEN_WHERE: WhereTable<SpecimenCond> = {
 
 /** The order /specimens applies its filters in; see {@link SAMPLE_STEPS}. */
 const SPECIMEN_STEPS: readonly Step[] = [
-  "from", "to", "place", "area", "collector", "member", "q", "taxon", "det", "year", "host", "hostRank", "protectedPlant", "kind", "exact", "labels", "ecdysis", "qc", "flag",
+  "from", "to", "place", "area", "collector", "member", "q", "taxon", "det", "genus", "year", "host", "hostRank", "protectedPlant", "kind", "exact", "labels", "ecdysis", "qc", "flag",
 ];
 checkSteps("specimens", SPECIMEN_STEPS);
 

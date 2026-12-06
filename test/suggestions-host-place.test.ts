@@ -196,12 +196,12 @@ describe("the place suggestion list", () => {
     const { appFor, listOf, wes, vera, sam } = await fixture();
     const stranger = (await listOf(await appFor(wes), "places")).list;
     // Wes is no collector of the withheld one: the locality carries Beta's note, and Alpha is named nowhere.
-    expect(stranger.filter((x) => x.value === "Split Rail Trail")).toEqual([{ value: "Split Rail Trail", note: "Beta, OR" }]);
+    expect(stranger.filter((x) => x.value === "Split Rail Trail")).toEqual([{ value: "Split Rail Trail", note: "Beta County, OR" }]);
     expect(JSON.stringify(stranger)).not.toContain("Alpha");
     // Its own collector, and staff, have both rows.
     for (const person of [vera, sam]) {
       const list = (await listOf(await appFor(person), "places")).list;
-      expect(list.filter((x) => x.value === "Split Rail Trail").map((x) => x.note).sort()).toEqual(["Alpha, OR", "Beta, OR"].sort());
+      expect(list.filter((x) => x.value === "Split Rail Trail").map((x) => x.note).sort()).toEqual(["Alpha County, OR", "Beta County, OR"].sort());
     }
   });
 
@@ -221,9 +221,9 @@ describe("the place suggestion list", () => {
   it("offers a withheld sample's place to its second collector", async () => {
     const { appFor, listOf, wes, vera } = await fixture();
     const second = (await listOf(await appFor(wes), "places")).list;
-    expect(second).toContainEqual({ value: "Second Collector Cove", note: "Cove, OR" });
+    expect(second).toContainEqual({ value: "Second Collector Cove", note: "Cove County, OR" });
     const first = (await listOf(await appFor(vera), "places")).list;
-    expect(first).toContainEqual({ value: "Second Collector Cove", note: "Cove, OR" });
+    expect(first).toContainEqual({ value: "Second Collector Cove", note: "Cove County, OR" });
   });
 
   it("offers an area that holds an open sample as well as a withheld one, and not one that holds only a withheld one", async () => {
@@ -253,6 +253,7 @@ describe("the place suggestion list", () => {
     const [person, rdr] = who === "staff" ? [sam, reader(sam, true)] : who === "collector" ? [vera, reader(vera)] : [wes, reader(wes)];
     // Wes is the stranger to Vera's withheld samples; Vera collects them, staff see all.
     const list = (await listOf(await appFor(person), "places")).list;
+    // The cell says "Benton, OR" and the note says "Benton County, OR": the same county and state, built here from the cell's own fields.
     const rows = (await listSamples(db, { ...EMPTY_QUERY, scope: ALL }, person, rdr, { limit: 1000, offset: 0 })).rows;
     const region = (code: string | null) => (code === null || !Object.hasOwn(en.combobox.regions, code) ? undefined : en.combobox.regions[code]);
     const expected = new Set<string>();
@@ -263,7 +264,7 @@ describe("the place suggestion list", () => {
       const at = state === "" ? "" : `, ${state}`;
       if (state !== "") entry(state, region(state));
       if (county !== "") entry(`${county}${r.country === "USA" ? " County" : ""}${at}`, region(state));
-      if ((r.locality ?? "").trim() !== "") entry(r.locality!.trim(), `${county}${at}`.replace(/^, /, "") || undefined);
+      if ((r.locality ?? "").trim() !== "") entry(r.locality!.trim(), county === "" ? state || undefined : `${county}${r.country === "USA" ? " County" : ""}${at}`);
     }
     const areaNotes = new Set(Object.values(en.combobox.areaKind));
     const offered = new Set(list.filter((x) => !areaNotes.has(x.note ?? "")).map((x) => `${x.value}\u0000${x.note ?? ""}`));
@@ -290,7 +291,7 @@ describe("the place suggestion list", () => {
     expect(list).toContainEqual({ value: "Hidden Wilderness", note: "wilderness" });
     expect(values(list)).not.toContain("Polk County");
     // A locality with its county and state.
-    expect(list).toContainEqual({ value: "Corvallis Mill Race", note: "Benton, OR" });
+    expect(list).toContainEqual({ value: "Corvallis Mill Race", note: "Benton County, OR" });
     expect(at("WA")).toBeLessThan(at("Benton County, OR"));
     expect(at("Capital, BC")).toBeLessThan(at("Ankeny National Wildlife Refuge"));
     expect(at("Willamette Valley")).toBeLessThan(at("Benton Plains"));
@@ -363,8 +364,8 @@ describe("the place suggestion list", () => {
     const options = [
       { value: "OR", note: "Oregon" },
       { value: "Benton County, OR", note: "Oregon" },
-      { value: "Benton Plains", note: "Benton, WA" },
-      { value: "Corvallis Mill Race", note: "Benton, OR" },
+      { value: "Benton Plains", note: "Benton County, WA" },
+      { value: "Corvallis Mill Race", note: "Benton County, OR" },
     ];
     expect(search(indexLoaded(options), "benton").map((o) => o.value)).toEqual(["Benton County, OR", "Benton Plains", "Corvallis Mill Race"]);
     expect(search(indexLoaded(options), "oregon").map((o) => o.value)).toEqual(["OR", "Benton County, OR"]);

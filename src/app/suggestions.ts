@@ -154,20 +154,15 @@ export async function placeSuggestions(db: Kysely<Database>, ctx: SuggestionCont
       states.push({ value: state, ...(note === undefined ? {} : { note }) });
     }
     const county = countyName(r.county);
-    const at = state === "" ? "" : `, ${state}`;
-    if (county !== "") {
-      const value = `${county}${r.country === "USA" ? " County" : ""}${at}`;
-      if (!seenCounty.has(value.toLowerCase())) {
-        seenCounty.add(value.toLowerCase());
-        const note = regionName(state);
-        counties.push({ value, ...(note === undefined ? {} : { note }) });
-      }
+    // The county as a person says it, once: the county's own row and the note of each locality in it.
+    const label = county === "" ? state : `${county}${r.country === "USA" ? " County" : ""}${state === "" ? "" : `, ${state}`}`;
+    if (county !== "" && !seenCounty.has(label.toLowerCase())) {
+      seenCounty.add(label.toLowerCase());
+      const note = regionName(state);
+      counties.push({ value: label, ...(note === undefined ? {} : { note }) });
     }
     const locality = clean(r.locality);
-    if (locality !== "") {
-      const where = `${county}${at}`.replace(/^, /, "");
-      localities.push({ value: locality, ...(where === "" ? {} : { note: where }) });
-    }
+    if (locality !== "") localities.push({ value: locality, ...(label === "" ? {} : { note: label }) });
   }
   const named = new Map<string, Suggestion>();
   for (const a of areas.rows.sort((x, y) => x.kind.localeCompare(y.kind))) {

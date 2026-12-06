@@ -70,7 +70,7 @@ describe("searchLoaded (a list fetched from the server)", () => {
     searchLoaded(indexLoaded(options), q).map((o) => o.value);
 
   it("ignores commas, so a typed county and state find the county", () => {
-    const options = [{ value: "Benton County, OR", note: "Oregon" }, { value: "Corvallis", note: "Benton, OR" }];
+    const options = [{ value: "Benton County, OR", note: "Oregon" }, { value: "Corvallis", note: "Benton County, OR" }];
     expect(find(options, "benton, or")).toEqual(["Benton County, OR", "Corvallis"]);
     expect(find(options, "benton,or")).toEqual(["Benton County, OR", "Corvallis"]);
     expect(find(options, ",")).toEqual([]);
@@ -97,7 +97,7 @@ describe("searchLoaded (a list fetched from the server)", () => {
   it("puts values that start with the text first, then later words of the value, then the note", () => {
     const options = [
       { value: "Benton County, WA", note: "Washington" },
-      { value: "Corvallis", note: "Benton, WA" },
+      { value: "Corvallis", note: "Benton County, WA" },
       { value: "WA", note: "Washington" },
       { value: "Wasco County, OR", note: "Oregon" },
       { value: "Lake Washington", note: "King, WA" },
@@ -108,7 +108,7 @@ describe("searchLoaded (a list fetched from the server)", () => {
       { value: "Benton County, OR" },
       { value: "Lane County, OR" },
       { value: "Coos County, OR" },
-      { value: "Corvallis", note: "Benton, OR" },
+      { value: "Corvallis", note: "Benton County, OR" },
     ];
     expect(find(co, "co")).toEqual(["Coos County, OR", "Corvallis", "Benton County, OR", "Lane County, OR"]);
   });
@@ -123,5 +123,19 @@ describe("searchLoaded (a list fetched from the server)", () => {
     expect(matchesWords("orange", "mock-orange")).toBe(false);
     expect(matchesWords("mock-or", "mock-orange")).toBe(true);
     expect(matchesWords("pyro", "Bombus (Pyrobombus)")).toBe(true);
+  });
+
+  it("keeps names that start with the text before localities found through a county's note, though every US note says County", () => {
+    const options = [
+      { value: "King County, WA", note: "Washington" },
+      { value: "Kingston Marsh", note: "Kitsap County, WA" },
+      { value: "Lake Sammamish", note: "King County, WA" },
+      { value: "Coos County, OR", note: "Oregon" },
+      { value: "Corvallis", note: "Benton County, OR" },
+      { value: "Cove Rd", note: "Union County, OR" },
+      { value: "Bayside", note: "Cowlitz County, WA" },
+    ];
+    expect(find(options, "co")).toEqual(["Coos County, OR", "Corvallis", "Cove Rd", "King County, WA", "Kingston Marsh", "Lake Sammamish", "Bayside"]);
+    expect(find(options, "king")).toEqual(["King County, WA", "Kingston Marsh", "Lake Sammamish"]);
   });
 });

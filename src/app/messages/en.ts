@@ -189,6 +189,10 @@ export const en = {
       NS: "Nova Scotia", NT: "Northwest Territories", NU: "Nunavut", ON: "Ontario", PE: "Prince Edward Island",
       QC: "Quebec", SK: "Saskatchewan", YT: "Yukon",
     } as Readonly<Record<string, string>>,
+    /** The codes in `regions` that are provinces or territories, not states. */
+    provinces: ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"] as readonly string[],
+    /** Beside a state's or province's name in the Place filter's suggestions: what it is, and the code the store keeps ("state, WA"). */
+    regionNote: (province: boolean, code: string) => `${province ? "province" : "state"}, ${code}`,
   },
 
   /**

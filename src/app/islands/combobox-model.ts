@@ -10,6 +10,9 @@ export interface ComboboxOption<T = unknown> {
   value: string;
   label?: string;
   note?: string;
+  /** What a suggestion from a place list is (`state`, `county`, `area`; a locality has none) and an area's key: a pick reads them (src/app/suggestions.ts). */
+  kind?: string;
+  key?: string;
   /** Whatever the caller needs back from a pick: a taxon, an id. */
   data?: T;
 }
@@ -62,6 +65,8 @@ export interface IndexedOption<T = unknown> {
   /** The words of the value (and of the label shown in its place), the first word of the value first. */
   own: string[];
   note: string[];
+  /** For a state or province: its code, the last word of the note ("state, WA"), which is found as the name is. */
+  code: string | undefined;
 }
 
 export function indexLoaded<T>(options: readonly ComboboxOption<T>[]): IndexedOption<T>[] {
@@ -69,6 +74,7 @@ export function indexLoaded<T>(options: readonly ComboboxOption<T>[]): IndexedOp
     option,
     own: [...searchWords(option.value), ...(option.label === undefined ? [] : searchWords(option.label))],
     note: option.note === undefined ? [] : searchWords(option.note),
+    code: option.kind === "state" ? searchWords(option.note ?? "").at(-1) : undefined,
   }));
 }
 
@@ -77,8 +83,8 @@ export function indexLoaded<T>(options: readonly ComboboxOption<T>[]): IndexedOp
  * at most {@link LOADED_LIMIT}. Every typed word must start some word of the
  * option, in any order ("oregon benton" and "benton oregon" are the same), and
  * the words may be in the value or in the note beside it ("blackberry" finds
- * Rubus ursinus by its common name). Three groups, each in the list's own
- * order: options whose value starts with what was typed (the first typed word
+ * Rubus ursinus by its common name). Four groups, each in the list's own
+ * order: a state or province whose name or code starts with what was typed, then options whose value starts with what was typed (the first typed word
  * starts the value's first word), then options found at a later word of the
  * value, then options found only with the help of the note. So "wa" shows WA
  * and the counties that start with it before the counties that merely lie in
@@ -88,11 +94,13 @@ export function searchLoaded<T>(index: readonly IndexedOption<T>[], query: strin
   const q = searchWords(query);
   if (q.length === 0) return [];
   const found = (words: readonly string[]) => q.every((t) => words.some((w) => w.startsWith(t)));
-  const groups: ComboboxOption<T>[][] = [[], [], []];
+  // A state or province whose name or code starts with the text comes before everything else, group 0.
+  const groups: ComboboxOption<T>[][] = [[], [], [], []];
   for (const e of index) {
-    if (found(e.own)) groups[e.own[0]!.startsWith(q[0]!) ? 0 : 1]!.push(e.option);
-    else if (e.note.length > 0 && found([...e.own, ...e.note])) groups[2]!.push(e.option);
-    if (groups[0]!.length >= LOADED_LIMIT) break;
+    if (e.code !== undefined && found([...e.own, e.code]) && (e.own[0]!.startsWith(q[0]!) || e.code.startsWith(q[0]!))) groups[0]!.push(e.option);
+    else if (found(e.own)) groups[e.own[0]!.startsWith(q[0]!) ? 1 : 2]!.push(e.option);
+    else if (e.note.length > 0 && found([...e.own, ...e.note])) groups[3]!.push(e.option);
+    if (groups[0]!.length + groups[1]!.length >= LOADED_LIMIT) break;
   }
   return groups.flat().slice(0, LOADED_LIMIT);
 }

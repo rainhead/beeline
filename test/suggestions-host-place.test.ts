@@ -4,7 +4,7 @@ import type { InatClient } from "../src/app/auth.js";
 import { createApp } from "../src/app/server.js";
 import { ACTING_COOKIE, IMPERSONATING_COOKIE } from "../src/app/acting.js";
 import { en } from "../src/app/messages/en.js";
-import { ALL, EMPTY_QUERY, STAFF_READER, listSamples, listSpecimens, type Reader } from "../src/app/listings.js";
+import { ALL, EMPTY_QUERY, STAFF_READER, listSamples, listSpecimens, type ListingQuery, type Reader } from "../src/app/listings.js";
 import { indexLoaded, searchLoaded as search } from "../src/app/islands/combobox-model.js";
 import { refreshPlantCommonNames } from "../src/plant-common-names.js";
 import { createMemoryDb, insertCleanSample, scratchPaths } from "./helpers.js";
@@ -22,7 +22,7 @@ const unusedInat: InatClient = {
   identity: () => Promise.reject(new Error("not under test")),
 };
 
-type Suggestion = { value: string; note?: string };
+type Suggestion = { value: string; note?: string; kind?: string; key?: string };
 
 async function fixture() {
   const { instance, conn } = await createMemoryDb();
@@ -124,7 +124,7 @@ async function fixture() {
     expect(res.status).toBe(200);
     return { res, list: (await res.json()) as Suggestion[] };
   };
-  return { db, vera, wes, sam, appFor, listOf };
+  return { db, conn, vera, wes, sam, appFor, listOf };
 }
 
 const reader = (personId: number, staff = false): Reader => ({ staff, personIds: staff ? [] : [personId] });
@@ -175,8 +175,14 @@ describe("the host plant suggestion list", () => {
   });
 });
 
+/** The query that picking this suggestion makes: an area by its key, any other place by its text and kind (a locality has none in the list). */
+const pickOf = (s: Suggestion): Partial<ListingQuery> =>
+  s.kind === "area" ? { area: s.key! } : { place: s.value, placeKind: (s.kind ?? "locality") as ListingQuery["placeKind"] };
+
 describe("the place suggestion list", () => {
   const values = (list: Suggestion[]) => list.map((s) => s.value);
+  /** Whether the list offers this place: a locality is written with where it is, so by its name and a comma, or exactly. */
+  const has = (list: Suggestion[], name: string) => list.some((s) => s.value === name || s.value.startsWith(`${name}, `));
 
   it("is kept by nobody: its address is the same for every reader and for the person they act for", async () => {
     const { appFor, listOf, vera } = await fixture();
@@ -195,13 +201,13 @@ describe("the place suggestion list", () => {
   it("gives a stranger a locality's open sample's county and never the county of its withheld sample", async () => {
     const { appFor, listOf, wes, vera, sam } = await fixture();
     const stranger = (await listOf(await appFor(wes), "places")).list;
-    // Wes is no collector of the withheld one: the locality carries Beta's note, and Alpha is named nowhere.
-    expect(stranger.filter((x) => x.value === "Split Rail Trail")).toEqual([{ value: "Split Rail Trail", note: "Beta County, OR" }]);
+    // Wes is no collector of the withheld one: the locality is written with Beta's county, and Alpha is named nowhere.
+    expect(stranger.filter((x) => x.value.startsWith("Split Rail Trail"))).toEqual([{ value: "Split Rail Trail, Beta County, OR" }]);
     expect(JSON.stringify(stranger)).not.toContain("Alpha");
     // Its own collector, and staff, have both rows.
     for (const person of [vera, sam]) {
       const list = (await listOf(await appFor(person), "places")).list;
-      expect(list.filter((x) => x.value === "Split Rail Trail").map((x) => x.note).sort()).toEqual(["Alpha County, OR", "Beta County, OR"].sort());
+      expect(values(list).filter((v) => v.startsWith("Split Rail Trail")).sort()).toEqual(["Split Rail Trail, Alpha County, OR", "Split Rail Trail, Beta County, OR"]);
     }
   });
 
@@ -211,7 +217,7 @@ describe("the place suggestion list", () => {
     const text = JSON.stringify(stranger);
     expect(text).not.toContain("Taxon Hollow");
     expect(text).not.toContain("Tprivate");
-    expect(values(stranger)).not.toContain("Pollinator Patch");
+    expect(text).not.toContain("Pollinator Patch");
     expect(values(stranger)).toContain("Douglas County, OR");
     const staff = JSON.stringify((await listOf(await appFor(sam), "places")).list);
     expect(staff).toContain("Taxon Hollow");
@@ -220,121 +226,135 @@ describe("the place suggestion list", () => {
 
   it("offers a withheld sample's place to its second collector", async () => {
     const { appFor, listOf, wes, vera } = await fixture();
-    const second = (await listOf(await appFor(wes), "places")).list;
-    expect(second).toContainEqual({ value: "Second Collector Cove", note: "Cove County, OR" });
-    const first = (await listOf(await appFor(vera), "places")).list;
-    expect(first).toContainEqual({ value: "Second Collector Cove", note: "Cove County, OR" });
+    expect(values((await listOf(await appFor(wes), "places")).list)).toContain("Second Collector Cove, Cove County, OR");
+    expect(values((await listOf(await appFor(vera), "places")).list)).toContain("Second Collector Cove, Cove County, OR");
   });
 
   it("offers an area that holds an open sample as well as a withheld one, and not one that holds only a withheld one", async () => {
     const { appFor, listOf, wes } = await fixture();
     const list = (await listOf(await appFor(wes), "places")).list;
-    expect(list).toContainEqual({ value: "Mixed Park", note: "park or reserve" });
-    expect(values(list)).not.toContain("Hidden Wilderness");
+    expect(list).toContainEqual({ value: "Mixed Park", note: "park or reserve", kind: "area", key: "osm:relation/1" });
+    expect(has(list, "Hidden Wilderness")).toBe(false);
     // The withheld sample's locality is not offered through the area either.
-    expect(values(list)).not.toContain("Mixed Hidden");
-    expect(values(list)).toContain("Mixed Open");
+    expect(has(list, "Mixed Hidden")).toBe(false);
+    expect(has(list, "Mixed Open")).toBe(true);
+  });
+
+  it("tells two areas of one name apart by their notes, and keeps each its key", async () => {
+    const { appFor, listOf, conn, sam } = await fixture();
+    await conn.run(
+      `INSERT INTO area (source, source_id, kind, name, geom, gazetteer_build) VALUES ('osm', 'relation/2', 'park', 'Mixed Park', 'POINT (0 0)'::GEOMETRY, 'test')`,
+    );
+    const [[id]] = (await (await conn.run(`SELECT sample_id FROM sample_area WHERE area_source_id = 'relation/1' LIMIT 1`)).getRows()) as [[number]];
+    await conn.run(`INSERT INTO sample_area (sample_id, area_source, area_source_id) VALUES (${id}, 'osm', 'relation/2')`);
+    const rows = (await listOf(await appFor(sam), "places")).list.filter((x) => x.value === "Mixed Park");
+    expect(rows.map((r) => r.key).sort()).toEqual(["osm:relation/1", "osm:relation/2"]);
+    expect(new Set(rows.map((r) => r.note)).size).toBe(2);
   });
 
   it("gives staff who view as a volunteer that volunteer's list, through the app's own switch", async () => {
-    const { appFor, listOf, sam, vera, wes } = await fixture();
+    const { appFor, listOf, sam, vera } = await fixture();
     const staffApp = await appFor(sam);
     const asStaff = (await listOf(staffApp, "places")).list;
-    expect(values(asStaff)).toContain("Wes Private Hill");
+    expect(has(asStaff, "Wes Private Hill")).toBe(true);
     const viewing = (await listOf(staffApp, "places", `${IMPERSONATING_COOKIE}=${encodeURIComponent("Vera Volunteer")}`)).list;
     expect(viewing).toEqual((await listOf(await appFor(vera), "places")).list);
-    expect(values(viewing)).not.toContain("Wes Private Hill");
-    expect(values(viewing)).toContain("Hidden Hollow");
-    void wes;
+    expect(has(viewing, "Wes Private Hill")).toBe(false);
+    expect(has(viewing, "Hidden Hollow")).toBe(true);
   });
 
-  it.each(["staff", "collector", "stranger"] as const)("offers a %s the localities, notes and counties of the Place cells that reader's own listing shows, and no others", async (who) => {
+  it.each(["staff", "collector", "stranger"] as const)("offers a %s the states, counties and localities of the Place cells that reader's own listing shows, and no others", async (who) => {
     const { appFor, listOf, db, sam, vera, wes } = await fixture();
     const [person, rdr] = who === "staff" ? [sam, reader(sam, true)] : who === "collector" ? [vera, reader(vera)] : [wes, reader(wes)];
     // Wes is the stranger to Vera's withheld samples; Vera collects them, staff see all.
     const list = (await listOf(await appFor(person), "places")).list;
-    // The cell says "Benton, OR" and the note says "Benton County, OR": the same county and state, built here from the cell's own fields.
+    // The cell says "Benton, OR" and the list says "Benton County, OR": the same county and state, built here from the cell's own fields.
     const rows = (await listSamples(db, { ...EMPTY_QUERY, scope: ALL }, person, rdr, { limit: 1000, offset: 0 })).rows;
-    const region = (code: string | null) => (code === null || !Object.hasOwn(en.combobox.regions, code) ? undefined : en.combobox.regions[code]);
     const expected = new Set<string>();
-    const entry = (value: string, note: string | undefined) => expected.add(`${value}\u0000${note ?? ""}`);
     for (const r of rows) {
       const state = (r.state_province ?? "").trim();
       const county = (r.county ?? "").trim();
-      const at = state === "" ? "" : `, ${state}`;
-      if (state !== "") entry(state, region(state));
-      if (county !== "") entry(`${county}${r.country === "USA" ? " County" : ""}${at}`, region(state));
-      if ((r.locality ?? "").trim() !== "") entry(r.locality!.trim(), county === "" ? state || undefined : `${county}${r.country === "USA" ? " County" : ""}${at}`);
+      const label = county === "" ? state : `${county}${r.country === "USA" ? " County" : ""}${state === "" ? "" : `, ${state}`}`;
+      if (state !== "") expected.add(Object.hasOwn(en.combobox.regions, state) ? en.combobox.regions[state]! : state);
+      if (county !== "") expected.add(label);
+      if ((r.locality ?? "").trim() !== "") expected.add(label === "" ? r.locality!.trim() : `${r.locality!.trim()}, ${label}`);
     }
-    const areaNotes = new Set(Object.values(en.combobox.areaKind));
-    const offered = new Set(list.filter((x) => !areaNotes.has(x.note ?? "")).map((x) => `${x.value}\u0000${x.note ?? ""}`));
+    const offered = new Set(list.filter((x) => x.kind !== "area").map((x) => x.value));
     expect([...offered].sort()).toEqual([...expected].sort());
     expect(offered.size).toBeGreaterThan(15);
   });
 
-  it("offers states, then counties, then areas, then localities, each alphabetical, with the words that tell them apart", async () => {
+  it("offers states by name with what they are and their code, then counties, then areas, then localities, each alphabetical", async () => {
     const { appFor, listOf, sam } = await fixture();
     const { list } = await listOf(await appFor(sam), "places");
     expect(list.slice(0, 3)).toEqual([
-      { value: "BC", note: "British Columbia" },
-      { value: "OR", note: "Oregon" },
-      { value: "WA", note: "Washington" },
+      { value: "British Columbia", note: "province, BC", kind: "state" },
+      { value: "Oregon", note: "state, OR", kind: "state" },
+      { value: "Washington", note: "state, WA", kind: "state" },
     ]);
     const at = (v: string) => values(list).indexOf(v);
     // Benton is in two states, so two counties; a US county says "County", a regional district does not.
-    expect(list).toContainEqual({ value: "Benton County, OR", note: "Oregon" });
-    expect(list).toContainEqual({ value: "Benton County, WA", note: "Washington" });
-    expect(list).toContainEqual({ value: "Capital, BC", note: "British Columbia" });
-    // An area by the name a page shows, with what it is; a county area is the county's own row, not an area's.
-    expect(list).toContainEqual({ value: "Ankeny National Wildlife Refuge", note: "wildlife refuge" });
-    expect(list).toContainEqual({ value: "Willamette Valley", note: "ecoregion" });
-    expect(list).toContainEqual({ value: "Hidden Wilderness", note: "wilderness" });
+    expect(list).toContainEqual({ value: "Benton County, OR", note: "Oregon", kind: "county" });
+    expect(list).toContainEqual({ value: "Benton County, WA", note: "Washington", kind: "county" });
+    expect(list).toContainEqual({ value: "Capital, BC", note: "British Columbia", kind: "county" });
+    // An area by the name a page shows, with what it is and its key; a county area is the county's own row, not an area's.
+    expect(list).toContainEqual({ value: "Ankeny National Wildlife Refuge", note: "wildlife refuge", kind: "area", key: "usfws:13588" });
+    expect(list).toContainEqual({ value: "Willamette Valley", note: "ecoregion", kind: "area", key: "epa-cec:7.1.9" });
+    expect(list).toContainEqual({ value: "Hidden Wilderness", note: "wilderness", kind: "area", key: "wilderness.net:99" });
     expect(values(list)).not.toContain("Polk County");
-    // A locality with its county and state.
-    expect(list).toContainEqual({ value: "Corvallis Mill Race", note: "Benton County, OR" });
-    expect(at("WA")).toBeLessThan(at("Benton County, OR"));
+    // A locality says where it is, and has no kind of its own (the commonest, so left out of the list).
+    expect(list).toContainEqual({ value: "Corvallis Mill Race, Benton County, OR" });
+    expect(at("Washington")).toBeLessThan(at("Benton County, OR"));
     expect(at("Capital, BC")).toBeLessThan(at("Ankeny National Wildlife Refuge"));
-    expect(at("Willamette Valley")).toBeLessThan(at("Benton Plains"));
-    // No counts: a row holds a value and perhaps a note, and nothing else.
-    for (const row of list) expect(Object.keys(row).every((k) => k === "value" || k === "note")).toBe(true);
+    expect(at("Willamette Valley")).toBeLessThan(at("Benton Plains, Benton County, WA"));
+    // No counts: a row holds a value, a note, a kind and an area's key, and nothing else.
+    for (const row of list) expect(Object.keys(row).every((k) => ["value", "note", "kind", "key"].includes(k))).toBe(true);
+  });
+
+  it("puts a state whose name or code starts with the typed text first of all", async () => {
+    const { appFor, listOf, sam } = await fixture();
+    const { list } = await listOf(await appFor(sam), "places");
+    const first = (q: string) => search(indexLoaded(list), q).map((o) => o.value);
+    expect(first("washing")[0]).toBe("Washington");
+    expect(first("or")[0]).toBe("Oregon");
+    expect(first("wa")[0]).toBe("Washington");
   });
 
   it("keeps a withheld sample's place from a volunteer who did not collect it, and gives it to its collector and to staff", async () => {
     const { appFor, listOf, sam, vera, wes } = await fixture();
-    const asWes = values((await listOf(await appFor(wes), "places")).list);
-    const asVera = values((await listOf(await appFor(vera), "places")).list);
-    const asSam = values((await listOf(await appFor(sam), "places")).list);
+    const asWes = (await listOf(await appFor(wes), "places")).list;
+    const asVera = (await listOf(await appFor(vera), "places")).list;
+    const asSam = (await listOf(await appFor(sam), "places")).list;
     for (const hidden of ["Hidden Hollow", "Hidden Wilderness", "Secret Spot", "Secret County, OR", "Pollinator Patch"]) {
-      expect(asWes, `${hidden} offered to a stranger`).not.toContain(hidden);
-      expect(asVera, `${hidden} offered to its collector`).toContain(hidden);
-      expect(asSam, `${hidden} offered to staff`).toContain(hidden);
+      expect(has(asWes, hidden), `${hidden} offered to a stranger`).toBe(false);
+      expect(has(asVera, hidden), `${hidden} offered to its collector`).toBe(true);
+      expect(has(asSam, hidden), `${hidden} offered to staff`).toBe(true);
     }
     // A place that a visible sample also has is offered to everyone, though a withheld sample has it too.
-    for (const list of [asWes, asVera, asSam]) expect(list).toContain("Shared Meadow");
+    for (const list of [asWes, asVera, asSam]) expect(has(list, "Shared Meadow")).toBe(true);
     // Where iNaturalist still shows the county of an obscured sample, so does the list; the state always.
-    expect(asWes).toContain("Linn County, OR");
-    expect(asWes).toContain("OR");
+    expect(values(asWes)).toContain("Linn County, OR");
+    expect(values(asWes)).toContain("Oregon");
     // The reader's own withheld sample is theirs to be offered.
-    expect(asWes).toContain("Wes Private Hill");
-    expect(asVera).not.toContain("Wes Private Hill");
+    expect(has(asWes, "Wes Private Hill")).toBe(true);
+    expect(has(asVera, "Wes Private Hill")).toBe(false);
     // Everything a stranger is offered, staff are offered.
-    for (const v of asWes) expect(asSam).toContain(v);
+    for (const v of values(asWes)) expect(values(asSam)).toContain(v);
   });
 
   it("gives the person someone acts for their list, not the one the signed-in person has alone", async () => {
-    const { appFor, listOf, vera, wes } = await fixture();
+    const { appFor, listOf, vera } = await fixture();
     const app = await appFor(vera);
-    const alone = values((await listOf(app, "places")).list);
-    const acting = values((await listOf(app, "places", `${ACTING_COOKIE}=${encodeURIComponent("Wes Walker")}`)).list);
-    expect(alone).toContain("Hidden Hollow");
-    expect(alone).not.toContain("Wes Private Hill");
+    const alone = (await listOf(app, "places")).list;
+    const acting = (await listOf(app, "places", `${ACTING_COOKIE}=${encodeURIComponent("Wes Walker")}`)).list;
+    expect(has(alone, "Hidden Hollow")).toBe(true);
+    expect(has(alone, "Wes Private Hill")).toBe(false);
     // Acting for Wes reads as Wes does, and Vera's own samples stay hers (a delegate reads a household's records as the household).
-    expect(acting).toContain("Wes Private Hill");
-    expect(acting).toContain("Hidden Hollow");
-    void wes;
+    expect(has(acting, "Wes Private Hill")).toBe(true);
+    expect(has(acting, "Hidden Hollow")).toBe(true);
   });
 
-  it("offers only values that, filled in and applied by the same reader, find a sample, on both listings", async () => {
+  it("offers only picks that, applied by the same reader, find a sample, on both listings", { timeout: 180_000 }, async () => {
     const { appFor, listOf, db, sam, vera, wes } = await fixture();
     for (const [who, person] of [
       [reader(sam, true), sam],
@@ -344,12 +364,11 @@ describe("the place suggestion list", () => {
       const { list } = await listOf(await appFor(person), "places");
       expect(list.length).toBeGreaterThan(10);
       for (const s of list) {
-        const query = { ...EMPTY_QUERY, scope: ALL, place: s.value };
+        const query = { ...EMPTY_QUERY, scope: ALL, ...pickOf(s) };
         expect((await listSamples(db, query, person, who)).total, `${s.value} on samples`).toBeGreaterThan(0);
         expect((await listSpecimens(db, query, person, who)).total, `${s.value} on specimens`).toBeGreaterThan(0);
       }
     }
-    void STAFF_READER;
   });
 
   it("finds a county in its own state through its state, which is a second word to find", async () => {
@@ -360,20 +379,150 @@ describe("the place suggestion list", () => {
     expect(await find("Capital, BC")).toEqual(["Victoria Park"]);
   });
 
-  it("is searched by its note as well as its value, value first", () => {
+  it("is searched by its note as well as its value, states first", () => {
     const options = [
-      { value: "OR", note: "Oregon" },
-      { value: "Benton County, OR", note: "Oregon" },
-      { value: "Benton Plains", note: "Benton County, WA" },
-      { value: "Corvallis Mill Race", note: "Benton County, OR" },
+      { value: "Oregon", note: "state, OR", kind: "state" },
+      { value: "Washington", note: "state, WA", kind: "state" },
+      { value: "Benton County, WA", note: "Washington", kind: "county" },
+      { value: "Wallowa County, OR", note: "Oregon", kind: "county" },
+      { value: "Wasco County, OR", note: "Oregon", kind: "county" },
+      { value: "Washington County, OR", note: "Oregon", kind: "county" },
+      { value: "Benton Plains, Benton County, WA" },
     ];
-    expect(search(indexLoaded(options), "benton").map((o) => o.value)).toEqual(["Benton County, OR", "Benton Plains", "Corvallis Mill Race"]);
-    expect(search(indexLoaded(options), "oregon").map((o) => o.value)).toEqual(["OR", "Benton County, OR"]);
+    const find = (q: string) => search(indexLoaded(options), q).map((o) => o.value);
+    expect(find("washing")).toEqual(["Washington", "Washington County, OR", "Benton County, WA"]);
+    expect(find("wa")).toEqual(["Washington", "Wallowa County, OR", "Wasco County, OR", "Washington County, OR", "Benton County, WA", "Benton Plains, Benton County, WA"]);
+    expect(find("or")).toEqual(["Oregon", "Wallowa County, OR", "Wasco County, OR", "Washington County, OR"]);
+    expect(find("oregon benton")).toEqual([]);
+    expect(find("benton")).toEqual(["Benton County, WA", "Benton Plains, Benton County, WA"]);
   });
 
   it("shows at most fifty at once", () => {
     const many = Array.from({ length: 400 }, (_, i) => ({ value: `Locality ${i}` }));
     expect(search(indexLoaded(many), "loc")).toHaveLength(50);
+  });
+});
+
+describe("the exact place filter (place_kind and area)", () => {
+  const STRANGER: Reader = { staff: false, personIds: [-1] };
+  /** The sample numbers a pick finds, by listing, for one reader. */
+  async function found(f: Awaited<ReturnType<typeof fixture>>, over: Partial<ListingQuery>, who: Reader, person = f.wes) {
+    const query = { ...EMPTY_QUERY, scope: ALL, ...over };
+    const samples = (await listSamples(f.db, query, person, who)).rows.map((r) => r.sample_number).sort();
+    const specimens = [...new Set((await listSpecimens(f.db, query, person, who)).rows.map((r) => r.sample_number))].sort();
+    expect(specimens, "the listings agree").toEqual(samples);
+    return samples;
+  }
+  const where = async (f: Awaited<ReturnType<typeof fixture>>, numbers: string[]) =>
+    ((await (await f.conn.run(`SELECT locality FROM sample WHERE sample_number IN (${numbers.map((n) => `'${n}'`).join(",") || "''"}) ORDER BY locality`)).getRows()) as [string][]).map((r) => r[0]);
+
+  it("finds a picked state by its name or its code, and only that state", async () => {
+    const f = await fixture();
+    const byName = await found(f, { place: "Washington", placeKind: "state" }, STAFF_READER);
+    expect(await where(f, byName)).toEqual(["Benton Plains"]);
+    expect(await found(f, { place: "WA", placeKind: "state" }, STAFF_READER)).toEqual(byName);
+    // Typed, "or" is a word found in any place with it in the text (Victoria); picked, it is the state of Oregon alone.
+    const picked = await where(f, await found(f, { place: "Oregon", placeKind: "state" }, STAFF_READER));
+    const typed = await where(f, await found(f, { place: "OR" }, STAFF_READER));
+    expect(picked).not.toContain("Victoria Park");
+    expect(typed).toContain("Victoria Park");
+  });
+
+  it("finds a picked county in its own state, not the same name in the other, and a regional district by its bare name", async () => {
+    const f = await fixture();
+    expect(await where(f, await found(f, { place: "Benton County, OR", placeKind: "county" }, STAFF_READER))).toEqual(["Corvallis Mill Race"]);
+    expect(await where(f, await found(f, { place: "Benton County, WA", placeKind: "county" }, STAFF_READER))).toEqual(["Benton Plains"]);
+    expect(await where(f, await found(f, { place: "Capital, BC", placeKind: "county" }, STAFF_READER))).toEqual(["Victoria Park"]);
+  });
+
+  it("finds a picked locality where it is, so two of one name differ, and a stranger finds only the open one", async () => {
+    const f = await fixture();
+    const place = (c: string) => `Split Rail Trail, ${c} County, OR`;
+    expect((await found(f, { place: place("Beta"), placeKind: "locality" }, STAFF_READER)).length).toBe(1);
+    expect((await found(f, { place: place("Alpha"), placeKind: "locality" }, STAFF_READER)).length).toBe(1);
+    expect((await found(f, { place: place("Beta"), placeKind: "locality" }, STRANGER)).length).toBe(1);
+    // One locality on a withheld and an open sample: staff find both, a stranger the open one.
+    const shared = { place: "Shared Meadow, Lane County, OR", placeKind: "locality" as const };
+    expect((await found(f, shared, STAFF_READER)).length).toBe(2);
+    expect((await found(f, shared, STRANGER)).length).toBe(1);
+    expect((await found(f, shared, reader(f.vera), f.vera)).length).toBe(2);
+  });
+
+  it("tells a stranger nothing about a withheld sample's place: the same as a place that does not exist", async () => {
+    const f = await fixture();
+    const hidden = [
+      "Hidden Hollow, Linn County, OR", // obscured: locality hidden, county shown
+      "Secret Spot, Secret County, OR", // private: both hidden
+      "Taxon Hollow, Tprivate County, OR", // private protected plant
+      "Pollinator Patch, Douglas County, OR", // obscured protected plant
+      "Split Rail Trail, Alpha County, OR",
+    ];
+    for (const place of hidden) {
+      const asked = await found(f, { place, placeKind: "locality" }, STRANGER);
+      expect(asked, `${place} to a stranger`).toEqual([]);
+      const nothing = await found(f, { place: place.replace(/^[^,]+/, "Not There At All"), placeKind: "locality" }, STRANGER);
+      expect(nothing).toEqual(asked);
+      expect((await found(f, { place, placeKind: "locality" }, STAFF_READER)).length, `${place} to staff`).toBe(1);
+    }
+    // The county of an obscured sample is shown, so a picked county finds it; a private one is not.
+    expect((await found(f, { place: "Douglas County, OR", placeKind: "county" }, STRANGER)).length).toBe(1);
+    expect(await found(f, { place: "Tprivate County, OR", placeKind: "county" }, STRANGER)).toEqual([]);
+    expect((await found(f, { place: "Tprivate County, OR", placeKind: "county" }, STAFF_READER)).length).toBe(1);
+  });
+
+  it("gives a withheld sample's collectors, first or second, and staff its place", async () => {
+    const f = await fixture();
+    const hollow = { place: "Hidden Hollow, Linn County, OR", placeKind: "locality" as const };
+    expect((await found(f, hollow, reader(f.vera), f.vera)).length).toBe(1);
+    expect((await found(f, hollow, reader(f.sam, true), f.sam)).length).toBe(1);
+    // Wes is the second collector of Second Collector Cove.
+    const cove = { place: "Second Collector Cove, Cove County, OR", placeKind: "locality" as const };
+    expect((await found(f, cove, reader(f.wes), f.wes)).length).toBe(1);
+    expect(await found(f, cove, STRANGER)).toEqual([]);
+  });
+
+  it("reads the pick through the reader the page is drawn for, so staff viewing as another person find what that person does", async () => {
+    const f = await fixture();
+    const staffApp = await f.appFor(f.sam);
+    const path = `/samples?scope=all&place=${encodeURIComponent("Hidden Hollow, Linn County, OR")}&place_kind=locality`;
+    const asStaff = await (await staffApp.request(path)).text();
+    expect(asStaff).toContain("1 sample");
+    const asVera = await (await staffApp.request(path, { headers: { cookie: `${IMPERSONATING_COOKIE}=${encodeURIComponent("Vera Volunteer")}` } })).text();
+    expect(asVera).toContain("1 sample");
+    const asWes = await (await staffApp.request(path, { headers: { cookie: `${IMPERSONATING_COOKIE}=${encodeURIComponent("Wes Walker")}` } })).text();
+    expect(asWes).toContain("0 samples");
+  });
+
+  it("finds a picked area by its key, and not through a sample withheld from the reader", async () => {
+    const f = await fixture();
+    expect((await found(f, { area: "osm:relation/1" }, STAFF_READER)).length).toBe(2);
+    expect((await found(f, { area: "osm:relation/1" }, STRANGER)).length).toBe(1);
+  });
+
+  it("falls back to the typed words for a pick that is not one, that does not read, or that finds nothing here, never to everything", async () => {
+    const f = await fixture();
+    const all = (await found(f, {}, STAFF_READER)).length;
+    // An unknown kind is no kind (the address parser drops it); text that does not read for its kind, or finds no sample, is the words.
+    for (const over of [
+      { place: "A,,B", placeKind: "locality" as const },
+      { place: "Oregon, Washington", placeKind: "state" as const },
+      { place: "Nowhere Land, Alpha County, OR", placeKind: "locality" as const },
+      { place: "Nowhere County, OR", placeKind: "county" as const },
+      { place: "Atlantis", placeKind: "state" as const },
+    ]) {
+      const asked = await found(f, over, STAFF_READER);
+      expect(asked.length, JSON.stringify(over)).toBeLessThan(all);
+      expect(asked).toEqual(await found(f, { place: over.place }, STAFF_READER));
+    }
+  });
+
+  it("works with the filters that have stopped DuckDB before, on both listings", async () => {
+    const f = await fixture();
+    const pick = { place: "Benton County, OR", placeKind: "county" as const };
+    for (const over of [{ det: "undetermined" as const }, { det: "determined" as const }, { genus: "agreed" as const }, { hostRank: "species" as const }, { sort: "determined" as const }]) {
+      await found(f, { ...pick, ...over }, STAFF_READER);
+      await found(f, { ...pick, ...over }, STRANGER);
+    }
   });
 });
 

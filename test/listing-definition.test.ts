@@ -10,7 +10,8 @@ const NON_DEFAULT: { [K in FilterKey]: ListingQuery[K] } = {
   q: "bombus",
   from: "2026-03-01",
   to: "2026-08-31",
-  place: "Benton County",
+  place: "Benton County, OR",
+  placeKind: "county",
   area: "county:41003",
   collector: "rainhead",
   member: PROGRAM_MEMBERSHIP,
@@ -38,7 +39,8 @@ describe("the listing definitions", () => {
 
   it("round-trip each filter's value through the URL", () => {
     for (const key of Object.keys(NON_DEFAULT) as FilterKey[]) {
-      const query = { ...EMPTY_QUERY, [key]: NON_DEFAULT[key] };
+      // The kind is read beside a place only.
+      const query = { ...EMPTY_QUERY, [key]: NON_DEFAULT[key], ...(key === "placeKind" ? { place: NON_DEFAULT.place } : {}) };
       expect(parseListingQuery(listingParams(query), OPTIONS), key).toEqual(query);
     }
   });
@@ -46,6 +48,21 @@ describe("the listing definitions", () => {
   it("round-trip every filter, the scope, the sort, the page and the action at once", () => {
     const query: ListingQuery = { ...EMPTY_QUERY, ...NON_DEFAULT, scope: "NWR", sort: "host", dir: "desc", page: 3, act: "reprint" };
     expect(parseListingQuery(listingParams(query), OPTIONS)).toEqual(query);
+  });
+
+  it("read place_kind beside a place only, and treat what is no kind as no pick", () => {
+    const read = (search: string) => parseListingQuery(new URLSearchParams(search), OPTIONS);
+    expect(read("place=King+County%2C+WA&place_kind=county")).toMatchObject({ place: "King County, WA", placeKind: "county" });
+    expect(read("place=King")).toMatchObject({ placeKind: "" });
+    expect(read("place_kind=county")).toMatchObject({ place: "", placeKind: "" });
+    const problems: string[] = [];
+    expect(parseListingQuery(new URLSearchParams("place=King&place_kind=area"), OPTIONS, (p) => problems.push(p))).toMatchObject({ place: "King", placeKind: "" });
+    expect(problems).toEqual(['"area" is not a place_kind. Use one of: state, county, locality, or leave it out.']);
+  });
+
+  it("word the place pill with the text, and clear the kind with it", () => {
+    const [pill] = LISTING.pills({ ...EMPTY_QUERY, place: "King County, WA", placeKind: "county" }, en, view);
+    expect(pill).toMatchObject({ key: "place", label: "Place", value: "King County, WA", clear: { place: "", placeKind: "" } });
   });
 
   it("keep the plain listing out of the URL, and the sort's own direction with it", () => {
@@ -74,6 +91,8 @@ describe("the listing definitions", () => {
 
   it("show a pill for each filter in use, and clearing it switches that filter off", () => {
     for (const key of Object.keys(NON_DEFAULT) as FilterKey[]) {
+      // The kind has no pill of its own: the place's pill is the pick's, and clears both.
+      if (key === "placeKind") continue;
       const query = { ...EMPTY_QUERY, [key]: NON_DEFAULT[key] };
       const pills = LISTING.pills(query, en, view);
       expect(pills.map((p) => p.key), key).toEqual([key]);

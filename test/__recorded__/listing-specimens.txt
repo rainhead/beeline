@@ -435,6 +435,130 @@ specimens / staff / filter taxon / countSpecimens by kind
   1. 197f8a2d  ["bombus", "bombus%"]
   2. ea6f5cd8  [13, 14]
 
+specimens / staff / filter place_kind=state / listSpecimens
+  1. 2cf60c28  ["oregon", "or"]
+  2. b03bd3d7  ["oregon", "or", 50, 0]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. fb73aac6  ["oregon", "or"]
+  5. fb73aac6  ["oregon", "or"]
+
+specimens / staff / filter place_kind=state / specimenListingBase total
+  1. 2cf60c28  ["oregon", "or"]
+
+specimens / staff / filter place_kind=state / countSpecimens
+  1. 9ed1e145  ["oregon", "or"]
+  2. fb73aac6  ["oregon", "or"]
+
+specimens / staff / filter place_kind=state / countSpecimens by season
+  1. 1227e799  ["oregon", "or"]
+  2. fb73aac6  ["oregon", "or"]
+
+specimens / staff / filter place_kind=state / countSpecimens by atlas
+  1. e1645e8d  ["oregon", "or"]
+  2. fb73aac6  ["oregon", "or"]
+
+specimens / staff / filter place_kind=state / countSpecimens by kind
+  1. ccbcca29  ["oregon", "or"]
+  2. fb73aac6  ["oregon", "or"]
+
+specimens / staff / filter place_kind=county / listSpecimens
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. ac1c2139  ["bentonco county", "bentonco", "or", "bentonco county, or", 50, 0]
+  4. c0605614  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / staff / filter place_kind=county / specimenListingBase total
+  1. c0605614  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / filter place_kind=county / countSpecimens
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 38a912cd  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / filter place_kind=county / countSpecimens by season
+  1. 07647495  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / filter place_kind=county / countSpecimens by atlas
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. db3f8653  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / filter place_kind=county / countSpecimens by kind
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 97ff2513  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / filter place_kind=locality / listSpecimens
+  1. 5152b423  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  2. 5152b423  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  3. 74cb5e71  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  4. 7d26aebd  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or", 50, 0]
+  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / staff / filter place_kind=locality / specimenListingBase total
+  1. 74cb5e71  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / staff / filter place_kind=locality / countSpecimens
+  1. 2d5341f3  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  2. 5152b423  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / staff / filter place_kind=locality / countSpecimens by season
+  1. 5152b423  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  2. 8722891d  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / staff / filter place_kind=locality / countSpecimens by atlas
+  1. 5152b423  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  2. 63b64f74  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / staff / filter place_kind=locality / countSpecimens by kind
+  1. 5152b423  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  2. f8d59c2e  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / staff / filter place_kind=locality, found nowhere / listSpecimens
+  1. 5152b423  ["corvallis", "nowhere county", "nowhere", "or", "corvallis, nowhere county", "or", "corvallis, nowhere county, or", "corvallis, nowhere county", "or"]
+  2. 5152b423  ["corvallis", "nowhere county", "nowhere", "or", "corvallis, nowhere county", "or", "corvallis, nowhere county, or", "corvallis, nowhere county", "or"]
+  3. 5152b423  ["corvallis", "nowhere county", "nowhere", "or", "corvallis, nowhere county", "or", "corvallis, nowhere county, or", "corvallis, nowhere county", "or"]
+  4. 5e599ff3  ["%corvallis%", "%nowhere%", "%or%", 50, 0]
+  5. 73ec4d10  ["%corvallis%", "%nowhere%", "%or%"]
+
+specimens / staff / filter place_kind=locality, found nowhere / specimenListingBase total
+  1. 73ec4d10  ["%corvallis%", "%nowhere%", "%or%"]
+
+specimens / staff / filter place_kind=locality, found nowhere / countSpecimens
+  1. 5152b423  ["corvallis", "nowhere county", "nowhere", "or", "corvallis, nowhere county", "or", "corvallis, nowhere county, or", "corvallis, nowhere county", "or"]
+  2. b99fa03d  ["%corvallis%", "%nowhere%", "%or%"]
+
+specimens / staff / filter place_kind=locality, found nowhere / countSpecimens by season
+  1. 5152b423  ["corvallis", "nowhere county", "nowhere", "or", "corvallis, nowhere county", "or", "corvallis, nowhere county, or", "corvallis, nowhere county", "or"]
+  2. 679a5ef1  ["%corvallis%", "%nowhere%", "%or%"]
+
+specimens / staff / filter place_kind=locality, found nowhere / countSpecimens by atlas
+  1. 5152b423  ["corvallis", "nowhere county", "nowhere", "or", "corvallis, nowhere county", "or", "corvallis, nowhere county, or", "corvallis, nowhere county", "or"]
+  2. 7db474ab  ["%corvallis%", "%nowhere%", "%or%"]
+
+specimens / staff / filter place_kind=locality, found nowhere / countSpecimens by kind
+  1. 5152b423  ["corvallis", "nowhere county", "nowhere", "or", "corvallis, nowhere county", "or", "corvallis, nowhere county, or", "corvallis, nowhere county", "or"]
+  2. ef60d388  ["%corvallis%", "%nowhere%", "%or%"]
+
+specimens / staff / filter area / listSpecimens
+  1. 2bd9097b  ["usfws", "13588"]
+  2. 790e2ff9  ["usfws", "13588", 50, 0]
+  3. fa581a43  ["usfws", "13588"]
+
+specimens / staff / filter area / specimenListingBase total
+  1. fa581a43  ["usfws", "13588"]
+
+specimens / staff / filter area / countSpecimens
+  1. dde7958b  ["usfws", "13588"]
+
+specimens / staff / filter area / countSpecimens by season
+  1. f437257b  ["usfws", "13588"]
+
+specimens / staff / filter area / countSpecimens by atlas
+  1. 99eb3018  ["usfws", "13588"]
+
+specimens / staff / filter area / countSpecimens by kind
+  1. cdad642b  ["usfws", "13588"]
+
 specimens / staff / filter host / listSpecimens
   1. 24f01bca  ["%salvia%", "%salvia%", "%salvia%"]
   2. cfbc2f75  ["%salvia%", "%salvia%", "%salvia%", 50, 0]
@@ -1962,6 +2086,338 @@ specimens / staff / combo qc=clean+taxon+sort=determiner / countSpecimens by kin
   1. 197f8a2d  ["bombus", "bombus%"]
   2. 5b046974  [13, 14]
 
+specimens / staff / combo place_kind=county+det=determined / listSpecimens
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. 78452683  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  4. 99099fe2  [15, 22, 29, 36]
+  5. a0255dcc  ["bentonco county", "bentonco", "or", "bentonco county, or", 50, 0]
+
+specimens / staff / combo place_kind=county+det=determined / specimenListingBase total
+  1. 78452683  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=determined / countSpecimens
+  1. 2cb33119  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=determined / countSpecimens by season
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. c23f7b2a  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=determined / countSpecimens by atlas
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 48efd749  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=determined / countSpecimens by kind
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 7f21f7aa  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=undetermined / listSpecimens
+  1. 08f8a240  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  4. 8a9ebc9d  ["bentonco county", "bentonco", "or", "bentonco county, or", 50, 0]
+  5. 99099fe2  [19, 26, 33, 40]
+
+specimens / staff / combo place_kind=county+det=undetermined / specimenListingBase total
+  1. 08f8a240  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=undetermined / countSpecimens
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. beade69f  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=undetermined / countSpecimens by season
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 9faa1859  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=undetermined / countSpecimens by atlas
+  1. 07a3cd20  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=undetermined / countSpecimens by kind
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 57aab2e5  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=coarse / listSpecimens
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. 8241b468  ["bentonco county", "bentonco", "or", "bentonco county, or", 50, 0]
+  4. e466f7a4  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=coarse / specimenListingBase total
+  1. e466f7a4  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=coarse / countSpecimens
+  1. 305f7cb7  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=coarse / countSpecimens by season
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. e7c3f650  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=coarse / countSpecimens by atlas
+  1. 0b2f0d78  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=coarse / countSpecimens by kind
+  1. 2f349324  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=genus / listSpecimens
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. a41771bf  ["bentonco county", "bentonco", "or", "bentonco county, or", 50, 0]
+  4. dfa1ef21  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=genus / specimenListingBase total
+  1. dfa1ef21  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=genus / countSpecimens
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 414d3dfa  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=genus / countSpecimens by season
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. ea439693  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=genus / countSpecimens by atlas
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. dca96f20  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=genus / countSpecimens by kind
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. cd9b0a4c  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=species / listSpecimens
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. 3a1718f1  ["bentonco county", "bentonco", "or", "bentonco county, or", 50, 0]
+  4. 86aa5a2d  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  5. 99099fe2  [15, 22, 29, 36]
+
+specimens / staff / combo place_kind=county+det=species / specimenListingBase total
+  1. 86aa5a2d  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=species / countSpecimens
+  1. 26206138  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=species / countSpecimens by season
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 5621e6b4  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=species / countSpecimens by atlas
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. a30a71ee  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=species / countSpecimens by kind
+  1. 07a5a635  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=from_genus / listSpecimens
+  1. 0a796b62  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  4. 8ef8f898  ["bentonco county", "bentonco", "or", "bentonco county, or", 50, 0]
+  5. 99099fe2  [15, 22, 29, 36]
+
+specimens / staff / combo place_kind=county+det=from_genus / specimenListingBase total
+  1. 0a796b62  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=from_genus / countSpecimens
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. f8bcae64  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=from_genus / countSpecimens by season
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 3fda0b44  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=from_genus / countSpecimens by atlas
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 390aaae7  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=from_genus / countSpecimens by kind
+  1. 1c60c79d  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+genus_agreement=agreed / listSpecimens
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. 592db88f  ["bentonco county", "bentonco", "or", "bentonco county, or", "agreed"]
+  4. 5ee52ff7  ["bentonco county", "bentonco", "or", "bentonco county, or", "agreed", 50, 0]
+
+specimens / staff / combo place_kind=county+genus_agreement=agreed / specimenListingBase total
+  1. 592db88f  ["bentonco county", "bentonco", "or", "bentonco county, or", "agreed"]
+
+specimens / staff / combo place_kind=county+genus_agreement=agreed / countSpecimens
+  1. 2052a0d0  ["bentonco county", "bentonco", "or", "bentonco county, or", "agreed"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+genus_agreement=agreed / countSpecimens by season
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. d018a140  ["bentonco county", "bentonco", "or", "bentonco county, or", "agreed"]
+
+specimens / staff / combo place_kind=county+genus_agreement=agreed / countSpecimens by atlas
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. e6dcb290  ["bentonco county", "bentonco", "or", "bentonco county, or", "agreed"]
+
+specimens / staff / combo place_kind=county+genus_agreement=agreed / countSpecimens by kind
+  1. 34472058  ["bentonco county", "bentonco", "or", "bentonco county, or", "agreed"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+genus_agreement=disagreed+det=species / listSpecimens
+  1. 0e5269c1  ["bentonco county", "bentonco", "or", "bentonco county, or", "disagreed"]
+  2. 0eac74c4  ["bentonco county", "bentonco", "or", "bentonco county, or", "disagreed", 50, 0]
+  3. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  4. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+genus_agreement=disagreed+det=species / specimenListingBase total
+  1. 0e5269c1  ["bentonco county", "bentonco", "or", "bentonco county, or", "disagreed"]
+
+specimens / staff / combo place_kind=county+genus_agreement=disagreed+det=species / countSpecimens
+  1. 34477a20  ["bentonco county", "bentonco", "or", "bentonco county, or", "disagreed"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+genus_agreement=disagreed+det=species / countSpecimens by season
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. e8148e33  ["bentonco county", "bentonco", "or", "bentonco county, or", "disagreed"]
+
+specimens / staff / combo place_kind=county+genus_agreement=disagreed+det=species / countSpecimens by atlas
+  1. 15542b56  ["bentonco county", "bentonco", "or", "bentonco county, or", "disagreed"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+genus_agreement=disagreed+det=species / countSpecimens by kind
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 6229d838  ["bentonco county", "bentonco", "or", "bentonco county, or", "disagreed"]
+
+specimens / staff / combo place_kind=county+host_rank=species / listSpecimens
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. 4a033b14  ["bentonco county", "bentonco", "or", "bentonco county, or", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  4. e9e29ab9  ["bentonco county", "bentonco", "or", "bentonco county, or", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0]
+
+specimens / staff / combo place_kind=county+host_rank=species / specimenListingBase total
+  1. 4a033b14  ["bentonco county", "bentonco", "or", "bentonco county, or", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / staff / combo place_kind=county+host_rank=species / countSpecimens
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. f22de90c  ["bentonco county", "bentonco", "or", "bentonco county, or", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / staff / combo place_kind=county+host_rank=species / countSpecimens by season
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. a733739d  ["bentonco county", "bentonco", "or", "bentonco county, or", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / staff / combo place_kind=county+host_rank=species / countSpecimens by atlas
+  1. 0c0a2a1b  ["bentonco county", "bentonco", "or", "bentonco county, or", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+host_rank=species / countSpecimens by kind
+  1. 0a5084a7  ["bentonco county", "bentonco", "or", "bentonco county, or", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+host_rank=none+det=undetermined / listSpecimens
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. d3dd92c4  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  4. d93c0cb0  ["bentonco county", "bentonco", "or", "bentonco county, or", 50, 0]
+
+specimens / staff / combo place_kind=county+host_rank=none+det=undetermined / specimenListingBase total
+  1. d3dd92c4  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+host_rank=none+det=undetermined / countSpecimens
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. cf162b85  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+host_rank=none+det=undetermined / countSpecimens by season
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 3c2c2718  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+host_rank=none+det=undetermined / countSpecimens by atlas
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. da57fb47  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+host_rank=none+det=undetermined / countSpecimens by kind
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. f3c18024  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=locality+sort=determined / listSpecimens
+  1. 5152b423  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  2. 5152b423  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  3. 74cb5e71  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  4. cd8b0193  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or", 50, 0]
+  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / staff / combo place_kind=locality+sort=determined / specimenListingBase total
+  1. 74cb5e71  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / staff / combo place_kind=locality+sort=determined / countSpecimens
+  1. 2d5341f3  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  2. 5152b423  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / staff / combo place_kind=locality+sort=determined / countSpecimens by season
+  1. 5152b423  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  2. 8722891d  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / staff / combo place_kind=locality+sort=determined / countSpecimens by atlas
+  1. 5152b423  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  2. 63b64f74  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / staff / combo place_kind=locality+sort=determined / countSpecimens by kind
+  1. 5152b423  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  2. f8d59c2e  ["corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / staff / combo place_kind=county+det=undetermined+sort=determined desc / listSpecimens
+  1. 08f8a240  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  4. 99099fe2  [19, 26, 33, 40]
+  5. c60d25f4  ["bentonco county", "bentonco", "or", "bentonco county, or", 50, 0]
+
+specimens / staff / combo place_kind=county+det=undetermined+sort=determined desc / specimenListingBase total
+  1. 08f8a240  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=undetermined+sort=determined desc / countSpecimens
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. beade69f  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=undetermined+sort=determined desc / countSpecimens by season
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 9faa1859  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=undetermined+sort=determined desc / countSpecimens by atlas
+  1. 07a3cd20  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=county+det=undetermined+sort=determined desc / countSpecimens by kind
+  1. 388f8a69  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 57aab2e5  ["bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / staff / combo place_kind=state+sort=determination / listSpecimens
+  1. 2cf60c28  ["oregon", "or"]
+  2. 3f3859d3  ["oregon", "or", 50, 0]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. fb73aac6  ["oregon", "or"]
+  5. fb73aac6  ["oregon", "or"]
+
+specimens / staff / combo place_kind=state+sort=determination / specimenListingBase total
+  1. 2cf60c28  ["oregon", "or"]
+
+specimens / staff / combo place_kind=state+sort=determination / countSpecimens
+  1. 9ed1e145  ["oregon", "or"]
+  2. fb73aac6  ["oregon", "or"]
+
+specimens / staff / combo place_kind=state+sort=determination / countSpecimens by season
+  1. 1227e799  ["oregon", "or"]
+  2. fb73aac6  ["oregon", "or"]
+
+specimens / staff / combo place_kind=state+sort=determination / countSpecimens by atlas
+  1. e1645e8d  ["oregon", "or"]
+  2. fb73aac6  ["oregon", "or"]
+
+specimens / staff / combo place_kind=state+sort=determination / countSpecimens by kind
+  1. ccbcca29  ["oregon", "or"]
+  2. fb73aac6  ["oregon", "or"]
+
 specimens / staff / combo scope=mine+year+sort=atlas asc / listSpecimens
   1. bc06d705  [11, 2024, 50, 0]
   2. f8638639  [11, 2024]
@@ -2528,6 +2984,129 @@ specimens / volunteer / filter taxon / countSpecimens by atlas
 specimens / volunteer / filter taxon / countSpecimens by kind
   1. 197f8a2d  ["bombus", "bombus%"]
   2. 5a954498  [9, 13, 14]
+
+specimens / volunteer / filter place_kind=state / listSpecimens
+  1. 708cc863  [9, "oregon", "or", 50, 0, 9]
+  2. a0c4194a  [9, "oregon", "or"]
+  3. a0c4194a  [9, "oregon", "or"]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  5. e801fe76  [9, "oregon", "or"]
+
+specimens / volunteer / filter place_kind=state / specimenListingBase total
+  1. e801fe76  [9, "oregon", "or"]
+
+specimens / volunteer / filter place_kind=state / countSpecimens
+  1. 88a1dfe1  [9, "oregon", "or"]
+  2. a0c4194a  [9, "oregon", "or"]
+
+specimens / volunteer / filter place_kind=state / countSpecimens by season
+  1. 188c1d92  [9, "oregon", "or"]
+  2. a0c4194a  [9, "oregon", "or"]
+
+specimens / volunteer / filter place_kind=state / countSpecimens by atlas
+  1. 95e2e960  [9, "oregon", "or"]
+  2. a0c4194a  [9, "oregon", "or"]
+
+specimens / volunteer / filter place_kind=state / countSpecimens by kind
+  1. 11d87ad9  [9, "oregon", "or"]
+  2. a0c4194a  [9, "oregon", "or"]
+
+specimens / volunteer / filter place_kind=county / listSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. 4b816f87  [9, "bentonco county", "bentonco", "or", "bentonco county, or", 50, 0, 9]
+  4. 9528616b  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+specimens / volunteer / filter place_kind=county / specimenListingBase total
+  1. 9528616b  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / filter place_kind=county / countSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 03f07749  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / filter place_kind=county / countSpecimens by season
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. a7d7930b  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / filter place_kind=county / countSpecimens by atlas
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 300aa941  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / filter place_kind=county / countSpecimens by kind
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 94318048  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / filter place_kind=locality / listSpecimens
+  1. 1c12351e  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  2. 3601c8e7  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or", 50, 0, 9]
+  3. c54e48cd  [15, 22, 29, 36, 26, 40]
+  4. d371b233  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  5. d371b233  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / volunteer / filter place_kind=locality / specimenListingBase total
+  1. 1c12351e  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / volunteer / filter place_kind=locality / countSpecimens
+  1. 196384c1  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  2. d371b233  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / volunteer / filter place_kind=locality / countSpecimens by season
+  1. 2b67e314  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  2. d371b233  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / volunteer / filter place_kind=locality / countSpecimens by atlas
+  1. 7e4d084a  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  2. d371b233  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / volunteer / filter place_kind=locality / countSpecimens by kind
+  1. b4f7a0d7  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  2. d371b233  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / volunteer / filter place_kind=locality, found nowhere / listSpecimens
+  1. bbece463  [9, "%corvallis%", "%nowhere%", "%or%", 50, 0, 9]
+  2. d371b233  [9, "corvallis", "nowhere county", "nowhere", "or", "corvallis, nowhere county", "or", "corvallis, nowhere county, or", "corvallis, nowhere county", "or"]
+  3. d371b233  [9, "corvallis", "nowhere county", "nowhere", "or", "corvallis, nowhere county", "or", "corvallis, nowhere county, or", "corvallis, nowhere county", "or"]
+  4. d371b233  [9, "corvallis", "nowhere county", "nowhere", "or", "corvallis, nowhere county", "or", "corvallis, nowhere county, or", "corvallis, nowhere county", "or"]
+  5. d5f846c7  [9, "%corvallis%", "%nowhere%", "%or%"]
+
+specimens / volunteer / filter place_kind=locality, found nowhere / specimenListingBase total
+  1. d5f846c7  [9, "%corvallis%", "%nowhere%", "%or%"]
+
+specimens / volunteer / filter place_kind=locality, found nowhere / countSpecimens
+  1. bf46531d  [9, "%corvallis%", "%nowhere%", "%or%"]
+  2. d371b233  [9, "corvallis", "nowhere county", "nowhere", "or", "corvallis, nowhere county", "or", "corvallis, nowhere county, or", "corvallis, nowhere county", "or"]
+
+specimens / volunteer / filter place_kind=locality, found nowhere / countSpecimens by season
+  1. a35ac7e0  [9, "%corvallis%", "%nowhere%", "%or%"]
+  2. d371b233  [9, "corvallis", "nowhere county", "nowhere", "or", "corvallis, nowhere county", "or", "corvallis, nowhere county, or", "corvallis, nowhere county", "or"]
+
+specimens / volunteer / filter place_kind=locality, found nowhere / countSpecimens by atlas
+  1. 241604de  [9, "%corvallis%", "%nowhere%", "%or%"]
+  2. d371b233  [9, "corvallis", "nowhere county", "nowhere", "or", "corvallis, nowhere county", "or", "corvallis, nowhere county, or", "corvallis, nowhere county", "or"]
+
+specimens / volunteer / filter place_kind=locality, found nowhere / countSpecimens by kind
+  1. 024efe08  [9, "%corvallis%", "%nowhere%", "%or%"]
+  2. d371b233  [9, "corvallis", "nowhere county", "nowhere", "or", "corvallis, nowhere county", "or", "corvallis, nowhere county, or", "corvallis, nowhere county", "or"]
+
+specimens / volunteer / filter area / listSpecimens
+  1. a1953cf1  [9, "usfws", "13588"]
+  2. d8663cb9  [9, "usfws", "13588", 50, 0, 9]
+
+specimens / volunteer / filter area / specimenListingBase total
+  1. a1953cf1  [9, "usfws", "13588"]
+
+specimens / volunteer / filter area / countSpecimens
+  1. 339bcfbb  [9, "usfws", "13588"]
+
+specimens / volunteer / filter area / countSpecimens by season
+  1. 1aff50ac  [9, "usfws", "13588"]
+
+specimens / volunteer / filter area / countSpecimens by atlas
+  1. c6d5e101  [9, "usfws", "13588"]
+
+specimens / volunteer / filter area / countSpecimens by kind
+  1. 68ae3824  [9, "usfws", "13588"]
 
 specimens / volunteer / filter host / listSpecimens
   1. 3a78db53  [9, "%salvia%", "%salvia%", "%salvia%", 50, 0, 9]
@@ -4055,6 +4634,338 @@ specimens / volunteer / combo qc=clean+taxon+sort=determiner / countSpecimens by
 specimens / volunteer / combo qc=clean+taxon+sort=determiner / countSpecimens by kind
   1. 197f8a2d  ["bombus", "bombus%"]
   2. 81839e4f  [9, 13, 14]
+
+specimens / volunteer / combo place_kind=county+det=determined / listSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. 0a4f1146  [9, "bentonco county", "bentonco", "or", "bentonco county, or", 50, 0, 9]
+  4. 99099fe2  [15, 22, 29, 36]
+  5. d6ff62de  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=determined / specimenListingBase total
+  1. d6ff62de  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=determined / countSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. c9abfa98  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=determined / countSpecimens by season
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 1e27b7c6  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=determined / countSpecimens by atlas
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 5fdb49b2  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=determined / countSpecimens by kind
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 8f983686  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=undetermined / listSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. 09601dee  [9, "bentonco county", "bentonco", "or", "bentonco county, or", 50, 0, 9]
+  4. 8c2d7492  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  5. 99099fe2  [19, 26, 33, 40]
+
+specimens / volunteer / combo place_kind=county+det=undetermined / specimenListingBase total
+  1. 8c2d7492  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=undetermined / countSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. c7840e31  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=undetermined / countSpecimens by season
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 19d45d38  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=undetermined / countSpecimens by atlas
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 3c18ec4f  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=undetermined / countSpecimens by kind
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 99f4e858  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=coarse / listSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. 17963bed  [9, "bentonco county", "bentonco", "or", "bentonco county, or", 50, 0, 9]
+  4. 2023a935  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=coarse / specimenListingBase total
+  1. 2023a935  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=coarse / countSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 77349836  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=coarse / countSpecimens by season
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. f59e5cb9  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=coarse / countSpecimens by atlas
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 38dc4a66  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=coarse / countSpecimens by kind
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 9f03bfb8  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=genus / listSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. 58f7dc34  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  4. c36721c6  [9, "bentonco county", "bentonco", "or", "bentonco county, or", 50, 0, 9]
+
+specimens / volunteer / combo place_kind=county+det=genus / specimenListingBase total
+  1. 58f7dc34  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=genus / countSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 7ab1262c  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=genus / countSpecimens by season
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 053ac21e  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=genus / countSpecimens by atlas
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 0309d45d  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=genus / countSpecimens by kind
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. ac092c94  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=species / listSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. 84eb5d17  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  4. 99099fe2  [15, 22, 29, 36]
+  5. cb6d05a6  [9, "bentonco county", "bentonco", "or", "bentonco county, or", 50, 0, 9]
+
+specimens / volunteer / combo place_kind=county+det=species / specimenListingBase total
+  1. 84eb5d17  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=species / countSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 9a91bd51  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=species / countSpecimens by season
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 39fd5fb0  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=species / countSpecimens by atlas
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. f1075220  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=species / countSpecimens by kind
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 058afbdd  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=from_genus / listSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. 17379bbd  [9, "bentonco county", "bentonco", "or", "bentonco county, or", 50, 0, 9]
+  4. 99099fe2  [15, 22, 29, 36]
+  5. f441fe8c  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=from_genus / specimenListingBase total
+  1. f441fe8c  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=from_genus / countSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 207e0d72  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=from_genus / countSpecimens by season
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 7c673a5f  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=from_genus / countSpecimens by atlas
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 2f2841cb  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=from_genus / countSpecimens by kind
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. f770b00a  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+genus_agreement=agreed / listSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. 1265648b  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "agreed"]
+  4. 770352f1  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "agreed", 50, 0, 9]
+
+specimens / volunteer / combo place_kind=county+genus_agreement=agreed / specimenListingBase total
+  1. 1265648b  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "agreed"]
+
+specimens / volunteer / combo place_kind=county+genus_agreement=agreed / countSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 8bd53dc1  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "agreed"]
+
+specimens / volunteer / combo place_kind=county+genus_agreement=agreed / countSpecimens by season
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. cb832019  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "agreed"]
+
+specimens / volunteer / combo place_kind=county+genus_agreement=agreed / countSpecimens by atlas
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 9d2d60fe  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "agreed"]
+
+specimens / volunteer / combo place_kind=county+genus_agreement=agreed / countSpecimens by kind
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 3d429705  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "agreed"]
+
+specimens / volunteer / combo place_kind=county+genus_agreement=disagreed+det=species / listSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. 39020a58  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "disagreed"]
+  4. dd8c7727  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "disagreed", 50, 0, 9]
+
+specimens / volunteer / combo place_kind=county+genus_agreement=disagreed+det=species / specimenListingBase total
+  1. 39020a58  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "disagreed"]
+
+specimens / volunteer / combo place_kind=county+genus_agreement=disagreed+det=species / countSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 1c7e49b4  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "disagreed"]
+
+specimens / volunteer / combo place_kind=county+genus_agreement=disagreed+det=species / countSpecimens by season
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. e30028c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "disagreed"]
+
+specimens / volunteer / combo place_kind=county+genus_agreement=disagreed+det=species / countSpecimens by atlas
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 9252d4c0  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "disagreed"]
+
+specimens / volunteer / combo place_kind=county+genus_agreement=disagreed+det=species / countSpecimens by kind
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 043b8522  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "disagreed"]
+
+specimens / volunteer / combo place_kind=county+host_rank=species / listSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. 5cf0f863  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 9]
+  4. f0948c6f  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / volunteer / combo place_kind=county+host_rank=species / specimenListingBase total
+  1. f0948c6f  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / volunteer / combo place_kind=county+host_rank=species / countSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 76a444c8  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / volunteer / combo place_kind=county+host_rank=species / countSpecimens by season
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 81f31ebb  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / volunteer / combo place_kind=county+host_rank=species / countSpecimens by atlas
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 58a1aea8  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / volunteer / combo place_kind=county+host_rank=species / countSpecimens by kind
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 4395c28f  [9, "bentonco county", "bentonco", "or", "bentonco county, or", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+
+specimens / volunteer / combo place_kind=county+host_rank=none+det=undetermined / listSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. 88701f00  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  4. 90e22b80  [9, "bentonco county", "bentonco", "or", "bentonco county, or", 50, 0, 9]
+
+specimens / volunteer / combo place_kind=county+host_rank=none+det=undetermined / specimenListingBase total
+  1. 88701f00  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+host_rank=none+det=undetermined / countSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. e642b685  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+host_rank=none+det=undetermined / countSpecimens by season
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. c12d26b8  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+host_rank=none+det=undetermined / countSpecimens by atlas
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. f1e6060a  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+host_rank=none+det=undetermined / countSpecimens by kind
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 20730c55  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=locality+sort=determined / listSpecimens
+  1. 1c12351e  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  2. c54e48cd  [15, 22, 29, 36, 26, 40]
+  3. d371b233  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  4. d371b233  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  5. f5f9c1ba  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or", 50, 0, 9]
+
+specimens / volunteer / combo place_kind=locality+sort=determined / specimenListingBase total
+  1. 1c12351e  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / volunteer / combo place_kind=locality+sort=determined / countSpecimens
+  1. 196384c1  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  2. d371b233  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / volunteer / combo place_kind=locality+sort=determined / countSpecimens by season
+  1. 2b67e314  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  2. d371b233  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / volunteer / combo place_kind=locality+sort=determined / countSpecimens by atlas
+  1. 7e4d084a  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  2. d371b233  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / volunteer / combo place_kind=locality+sort=determined / countSpecimens by kind
+  1. b4f7a0d7  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+  2. d371b233  [9, "corvallis", "bentonco county", "bentonco", "or", "corvallis, bentonco county", "or", "corvallis, bentonco county, or", "corvallis, bentonco county", "or"]
+
+specimens / volunteer / combo place_kind=county+det=undetermined+sort=determined desc / listSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  3. 129b2535  [9, "bentonco county", "bentonco", "or", "bentonco county, or", 50, 0, 9]
+  4. 8c2d7492  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  5. 99099fe2  [19, 26, 33, 40]
+
+specimens / volunteer / combo place_kind=county+det=undetermined+sort=determined desc / specimenListingBase total
+  1. 8c2d7492  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=undetermined+sort=determined desc / countSpecimens
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. c7840e31  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=undetermined+sort=determined desc / countSpecimens by season
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 19d45d38  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=undetermined+sort=determined desc / countSpecimens by atlas
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 3c18ec4f  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=county+det=undetermined+sort=determined desc / countSpecimens by kind
+  1. 01d342c3  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+  2. 99f4e858  [9, "bentonco county", "bentonco", "or", "bentonco county, or"]
+
+specimens / volunteer / combo place_kind=state+sort=determination / listSpecimens
+  1. 635d2824  [9, "oregon", "or", 50, 0, 9]
+  2. a0c4194a  [9, "oregon", "or"]
+  3. a0c4194a  [9, "oregon", "or"]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  5. e801fe76  [9, "oregon", "or"]
+
+specimens / volunteer / combo place_kind=state+sort=determination / specimenListingBase total
+  1. e801fe76  [9, "oregon", "or"]
+
+specimens / volunteer / combo place_kind=state+sort=determination / countSpecimens
+  1. 88a1dfe1  [9, "oregon", "or"]
+  2. a0c4194a  [9, "oregon", "or"]
+
+specimens / volunteer / combo place_kind=state+sort=determination / countSpecimens by season
+  1. 188c1d92  [9, "oregon", "or"]
+  2. a0c4194a  [9, "oregon", "or"]
+
+specimens / volunteer / combo place_kind=state+sort=determination / countSpecimens by atlas
+  1. 95e2e960  [9, "oregon", "or"]
+  2. a0c4194a  [9, "oregon", "or"]
+
+specimens / volunteer / combo place_kind=state+sort=determination / countSpecimens by kind
+  1. 11d87ad9  [9, "oregon", "or"]
+  2. a0c4194a  [9, "oregon", "or"]
 
 specimens / volunteer / combo scope=mine+year+sort=atlas asc / listSpecimens
   1. 4b6549ea  [9, 9, 2024]

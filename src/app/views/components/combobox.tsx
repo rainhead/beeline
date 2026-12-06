@@ -108,3 +108,46 @@ export function Combobox({
     </Field>
   );
 }
+
+/**
+ * The Place box of a listing's column menu (beeline-y2ic): a text box that suggests places as someone types (the
+ * `place-filter-box` island, src/app/islands/place-filter.ts; the list is `/suggestions/places.json`, built for the
+ * reader) and, when one is picked, sends what it is beside the text: its kind under `kindName` for a state, county or
+ * locality, whose text is then that place's exact text, or its key under `areaName` for a named area, which the page
+ * shows by name and leaves out of the address as text. With no pick the text is a word match, as it always was.
+ * Without scripting it is a plain text box.
+ */
+export function PlaceFilterField({
+  id,
+  name,
+  label,
+  text,
+  pickedKind,
+  pickedArea,
+  hint,
+}: {
+  id: string;
+  name: string;
+  label: Child;
+  /** What the box shows: the place text in the address, or the name of the area it holds. */
+  text: string;
+  /** The kind of place the address names with the text, if it names one. */
+  pickedKind: string;
+  /** The area key the address holds, if any. */
+  pickedArea: string;
+  hint?: Child;
+}) {
+  return (
+    <Field id={id} label={label} hint={hint}>
+      <place-filter-box
+        src="/suggestions/places.json"
+        kind-name="place_kind"
+        area-name="area"
+        picked-kind={pickedKind === "" ? undefined : pickedKind}
+        picked-area={pickedArea === "" ? undefined : pickedArea}
+      >
+        <input id={id} name={name} type="text" value={text} autocomplete="off" />
+      </place-filter-box>
+    </Field>
+  );
+}

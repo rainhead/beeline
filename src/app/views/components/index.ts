@@ -45,7 +45,7 @@ export {
 } from "./taxon.js";
 export { Term, type GlossarySlug } from "./term.js";
 export { Absent, Meta, OrAbsent, PageHeader, Quiet } from "./text.js";
-export { Combobox, type ComboboxChoice } from "./combobox.js";
+export { Combobox, PlaceFilterField, type ComboboxChoice } from "./combobox.js";
 export { PlaceEdit } from "./place-edit.js";
 export { FlagChips } from "./flag-chips.js";
 export { InlineEdit } from "./inline-edit.js";

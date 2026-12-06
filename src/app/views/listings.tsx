@@ -1,6 +1,7 @@
 import type { Child } from "hono/jsx";
 import { PROGRAM_MEMBERSHIP } from "../../model.js";
 import { personHandle } from "../roster.js";
+import { areaDisplayName } from "../../area-name.js";
 import {
   ALL,
   MEMBER_ANY,
@@ -58,6 +59,7 @@ import {
   TaxonName,
   TextField,
   Combobox,
+  PlaceFilterField,
   type FilterPill,
   type ColumnFilter,
   type TableColumn,
@@ -691,6 +693,8 @@ type Shared = {
   query: ListingQuery;
   label: string;
   homeAtlasCode?: string;
+  /** The area the address names, as the page names it (what the Place box shows for an area pick). */
+  area?: ListedArea | null;
   /** The column has no order in its menu (Specimens: collectors, place and program, host plant; beeline-wpqm.5). */
   noOrder?: boolean;
 };
@@ -747,7 +751,12 @@ function collectorsColumn({ m, path, query, label, atlases, noOrder }: WithAtlas
   });
 }
 
-function placeColumn({ m, path, query, label }: Shared): TableColumn {
+/** What the Place box shows: the name of the area the address holds where the page may name it, else the place text. */
+function placeBoxText(query: ListingQuery, area: ListedArea | null | undefined): string {
+  return query.area !== "" && area != null ? areaDisplayName(area.name) : query.place;
+}
+
+function placeColumn({ m, path, query, label, area }: Shared): TableColumn {
   const f = m.listings.filters;
   return column({
     m,
@@ -755,8 +764,8 @@ function placeColumn({ m, path, query, label }: Shared): TableColumn {
     query,
     label,
     sort: "place",
-    fields: ["place"],
-    controls: <Combobox id="place" name="place" label={f.place} value={query.place} src="/suggestions/places.json" free hint={f.placeHint} />,
+    fields: ["place", "placeKind", "area"],
+    controls: <PlaceFilterField id="place" name="place" label={f.place} text={placeBoxText(query, area)} pickedKind={query.placeKind} pickedArea={query.area} hint={f.placeHint} />,
   });
 }
 
@@ -833,7 +842,7 @@ function atlasColumn({ m, path, query, label, programs, homeAtlasCode }: WithPro
  * Specimens' Place and program column (beeline-wpqm.5): no order, the place filter, and the program filter below it
  * (the Atlas column's menu moved here, so the choice still sets the scope and shows as a pill).
  */
-function placeAndProgramColumn({ m, path, query, label, programs, homeAtlasCode }: WithPrograms): TableColumn {
+function placeAndProgramColumn({ m, path, query, label, programs, homeAtlasCode, area }: WithPrograms): TableColumn {
   const f = m.listings.filters;
   return column({
     homeAtlasCode,
@@ -842,10 +851,10 @@ function placeAndProgramColumn({ m, path, query, label, programs, homeAtlasCode 
     query,
     label,
     sort: null,
-    fields: ["place", "scope"],
+    fields: ["place", "placeKind", "area", "scope"],
     controls: (
       <>
-        <Combobox id="place" name="place" label={f.place} value={query.place} src="/suggestions/places.json" free hint={f.placeHint} />
+        <PlaceFilterField id="place" name="place" label={f.place} text={placeBoxText(query, area)} pickedKind={query.placeKind} pickedArea={query.area} hint={f.placeHint} />
         <ProgramSelect m={m} query={query} programs={programs} />
       </>
     ),
@@ -899,7 +908,7 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
   const copy = m.listings.samples;
   const f = m.listings.filters;
   const path = "/samples";
-  const col = { m, path, query, homeAtlasCode: props.homeAtlas?.code };
+  const col = { m, path, query, homeAtlasCode: props.homeAtlas?.code, area: page.area };
   const pills = activeFilters(m, path, query, props.programs ?? atlases, props.homeAtlas ?? null, page.area);
   return (
     <>
@@ -1290,7 +1299,7 @@ export function SpecimenListing(
   const copy = m.listings.specimens;
   const f = m.listings.filters;
   const path = "/specimens";
-  const col = { m, path, query, homeAtlasCode: props.homeAtlas?.code };
+  const col = { m, path, query, homeAtlasCode: props.homeAtlas?.code, area: page.area };
   const pills = activeFilters(m, path, query, props.programs ?? atlases, props.homeAtlas ?? null, page.area);
   // The reprint action's mode (query.act, cleared by the route for anyone
   // but staff): a tick column, whose heading box ticks every row on the page

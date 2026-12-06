@@ -458,6 +458,10 @@ describe("the listings", () => {
     for (const path of ["/samples?area=x:1", "/specimens?area=x:1"]) {
       expect((await w.json(w.keys.alice, path, 400)).message, path).toContain('Unknown parameter "area"');
     }
+    // So is the kind of a place picked from the page's box: only the pages speak it (beeline-y2ic).
+    for (const path of ["/samples?place=Oregon&place_kind=state", "/specimens?place=Oregon&place_kind=state"]) {
+      expect((await w.json(w.keys.alice, path, 400)).message, path).toContain('Unknown parameter "place_kind"');
+    }
     // A sort only the other listing has is refused too: the page falls back to
     // the default order, and a program would not know it had.
     for (const path of ["/samples?sort=field", "/samples?sort=determined", "/specimens?sort=flags", "/specimens?sort=specimens"]) {

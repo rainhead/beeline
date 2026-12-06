@@ -2,7 +2,7 @@ import { sql, type Kysely } from "kysely";
 import type { Database } from "../model.js";
 import { areaDisplayName } from "../area-name.js";
 import { countyName } from "../label-text.js";
-import { ownSamplesSql, placeColumns, withheld, type Reader } from "./listings.js";
+import { areaKey, ownSamplesSql, placeColumns, withheld, type Reader } from "./listings.js";
 import type { Messages } from "./messages/index.js";
 
 /**
@@ -18,10 +18,16 @@ import type { Messages } from "./messages/index.js";
  * samples) takes the reader in `SuggestionContext`.
  */
 
-/** One suggestion: `value` fills the box; `note` sits beside it in secondary text. */
+/**
+ * One suggestion: `value` fills the box; `note` sits beside it in secondary text. A place list also says what the
+ * suggestion is (`kind`, left out for a locality, the commonest) and, for an area, its key (`source:source_id`), so
+ * that picking one can filter by exactly that place.
+ */
 export interface Suggestion {
   value: string;
   note?: string;
+  kind?: "state" | "county" | "area";
+  key?: string;
 }
 
 /** What a kind may need to build its list. */
@@ -133,8 +139,8 @@ export async function placeSuggestions(db: Kysely<Database>, ctx: SuggestionCont
   const places = await sql<{ locality: string | null; county: string | null; state: string | null; country: string | null }>`
     SELECT DISTINCT ${p.locality} AS locality, ${p.county} AS county, s.state_province AS state, s.country AS country
     FROM sample s ${own}`.execute(db);
-  const areas = await sql<{ kind: keyof Messages["combobox"]["areaKind"]; name: string }>`
-    SELECT DISTINCT sac.kind AS kind, sac.name AS name
+  const areas = await sql<{ kind: keyof Messages["combobox"]["areaKind"]; name: string; source: string; source_id: string }>`
+    SELECT DISTINCT sac.kind AS kind, sac.name AS name, sac.source AS source, sac.source_id AS source_id
     FROM sample s ${own}
     JOIN sample_area_current sac ON sac.sample_id = s.entity_id
     WHERE NOT ${withheld(reader)} AND sac.kind <> 'county'`.execute(db);
@@ -150,8 +156,13 @@ export async function placeSuggestions(db: Kysely<Database>, ctx: SuggestionCont
     const state = clean(r.state);
     if (state !== "" && !seenState.has(state)) {
       seenState.add(state);
-      const note = regionName(state);
-      states.push({ value: state, ...(note === undefined ? {} : { note }) });
+      // A state is offered by its name, with what it is and its code beside; a code the catalog has no name for stays as it is.
+      const name = regionName(state);
+      states.push(
+        name === undefined
+          ? { value: state, kind: "state" }
+          : { value: name, note: m.combobox.regionNote(m.combobox.provinces.includes(state), state), kind: "state" },
+      );
     }
     const county = countyName(r.county);
     // The county as a person says it, once: the county's own row and the note of each locality in it.
@@ -159,26 +170,36 @@ export async function placeSuggestions(db: Kysely<Database>, ctx: SuggestionCont
     if (county !== "" && !seenCounty.has(label.toLowerCase())) {
       seenCounty.add(label.toLowerCase());
       const note = regionName(state);
-      counties.push({ value: label, ...(note === undefined ? {} : { note }) });
+      counties.push({ value: label, ...(note === undefined ? {} : { note }), kind: "county" });
     }
     const locality = clean(r.locality);
-    if (locality !== "") localities.push({ value: locality, ...(label === "" ? {} : { note: label }) });
+    // The text says where the locality is, so that it means one place and two of one name differ: `King, King County, WA`.
+    if (locality !== "") localities.push({ value: label === "" ? locality : `${locality}, ${label}` });
   }
-  const named = new Map<string, Suggestion>();
-  for (const a of areas.rows.sort((x, y) => x.kind.localeCompare(y.kind))) {
-    const value = areaDisplayName(a.name).trim();
-    if (value !== "" && !named.has(value.toLowerCase())) named.set(value.toLowerCase(), { value, note: m.combobox.areaKind[a.kind] });
+  // An area is told by its key, not its name: two areas may share one, and then each carries its key in the note.
+  const rows = areas.rows
+    .map((a) => ({ ...a, value: areaDisplayName(a.name).trim(), key: areaKey(a.source, a.source_id) }))
+    .filter((a) => a.value !== "")
+    .sort((x, y) => x.key.localeCompare(y.key));
+  const sharing = new Map<string, number>();
+  for (const a of rows) sharing.set(a.value.toLowerCase(), (sharing.get(a.value.toLowerCase()) ?? 0) + 1);
+  const named: Suggestion[] = [];
+  const seenKey = new Set<string>();
+  for (const a of rows) {
+    if (seenKey.has(a.key)) continue;
+    seenKey.add(a.key);
+    const kind = m.combobox.areaKind[a.kind];
+    named.push({ value: a.value, note: sharing.get(a.value.toLowerCase())! > 1 ? `${kind}, ${a.key}` : kind, kind: "area", key: a.key });
   }
   const byValue = (a: Suggestion, b: Suggestion) =>
     a.value.toLowerCase().localeCompare(b.value.toLowerCase()) || a.value.localeCompare(b.value) || (a.note ?? "").localeCompare(b.note ?? "");
   const seenLocality = new Set<string>();
   const distinctLocalities = localities.sort(byValue).filter((l) => {
-    const key = `${l.value}\u0000${l.note ?? ""}`;
-    if (seenLocality.has(key)) return false;
-    seenLocality.add(key);
+    if (seenLocality.has(l.value.toLowerCase())) return false;
+    seenLocality.add(l.value.toLowerCase());
     return true;
   });
-  return [...states.sort(byValue), ...counties.sort(byValue), ...[...named.values()].sort(byValue), ...distinctLocalities];
+  return [...states.sort(byValue), ...counties.sort(byValue), ...named.sort(byValue), ...distinctLocalities];
 }
 
 /** The lists there are, by the name in their address. */

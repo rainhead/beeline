@@ -495,6 +495,13 @@ export function DesignComponents({ m }: { m: Messages }) {
         suggestion itself (typing a plant's common name finds its scientific name), with suggestions that match
         in their own words first. At most fifty are shown at once.
       </p>
+      <p>
+        A suggestion may also say what kind of thing it is, and then picking it filters by exactly that thing, not by
+        the words in the box. The Place box does so: a state, a county, a locality or a named area is exact, and text
+        typed without a pick stays the word match. Editing the box after a pick drops the pick. A state is offered
+        by its full name with its code in the note, and a state whose name or code starts with the typed text comes
+        before everything else.
+      </p>
       <Specimen>
         <div class="form-column">
           <Combobox

@@ -30,10 +30,16 @@ const live = new Set<DetermineTaxonPicker>();
 
 /** The whole list, fetched once per page and shared by every picker on it. */
 export function loadTaxa(): Promise<PickerTaxon[]> {
-  taxaPromise ??= fetch("/determinations/taxa.json", { credentials: "same-origin" }).then((r) => {
-    if (!r.ok) throw new Error(`taxa: ${r.status}`);
-    return r.json() as Promise<PickerTaxon[]>;
-  });
+  taxaPromise ??= fetch("/determinations/taxa.json", { credentials: "same-origin" })
+    .then((r) => {
+      if (!r.ok) throw new Error(`taxa: ${r.status}`);
+      return r.json() as Promise<PickerTaxon[]>;
+    })
+    .catch((err: unknown) => {
+      // A failed load is forgotten, so asking again tries again.
+      taxaPromise = null;
+      throw err;
+    });
   return taxaPromise;
 }
 

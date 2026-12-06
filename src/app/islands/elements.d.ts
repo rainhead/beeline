@@ -8,6 +8,7 @@ declare module "hono/jsx" {
     interface IntrinsicElements {
       "demo-counter": { class?: string };
       "determine-grid": Record<string, never>;
+      "taxon-filter-box": { "rank-name"?: string; picked?: string; class?: string; children?: unknown };
       "beeline-combobox": { free?: string; src?: string; class?: string; children?: unknown };
     }
   }

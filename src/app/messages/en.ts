@@ -904,7 +904,9 @@ export const en = {
       memberProgram: "Master Melittology (no atlas)",
       memberUnrecorded: "Not recorded",
       taxon: "Taxon",
-      taxonHint: "A family, genus, or species — anything below it matches too",
+      /** The pill for text typed in the Taxon box without picking a suggestion: it finds names that start with it. */
+      taxonStarting: "Taxon starting with",
+      taxonHint: "Pick a suggestion to find that taxon and everything under it; text typed without a pick finds names that start with it, and what is under them",
       host: "Host plant",
       hostHint: "The plant the bee was collected from, as the observation names it. Also finds the name iNaturalist uses now and the common name. Part of a name will do",
       /** How far the host plant is identified (beeline-wpqm.6). A trapped sample has no plant by nature, so "No plant" includes it. */

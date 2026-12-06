@@ -492,6 +492,13 @@ export function DesignComponents({ m }: { m: Messages }) {
         highlighted as the person types, so Enter submits the text as typed and Down then Enter picks. In a column menu
         the first Escape closes the list, the second puts back the text, and only a third closes the menu.
       </p>
+      <p>
+        A box that picks a record rather than text carries the pick's rank beside the text. The Taxon filter's box
+        (<code>TaxonFilterField</code>) suggests taxa from the list Identify specimens searches and sends the picked
+        taxon's rank under <code>taxon_rank</code> beside its name, the text. The rank goes only while the box still
+        holds exactly the text that was picked, so editing the name never sends the rank of another, and without scripting the box is
+        a plain text box that sends the text alone.
+      </p>
       <Specimen>
         <div class="form-column">
           <Combobox

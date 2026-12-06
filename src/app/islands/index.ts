@@ -9,4 +9,5 @@ import "./copy.js";
 import "./carousel.js";
 import "./bulk-select.js";
 import "./combobox.js";
+import "./taxon-filter.js";
 import "./determine/grid.js";

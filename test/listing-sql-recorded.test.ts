@@ -31,6 +31,8 @@ import {
   samplesCountQuery,
   specimenListingBase,
   taxonIds,
+  prepareFilters,
+  DETERMINATION_STATES,
   type CountGroup,
   type ListingPageOptions,
   type ListingQuery,
@@ -101,6 +103,8 @@ function compiled(label: string, built: { compile(): { sql: string; parameters: 
 }
 
 let people: Record<string, number>;
+/** The pick the taxon_rank cases make: the genus Bombus of the fixture's tree. */
+const BOMBUS = { taxon: "Bombus", taxonRank: "genus" } as const;
 interface Who {
   name: string;
   personId: number;
@@ -187,6 +191,7 @@ function listingCases(sorts: readonly ListingQuery["sort"][]): Case[] {
     q("filter member=program", { member: PROGRAM_MEMBERSHIP }),
     q("filter member=unrecorded", { member: MEMBER_UNRECORDED }),
     q("filter taxon", { taxon: "Bombus" }),
+    q("filter taxon_rank", BOMBUS),
     q("filter host", { host: "salvia" }),
     q("filter host_rank=none", { hostRank: "none" }),
     q("filter host_rank=species", { hostRank: "species" }),
@@ -221,6 +226,15 @@ function listingCases(sorts: readonly ListingQuery["sort"][]): Case[] {
     q("combo member+det+sort=collector", { member: "WaBA", det: "determined", sort: "collector" }),
     q("combo from+to+sort=place+kind", { from: "2024-06-01", to: "2024-09-30", sort: "place", kind: "net" }),
     q("combo qc=clean+taxon+sort=determiner", { qc: "clean", taxon: "Bombus", sort: "determiner" }),
+    // A picked taxon with each of the filters that read the name of record or the same table (beeline-75b5), and a sort that does.
+    ...DETERMINATION_STATES.filter((det) => det !== "any").map((det) => q(`combo taxon_rank+det=${det}`, { ...BOMBUS, det })),
+    q("combo taxon_rank+genus_agreement=agreed", { ...BOMBUS, genus: "agreed" }),
+    q("combo taxon_rank+genus_agreement=disagreed+det=species", { ...BOMBUS, genus: "disagreed", det: "species" }),
+    q("combo taxon_rank+host_rank=species", { ...BOMBUS, hostRank: "species" }),
+    q("combo taxon_rank+host_rank=none+det=undetermined", { ...BOMBUS, hostRank: "none", det: "undetermined" }),
+    q("combo taxon_rank+sort=determined", { ...BOMBUS, sort: "determined" }),
+    q("combo taxon_rank+det=undetermined+sort=determined desc", { ...BOMBUS, det: "undetermined", sort: "determined", dir: "desc" }),
+    q("combo taxon_rank+sort=determination", { ...BOMBUS, sort: "determination" }),
     q("combo scope=mine+year+sort=atlas asc", { scope: "mine", year: 2024, sort: "atlas", dir: "asc" }),
   ];
   // A sort the listing has no column for is not asked of it (the page falls back to the default order).
@@ -293,8 +307,10 @@ describe("the compiled SQL of every caller of the filtered listing queries", () 
       for (const c of listingCases(SPECIMEN_SORT_KEYS)) {
         const at = `specimens / ${who.name} / ${c.label}`;
         out.push(await recorded(`${at} / listSpecimens`, () => listSpecimens(log, c.query, who.personId, who.reader, { hostNames })));
-        const taxa = c.query.taxon === "" ? null : await taxonIds(log, c.query.taxon);
-        out.push(compiled(`${at} / specimenListingBase total`, (await specimenListingBase(log, c.query, who.personId, who.reader, {}, taxa)).select(({ fn }) => fn.countAll().as("n"))));
+        const looked = await prepareFilters(log, c.query);
+        const taxa = looked.taxon as readonly number[] | null;
+        const picked = looked.taxonRank as readonly number[] | null;
+        out.push(compiled(`${at} / specimenListingBase total`, (await specimenListingBase(log, c.query, who.personId, who.reader, {}, taxa, picked)).select(({ fn }) => fn.countAll().as("n"))));
         out.push(await recorded(`${at} / countSpecimens`, () => countSpecimens(log, c.query, who.personId, who.reader)));
         for (const g of COUNT_GROUPS) out.push(await recorded(`${at} / countSpecimens by ${g}`, () => countSpecimens(log, c.query, who.personId, who.reader, g as CountGroup)));
       }

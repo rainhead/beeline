@@ -127,11 +127,11 @@ describe("the iNaturalist address", () => {
 });
 
 describe("the Samples table's columns", () => {
-  it("has the button's column and eight more: the button first, and no Atlas or links column", async () => {
+  it("has the button's column and seven more: the button first, and no Atlas, links or Flags column", async () => {
     const { staff, text } = await setup();
     const html = await text(staff, "/samples?scope=all");
     const heads = [...html.split("<thead")[1]!.split("</thead>")[0]!.matchAll(/<th[ >].*?<\/th>/gs)].map((m) => plain(m[0]));
-    const labels = ["Sample", "Date", "Collectors", "Place and program", "Host plant", "Method", "Specimens", "Flags"];
+    const labels = ["Sample", "Date", "Collectors", "Place and program", "Host plant", "Method", "Specimens"];
     expect(heads).toHaveLength(labels.length + 1);
     // The button's column is named for a screen reader and has no visible heading.
     expect(html).toContain(`<th aria-label="${copy.colActions}"></th>`);

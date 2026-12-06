@@ -210,8 +210,8 @@ export function DesignNames() {
         records, prints, and exports is always the scientific name.
       </p>
       <p>
-        A plant&rsquo;s common name may be shown, on a quiet line under the scientific name. Two places do so today:
-        the listings&rsquo; Host plant cell and the specimen page (Peter, 2026-12-05, replacing the 2026-11-15 rule that
+        A plant&rsquo;s common name may be shown, on a quiet line under the scientific name. The listings&rsquo; Host
+        plant cell and the record pages (a sample and a specimen) do so today (Peter, 2026-12-05, replacing the 2026-11-15 rule that
         it go only in a tooltip). Elsewhere it stays in the name&rsquo;s tooltip (a <code>title</code> attribute), which
         phones and tablets cannot show. <code>TaxonName</code> sets both through its <code>vernacular</code> prop; where
         the line is printed, <code>vernacularShown</code> drops the hidden copy, so a screen reader hears the name once.

@@ -179,12 +179,9 @@ export function SampleFacts({
   hostEdit = false,
   personLinks = false,
   collectorsEdit = false,
-  hostCommonName = false,
 }: {
   m: Messages;
   sample: SampleDetail;
-  /** Whether the host's common name is printed under its scientific name: the specimen page's (beeline-h0hs). */
-  hostCommonName?: boolean;
   /** Whether the reader may change the collectors, from a page of its own: staff (beeline-v0j), or the first collector or whoever acts for them (beeline-phiy). */
   collectorsEdit?: boolean;
   /**
@@ -331,7 +328,7 @@ export function SampleFacts({
           // 'Chamaenerion' are both one word and only the second is italic.
           // An unknown rank prints upright, which is the honest answer for
           // the legacy hosts whose source column is unrecoverable.
-          value: <HostValue m={m} sample={sample} s={s} commonName={hostCommonName} edit={hostEdit ? <HostEdit m={m} sample={sample} /> : null} />,
+          value: <HostValue m={m} sample={sample} s={s} edit={hostEdit ? <HostEdit m={m} sample={sample} /> : null} />,
         },
     {
       term: <Term m={m} slug="observation">{s.observation}</Term>,
@@ -370,9 +367,9 @@ export function SampleFacts({
  * sample stores, and under it what iNaturalist says about the taxon today.
  *
  * In this order: the name as observed, with the common name in its tooltip
- * and read by screen readers (TaxonName's `vernacular`; on the specimen page
- * `commonName` also prints it on a quiet line under the name, and the hidden
- * copy goes, so it is read once; it is the current
+ * and printed on a quiet line under the name (TaxonName's `vernacular`, with
+ * `vernacularShown`, so the hidden copy goes and a screen reader reads it
+ * once, beeline-h0hs; the common name is the current
  * taxon's); then "now
  * X on iNaturalist" wherever X, the current name, differs from it (not only
  * where the taxon was replaced: a taxon can be renamed under the same id, and
@@ -388,13 +385,10 @@ function HostValue({
   sample,
   s,
   edit,
-  commonName,
 }: {
   m: Messages;
   sample: SampleDetail;
   s: Messages["record"]["sample"];
-  /** Print the common name on a quiet line under the name; its hidden copy then goes, so it is read once. */
-  commonName: boolean;
   /** The staff pencil, drawn beside the name so the form opens in its place. */
   edit: Child;
 }) {
@@ -418,14 +412,14 @@ function HostValue({
         t.none
       )
     ) : (
-      <TaxonName rank={sample.host_rank ?? ""} scientificName={observed} vernacular={sample.host_common_name} vernacularShown={commonName} />
+      <TaxonName rank={sample.host_rank ?? ""} scientificName={observed} vernacular={sample.host_common_name} vernacularShown />
     );
   return (
     <>
       {/* The name gives way to the form while the pencil is open; a reader with no pencil gets the name as it always was. */}
       {edit === null ? name : <span class="inline-edit-text">{name}</span>}
       {edit}
-      {commonName && observed !== null && sample.host_common_name !== null && sample.host_common_name !== "" && (
+      {observed !== null && sample.host_common_name !== null && sample.host_common_name !== "" && (
         <Quiet block>{sample.host_common_name}</Quiet>
       )}
       {changed ? (
@@ -1917,7 +1911,7 @@ export function SpecimenPage({
           <a href={sampleHref(sample.sample_id)}>{m.record.sample.title(sample.sample_number)}</a>{" "}
           <FlagChips m={m} flags={asListedFlags(findings.filter((f) => f.specimen_id === null))} sampleId={sample.sample_id} />
         </h2>
-        <SampleFacts m={m} sample={sample} personLinks={admin} hostCommonName />
+        <SampleFacts m={m} sample={sample} personLinks={admin} />
       </Card>
       <Card>
         <WhereCollected m={m} sample={sample} />

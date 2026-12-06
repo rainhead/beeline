@@ -564,13 +564,11 @@ describe("the floral host on the sample page", () => {
   /** A scientific name, as TaxonName sets it, with no common name. */
   const NAME = (inner: string) => `<span class="taxon">${inner}</span>`;
   /**
-   * A scientific name with its common name in the title of the name, and after it as hidden text for screen
-   * readers, which do not announce a title reliably. Nothing of it is visible.
+   * A scientific name with its common name in the title of the name and on a quiet line under it. There is no
+   * hidden copy, so a screen reader reads the common name once (beeline-h0hs).
    */
   const NAMED = (inner: string, common: string) =>
-    `<span class="taxon" title="${common}">${inner}<span class="visually-hidden">, ${common}</span></span>`;
-  /** What a person sees of a value: without titles and hidden text, and so without any common name. */
-  const seen = (html: string) => html.replace(/ title="[^"]*"/g, "").replace(/<span class="visually-hidden">.*?<\/span>/g, "");
+    `<span class="taxon" title="${common}">${inner}</span><p class="quiet">${common}</p>`;
   const NOW = (name: string) => `now <span class="taxon">${name}</span> on iNaturalist`;
 
   it("calls a trap's plant a plant near the trap, never a floral host (beeline-vjqy)", async () => {
@@ -583,31 +581,31 @@ describe("the floral host on the sample page", () => {
     expect(netted).not.toContain(en.record.sample.plantNearTrap);
   });
 
-  it("puts the list's common name in the scientific name's tooltip, and shows nothing else", async () => {
+  it("puts the list's common name in the tooltip and on a quiet line, and shows nothing else", async () => {
     const row = hostRow(await withHost({ id: 1, name: "Alpha one", rank: "species" }, [...lineage, species(1, "Alpha one", alpha, { oregon: "iNaturalist's name" })], [["Alpha one", "listed one, other name", 1]]));
     expect(firstLine(row)).toBe(NAMED("<i>Alpha</i> <i>one</i>", "listed one"));
-    expect(seen(firstLine(row) ?? "")).toBe(NAME("<i>Alpha</i> <i>one</i>"));
+    expect(row).not.toContain("other name");
     expect(lines(row)).toEqual([]);
   });
 
-  it("prints the common name on a quiet line on the specimen page, once, and none where there is none (beeline-h0hs)", async () => {
+  it("prints the common name once on the sample and the specimen page, and no line where there is none (beeline-h0hs)", async () => {
     const taxa = [...lineage, species(1, "Alpha one", alpha, { oregon: "alpha plant" })];
-    const row = hostRow(await withHost({ id: 1, name: "Alpha one", rank: "species" }, taxa, [], [], undefined, "specimen"));
-    // The title stays; the hidden copy goes, since the text is on the screen.
-    expect(row).toContain(`<span class="taxon" title="alpha plant"><i>Alpha</i> <i>one</i></span><p class="quiet">alpha plant</p>`);
-    expect(row).not.toContain("visually-hidden");
-    expect(row.split("alpha plant").length - 1).toBe(2);
-    // The sample page is as it was: a tooltip and hidden text, no line.
-    expect(hostRow(await withHost({ id: 1, name: "Alpha one", rank: "species" }, taxa))).not.toContain(`class="quiet"`);
-    const none = hostRow(await withHost({ id: 1, name: "Alpha one", rank: "species" }, [...lineage, species(1, "Alpha one", alpha)], [], [], undefined, "specimen"));
-    expect(none).not.toContain(`class="quiet"`);
-    expect(none).not.toContain("title=");
+    for (const page of ["sample", "specimen"] as const) {
+      const row = hostRow(await withHost({ id: 1, name: "Alpha one", rank: "species" }, taxa, [], [], undefined, page));
+      // The title stays; the hidden copy goes, since the text is on the screen.
+      expect(row, page).toContain(`<span class="taxon" title="alpha plant"><i>Alpha</i> <i>one</i></span><p class="quiet">alpha plant</p>`);
+      expect(row, page).not.toContain("visually-hidden");
+      expect(row.split("alpha plant").length - 1, page).toBe(2);
+      const none = hostRow(await withHost({ id: 1, name: "Alpha one", rank: "species" }, [...lineage, species(1, "Alpha one", alpha)], [], [], undefined, page));
+      expect(none, page).not.toContain(`class="quiet"`);
+      expect(none, page).not.toContain("title=");
+    }
   });
 
   it("shows iNaturalist's name for Oregon where the list has none", async () => {
     const row = hostRow(await withHost({ id: 1, name: "Alpha one", rank: "species" }, [...lineage, species(1, "Alpha one", alpha, { oregon: "alpha plant" })]));
     expect(firstLine(row)).toBe(NAMED("<i>Alpha</i> <i>one</i>", "alpha plant"));
-    expect(seen(firstLine(row) ?? "")).not.toContain("alpha plant");
+    expect(row).not.toContain("visually-hidden");
     expect(lines(row)).toEqual([]);
   });
 
@@ -630,7 +628,7 @@ describe("the floral host on the sample page", () => {
       ),
     );
     expect(firstLine(row)).toBe(NAMED("<i>Alpha</i> <i>oldname</i>", "listed beta"));
-    expect(seen(row)).not.toContain("listed beta");
+    expect(row).not.toContain("visually-hidden");
     expect(lines(row)).toEqual([NOW("<i>Beta</i> <i>ascendens</i>")]);
   });
 

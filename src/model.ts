@@ -1353,6 +1353,22 @@ export interface SpecimenStageView {
   stage: "expert" | "volunteer" | "printed";
 }
 
+/** sample_specimen_stage without the part that reads blocking flags: what a listing page applies its own flags to (schema/156, beeline-8jj2.4). */
+export interface SampleSpecimenStagePartView {
+  sample_id: number;
+  expert: number;
+  volunteer: number;
+  printed: number;
+  /** Every specimen in a run not yet printed. */
+  run_ready: number;
+  /** The waiting places no run holds yet, of a sample not awaiting its place: ready or held back by the flags. */
+  unrun: number;
+  awaiting_place: number;
+  never_printed: number;
+  /** The sample's count is above 0. */
+  count_positive: boolean;
+}
+
 /** One row per sample: its specimens at each stage, each counted once, zeros where none (schema/156, beeline-mkvh). */
 export interface SampleSpecimenStageView {
   sample_id: number;
@@ -2572,6 +2588,7 @@ export interface Database {
   specimen_from_request: SpecimenFromRequestView;
   sample_specimen_total: SampleSpecimenTotalView;
   specimen_stage: SpecimenStageView;
+  sample_specimen_stage_part: SampleSpecimenStagePartView;
   sample_specimen_stage: SampleSpecimenStageView;
   legacy_copy: LegacyCopyTable;
   printed_label_reprint: PrintedLabelReprintView;

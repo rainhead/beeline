@@ -38,6 +38,12 @@ import { Field } from "./field.js";
  *   the same field. The island takes the box over when it starts, keeping
  *   its id, name and value.
  *
+ * - **A list the server holds.** `src` names it (`/suggestions/<kind>.json`,
+ *   src/app/suggestions.ts): the page carries none of it, the island fetches
+ *   it once when the box first takes focus and searches it as the person
+ *   types, saying so while it loads and offering Try again if it fails. A
+ *   box with `src` is a plain text box without scripting (no datalist).
+ *
  * Not for: a choice among a few fixed codes that are not text a person
  * would type (a status, a method) — that is a `SelectField`; or a long list
  * the page cannot carry, which wants the island's `search`.
@@ -60,7 +66,8 @@ export function Combobox({
   name,
   label,
   value,
-  choices,
+  choices = [],
+  src,
   free = false,
   hint,
   placeholder,
@@ -70,7 +77,14 @@ export function Combobox({
   name: string;
   label: Child;
   value?: string | null;
-  choices: readonly ComboboxChoice[];
+  choices?: readonly ComboboxChoice[];
+  /**
+   * The address of a list the server holds (`/suggestions/<kind>.json`,
+   * src/app/suggestions.ts), which the island fetches when the box first
+   * takes focus and searches as the person types. The page carries none of
+   * it, and without scripting the box is a plain text box (no datalist).
+   */
+  src?: string;
   free?: boolean;
   hint?: Child;
   placeholder?: string;
@@ -81,13 +95,15 @@ export function Combobox({
   return (
     <Field id={id} label={label} hint={hint} labelHidden={labelHidden}>
       {/* Present or absent, never "false": the island reads any value as true. */}
-      <beeline-combobox free={free ? "" : undefined}>
-        <input id={id} name={name} type="text" value={value ?? ""} list={listId} autocomplete="off" placeholder={placeholder} />
-        <datalist id={listId}>
-          {choices.map((c) => (
-            <option value={c.value} label={c.note} data-label={c.label} />
-          ))}
-        </datalist>
+      <beeline-combobox free={free ? "" : undefined} src={src}>
+        <input id={id} name={name} type="text" value={value ?? ""} list={src === undefined ? listId : undefined} autocomplete="off" placeholder={placeholder} />
+        {src === undefined && (
+          <datalist id={listId}>
+            {choices.map((c) => (
+              <option value={c.value} label={c.note} data-label={c.label} />
+            ))}
+          </datalist>
+        )}
       </beeline-combobox>
     </Field>
   );

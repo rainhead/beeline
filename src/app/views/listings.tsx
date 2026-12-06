@@ -57,6 +57,7 @@ import {
   SelectField,
   TaxonName,
   TextField,
+  Combobox,
   type FilterPill,
   type ColumnFilter,
   type TableColumn,
@@ -723,7 +724,7 @@ function collectorsColumn({ m, path, query, label, atlases, noOrder }: WithAtlas
     fields: ["collector", "member"],
     controls: (
       <>
-        <TextField id="collector" name="collector" label={f.collector} value={query.collector} hint={f.collectorHint} />
+        <Combobox id="collector" name="collector" label={f.collector} value={query.collector} src="/suggestions/collectors.json" free hint={f.collectorHint} />
         {/* The axis scope cannot answer: whose records, not whose ground. */}
         <SelectField
           id="member"

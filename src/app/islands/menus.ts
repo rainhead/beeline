@@ -9,12 +9,17 @@ const openMenus = () => document.querySelectorAll<HTMLDetailsElement>("details.m
 
 document.addEventListener("click", (e) => {
   for (const menu of openMenus()) {
-    if (!(e.target instanceof Node) || !menu.contains(e.target)) menu.open = false;
+    // The path as it was when the click began, not `contains`: a control that
+    // redraws itself on click (a combobox's Try again) is out of the menu by
+    // the time this runs.
+    if (!e.composedPath().includes(menu)) menu.open = false;
   }
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape") return;
+  // An Escape something inside the menu already used (a combobox closing its
+  // list, or putting back its text) is not the menu's to answer too.
+  if (e.key !== "Escape" || e.defaultPrevented) return;
   for (const menu of openMenus()) menu.open = false;
 });
 

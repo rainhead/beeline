@@ -48,7 +48,7 @@ export interface Bench {
   volunteer: Subject;
   /** Somebody with a person_admin row — granted on the copy if the store has none. */
   staff: Subject;
-  paths: { corrections: string; sampleLog: string; sampleState: string; personChanges: string };
+  paths: { corrections: string; sampleLog: string; sampleState: string; personChanges: string; sampleOverlay: string };
   close(): Promise<void>;
 }
 
@@ -58,7 +58,25 @@ export async function rows<T = Record<string, unknown>>(conn: DuckDBConnection, 
   return (await (await conn.run(sql)).getRowObjectsJson()) as T[];
 }
 
-export async function openBench(sourcePath: string): Promise<Bench> {
+/** The authored files a backup carries under `authored/`, by the name each has there and the path key the bench gives it. */
+const AUTHORED_FILES = {
+  "corrections.csv": "corrections",
+  "sample-change.csv": "sampleLog",
+  "sample-state.csv": "sampleState",
+  "person-change.csv": "personChanges",
+  "sample-overlay.csv": "sampleOverlay",
+} as const;
+
+export interface OpenOptions {
+  /**
+   * A folder of authored files, as a backup holds them (`authored/`): the snapshot, the change log and the overlays
+   * are copied into the bench's scratch folder in place of the empty files the benches otherwise start from, so
+   * that the work done to record a change is the real size. The person overlay is copied too. Absent: no files.
+   */
+  authored?: string;
+}
+
+export async function openBench(sourcePath: string, opts: OpenOptions = {}): Promise<Bench> {
   const base = process.env.BENCH_TMP ?? tmpdir();
   await mkdir(base, { recursive: true });
   const dir = await mkdtemp(join(base, "beeline-bench-"));
@@ -109,7 +127,14 @@ export async function openBench(sourcePath: string): Promise<Bench> {
     sampleLog: join(dir, "sample-change.csv"),
     sampleState: join(dir, "sample-state.csv"),
     personChanges: join(dir, "person-change.csv"),
+    sampleOverlay: join(dir, "sample-overlay.csv"),
   };
+  if (opts.authored !== undefined) {
+    for (const [name, key] of Object.entries(AUTHORED_FILES)) {
+      await copyFile(join(opts.authored, name), paths[key]);
+    }
+    await copyFile(join(opts.authored, "person-overlay.csv"), join(dir, "person-overlay.csv"));
+  }
   const app = createApp({
     db,
     config: { environment: "sandbox", origin: ORIGIN },
@@ -117,6 +142,7 @@ export async function openBench(sourcePath: string): Promise<Bench> {
     resolveSession: cookieSessionResolver(db, ORIGIN),
     correctionsPath: paths.corrections,
     personOverlayPath: join(dir, "person-overlay.csv"),
+    sampleOverlayPath: paths.sampleOverlay,
     personChangesPath: paths.personChanges,
     sampleChangesPath: paths.sampleLog,
     sampleStatePath: paths.sampleState,

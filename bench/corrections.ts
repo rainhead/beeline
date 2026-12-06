@@ -60,7 +60,7 @@ function startPinger(bench: Bench) {
       const res = await bench.app.request("/healthz", { headers: { origin: ORIGIN } });
       await res.arrayBuffer();
       const now = performance.now();
-      pings.push({ due, ms: now - due });
+      pings.push({ due, ms: Math.max(0, now - due) });
       due = Math.max(due + PING_EVERY_MS, now);
     }
   })();
@@ -108,15 +108,19 @@ async function measure(
   const pinger = startPinger(bench);
   const windows: [number, number][] = [];
   const timings: Step[] = [];
-  for (let i = 0; i < count; i++) {
-    histogram.enable();
-    const from = performance.now();
-    const t = await step(i);
-    windows.push([from, performance.now()]);
+  try {
+    for (let i = 0; i < count; i++) {
+      histogram.enable();
+      const from = performance.now();
+      const t = await step(i);
+      windows.push([from, performance.now()]);
+      histogram.disable();
+      timings.push(t);
+    }
+  } finally {
     histogram.disable();
-    timings.push(t);
+    await pinger.stop();
   }
-  await pinger.stop();
   const inside = pinger.pings.filter((p) => windows.some(([a, b]) => p.due >= a && p.due <= b));
   const statuses: Record<string, number> = {};
   for (const t of timings) statuses[t.status] = (statuses[t.status] ?? 0) + 1;
@@ -135,6 +139,27 @@ async function measure(
 const { positional, flags } = args(process.argv.slice(2));
 const source = positional[0] ?? "beeline.duckdb";
 const n = Number(flags.n ?? 10);
+if (!Number.isInteger(n) || n < 1) {
+  console.error(`--n must be a positive whole number, not "${flags.n}"`);
+  process.exit(2);
+}
+// Read and checked before the run, so a wrong file cannot throw after the measurements are taken.
+let baseline: Map<string, CaseResult> | null = null;
+if (flags.compare !== undefined) {
+  let parsed: { results?: unknown };
+  try {
+    parsed = JSON.parse(await readFile(flags.compare, "utf8"));
+  } catch (err) {
+    console.error(`--compare: cannot read ${flags.compare} as JSON: ${(err as Error).message}`);
+    process.exit(2);
+  }
+  if (!Array.isArray(parsed?.results)) {
+    console.error(`--compare: ${flags.compare} is not a result file: it has no "results" array`);
+    process.exit(2);
+  }
+  baseline = new Map((parsed.results as CaseResult[]).map((r) => [r.name, r]));
+}
+
 const authored = flags.authored ?? join(dirname(source), "authored");
 try {
   await stat(join(authored, "sample-state.csv"));
@@ -236,9 +261,6 @@ try {
   const bad = results.filter((r) => Object.keys(r.statuses).some((s) => !["200", "302"].includes(s)));
   for (const r of bad) console.error(`! ${r.name} answered ${JSON.stringify(r.statuses)}`);
 
-  const baseline = flags.compare
-    ? new Map((JSON.parse(await readFile(flags.compare, "utf8")).results as CaseResult[]).map((r) => [r.name, r]))
-    : null;
   const change = (r: CaseResult) => {
     const was = baseline?.get(r.name);
     if (!was || was.p50 === 0) return "";

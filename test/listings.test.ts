@@ -463,6 +463,13 @@ describe("sample listing", () => {
       expect(await bare(app, "beeline_scope=all")).toContain("A-1");
     });
 
+    it("leaves the remembered position alone for a scope that does not exist", async () => {
+      const { app } = await listingApp("bob");
+      // An unknown scope is read as my records, which is a fallback and not a choice.
+      const visit = await app.request("/samples?scope=nowhere", { headers: { cookie: "beeline_scope=all" } });
+      expect(remembered(visit)).not.toContain("beeline_scope");
+    });
+
     it("uses the home atlas of the person acted for, not the signed-in one", async () => {
       // Bob's atlas is WaBA; Sam Staff, signed in, has none. Viewing as Bob must therefore remember WaBA.
       const { app } = await listingApp("staffer");

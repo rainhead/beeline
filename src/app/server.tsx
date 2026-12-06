@@ -1268,7 +1268,8 @@ export function createApp({
     const query = await withoutUnknownPlace(db, await withoutUnknownTaxon(db, admin ? parsed : { ...parsed, act: "" as const }), readerOf(c));
     // Remember a toggle position only (my records, all, my atlas). A program or another atlas is a filter shown as a
     // pill: it is not stored, and leaves the remembered position alone. A bare /samples keeps the cookie.
-    if (c.req.query("scope") !== undefined && isToggleScope(query.scope, home?.code)) {
+    // The scope asked for must be the one in force: an unknown scope parses to a default, which is not a choice.
+    if (c.req.query("scope") === query.scope && isToggleScope(query.scope, home?.code)) {
       cookies.set(c, SCOPE_COOKIE, query.scope);
     }
     return { personId, admin, reader: readerOf(c), atlases, programs, query, homeAtlas: home ?? null };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterOptions, indexLoaded, keyAction, LOADED_LIMIT, matchesWords, searchLoaded, type KeyState } from "../src/app/islands/combobox-model.js";
+import { afterReset, filterOptions, indexLoaded, keyAction, LOADED_LIMIT, matchesWords, searchLoaded, type KeyState } from "../src/app/islands/combobox-model.js";
 
 /** The combobox's rules (beeline-wn2), apart from any DOM. */
 
@@ -137,5 +137,14 @@ describe("searchLoaded (a list fetched from the server)", () => {
     ];
     expect(find(options, "co")).toEqual(["Coos County, OR", "Corvallis", "Cove Rd", "King County, WA", "Kingston Marsh", "Lake Sammamish", "Bayside"]);
     expect(find(options, "king")).toEqual(["King County, WA", "Kingston Marsh", "Lake Sammamish"]);
+  });
+});
+
+describe("afterReset (beeline-u7r7)", () => {
+  it("puts back the value the server drew, with the list closed, after something was typed", () => {
+    expect(afterReset("Elkton")).toEqual({ query: "Elkton", open: false, active: -1 });
+  });
+  it("leaves a box drawn with no value empty, as a clear-on-pick box is", () => {
+    expect(afterReset("")).toEqual({ query: "", open: false, active: -1 });
   });
 });

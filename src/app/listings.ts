@@ -1268,7 +1268,7 @@ export interface ListingPageOptions {
    * statements of their own, so the download, the API, the archive and the upload's comparison never pay for them:
    * the label's date line of each specimen (`Page.labelLines`, nameLabelLines), the full name of each sample's
    * program (`Page.programNames`, nameSamplePrograms), and, for each collector, their id and their own program's
-   * abbreviation (`collectorsOf` `withPrograms`).
+   * abbreviation (`collectorsOf` `withPrograms`). The Samples table reads the last two (beeline-8jj2.2).
    */
   withTableCells?: boolean;
   /**
@@ -2584,9 +2584,11 @@ export async function listSamples(
   // as on the sample page (visibleFindings, src/app/record.ts): a hold's
   // note can say where the sample was (CodeRabbit).
   const wordsFor = sampleRows.filter((r) => !r.location_withheld).map((r) => r.sample_id);
-  const [collectors, words] = await Promise.all([
-    collectorsOf(db, ids),
+  const cells = opts.withTableCells === true;
+  const [collectors, words, programNames] = await Promise.all([
+    collectorsOf(db, ids, { withPrograms: cells }),
     opts.withFlagWords === false ? Promise.resolve([]) : findingWords(db, wordsFor),
+    cells ? nameSamplePrograms(db, ids) : Promise.resolve(undefined),
   ]);
   for (const w of words) {
     const flag = findings.get(Number(w.sample_id))?.find((x) => x.rule === w.rule_name);
@@ -2594,6 +2596,7 @@ export async function listSamples(
   }
   return {
     rows: sampleRows,
+    ...(programNames === undefined ? {} : { programNames }),
     total: Number(count?.n ?? 0),
     collectors,
     findings,

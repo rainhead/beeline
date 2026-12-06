@@ -272,6 +272,7 @@ td.align-code {
 td.align-code a.fn-words { font-family: var(--md-sys-typescale-font); font-size: 1rem; }
 td.align-code p.fn-label { font: inherit; margin: var(--space-1) 0 0; color: var(--md-sys-color-on-surface-variant); }
 td.align-code p.fn-label a, td.align-code p.fn-label a:visited { color: var(--md-sys-color-on-surface-variant); }
+td.align-code p.links-out { font-family: var(--md-sys-typescale-font); font-size: 0.875rem; } /* the source's name is a word, not a value read exactly; the ordinary face keeps the column narrow */
 /* "reprint requested" is words, not a value read exactly, so it is not in the monospace face. */
 td.align-code .fn-note { font-family: var(--md-sys-typescale-font); font-size: 0.875rem; }
 /* A heading that is a menu: its summary fills the heading, so it is the
@@ -288,6 +289,8 @@ td { vertical-align: baseline; }
    cell of the row down a line, and the descriptions out of their rows. The
    table scrolls sideways rather than wrap it. */
 td button, td .button { white-space: nowrap; }
+/* The Edit or View button sits at the top of its row, beside the first line, so it does not make the row taller than its text: a button's own baseline sits lower than a text line's. */
+td.actions { vertical-align: top; }
 tbody tr:hover { background: var(--md-sys-color-surface-variant); }
 
 /* The dashboard's table marks the cell a flag is about — place, coordinates,

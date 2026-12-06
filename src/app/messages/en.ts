@@ -723,13 +723,17 @@ export const en = {
       colMethod: "Method",
       colSpecimens: "Specimens",
       colStatus: "Flags",
-      colAtlas: "Atlas",
-      /** A sample collected where no member atlas reaches: ordinary, and said so rather than left blank. */
-      atlasOutside: "outside",
-      /** Read aloud, never shown: the column of links out. */
-      colLinks: "Links",
-      viewOnInat: "View on iNaturalist",
+      /** The column's two lines: the place, then the full name of the program the sample was collected in (beeline-8jj2.2). */
+      colPlaceAndProgram: "Place and program",
+      /** Read aloud, never shown: the column holding each row's Edit or View button. */
+      colActions: "Edit or View",
+      /** The Sample cell's second line: where the sample came from, by name. Struck through where the observation is gone from iNaturalist. */
+      sourceInaturalist: "iNaturalist",
       edit: "Edit",
+      view: "View",
+      /** The buttons' accessible names: the visible word alone does not say which sample. */
+      editSample: (sample: string) => `Edit sample ${sample}`,
+      viewSample: (sample: string) => `View sample ${sample}`,
       /**
        * Changing a sample's locality from its place (beeline-7ywr,
        * beeline-8w8n): a pencil, in the listing's Place cell and the sample

@@ -1,3 +1,4 @@
+import { inatObservationUrl } from "../inat-link.js";
 import type { Messages } from "../messages/index.js";
 import type { Lead, ObserverDetail, Suggestion, UnclaimedListing, UnclaimedObserver } from "../unclaimed.js";
 import {
@@ -248,7 +249,7 @@ export function ObserverPage({
             label: "",
             cellClass: "actions",
             cell: (r) => (
-              <a class="inat-link" href={`https://www.inaturalist.org/observations/${r.inat_id}`} title={u.viewOnInat}>
+              <a class="inat-link" href={inatObservationUrl(r.inat_id)} title={u.viewOnInat}>
                 <img src="/static/inat-logo.png" alt={u.viewOnInat} width="66" height="12" />
               </a>
             ),

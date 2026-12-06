@@ -1241,7 +1241,7 @@ export function createApp({
       preferred: cookies.get(c, SCOPE_COOKIE),
     });
     // Every bulk action so far is staff's (beeline-1kb.23). A taxon id the taxonomy lacks is no filter here.
-    const query = await withoutUnknownTaxon(db, admin ? parsed : { ...parsed, act: "" as const });
+    const query = await withoutUnknownTaxon(db, admin ? parsed : { ...parsed, act: "" as const }, new URL(c.req.url).searchParams);
     // Remember an explicit choice only — a bare /samples keeps the cookie.
     if (c.req.query("scope") !== undefined) {
       cookies.set(c, SCOPE_COOKIE, query.scope);

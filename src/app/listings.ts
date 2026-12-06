@@ -574,7 +574,7 @@ function choiceField<V extends string>(
   });
 }
 
-const TAXON_TEXT = textField("taxon", (m) => m.listings.filters.taxon, { meaning: "A taxon name, typed: the names that start with it, and anything below them in the taxonomy, so a family name finds its genera. A subfamily, tribe or subtribe is found only by its whole name. To name one taxon exactly, use taxon_id." });
+const TAXON_TEXT = textField("taxon", (m) => m.listings.filters.taxon, { meaning: "A taxon name. Anything below it in the taxonomy matches too, so a family name finds its genera." });
 
 /**
  * The filters, in the order the URL writes them and the pills show them. Each
@@ -655,10 +655,12 @@ const FILTER_FIELDS = {
   }),
   /**
    * One taxon the box's suggestions offered, by its id in the animal tree (beeline-xngl.1): exactly that taxon and
-   * everything filed under it, and a twin spelling of any of them (src/taxon-spellings.ts). Where it is present it
+   * everything filed under it, and the twin spelling of the picked taxon with what is filed under it (src/taxon-spellings.ts;
+   * the twins of the taxa found below it are not looked for, which is enough because both spellings of a pair share a
+   * parent: the rows are held to one genus, `spellingProblem`). Where it is present it
    * decides the filter, and the `taxon` text beside it, which is only what the box showed, reads as empty (it is
-   * defined after this one for that reason). An id that names no taxon is no filter on the pages and refused by the API
-   * (`taxonProblem`).
+   * defined after this one for that reason). An id that names no taxon is no filter on the pages, and the text beside it then
+   * filters as it would alone (`withoutUnknownTaxon`). It is not offered by the API: nothing a program can read gives the id.
    */
   taxonId: field<number | null>({
     param: "taxon_id",
@@ -671,7 +673,6 @@ const FILTER_FIELDS = {
     },
     write: (v) => String(v),
     pill: (v, m, view) => ({ label: m.listings.filters.taxon, value: view.taxon?.name ?? String(v) }),
-    api: { meaning: "One taxon, by its id in Beeline's taxonomy (the id the taxonomy page and /determinations/taxa.json give it): that taxon and everything filed under it, so a genus finds its species. Exact, unlike taxon: Nomada's id finds Nomada and what is under it, never Nomadinae. Where the taxonomy holds two spellings of a species, either id finds both. It decides the filter, and taxon, if sent too, is ignored. An id that is not in the taxonomy is refused." },
   }),
   /** A taxon name; anything below it in the taxonomy matches too. */
   taxon: {
@@ -971,15 +972,13 @@ export async function taxonIdsUnder(
   return result.rows.map((row) => Number(row.entity_id)).sort((a, b) => a - b);
 }
 
-/** Why a request's `taxon_id` cannot be used, in a sentence, or null: the API refuses with it, and the pages drop the id (`withoutUnknownTaxon`). */
-export async function taxonProblem(db: Kysely<Database>, query: ListingQuery): Promise<string | null> {
-  if (query.taxonId === null) return null;
-  return (await listedTaxon(db, query.taxonId)) === null ? `${query.taxonId} is not the id of a taxon in the taxonomy.` : null;
-}
-
-/** The query as the pages read it: a `taxon_id` that names no taxon is no filter. */
-export async function withoutUnknownTaxon(db: Kysely<Database>, query: ListingQuery): Promise<ListingQuery> {
-  return (await taxonProblem(db, query)) === null ? query : { ...query, taxonId: null };
+/**
+ * The query as the pages read it: a `taxon_id` that names no taxon is no filter, and the text typed beside it, which
+ * the parser read as empty because an id decides, is read again from the request, so it filters as it would alone.
+ */
+export async function withoutUnknownTaxon(db: Kysely<Database>, query: ListingQuery, params: URLSearchParams): Promise<ListingQuery> {
+  if (query.taxonId === null || (await listedTaxon(db, query.taxonId)) !== null) return query;
+  return { ...query, taxonId: null, taxon: text(params.get("taxon")) };
 }
 
 export interface SampleRow {

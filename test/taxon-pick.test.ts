@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { InatClient } from "../src/app/auth.js";
 import { createApp } from "../src/app/server.js";
 import { createKysely } from "../src/db.js";
+import { readXlsxHere } from "../src/app/xlsx-reader.js";
 import { createKey, keyRateLimiter } from "../src/app/api-keys.js";
 import {
   COUNT_GROUPS,
@@ -164,6 +165,46 @@ describe("the Taxon box's pick: taxon_id", () => {
     expect(await found(w, query("taxon_id=987654"))).toEqual(all);
   });
 
+  it("finds a sample by one of its specimens and a specimen by its own name", async () => {
+    const w = await world();
+    // A second specimen on the sample GENUS, named Bombus mixtus.
+    const [[sampleId]] = (await rows(w.conn, `SELECT s.entity_id FROM sample s WHERE s.sample_number = 'GENUS'`)) as [[number]];
+    const [[spId]] = (await rows(w.conn, `INSERT INTO specimen (sample_id, specimen_number, field_number) VALUES (${sampleId}, 2, 'SECOND') RETURNING entity_id`)) as [[number]];
+    await w.conn.run(`INSERT INTO determination (specimen_id, animal_id, determiner_id, is_expert, channel, verbatim_identification) VALUES (${spId}, ${await w.id("Bombus mixtus")}, ${w.staff}, true, 'ecdysis_import', 'x')`);
+    const nomada = query(`taxon_id=${await w.id("Nomada")}`);
+    const samples = await listSamples(w.db, nomada, w.staff, STAFF_READER, { limit: 100, offset: 0, hostNames: new Map() });
+    const specimens = await listSpecimens(w.db, nomada, w.staff, STAFF_READER, { limit: 100, offset: 0, hostNames: new Map() });
+    expect(samples.rows.map((r) => r.sample_number)).toContain("GENUS");
+    expect(samples.total).toBe(5);
+    expect(specimens.total).toBe(5);
+    expect(specimens.rows.map((r) => r.field_number)).not.toContain("SECOND");
+    const bombus = query(`taxon_id=${await w.id("Bombus")}`);
+    expect((await listSpecimens(w.db, bombus, w.staff, STAFF_READER, { limit: 100, offset: 0, hostNames: new Map() })).rows.map((r) => r.field_number)).toContain("SECOND");
+    expect((await listSamples(w.db, bombus, w.staff, STAFF_READER, { limit: 100, offset: 0, hostNames: new Map() })).rows.map((r) => r.sample_number).sort()).toEqual(["BOMBUS", "GENUS"]);
+  });
+
+  it("judges a specimen by its name of record: the expert's, where a volunteer's is in the taxon and the expert's is not", async () => {
+    const w = await world();
+    const [[sampleId]] = (await rows(w.conn, `SELECT s.entity_id FROM sample s WHERE s.sample_number = 'NONE'`)) as [[number]];
+    const [[spId]] = (await rows(w.conn, `SELECT entity_id FROM specimen WHERE sample_id = ${sampleId}`)) as [[number]];
+    await w.conn.run(
+      `INSERT INTO determination (specimen_id, animal_id, determiner_name, is_expert, channel, recorded_at, verbatim_identification)
+       VALUES (${spId}, ${await w.id("Nomada fervida")}, 'A Volunteer', false, 'in_app', TIMESTAMPTZ '2026-01-01 00:00:00+00', 'x'),
+              (${spId}, ${await w.id("Bombus mixtus")}, NULL, true, 'ecdysis_import', TIMESTAMPTZ '2026-01-02 00:00:00+00', 'x')`,
+    );
+    for (const text of [`taxon_id=${await w.id("Nomada")}`, "taxon=Nomada"]) expect(await found(w, query(text)), text).not.toContain("NONE");
+    expect(await found(w, query(`taxon_id=${await w.id("Bombus")}`))).toContain("NONE");
+    expect(await found(w, query("taxon=Bombus"))).toContain("NONE");
+  });
+
+  it("finds the same for a reader who is not staff", async () => {
+    const w = await world();
+    const reader = { staff: false, personIds: [w.staff] };
+    const q = query(`taxon_id=${await w.id("Nomada")}`);
+    expect((await listSpecimens(w.db, q, w.staff, reader, { limit: 100, offset: 0, hostNames: new Map() })).total).toBe(5);
+    expect((await listSamples(w.db, q, w.staff, reader, { limit: 100, offset: 0, hostNames: new Map() })).total).toBe(5);
+  });
+
   it("ends on a cycle in the filing", async () => {
     const w = await world();
     // Nomada filed under its own species: a loop through the picked genus.
@@ -250,22 +291,44 @@ describe("the Taxon box's pick on the pages and in the API", () => {
     expect(body).not.toContain("987654");
   });
 
-  it("serves the filter through the API, and refuses an id the taxonomy lacks", async () => {
+  it("filters by the text beside an unknown id, as the text would alone", async () => {
+    const w = await app();
+    const body = await (await w.server.request("/specimens?scope=all&taxon=Nomada&taxon_id=987654")).text();
+    expect(body).toContain("5 specimens");
+    expect(body).toContain(`<span class="chip">Taxon: Nomada `);
+    expect(body).toContain(`value="Nomada"`);
+    expect(body).not.toContain("987654");
+  });
+
+  it("carries the id in the sort, search and paging links", async () => {
     const w = await app();
     const genus = await w.id("Nomada");
-    const list = (await (await w.api(`/specimens?scope=all&taxon_id=${genus}&page_size=100`)).json()) as { total: number; rows: { sampleNumber: string }[] };
-    expect(list.total).toBe(5);
-    expect(list.rows.map((r) => r.sampleNumber).sort()).toEqual(["GENUS", "SPECIES", "SPECIES2", "SUBGENUS", "SUBSPECIES"]);
-    const samples = (await (await w.api(`/samples/count?scope=all&taxon_id=${genus}`)).json()) as { total: number };
-    expect(samples.total).toBe(5);
+    // Sixty more specimens named Nomada, on the sample GENUS, so that there are two pages.
+    await w.conn.run(
+      `INSERT INTO specimen (sample_id, specimen_number, field_number)
+       SELECT sp.sample_id, 1 + g, 'EXTRA' || g FROM specimen sp, generate_series(1, 60) t(g)
+       WHERE sp.sample_id = (SELECT sample_id FROM specimen WHERE field_number IN (SELECT field_number FROM specimen) ORDER BY entity_id LIMIT 1 OFFSET 2)
+         AND sp.specimen_number = 1`,
+    );
+    await w.conn.run(
+      `INSERT INTO determination (specimen_id, animal_id, determiner_id, is_expert, channel, verbatim_identification)
+       SELECT entity_id, ${genus}, ${w.staff}, true, 'ecdysis_import', 'x' FROM specimen WHERE field_number LIKE 'EXTRA%'`,
+    );
+    const body = await (await w.server.request(`/specimens?scope=all&taxon_id=${genus}`)).text();
+    expect(body).toContain(`sort=field`);
+    expect(body).toMatch(new RegExp(`href="/specimens\\?[^"]*taxon_id=${genus}[^"]*page=2"`));
+    expect(body).toMatch(new RegExp(`href="/specimens\\?[^"]*taxon_id=${genus}[^"]*sort=field"`));
+    expect(body).toContain(`<form class="search" role="search" method="get" action="/specimens"><input type="hidden" name="scope" value="all"/><input type="hidden" name="taxon_id" value="${genus}"/>`);
+  });
+
+  it("is not a parameter of the API, which refuses it as it refuses any parameter it does not take", async () => {
+    const w = await app();
+    const genus = await w.id("Nomada");
     for (const path of ["/specimens", "/samples", "/specimens/count", "/samples/count"]) {
-      const res = await w.api(`${path}?scope=all&taxon_id=987654`);
+      const res = await w.api(`${path}?scope=all&taxon_id=${genus}`);
       expect(res.status, path).toBe(400);
-      expect(((await res.json()) as { message: string }).message, path).toBe("987654 is not the id of a taxon in the taxonomy.");
+      expect(((await res.json()) as { message: string }).message, path).toContain('Unknown parameter "taxon_id"');
     }
-    const bad = await w.api("/specimens?taxon_id=Nomada");
-    expect(bad.status).toBe(400);
-    expect(((await bad.json()) as { message: string }).message).toContain("is not a taxon_id");
   });
 
   it("filters the downloads", async () => {
@@ -276,5 +339,12 @@ describe("the Taxon box's pick on the pages and in the API", () => {
     expect(csv).not.toContain("PREFIXGENUS");
     const xlsx = await w.server.request(`/specimens.xlsx?scope=all&taxon_id=${genus}`);
     expect(xlsx.status).toBe(200);
+    const read = readXlsxHere(new Uint8Array(await xlsx.arrayBuffer()));
+    if (!read.ok) throw new Error(read.refusal);
+    const cells = read.sheet.rows.map((r) => [...r.cells.values()].map((c) => c.text).join("|"));
+    // The heading row and the five specimens, none of the others.
+    expect(cells).toHaveLength(6);
+    expect(cells.join("\n")).toContain("Nomada fervida alpina");
+    expect(cells.join("\n")).not.toContain("Nomadopsis");
   });
 });

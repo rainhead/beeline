@@ -309,8 +309,6 @@ describe("the listings", () => {
       "scope=all&collector=Barnes&member=WaBA",
     ];
     const header: readonly string[] = kind === "samples" ? SAMPLE_CSV_HEADER : SPECIMEN_CSV_HEADER;
-    // A picked taxon: the id the taxonomy gives Apidae, which holds every determined bee here.
-    queries.push(`scope=all&taxon_id=${((await rows(w.conn, "SELECT entity_id FROM animal WHERE scientific_name = 'Apidae'")) as [[number]])[0]![0]}`);
     for (const q of queries) {
       const api = await w.json(w.keys[person], `/${kind}?${q}&page_size=500`);
       if (kind === "specimens") {
@@ -817,11 +815,9 @@ describe("the description at /api/v1", () => {
     // A parameter the description names is one the endpoint accepts: nothing is described that is refused.
     const w = await world();
     const body = await w.json(w.keys.alice, "");
-    // A taxon_id is accepted only where the taxonomy holds it.
-    const taxonId = String(((await rows(w.conn, "SELECT min(entity_id) FROM animal")) as [[number]])[0]![0]);
     for (const e of body.endpoints.filter((e: any) => e.method === "GET" && e.parameters && ["/samples", "/specimens", "/samples/count", "/specimens/count"].includes(e.route))) {
       for (const [name, spec] of Object.entries<any>(e.parameters)) {
-        const value = spec.values?.[0] ?? (name === "from" || name === "to" ? "2026-01-01" : name === "page" || name === "page_size" ? "1" : name === "year" ? "2026" : name === "inat_observation_id" ? "1" : name === "taxon_id" ? taxonId : "x");
+        const value = spec.values?.[0] ?? (name === "from" || name === "to" ? "2026-01-01" : name === "page" || name === "page_size" ? "1" : name === "year" ? "2026" : name === "inat_observation_id" ? "1" : "x");
         const res = await w.get(w.keys.alice, `${e.route}?${name}=${encodeURIComponent(value)}`);
         expect(res.status, `${e.route} ${name}`).toBe(200);
       }
@@ -1209,7 +1205,7 @@ describe("how much the API lets one person ask of the machine", () => {
 describe("which parameters the listing endpoints take", () => {
   // A filter is offered by the API only when its definition (src/app/listings.ts) carries an `api` text. This
   // list is the whole of what is offered, so a new filter is not exposed to programs without somebody changing it here.
-  const FILTERS_AND_ORDER = ["scope", "q", "from", "to", "place", "collector", "member", "taxon_id", "taxon", "host", "host_rank", "protected_plant", "det", "genus_agreement", "year", "labels", "ecdysis", "kind", "qc", "flag"];
+  const FILTERS_AND_ORDER = ["scope", "q", "from", "to", "place", "collector", "member", "taxon", "host", "host_rank", "protected_plant", "det", "genus_agreement", "year", "labels", "ecdysis", "kind", "qc", "flag"];
   const LOOKUPS = ["sample_number", "field_number", "catalog_number", "inat_observation_id"];
 
   it("describes exactly these parameters for the samples and specimens listings and their counts", () => {
@@ -1229,7 +1225,7 @@ describe("which parameters the listing endpoints take", () => {
     // The sort is the one exception: the API checks it against each listing's own sorts.
     const junk = (name: string) => (name === "from" || name === "to" ? "2026-13-99" : name === "year" ? "1850" : name === "page" ? "0" : "zzz-not-a-value");
     const needsReject = (name: string, values: readonly string[] | undefined) =>
-      name !== "sort" && (values !== undefined || ["from", "to", "year", "page", "q", "place", "collector", "taxon_id", "taxon", "host"].includes(name));
+      name !== "sort" && (values !== undefined || ["from", "to", "year", "page", "q", "place", "collector", "taxon", "host"].includes(name));
     for (const [name, api] of LISTING.apiParameters()) {
       if (!needsReject(name, api.values)) continue;
       const value = ["q", "place", "collector", "taxon", "host"].includes(name) ? "x".repeat(101) : junk(name);

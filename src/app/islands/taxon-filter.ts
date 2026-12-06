@@ -10,10 +10,10 @@
  * bees and bycatch both. The box is the general combobox (./combobox.ts) in its
  * `free` mode, so Enter with nothing highlighted submits the text as typed and
  * Escape behaves as it does on the Collector box. This element adds only the
- * id: it holds the picked taxon's id and the text that was picked, and the id
- * goes along only while the box still holds exactly that text, so editing the
- * text after a pick (and putting it back with Escape) can never send an id for
- * a different name.
+ * id: it holds the id the page was drawn with and the last pick's, each with its
+ * text, and an id goes along only while the box holds exactly its text, so
+ * editing the text after a pick (and putting it back with Escape) can never
+ * send an id for a different name, nor lose the page's own.
  *
  * Server-drawn fallback: a plain <input> that this element takes over, as the
  * combobox does. Without scripting the box is that text box.
@@ -50,8 +50,9 @@ export class TaxonFilterBox extends LitElement {
   declare failed: boolean;
   /** What the box holds now, as far as this element has been told. */
   declare text: string;
-  #pickedId = "";
-  #pickedText = "";
+  /** The taxon the page was drawn with and the text its box showed, and the last pick and its text. A text the box holds goes with the id of whichever of the two named it. */
+  #page = { id: "", text: "" };
+  #pick = { id: "", text: "" };
 
   constructor() {
     super();
@@ -79,10 +80,7 @@ export class TaxonFilterBox extends LitElement {
         this.replaceChildren();
       }
       this.text = this.initial;
-      if (this.picked !== "") {
-        this.#pickedId = this.picked;
-        this.#pickedText = this.initial;
-      }
+      if (this.picked !== "") this.#page = { id: this.picked, text: this.initial };
     }
     super.connectedCallback();
     this.closest("form")?.addEventListener("formdata", this.#onFormData);
@@ -93,9 +91,13 @@ export class TaxonFilterBox extends LitElement {
     super.disconnectedCallback();
   }
 
-  /** The id that goes with what the box holds: the picked one while the text is still what was picked. */
+  /**
+   * The id that goes with what the box holds: that of the last pick while the text is still what was picked, else the
+   * page's own while the text is what the page showed (Escape puts it back after another pick), else none.
+   */
   #idNow(text = this.#boxText()): string {
-    return this.#pickedId !== "" && text === this.#pickedText ? this.#pickedId : "";
+    if (this.#pick.id !== "" && text === this.#pick.text) return this.#pick.id;
+    return this.#page.id !== "" && text === this.#page.text ? this.#page.id : "";
   }
 
   #boxText(): string {
@@ -139,8 +141,7 @@ export class TaxonFilterBox extends LitElement {
         }}
         @pick=${(e: CustomEvent<ComboboxOption>) => {
           const t = e.detail.data as PickerTaxon;
-          this.#pickedId = String(t.id);
-          this.#pickedText = e.detail.value;
+          this.#pick = { id: String(t.id), text: e.detail.value };
           this.text = e.detail.value;
         }}
       ></beeline-combobox>

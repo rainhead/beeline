@@ -492,85 +492,85 @@ samples / staff / filter place_kind=state / countSamples by kind
   2. 5759810b  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "oregon", "or"]
 
 samples / staff / filter place_kind=county / listSamples
-  1. 9db5c948  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
-  2. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  6. f33008c7  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 7d32e407  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  3. 9c689cea  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+  4. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
+  5. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  6. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / staff / filter place_kind=county / samplesCountQuery
-  1. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. f33008c7  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 7d32e407  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / filter place_kind=county / countSamples
-  1. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. f33008c7  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 7d32e407  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / filter place_kind=county / countSamples by season
-  1. d2add485  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 9495fa06  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / filter place_kind=county / countSamples by atlas
-  1. 151fbf27  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 7a7a02e3  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / filter place_kind=county / countSamples by kind
-  1. 9810dcdb  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 83222e58  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / filter place_kind=locality / listSamples
-  1. 04ca8d4e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  3. bbe32a87  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
-  4. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
-  6. f4ad75fc  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 2893fc48  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 2d1a70d2  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+  3. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
+  4. b593eb8e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  5. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  6. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / staff / filter place_kind=locality / samplesCountQuery
-  1. 04ca8d4e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. f4ad75fc  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 2893fc48  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. b593eb8e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / filter place_kind=locality / countSamples
-  1. 04ca8d4e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. f4ad75fc  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 2893fc48  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. b593eb8e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / filter place_kind=locality / countSamples by season
-  1. 3e1fba3f  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. f4ad75fc  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. a6ecf970  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. b593eb8e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / filter place_kind=locality / countSamples by atlas
-  1. 8a711649  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. f4ad75fc  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 8dc46cbd  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. b593eb8e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / filter place_kind=locality / countSamples by kind
-  1. 7db4f605  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. f4ad75fc  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. b593eb8e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. beb01bbb  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / filter place_kind=locality, found nowhere / listSamples
   1. 20c3dc3d  ["%corvallis%", "%nowhere%", "%or%"]
-  2. ea61a0c7  ["%corvallis%", "%nowhere%", "%or%", 50, 0, 11, 11, 11]
-  3. f4ad75fc  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. b593eb8e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  3. ea61a0c7  ["%corvallis%", "%nowhere%", "%or%", 50, 0, 11, 11, 11]
 
 samples / staff / filter place_kind=locality, found nowhere / samplesCountQuery
   1. 20c3dc3d  ["%corvallis%", "%nowhere%", "%or%"]
-  2. f4ad75fc  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. b593eb8e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / filter place_kind=locality, found nowhere / countSamples
   1. 20c3dc3d  ["%corvallis%", "%nowhere%", "%or%"]
-  2. f4ad75fc  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. b593eb8e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / filter place_kind=locality, found nowhere / countSamples by season
-  1. e9f9596d  ["%corvallis%", "%nowhere%", "%or%"]
-  2. f4ad75fc  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. b593eb8e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. e9f9596d  ["%corvallis%", "%nowhere%", "%or%"]
 
 samples / staff / filter place_kind=locality, found nowhere / countSamples by atlas
   1. a6f0b78e  ["%corvallis%", "%nowhere%", "%or%"]
-  2. f4ad75fc  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. b593eb8e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / filter place_kind=locality, found nowhere / countSamples by kind
   1. 7b5752a3  ["%corvallis%", "%nowhere%", "%or%"]
-  2. f4ad75fc  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. b593eb8e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / filter area / listSamples
   1. 2bd9097b  ["usfws", "13588"]
@@ -2065,266 +2065,266 @@ samples / staff / combo from+to+sort=place+kind / countSamples by kind
   1. 76eb4b18  ["2024-06-01", "2024-09-30", "net"]
 
 samples / staff / combo place_kind=county+det=determined / listSamples
-  1. 519c476b  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. 5e5c62e9  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+  1. 22e961f9  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
   3. 99099fe2  [15, 22, 29, 36]
-  4. c28c29a5  [15, 22, 29, 36]
-  5. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  6. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  4. b9865664  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+  5. c28c29a5  [15, 22, 29, 36]
+  6. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
 
 samples / staff / combo place_kind=county+det=determined / samplesCountQuery
-  1. 519c476b  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 22e961f9  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=determined / countSamples
-  1. 519c476b  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 22e961f9  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=determined / countSamples by season
-  1. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. fdc8dffd  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. a112af57  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=determined / countSamples by atlas
-  1. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. f962702b  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. eaeff520  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=determined / countSamples by kind
-  1. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e64b073e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 20dc9472  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=undetermined / listSamples
-  1. 26867528  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
-  2. 26f878c0  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 11217a6b  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
   3. 99099fe2  [19, 26, 33, 40]
   4. c28c29a5  [19, 26, 33, 40]
   5. c428f8dc  [19, 26, 33, 40, 19, 26, 33, 40]
-  6. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  6. feedd2e8  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
 
 samples / staff / combo place_kind=county+det=undetermined / samplesCountQuery
-  1. 26f878c0  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 11217a6b  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=undetermined / countSamples
-  1. 26f878c0  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 11217a6b  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=undetermined / countSamples by season
-  1. 9b8beadc  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 96f28286  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=undetermined / countSamples by atlas
-  1. 47b3af60  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 6b889f91  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=undetermined / countSamples by kind
-  1. b66a50c1  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. eb29d6b9  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=coarse / listSamples
-  1. 38993d30  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. 4f6369b1  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
-  3. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 50b6b8e9  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  3. b1e97af5  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
 
 samples / staff / combo place_kind=county+det=coarse / samplesCountQuery
-  1. 38993d30  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 50b6b8e9  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=coarse / countSamples
-  1. 38993d30  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 50b6b8e9  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=coarse / countSamples by season
-  1. 06996efb  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 0ae1e605  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=coarse / countSamples by atlas
-  1. 6f301661  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 4c960ead  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=coarse / countSamples by kind
-  1. 71761f8d  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 3eaf65c2  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=genus / listSamples
-  1. 1dcb57f5  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. 9e62648a  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
-  3. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. bf05ee27  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+  3. cdfabd40  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=genus / samplesCountQuery
-  1. 1dcb57f5  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. cdfabd40  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=genus / countSamples
-  1. 1dcb57f5  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. cdfabd40  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=genus / countSamples by season
-  1. 778c6899  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 8741a1e7  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=genus / countSamples by atlas
-  1. aee37298  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 3bafc63c  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=genus / countSamples by kind
-  1. 1d8d7cd1  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 33ae0bcd  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=species / listSamples
-  1. 1a63b143  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. 99099fe2  [15, 22, 29, 36]
-  3. c28c29a5  [15, 22, 29, 36]
-  4. c407942b  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
-  5. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  6. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-
-samples / staff / combo place_kind=county+det=species / samplesCountQuery
-  1. 1a63b143  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-
-samples / staff / combo place_kind=county+det=species / countSamples
-  1. 1a63b143  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-
-samples / staff / combo place_kind=county+det=species / countSamples by season
-  1. 17bb297e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-
-samples / staff / combo place_kind=county+det=species / countSamples by atlas
-  1. 3845cd36  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-
-samples / staff / combo place_kind=county+det=species / countSamples by kind
-  1. a41b55d8  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-
-samples / staff / combo place_kind=county+det=from_genus / listSamples
-  1. 295eb88e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. 5363b1f6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+  1. 7adb302c  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
   3. 99099fe2  [15, 22, 29, 36]
   4. c28c29a5  [15, 22, 29, 36]
   5. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  6. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  6. f4feb6f3  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+
+samples / staff / combo place_kind=county+det=species / samplesCountQuery
+  1. 7adb302c  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+
+samples / staff / combo place_kind=county+det=species / countSamples
+  1. 7adb302c  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+
+samples / staff / combo place_kind=county+det=species / countSamples by season
+  1. 046683ec  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+
+samples / staff / combo place_kind=county+det=species / countSamples by atlas
+  1. 5d91886b  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+
+samples / staff / combo place_kind=county+det=species / countSamples by kind
+  1. 15bf8b02  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+
+samples / staff / combo place_kind=county+det=from_genus / listSamples
+  1. 012f91cf  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 129d8a81  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+  3. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  4. 99099fe2  [15, 22, 29, 36]
+  5. c28c29a5  [15, 22, 29, 36]
+  6. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
 
 samples / staff / combo place_kind=county+det=from_genus / samplesCountQuery
-  1. 295eb88e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 012f91cf  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=from_genus / countSamples
-  1. 295eb88e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 012f91cf  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=from_genus / countSamples by season
-  1. df6cd012  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 3764d747  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=from_genus / countSamples by atlas
-  1. 817ed65e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. d16efd2e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=from_genus / countSamples by kind
-  1. 32e8ed4c  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 59acf9a0  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+genus_agreement=agreed / listSamples
-  1. 85395a80  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
-  2. 9bc3b0b4  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed", 50, 0, 11, 11, 11]
-  3. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 75620ec8  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed", 50, 0, 11, 11, 11]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  3. b0abf5b4  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
 
 samples / staff / combo place_kind=county+genus_agreement=agreed / samplesCountQuery
-  1. 85395a80  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. b0abf5b4  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
 
 samples / staff / combo place_kind=county+genus_agreement=agreed / countSamples
-  1. 85395a80  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. b0abf5b4  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
 
 samples / staff / combo place_kind=county+genus_agreement=agreed / countSamples by season
-  1. ac99cece  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 9242e38f  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+genus_agreement=agreed / countSamples by atlas
-  1. 4d9e6257  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. e3538ffe  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
 
 samples / staff / combo place_kind=county+genus_agreement=agreed / countSamples by kind
-  1. 3411728e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 707bf2b6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+genus_agreement=disagreed+det=species / listSamples
-  1. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. ee44f3b8  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
-  3. efc4e395  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed", 50, 0, 11, 11, 11]
+  1. 7df7e4e3  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed", 50, 0, 11, 11, 11]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  3. b1e2b94c  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
 
 samples / staff / combo place_kind=county+genus_agreement=disagreed+det=species / samplesCountQuery
-  1. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. ee44f3b8  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. b1e2b94c  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
 
 samples / staff / combo place_kind=county+genus_agreement=disagreed+det=species / countSamples
-  1. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. ee44f3b8  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. b1e2b94c  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
 
 samples / staff / combo place_kind=county+genus_agreement=disagreed+det=species / countSamples by season
-  1. 3e3354f3  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 6bd7799c  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+genus_agreement=disagreed+det=species / countSamples by atlas
-  1. bfc25bd5  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 0ff00f2f  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+genus_agreement=disagreed+det=species / countSamples by kind
-  1. cc5c1c4a  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 4943b2bc  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+host_rank=species / listSamples
-  1. 6528c8aa  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 11, 11, 11]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  3. f475ae2e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  1. 4d512e45  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 11, 11, 11]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  3. bd4b795c  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
 
 samples / staff / combo place_kind=county+host_rank=species / samplesCountQuery
-  1. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. f475ae2e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. bd4b795c  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
 
 samples / staff / combo place_kind=county+host_rank=species / countSamples
-  1. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. f475ae2e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. bd4b795c  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
 
 samples / staff / combo place_kind=county+host_rank=species / countSamples by season
-  1. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e60f7ae5  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  1. 30b2a984  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+host_rank=species / countSamples by atlas
-  1. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. f788bb67  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  1. 3b1e73e1  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+host_rank=species / countSamples by kind
-  1. 3384a9ea  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. bb967157  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
 
 samples / staff / combo place_kind=county+host_rank=none+det=undetermined / listSamples
-  1. cd1555dc  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  3. e944bbb5  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. c7fc37bf  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+  3. fedf7370  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+host_rank=none+det=undetermined / samplesCountQuery
-  1. cd1555dc  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. fedf7370  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+host_rank=none+det=undetermined / countSamples
-  1. cd1555dc  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. fedf7370  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+host_rank=none+det=undetermined / countSamples by season
-  1. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. f8d0db82  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 648d66ab  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+host_rank=none+det=undetermined / countSamples by atlas
-  1. b77e2c15  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 3a87c660  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+host_rank=none+det=undetermined / countSamples by kind
-  1. bf53fe40  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e3c3c5c6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 92d97e13  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. f5f9fade  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo taxon_rank+det=determined / listSamples
   1. 0c7fa0da  [13, 14, 50, 0, 11, 11, 11]
@@ -3414,85 +3414,85 @@ samples / volunteer / filter place_kind=state / countSamples by kind
   2. cc5728a0  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "oregon", "or"]
 
 samples / volunteer / filter place_kind=county / listSamples
-  1. 1577ac62  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 3458eec7  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
   2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  6. f302a83d  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
+  3. 427a7532  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  4. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  5. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  6. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / volunteer / filter place_kind=county / samplesCountQuery
-  1. 1577ac62  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 427a7532  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / filter place_kind=county / countSamples
-  1. 1577ac62  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 427a7532  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / filter place_kind=county / countSamples by season
-  1. 907a2910  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. e7037d8b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / filter place_kind=county / countSamples by atlas
-  1. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. ec0ebf47  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 83bf851a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / filter place_kind=county / countSamples by kind
-  1. dc2e9922  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 50c1ca4d  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / filter place_kind=locality / listSamples
-  1. 2e54afd9  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
+  1. 2c510f91  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
   2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
   3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  4. c54e48cd  [15, 22, 29, 36, 26, 40]
-  5. d4da47d0  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  6. fb94e5b3  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  4. 8d446d70  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  5. c54e48cd  [15, 22, 29, 36, 26, 40]
+  6. fdd14db1  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / filter place_kind=locality / samplesCountQuery
-  1. d4da47d0  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. fb94e5b3  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 8d446d70  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. fdd14db1  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / filter place_kind=locality / countSamples
-  1. d4da47d0  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. fb94e5b3  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 8d446d70  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. fdd14db1  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / filter place_kind=locality / countSamples by season
-  1. 9acb0e8c  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. fb94e5b3  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 747ee96e  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 8d446d70  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / filter place_kind=locality / countSamples by atlas
-  1. a96bd7d7  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. fb94e5b3  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 8d446d70  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. a89a3e02  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / filter place_kind=locality / countSamples by kind
-  1. 6c0f8545  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. fb94e5b3  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 42edcc86  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 8d446d70  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / filter place_kind=locality, found nowhere / listSamples
   1. 4fffb92c  [9, "%corvallis%", "%nowhere%", "%or%"]
-  2. e11ed210  [9, "%corvallis%", "%nowhere%", "%or%", 50, 0, 9, 9, 9, 9]
-  3. fb94e5b3  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 8d446d70  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  3. e11ed210  [9, "%corvallis%", "%nowhere%", "%or%", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter place_kind=locality, found nowhere / samplesCountQuery
   1. 4fffb92c  [9, "%corvallis%", "%nowhere%", "%or%"]
-  2. fb94e5b3  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 8d446d70  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / filter place_kind=locality, found nowhere / countSamples
   1. 4fffb92c  [9, "%corvallis%", "%nowhere%", "%or%"]
-  2. fb94e5b3  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 8d446d70  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / filter place_kind=locality, found nowhere / countSamples by season
-  1. b48ea7d7  [9, "%corvallis%", "%nowhere%", "%or%"]
-  2. fb94e5b3  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 8d446d70  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. b48ea7d7  [9, "%corvallis%", "%nowhere%", "%or%"]
 
 samples / volunteer / filter place_kind=locality, found nowhere / countSamples by atlas
-  1. b1145f0b  [9, "%corvallis%", "%nowhere%", "%or%"]
-  2. fb94e5b3  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 8d446d70  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. b1145f0b  [9, "%corvallis%", "%nowhere%", "%or%"]
 
 samples / volunteer / filter place_kind=locality, found nowhere / countSamples by kind
-  1. fb049da0  [9, "%corvallis%", "%nowhere%", "%or%"]
-  2. fb94e5b3  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 8d446d70  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. fb049da0  [9, "%corvallis%", "%nowhere%", "%or%"]
 
 samples / volunteer / filter area / listSamples
   1. 765d88b0  [9, "usfws", "13588", 50, 0, 9, 9, 9, 9]
@@ -4986,266 +4986,266 @@ samples / volunteer / combo from+to+sort=place+kind / countSamples by kind
   1. 0ebbdb3c  [9, "2024-06-01", "2024-09-30", "net"]
 
 samples / volunteer / combo place_kind=county+det=determined / listSamples
-  1. 2a9676b5  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
-  2. 3ac16384  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 217c0b15  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
   3. 99099fe2  [15, 22, 29, 36]
-  4. c28c29a5  [15, 22, 29, 36]
-  5. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  6. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  4. b9e297dc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  5. c28c29a5  [15, 22, 29, 36]
+  6. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
 
 samples / volunteer / combo place_kind=county+det=determined / samplesCountQuery
-  1. 3ac16384  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. b9e297dc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=determined / countSamples
-  1. 3ac16384  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. b9e297dc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=determined / countSamples by season
-  1. a0b3e0b8  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 40607d63  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=determined / countSamples by atlas
-  1. 35aa3bc8  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. baa4c505  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=determined / countSamples by kind
-  1. baa18cb6  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 0a85f74c  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=undetermined / listSamples
   1. 25f1d8f3  [26, 40, 26, 40]
-  2. 2fa6a043  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
-  3. 38ac7446  [26, 40]
-  4. 99099fe2  [19, 26, 33, 40]
-  5. d1130d3e  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  6. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 38ac7446  [26, 40]
+  3. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  4. 8b87eccb  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  5. 99099fe2  [19, 26, 33, 40]
+  6. da297928  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / combo place_kind=county+det=undetermined / samplesCountQuery
-  1. d1130d3e  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 8b87eccb  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=undetermined / countSamples
-  1. d1130d3e  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 8b87eccb  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=undetermined / countSamples by season
-  1. a431e82f  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 88a89a93  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=undetermined / countSamples by atlas
-  1. 86697b39  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. e518b8a5  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=undetermined / countSamples by kind
-  1. d6dfc05d  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 68974515  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=coarse / listSamples
-  1. 3e040bb3  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. ce7e02ca  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
-  3. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 4cc0a5ed  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  3. c8b57595  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / combo place_kind=county+det=coarse / samplesCountQuery
-  1. 3e040bb3  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 4cc0a5ed  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=coarse / countSamples
-  1. 3e040bb3  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 4cc0a5ed  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=coarse / countSamples by season
-  1. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. f9907cc4  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 9333eff9  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=coarse / countSamples by atlas
-  1. 2671fbee  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 4892c69a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=coarse / countSamples by kind
-  1. 5c7bff1a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. d4f11f5a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=genus / listSamples
-  1. 224fdef0  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. 79d2a84f  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
-  3. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 02769efa  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 2602a60b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
+  3. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=genus / samplesCountQuery
-  1. 224fdef0  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 02769efa  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=genus / countSamples
-  1. 224fdef0  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 02769efa  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=genus / countSamples by season
-  1. e049a773  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 9b37bb07  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=genus / countSamples by atlas
-  1. 2672868b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 27e89a5f  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=genus / countSamples by kind
-  1. 272622fb  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 8bae1814  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=species / listSamples
-  1. 3824d4c8  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
-  2. 7af37ff6  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  3. 99099fe2  [15, 22, 29, 36]
-  4. c28c29a5  [15, 22, 29, 36]
-  5. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  6. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 45fcbac1  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  3. 8cc69e02  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  4. 99099fe2  [15, 22, 29, 36]
+  5. c28c29a5  [15, 22, 29, 36]
+  6. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
 
 samples / volunteer / combo place_kind=county+det=species / samplesCountQuery
-  1. 7af37ff6  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 8cc69e02  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=species / countSamples
-  1. 7af37ff6  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 8cc69e02  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=species / countSamples by season
-  1. d7ab523e  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 40fc12fc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=species / countSamples by atlas
-  1. 97ef1b5b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. c4331b21  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=species / countSamples by kind
-  1. c599fb99  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. d0625ef5  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=from_genus / listSamples
-  1. 540f1b11  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. 99099fe2  [15, 22, 29, 36]
-  3. b876048b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
-  4. c28c29a5  [15, 22, 29, 36]
-  5. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  6. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 4ad201dd  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  3. 98a1b3ad  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
+  4. 99099fe2  [15, 22, 29, 36]
+  5. c28c29a5  [15, 22, 29, 36]
+  6. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
 
 samples / volunteer / combo place_kind=county+det=from_genus / samplesCountQuery
-  1. 540f1b11  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 4ad201dd  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=from_genus / countSamples
-  1. 540f1b11  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 4ad201dd  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=from_genus / countSamples by season
-  1. 0943a432  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. a5e349b0  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=from_genus / countSamples by atlas
-  1. 08ecdf24  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 9d1867bd  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=from_genus / countSamples by kind
-  1. 73e88ba4  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. e3544ca3  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+genus_agreement=agreed / listSamples
-  1. 67b812b2  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
-  2. c7efa3ed  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed", 50, 0, 9, 9, 9, 9]
-  3. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 8d32ad89  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed", 50, 0, 9, 9, 9, 9]
+  3. b9ca6491  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
 
 samples / volunteer / combo place_kind=county+genus_agreement=agreed / samplesCountQuery
-  1. 67b812b2  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. b9ca6491  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
 
 samples / volunteer / combo place_kind=county+genus_agreement=agreed / countSamples
-  1. 67b812b2  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. b9ca6491  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
 
 samples / volunteer / combo place_kind=county+genus_agreement=agreed / countSamples by season
-  1. acef8078  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. daf39869  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
 
 samples / volunteer / combo place_kind=county+genus_agreement=agreed / countSamples by atlas
-  1. b2fd0e30  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 401130e7  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+genus_agreement=agreed / countSamples by kind
-  1. bb979d39  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 471fad2c  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+genus_agreement=disagreed+det=species / listSamples
-  1. 084b83a0  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  3. f55c35fe  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed", 50, 0, 9, 9, 9, 9]
+  1. 28bb6b9e  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  3. ba316b51  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / combo place_kind=county+genus_agreement=disagreed+det=species / samplesCountQuery
-  1. 084b83a0  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 28bb6b9e  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+genus_agreement=disagreed+det=species / countSamples
-  1. 084b83a0  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 28bb6b9e  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+genus_agreement=disagreed+det=species / countSamples by season
-  1. 7fa53f32  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. bbb5e09c  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
 
 samples / volunteer / combo place_kind=county+genus_agreement=disagreed+det=species / countSamples by atlas
-  1. 1f89d39d  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64604dd2  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
 
 samples / volunteer / combo place_kind=county+genus_agreement=disagreed+det=species / countSamples by kind
-  1. 2b32f4cc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. e7933381  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
 
 samples / volunteer / combo place_kind=county+host_rank=species / listSamples
-  1. 09862df7  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
-  2. cffd6566  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 9, 9, 9, 9]
-  3. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 27f1603e  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  2. 294b53d9  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 9, 9, 9, 9]
+  3. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+host_rank=species / samplesCountQuery
-  1. 09862df7  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 27f1603e  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+host_rank=species / countSamples
-  1. 09862df7  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 27f1603e  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+host_rank=species / countSamples by season
-  1. b55c25f2  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. d23f7dda  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
 
 samples / volunteer / combo place_kind=county+host_rank=species / countSamples by atlas
-  1. 22c89e2b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. c40e8172  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
 
 samples / volunteer / combo place_kind=county+host_rank=species / countSamples by kind
-  1. 536f0bcf  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 4dca9150  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+host_rank=none+det=undetermined / listSamples
-  1. 61e55e0a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
-  2. da6e7d8e  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  3. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 06ac1920  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
+  2. 0bd74558  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  3. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+host_rank=none+det=undetermined / samplesCountQuery
-  1. da6e7d8e  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 0bd74558  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+host_rank=none+det=undetermined / countSamples
-  1. da6e7d8e  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 0bd74558  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+host_rank=none+det=undetermined / countSamples by season
-  1. 55d7532f  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 15b653cb  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+host_rank=none+det=undetermined / countSamples by atlas
-  1. b547904e  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. ba539d1b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+host_rank=none+det=undetermined / countSamples by kind
-  1. 31adf4cd  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. e538015a  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 38c55ac4  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 64116d9b  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo taxon_rank+det=determined / listSamples
   1. 2d9138a5  [9, 13, 14, 50, 0, 9, 9, 9, 9]

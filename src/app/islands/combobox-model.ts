@@ -96,11 +96,16 @@ export function searchLoaded<T>(index: readonly IndexedOption<T>[], query: strin
   const found = (words: readonly string[]) => q.every((t) => words.some((w) => w.startsWith(t)));
   // A state or province whose name or code starts with the text comes before everything else, group 0.
   const groups: ComboboxOption<T>[][] = [[], [], [], []];
+  // The whole index is scanned, each group keeping its first LOADED_LIMIT: a state far down the list must not be missed
+  // because fifty earlier options already matched. Only a full first group ends the scan, since nothing can pass it.
+  const add = (group: number, option: ComboboxOption<T>) => {
+    if (groups[group]!.length < LOADED_LIMIT) groups[group]!.push(option);
+  };
   for (const e of index) {
-    if (e.code !== undefined && found([...e.own, e.code]) && (e.own[0]!.startsWith(q[0]!) || e.code.startsWith(q[0]!))) groups[0]!.push(e.option);
-    else if (found(e.own)) groups[e.own[0]!.startsWith(q[0]!) ? 1 : 2]!.push(e.option);
-    else if (e.note.length > 0 && found([...e.own, ...e.note])) groups[3]!.push(e.option);
-    if (groups[0]!.length + groups[1]!.length >= LOADED_LIMIT) break;
+    if (e.code !== undefined && found([...e.own, e.code]) && (e.own[0]!.startsWith(q[0]!) || e.code.startsWith(q[0]!))) add(0, e.option);
+    else if (found(e.own)) add(e.own[0]!.startsWith(q[0]!) ? 1 : 2, e.option);
+    else if (e.note.length > 0 && found([...e.own, ...e.note])) add(3, e.option);
+    if (groups[0]!.length >= LOADED_LIMIT) break;
   }
   return groups.flat().slice(0, LOADED_LIMIT);
 }

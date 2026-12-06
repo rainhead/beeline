@@ -1026,8 +1026,16 @@ export async function withoutUnknownTaxon(db: Kysely<Database>, query: ListingQu
 export async function withoutUnknownPlace(db: Kysely<Database>, query: ListingQuery, reader: Reader): Promise<ListingQuery> {
   if (query.placeKind === "") return query;
   const stands = (await prepareFilters(db, { ...EMPTY_QUERY, place: query.place, placeKind: query.placeKind }, {}, reader)).placeKind;
-  return stands === query.placeKind ? query : { ...query, placeKind: "" };
+  // The query carries the decision (PLACE_DECIDED survives a spread), so nothing downstream of the page decides again:
+  // the pill, the rows, the total, the links and the downloads all agree, whatever happens to the data meanwhile.
+  return { ...query, placeKind: stands === query.placeKind ? query.placeKind : "", [PLACE_DECIDED]: true } as ListingQuery;
 }
+
+/** Marks a query whose place pick was already decided (`withoutUnknownPlace`): its `placeKind` is the answer. */
+const PLACE_DECIDED = Symbol("placeDecided");
+
+/** How many times a place pick was looked for in the store; a test reads it to see that a page decides once. */
+export const placeProbes = { count: 0 };
 
 export interface SampleRow {
   sample_id: number;
@@ -1876,7 +1884,10 @@ export function placeExact(kind: PlaceKind, text: string, p: PlaceColumns): RawB
   const readings = placeReadings(kind, text);
   if (readings.length === 0) return null;
   // A county iNaturalist stored with its state or district after a comma is read by its first part.
-  const countyNorm = placeNorm(sql`CASE WHEN ${p.county} LIKE '%,%' THEN split_part(${p.county}, ',', 1) ELSE ${p.county} END`);
+  // A US county is compared without its "County" on the stored side as on the picked text's (`countyNames`), so a county
+  // stored as "Benton County" and one stored as "Benton" are the same, whichever way the pick spells it.
+  const countyBase = placeNorm(sql`CASE WHEN ${p.county} LIKE '%,%' THEN split_part(${p.county}, ',', 1) ELSE ${p.county} END`);
+  const countyNorm = sql`CASE WHEN s.country = 'USA' THEN regexp_replace(${countyBase}, ' county$', '') ELSE ${countyBase} END`;
   const one = (r: PlaceReading) => {
     const parts: RawBuilder<boolean>[] = [];
     if (r.locality !== null) parts.push(sql<boolean>`${placeNorm(p.locality)} = ${r.locality}`);
@@ -3045,10 +3056,12 @@ const FILTER_PREPARE: { [K in FilterKey]?: (v: ListingQuery[K], db: Kysely<Datab
   placeKind: async (v, db, query, reader) => {
     // "" is a decision (no pick stands, the words apply) that callers pass along so the probe runs once; null is "not decided".
     if (v === "") return "";
+    if ((query as { [PLACE_DECIDED]?: true })[PLACE_DECIDED] === true) return v;
     if (reader === undefined) return null;
     const exact = placeExact(v as PlaceKind, query.place, placeColumns(reader));
     if (exact === null) return "";
     const own = reader.staff ? sql`` : sql`LEFT JOIN ${ownSamplesSql(reader)} own ON own.sample_id = s.entity_id`;
+    placeProbes.count += 1;
     const { rows } = await sql`SELECT 1 FROM sample s ${own} WHERE ${exact} LIMIT 1`.execute(db);
     return rows.length > 0 ? v : "";
   },

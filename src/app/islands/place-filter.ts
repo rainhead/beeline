@@ -42,6 +42,7 @@ export class PlaceFilterBox extends LitElement {
     pickedArea: { attribute: "picked-area" },
     placeName: { attribute: "place-name" },
     alsoPlace: { attribute: "also-place" },
+    areaShown: { attribute: "area-shown", type: Boolean },
     inputId: { attribute: "input-id" },
     name: {},
     initial: {},
@@ -56,6 +57,8 @@ export class PlaceFilterBox extends LitElement {
   /** The parameter the text goes under, and the place the address held beside an area. The box's own input is unnamed when it shows an area. */
   declare placeName: string;
   declare alsoPlace: string;
+  /** Whether the box shows an area's name, so the address's own place is not its text. */
+  declare areaShown: boolean;
   declare inputId: string;
   declare name: string;
   declare initial: string;
@@ -73,6 +76,7 @@ export class PlaceFilterBox extends LitElement {
     this.pickedArea = "";
     this.placeName = "place";
     this.alsoPlace = "";
+    this.areaShown = false;
     this.inputId = "";
     this.name = "";
     this.initial = "";
@@ -93,7 +97,7 @@ export class PlaceFilterBox extends LitElement {
         this.#drawn = input.defaultValue;
         this.replaceChildren();
       } else this.#drawn = this.initial;
-      this.#page = { text: this.#drawn, kind: this.pickedKind, area: this.pickedArea, place: this.alsoPlace };
+      this.#page = { text: this.#drawn, kind: this.pickedKind, area: this.pickedArea, place: this.areaShown ? this.alsoPlace : this.#drawn };
     }
     super.connectedCallback();
     this.closest("form")?.addEventListener("formdata", this.#onFormData);
@@ -127,6 +131,7 @@ export class PlaceFilterBox extends LitElement {
     if (meaning.area !== "") {
       const untouched = meaning === this.#page;
       e.formData.set(this.kindName, untouched ? meaning.kind : "");
+      // Beside an area, an unchanged box keeps the address's own place (or the box's text where the box shows it).
       if (untouched && (meaning.place ?? "") !== "") e.formData.set(this.placeName, meaning.place!);
       else e.formData.delete(this.placeName);
     } else {

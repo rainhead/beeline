@@ -113,6 +113,26 @@ export async function hostPlantSuggestions(db: Kysely<Database>): Promise<Sugges
 }
 
 /**
+ * The state rows for the stored states, whatever order they come in. A state is offered by its name, with what it is
+ * and its code beside; a code the catalog has no name for stays as it is. A store that spells a state out
+ * ("Washington") and one that holds its code ("WA") make one row, which keeps the note that carries the code.
+ */
+export function stateRows(stored: readonly string[], m: Messages): Suggestion[] {
+  const rows = new Map<string, Suggestion>();
+  for (const state of stored) {
+    if (state === "") continue;
+    const name = Object.hasOwn(m.combobox.regions, state) ? m.combobox.regions[state] : undefined;
+    const row: Suggestion =
+      name === undefined
+        ? { value: state, kind: "state" }
+        : { value: name, note: m.combobox.regionNote(m.combobox.provinces.includes(state), state), kind: "state" };
+    const key = row.value.toLowerCase();
+    if (rows.get(key)?.note === undefined) rows.set(key, row);
+  }
+  return [...rows.values()];
+}
+
+/**
  * The places a reader's place filter can search, for the Place filter
  * (beeline-y2ic), built from exactly the values `placeMatches` reads and
  * through the same rule that hides a withheld sample's place from a reader
@@ -138,7 +158,8 @@ export async function placeSuggestions(db: Kysely<Database>, ctx: SuggestionCont
   const own = reader.staff ? sql`` : sql`LEFT JOIN ${ownSamplesSql(reader)} own ON own.sample_id = s.entity_id`;
   const places = await sql<{ locality: string | null; county: string | null; state: string | null; country: string | null }>`
     SELECT DISTINCT ${p.locality} AS locality, ${p.county} AS county, s.state_province AS state, s.country AS country
-    FROM sample s ${own}`.execute(db);
+    FROM sample s ${own}
+    ORDER BY 1, 2, 3, 4`.execute(db);
   const areas = await sql<{ kind: keyof Messages["combobox"]["areaKind"]; name: string; source: string; source_id: string }>`
     SELECT DISTINCT sac.kind AS kind, sac.name AS name, sac.source AS source, sac.source_id AS source_id
     FROM sample s ${own}
@@ -148,26 +169,11 @@ export async function placeSuggestions(db: Kysely<Database>, ctx: SuggestionCont
   // The same whitespace the filter squashes (`normPlace`), not JavaScript's wider trim, so a row reads back as its place.
   const clean = (v: string | null) => squashSpace(v ?? "");
   const regionName = (code: string) => (Object.hasOwn(m.combobox.regions, code) ? m.combobox.regions[code] : undefined);
-  const states: Suggestion[] = [];
   const counties: Suggestion[] = [];
   const localities: Suggestion[] = [];
-  const seenState = new Set<string>();
   const seenCounty = new Set<string>();
   for (const r of places.rows) {
     const state = clean(r.state);
-    if (state !== "") {
-      // A state is offered by its name, with what it is and its code beside; a code the catalog has no name for stays as it is.
-      // A store that spells a state out ("Washington") and one that holds its code ("WA") are one row, found by either.
-      const name = regionName(state);
-      const row: Suggestion =
-        name === undefined
-          ? { value: state, kind: "state" }
-          : { value: name, note: m.combobox.regionNote(m.combobox.provinces.includes(state), state), kind: "state" };
-      if (!seenState.has(row.value.toLowerCase())) {
-        seenState.add(row.value.toLowerCase());
-        states.push(row);
-      }
-    }
     const county = clean(countyName(clean(r.county)));
     // The county as a person says it, once: the county's own row and the note of each locality in it. A county the store
     // already spells with "County" does not get a second one.
@@ -207,6 +213,7 @@ export async function placeSuggestions(db: Kysely<Database>, ctx: SuggestionCont
   });
   // A pick must survive whole in the address (PLACE_PICK_MAX_CHARS): a row longer than that is not offered.
   const fits = (r: Suggestion) => r.value.length <= PLACE_PICK_MAX_CHARS;
+  const states = stateRows(places.rows.map((r) => clean(r.state)), m);
   return [...states.sort(byValue), ...counties.sort(byValue), ...named.sort(byValue), ...distinctLocalities].filter(fits);
 }
 

@@ -4,7 +4,8 @@ import type { InatClient } from "../src/app/auth.js";
 import { createApp } from "../src/app/server.js";
 import { ACTING_COOKIE, IMPERSONATING_COOKIE } from "../src/app/acting.js";
 import { en } from "../src/app/messages/en.js";
-import { ALL, EMPTY_QUERY, STAFF_READER, listSamples, listSpecimens, squashSpace, withoutUnknownPlace, PLACE_PICK_MAX_CHARS, type ListingQuery, type Reader } from "../src/app/listings.js";
+import { stateRows } from "../src/app/suggestions.js";
+import { ALL, EMPTY_QUERY, placeProbes, STAFF_READER, listSamples, listSpecimens, squashSpace, withoutUnknownPlace, PLACE_PICK_MAX_CHARS, type ListingQuery, type Reader } from "../src/app/listings.js";
 import { indexLoaded, searchLoaded as search } from "../src/app/islands/combobox-model.js";
 import { refreshPlantCommonNames } from "../src/plant-common-names.js";
 import { createMemoryDb, insertCleanSample, scratchPaths } from "./helpers.js";
@@ -464,6 +465,16 @@ describe("the place suggestion list", () => {
     expect(find("benton")).toEqual(["Benton County, WA", "Benton Plains, Benton County, WA"]);
   });
 
+  it("finds a state that comes after more than fifty other matches", () => {
+    const options = [
+      ...Array.from({ length: 60 }, (_, i) => ({ value: `Wa Locality ${i}, King County, WA` })),
+      { value: "Washington", note: "state, WA", kind: "state" },
+    ];
+    const found = search(indexLoaded(options), "wa");
+    expect(found).toHaveLength(50);
+    expect(found[0]!.value).toBe("Washington");
+  });
+
   it("shows at most fifty at once", () => {
     const many = Array.from({ length: 400 }, (_, i) => ({ value: `Locality ${i}` }));
     expect(search(indexLoaded(many), "loc")).toHaveLength(50);
@@ -689,31 +700,61 @@ describe("the exact place filter (place_kind and area)", () => {
     }
   });
 
-  it("keeps the page's own area and place, kind and all, in the Place menu's form without scripting", async () => {
+  it("draws the Place menu's box as a plain named text box, with what the page was drawn with told to the island only", async () => {
     const f = await fixture();
     const app = await f.appFor(f.sam);
     const menu = async (query: string) => {
       const html = await (await app.request(`/samples?scope=all&${query}`)).text();
       const at = html.indexOf("<place-filter-box");
-      return html.slice(html.lastIndexOf("<div", at), html.indexOf("</place-filter-box>", at) + 400);
+      return html.slice(html.lastIndexOf("<div", at), html.indexOf("</div>", at));
     };
-    // A pick: the kind rides along, the box is the place.
-    const pick = await menu("place=Benton+County%2C+OR&place_kind=county");
-    expect(pick).toContain('name="place"');
-    expect(pick).toContain('type="hidden" name="place_kind" value="county"');
-    // An area: the box shows its name and is not a place to search; the key rides along.
-    const area = await menu("area=usfws%3A13588");
-    expect(area).toContain("Ankeny National Wildlife Refuge");
-    expect(area).toContain('type="hidden" name="area" value="usfws:13588"');
-    expect(area).not.toMatch(/<input id="place" name="place"/);
-    // Both in a hand-written address: the area's name is shown, and the place and its kind ride along too.
+    // Without scripting the box is `place` and nothing else is sent: a pick or an area becomes a word match on its text.
+    for (const query of ["place=Benton+County%2C+OR&place_kind=county", "area=usfws%3A13588", "area=usfws%3A13588&place=Marion+County%2C+OR&place_kind=county", ""]) {
+      const html = await menu(query);
+      expect(html, query).toMatch(/<input id="place" name="place" type="text"/);
+      expect(html, query).not.toContain('type="hidden"');
+    }
+    expect(await menu("place=Benton+County%2C+OR&place_kind=county")).toContain('picked-kind="county"');
+    // An area: the box shows its name, and the island is told the address's own place beside it.
     const both = await menu("area=usfws%3A13588&place=Marion+County%2C+OR&place_kind=county");
-    expect(both).toContain('type="hidden" name="area" value="usfws:13588"');
-    expect(both).toContain('type="hidden" name="place" value="Marion County, OR"');
-    expect(both).toContain('type="hidden" name="place_kind" value="county"');
-    // Nothing in the address: nothing is carried.
-    const none = await menu("");
-    expect(none).not.toContain('type="hidden"');
+    expect(both).toContain("Ankeny National Wildlife Refuge");
+    expect(both).toContain('picked-area="usfws:13588"');
+    expect(both).toContain("area-shown");
+    expect(both).toContain('also-place="Marion County, OR"');
+  });
+
+  it("decides a place pick once for a page request: one probe for the rows, the total, the links and the download", async () => {
+    const f = await fixture();
+    const app = await f.appFor(f.sam);
+    for (const path of ["/samples", "/specimens", "/samples.csv"]) {
+      placeProbes.count = 0;
+      const res = await app.request(`${path}?scope=all&place=${encodeURIComponent("Benton County, OR")}&place_kind=county`);
+      expect(res.status, path).toBe(200);
+      await res.text();
+      expect(placeProbes.count, path).toBe(1);
+    }
+    // A pick that does not stand is decided once too, and the page is then the words.
+    placeProbes.count = 0;
+    const html = await (await app.request(`/specimens?scope=all&place=${encodeURIComponent("Nowhere County, OR")}&place_kind=county`)).text();
+    expect(placeProbes.count).toBe(1);
+    expect(html).toContain("Place containing: Nowhere County, OR");
+  });
+
+  it("makes one state row of a state spelled out and its code, with the code's note, in whichever order they come", () => {
+    for (const order of [["OR", "Oregon"], ["Oregon", "OR"]]) {
+      const rows = stateRows(order, en);
+      expect(rows, order.join()).toEqual([{ value: "Oregon", note: "state, OR", kind: "state" }]);
+    }
+  });
+
+  it("finds a US county stored with its 'County' by a pick that leaves it out, and one stored without it by a pick that has it", async () => {
+    const { db, wes } = await fixture();
+    const find = async (place: string) =>
+      (await listSamples(db, { ...EMPTY_QUERY, scope: ALL, place, placeKind: "county" }, wes, reader(wes))).rows.map((r) => r.locality);
+    expect(await find("Cloud, OR")).toEqual(["Cloud Meadow"]);
+    expect(await find("Cloud County, OR")).toEqual(["Cloud Meadow"]);
+    expect(await find("Benton, OR")).toEqual(["Corvallis Mill Race"]);
+    expect(await find("Benton County, OR")).toEqual(["Corvallis Mill Race"]);
   });
 
   it("works with the filters that have stopped DuckDB before, on both listings", async () => {

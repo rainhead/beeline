@@ -16,6 +16,14 @@
  *    to send with the page (the taxon picker's). The list opens only once
  *    something is typed.
  *
+ *  - `src`, the address of a list the server holds (`/suggestions/<kind>.json`,
+ *    src/app/suggestions.ts), fetched once when the box first takes focus and
+ *    searched here with the same word matching, so a page carries none of it
+ *    (beeline-td4v). It behaves as a search, listing nothing until something
+ *    is typed, and says when the list is on its way or did not come, with a
+ *    button to ask again. The server draws a plain box with no datalist, which
+ *    is all there is without scripting; a failed load leaves that box.
+ *
  * Two ways to use a choice:
  *  - by default a pick fills the box, which submits under `name` with its
  *    form: a field.
@@ -31,7 +39,8 @@
  * option) and `cancel` (Escape).
  */
 import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { filterOptions, keyAction, type ComboboxOption } from "./combobox-model.js";
+import { filterOptions, keyAction, matchesWords, type ComboboxOption } from "./combobox-model.js";
+import { loadSuggestions } from "./suggestions.js";
 import { messagesFor } from "../messages/index.js";
 
 const m = messagesFor(null);
@@ -55,10 +64,12 @@ export class BeelineCombobox extends LitElement {
     free: { type: Boolean },
     clearOnPick: { type: Boolean, attribute: "clear-on-pick" },
     emptyText: { attribute: "empty-text" },
+    src: {},
     options: { attribute: false },
     search: { attribute: false },
     renderOption: { attribute: false },
     renderFooter: { attribute: false },
+    loadState: { state: true },
     query: { state: true },
     open: { state: true },
     active: { state: true },
@@ -75,6 +86,11 @@ export class BeelineCombobox extends LitElement {
   declare free: boolean;
   declare clearOnPick: boolean;
   declare emptyText: string;
+  /** Where the list is fetched from, once, when the box first takes focus; empty for a list given another way. */
+  declare src: string;
+  /** The `src` list: not asked for yet, on its way, failed, or here. */
+  declare loadState: "idle" | "pending" | "failed" | "ready";
+  #loaded: ComboboxOption[] = [];
   declare options: ComboboxOption[];
   declare search: ((query: string) => ComboboxOption[]) | undefined;
   declare renderOption: ((option: ComboboxOption) => TemplateResult | string) | undefined;
@@ -103,6 +119,8 @@ export class BeelineCombobox extends LitElement {
     this.free = false;
     this.clearOnPick = false;
     this.emptyText = m.combobox.noMatches;
+    this.src = "";
+    this.loadState = "idle";
     this.options = [];
     this.search = undefined;
     this.renderOption = undefined;
@@ -263,6 +281,7 @@ export class BeelineCombobox extends LitElement {
 
   /** The options shown for what is in the box now. */
   #shown(): ComboboxOption[] {
+    if (this.src !== "") return this.query.trim() === "" ? [] : this.#loaded.filter((o) => matchesWords(this.query, o.value) || (o.label !== undefined && matchesWords(this.query, o.label)));
     if (this.search !== undefined) return this.query.trim() === "" ? [] : this.search(this.query);
     return this.#all ? [...this.options] : filterOptions(this.options, this.query);
   }
@@ -274,7 +293,31 @@ export class BeelineCombobox extends LitElement {
    */
   #panelShown(shown: ComboboxOption[]): boolean {
     if (!this.open) return false;
-    return this.search !== undefined ? this.query.trim() !== "" : shown.length > 0 || this.renderFooter !== undefined;
+    return this.#searching ? this.query.trim() !== "" : shown.length > 0 || this.renderFooter !== undefined;
+  }
+
+  /** Whether the list opens only once something is typed: a `search`, or a list fetched from `src`. */
+  get #searching(): boolean {
+    return this.search !== undefined || this.src !== "";
+  }
+
+  /** Fetch the `src` list if it has not come: when the box takes focus, and when Try again is pressed. */
+  #load() {
+    if (this.src === "" || this.loadState === "pending" || this.loadState === "ready") return;
+    this.loadState = "pending";
+    const src = this.src;
+    loadSuggestions(src).then(
+      (list) => {
+        // An answer for an address the box no longer names is dropped, and the
+        // state cleared so the next focus asks for the current one.
+        if (src !== this.src) return void (this.loadState = "idle");
+        this.#loaded = list;
+        this.loadState = "ready";
+      },
+      () => {
+        this.loadState = src === this.src ? "failed" : "idle";
+      },
+    );
   }
 
   /** Open the list, highlighting the option the box holds, if any. */
@@ -298,15 +341,47 @@ export class BeelineCombobox extends LitElement {
       if (this.active < 0 && !e.altKey) this.active = 0;
       return;
     }
-    const footer = this.renderFooter !== undefined && this.#panelShown(shown);
+    // Tab goes on into a control under the open list: the footer, or Try again.
+    const footer = (this.renderFooter !== undefined || (this.src !== "" && this.loadState === "failed" && shown.length === 0)) && this.#panelShown(shown);
     const r = keyAction({ open: this.open, active: this.active, count: shown.length, free: this.free, footer }, e.key, e.altKey, e.shiftKey);
-    if (r.prevent) e.preventDefault();
+    // An Escape that closed the list or put text back was used here. One that
+    // found the list closed and the box as it was focused did nothing, so it
+    // is left to whatever holds the box: a column menu closes on it.
+    const idle = e.key === "Escape" && !this.#panelShown(shown) && this.query === (this.clearOnPick ? "" : this.#initial);
+    if (r.prevent && !idle) e.preventDefault();
     const option = r.pick ? shown[this.active] : undefined;
     this.open = r.open;
     this.active = r.active;
     if (option !== undefined) this.#pick(option);
     if (r.revert || (r.cancel && this.clearOnPick)) this.query = this.clearOnPick ? "" : this.#initial;
     if (r.cancel) this.dispatchEvent(new CustomEvent("cancel", { bubbles: true }));
+  }
+
+  /** What the panel says while the `src` list is on its way or has failed. */
+  #loadStatus() {
+    if (this.loadState === "failed") {
+      return html`<p class="meta" role="status">
+        ${m.combobox.loadFailed}
+        <button
+          type="button"
+          class="button outlined"
+          @mousedown=${(e: Event) => {
+            // A click with the mouse keeps focus in the box, where the keys work.
+            e.preventDefault();
+          }}
+          @click=${() => {
+            // Also what Enter and Space on the focused button fire. The button
+            // goes when the load starts, so focus goes back to the box, which
+            // keeps the list open.
+            this.#load();
+            this.querySelector("input")?.focus();
+          }}
+        >
+          ${m.combobox.retry}
+        </button>
+      </p>`;
+    }
+    return html`<p class="meta" role="status">${m.combobox.loading}</p>`;
   }
 
   override render() {
@@ -336,7 +411,7 @@ export class BeelineCombobox extends LitElement {
         aria-label=${this.label || nothing}
         aria-autocomplete="list"
         aria-expanded=${showPanel ? "true" : "false"}
-        aria-controls=${this.#listId}
+        aria-controls=${showPanel && shown.length > 0 ? this.#listId : nothing}
         aria-activedescendant=${activeId}
         autocomplete="off"
         autocorrect=${this.free ? nothing : "off"}
@@ -350,21 +425,24 @@ export class BeelineCombobox extends LitElement {
           this.query = (e.target as HTMLInputElement).value;
           this.#all = false;
           this.open = true;
-          this.active = this.search !== undefined ? 0 : -1;
+          // A search highlights its first match, so Enter takes it; a free box
+          // keeps nothing highlighted, so Enter submits what was typed.
+          this.active = this.#searching && !this.free ? 0 : -1;
         }}
         @focus=${() => {
           this.#initial = this.query;
           // A fixed list opens on focus, so its choices are seen before
           // anything is typed; a search waits for a query.
-          if (this.search === undefined) this.#openList(shown);
+          if (!this.#searching) this.#openList(shown);
           else this.open = true;
+          this.#load();
         }}
         @click=${() => {
-          if (!this.open && this.search === undefined) this.#openList(shown);
+          if (!this.open && !this.#searching) this.#openList(shown);
         }}
         @keydown=${(e: KeyboardEvent) => this.#key(e, shown)}
       />
-      ${this.search === undefined
+      ${!this.#searching
         ? html`<button
             type="button"
             class="combobox-toggle"
@@ -403,7 +481,9 @@ export class BeelineCombobox extends LitElement {
               this.querySelector<HTMLInputElement>("input[role=combobox]")?.focus();
             }}
           >
-            ${shown.length === 0
+            ${shown.length === 0 && this.src !== "" && this.loadState !== "ready"
+              ? this.#loadStatus()
+              : shown.length === 0
               ? this.emptyText === ""
                 ? nothing
                 : html`<p class="meta">${this.emptyText}</p>`

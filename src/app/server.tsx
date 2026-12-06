@@ -286,6 +286,7 @@ import { archiveDir, readArchiveManifest } from "./program-archives.js";
 import { ArchiveTooLarge, ECDYSIS_CHECK_JOB, ECDYSIS_CHECK_MIN_INTERVAL_MS, ecdysisCheckOf, associationYears, associationsCsv, yearAssociationsFile, beingWritten, buildArchive, collectionOf, completeDownload, readsWholeCollection, downloadById, downloadSpecimens, idsOf, ReadSuperseded, startDownload, uploadFileName, uploadStateOf, type DownloadRecord } from "./ecdysis-upload.js";
 import { describeScope, ECDYSIS_COLLECTIONS, readMarkerOf } from "../fetch-ecdysis.js";
 import { SampleListing, SpecimenListing } from "./views/listings.js";
+import { SUGGESTION_KINDS } from "./suggestions.js";
 import {
   gatherSample,
   gatherSpecimen,
@@ -2437,8 +2438,24 @@ export function createApp({
   // The names change only when the tree is promoted; a few minutes' staleness
   // costs nothing and saves 400 KB on every page of a long sitting.
   app.get("/determinations/taxa.json", async (c) => {
+    // The header is set only once the list is in hand, so an error's response is never cached for ten minutes.
+    const taxa = await entryTaxa(db);
     c.header("cache-control", "private, max-age=600");
-    return c.json(await entryTaxa(db));
+    return c.json(taxa);
+  });
+
+  // The lists the listings' filter boxes offer as someone types (beeline-td4v),
+  // one route for every kind: /suggestions/collectors.json, and later host
+  // plants and places. Fetched once when a box first takes focus and searched
+  // in the browser, like the taxa above, behind the same sign-in gate.
+  app.get("/suggestions/:file{[a-z-]+\\.json}", async (c) => {
+    // Only the registry's own keys: `constructor` is a property of every object.
+    const name = c.req.param("file").slice(0, -".json".length);
+    const kind = Object.hasOwn(SUGGESTION_KINDS, name) ? SUGGESTION_KINDS[name] : undefined;
+    if (kind === undefined) return c.notFound();
+    const list = await kind(db, { personId: c.get("acting").personId, noProgram: c.get("m").combobox.noProgram });
+    c.header("cache-control", "private, max-age=600");
+    return c.json(list);
   });
 
   // Names from Ecdysis's taxonomy the tree does not hold yet, for the picker

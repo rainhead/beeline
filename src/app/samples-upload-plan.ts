@@ -288,7 +288,7 @@ export async function readNow(db: Kysely<Database>, ids: number[], reader: Reade
   const query = { ...EMPTY_QUERY, scope: ALL };
   for (let i = 0; i < ids.length; i += CHUNK) {
     const chunk = ids.slice(i, i + CHUNK);
-    const page = await listSamples(db, query, 0, reader, { ids: chunk, limit: chunk.length, offset: 0, withTotal: false, withFlagWords: false, hostNames: "common" });
+    const page = await listSamples(db, query, 0, reader, { ids: chunk, limit: chunk.length, offset: 0, withTotal: false, hostNames: "common" });
     const methodOf = new Map(
       (await sql<{ sample_id: number; method_code: string }>`SELECT sample_id, method_code FROM sample_method WHERE sample_id IN (${sql.join(chunk.map((id) => sql`${id}`))})`.execute(db)).rows.map((m) => [Number(m.sample_id), m.method_code] as const),
     );

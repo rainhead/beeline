@@ -377,7 +377,7 @@ export function registerReadRoutes(api: Hono<ApiEnv>, db: Kysely<Database>, read
         return refuse(c, err);
       }
       const { query, exact } = parsed;
-      const options = { limit: pageSize, offset: (query.page - 1) * pageSize, withFlagWords: false, exact };
+      const options = { limit: pageSize, offset: (query.page - 1) * pageSize, exact };
       const answer = (total: number, rows: unknown[]) =>
         c.json({ total, page: query.page, page_size: pageSize, pages: Math.max(1, Math.ceil(total / pageSize)), rows });
       if (kind === "samples") {

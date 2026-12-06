@@ -7,8 +7,8 @@ import { createKysely } from "../src/db.js";
 import { createMemoryDb, insertCleanSample, rows, scratchPaths } from "./helpers.js";
 
 /**
- * The samples listing's Flags column (beeline-ik0d, Peter 2026-11-04): one
- * chip per kind of flag, named for the problem, and a filter for one kind.
+ * The samples listing's filter for one kind of flag (beeline-ik0d, Peter 2026-11-04). It was the Flags column's, and is
+ * now in the Specimens column's menu (beeline-8jj2.4); the cell's own lines are test/samples-specimens-cell.test.ts's.
  */
 
 const unusedInat: InatClient = {
@@ -71,36 +71,7 @@ async function setup() {
 
 const link = (id: number) => `href="/samples/${id}"`;
 
-describe("the Flags column", () => {
-  it("shows a hold by its reason, cut short, with the whole reason in its panel", async () => {
-    const { get } = await setup();
-    const page = await get("/samples?scope=all");
-    expect(page).toContain(`Pin is in the river; as…<span class="visually-hidden">: ${s.flagSeverity.blocking}</span>`);
-    expect(page).toContain("<q>Pin is in the river; asked the collector to move it</q>");
-    expect(page).toContain(`${s.flag.locality_format}<span class="visually-hidden">`);
-  });
-
-  it("keeps a hold's note from a reader the location is withheld from, as the sample page does", async () => {
-    const { get, getAsVolunteer } = await setup();
-    expect(await get("/samples?scope=all")).toContain("Behind 1234 Elm St");
-    const page = await getAsVolunteer("/samples?scope=all");
-    expect(page).not.toContain("Elm St");
-    expect(page).toContain(`${s.flag.staff_hold}<span class="visually-hidden">`);
-  });
-
-  it("shows three kinds of flag and links to the sample for the rest", async () => {
-    const { get, ids } = await setup();
-    const page = await get("/samples?scope=all");
-    expect(page).toContain(`<a href="/samples/${ids.many}">${s.flagMore(2)}</a>`);
-    // Blocking first: the county is only a heads-up, so it is among those
-    // left over, and its chip is not drawn.
-    expect(page).not.toContain(`${s.flag.missing_recommended_field}<span class="visually-hidden">`);
-    // Unless it is the kind the listing is filtered to, which comes first.
-    const filtered = await get("/samples?scope=all&flag=missing_recommended_field");
-    expect(filtered).toContain(`${s.flag.missing_recommended_field}<span class="visually-hidden">`);
-    expect(filtered).toContain(`<a href="/samples/${ids.many}">${s.flagMore(2)}</a>`);
-  });
-
+describe("the filter for one kind of flag", () => {
   it("filters to one kind of flag", async () => {
     const { get, ids } = await setup();
     const page = await get("/samples?scope=all&flag=staff_hold");

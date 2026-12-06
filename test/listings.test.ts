@@ -271,16 +271,14 @@ describe("sample listing", () => {
     expect(body).toContain("3 samples");
   });
 
-  it("names each row's flags, says whether each blocks printing, and explains it on click (beeline-ik0d)", async () => {
+  it("shows each row's Specimens cell by stage, and no Flags column (beeline-ik0d, beeline-8jj2.4)", async () => {
     const { app } = await listingApp();
     const body = await get(app, "/samples");
-    // A-2 has no locality: the chip names the field, its accessible name
-    // says it blocks printing, and its panel carries the rule's instruction.
-    const s = en.listings.status;
-    expect(body).toContain(`<summary class="chip blocking" title="${s.flagSeverity.blocking}: ${en.qcInstructions.missing_required_field}">`);
-    expect(body).toContain(`${s.flagMissing.locality}<span class="visually-hidden">: ${s.flagSeverity.blocking}</span>`);
-    expect(body).toContain(`<p>${en.qcInstructions.missing_required_field}</p>`);
-    expect(body).toContain("clean");
+    // A-2 is from a settled season and nobody released it, so its places never print; the held-back line, with a blocking
+    // flag's name and its explanation, is test/samples-specimens-cell.test.ts's.
+    expect(body).toContain(en.listings.filters.neverPrintedCount(3));
+    expect(body).not.toContain("flag-chips");
+    expect(body).not.toContain("Flags</span>");
   });
 
   it("says what a sample and a specimen are under each heading, filtered or not", async () => {

@@ -110,11 +110,11 @@ describe("the Samples listing's Specimens cell", () => {
     expect(rowOf(html, "T-1")).toContain(link(one));
   });
 
-  it("is plain text while nothing has printed, with the waiting line under it", async () => {
+  it("is plain text while nothing has printed, with the ready line under it", async () => {
     const { waiting, text } = await setup();
     const row = rowOf(await text("/samples?scope=all"), "T-W");
     expect(row).toContain('<span class="nowrap">3 specimens</span>');
     expect(row).not.toContain(link(waiting));
-    expect(row).toContain("3 waiting on labels");
+    expect(row).toContain("3 ready to print");
   });
 });

@@ -92,6 +92,11 @@ describe("TaxonName", () => {
       expect(plain).not.toContain("visually-hidden");
     });
 
+    it("keeps the title and drops the hidden text where the page prints the common name itself", () => {
+      const html = render({ rank: "species", scientificName: "Phacelia hastata", vernacular: "silverleaf phacelia", vernacularShown: true });
+      expect(html).toBe(`<span class="taxon" title="silverleaf phacelia"><i>Phacelia</i> <i>hastata</i></span>`);
+    });
+
     it("is the title of the scientific name and hidden text after it, and shows nothing", () => {
       const html = render({ rank: "species", scientificName: "Phacelia hastata", vernacular: "silverleaf phacelia" });
       expect(html).toBe(`<span class="taxon" title="silverleaf phacelia"><i>Phacelia</i> <i>hastata</i>${hidden("silverleaf phacelia")}</span>`);

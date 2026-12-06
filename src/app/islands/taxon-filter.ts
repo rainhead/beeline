@@ -23,7 +23,7 @@
 import { html, LitElement } from "lit";
 import type { ComboboxOption } from "./combobox-model.js";
 import { loadTaxa, nameTemplate, placeOf, type PickerTaxon } from "./determine/picker.js";
-import { searchTaxa } from "./determine/taxon-search.js";
+import { searchTaxa, withoutSubgenera } from "./determine/taxon-search.js";
 import "./combobox.js";
 import { messagesFor } from "../messages/index.js";
 
@@ -116,7 +116,8 @@ export class TaxonFilterBox extends LitElement {
     if (this.taxa !== null) return;
     this.failed = false;
     loadTaxa().then(
-      (list) => (this.taxa = list),
+      // No subgenera here, unlike Identify specimens: see withoutSubgenera.
+      (list) => (this.taxa = withoutSubgenera(list)),
       () => (this.failed = true),
     );
   }

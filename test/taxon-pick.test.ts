@@ -165,11 +165,17 @@ describe("the Taxon box's pick: taxon_rank", () => {
     expect(await found(w, query("taxon=Nomad&taxon_rank=genus"))).toContain("PREFIXGENUS");
   });
 
-  it("tells a genus from a subgenus written alike by the rank", async () => {
+  it("tells a genus from a subgenus written alike by the rank in an address (the box no longer offers subgenera)", async () => {
     const w = await world();
     expect(await found(w, query("taxon=Bombus&taxon_rank=subgenus"))).toEqual(["TERRESTRIS"]);
     expect(await found(w, query("taxon=Bombus&taxon_rank=genus"))).toEqual(["BOMBUS", "TERRESTRIS"]);
     expect(await nodeIdOf(w.db, "subgenus", "Bombus")).not.toBe(await nodeIdOf(w.db, "genus", "Bombus"));
+  });
+
+  it("still finds a subgenus by typed text with brackets, by the start of its name and what is under it", async () => {
+    const w = await world();
+    expect(await found(w, query("taxon=Nomada%20(Xanthidium)"))).toEqual(["SPECIES2", "SUBGENUS"]);
+    expect(await found(w, query("taxon=Nomada%20(Xan"))).toEqual(["SPECIES2", "SUBGENUS"]);
   });
 
   it("falls back to the typed prefix when the name exists at another rank only, or at none", async () => {

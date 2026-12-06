@@ -225,6 +225,24 @@ describe("the Place and program cell", () => {
     expect(headOf(html, "Place and program")).toContain('name="scope"');
   });
 
+  it("offers both orders the Place and Atlas columns had, each named, and marks the column whichever is in force", async () => {
+    const { staff, text } = await setup();
+    const rows = (head: string) => [...head.matchAll(/<a href="([^"]*)"[^>]*><span class="row-icon">.*?<\/span>([^<]*)<\/a>/gs)].map((m) => [m[2], m[1]]);
+    const html = await text(staff, "/samples?scope=all");
+    const links = rows(headOf(html, "Place and program"));
+    expect(links.map((l) => l[0])).toEqual(["Place, A to Z", "Place, Z to A", "Program, A to Z", "Program, Z to A"]);
+    expect(links.map((l) => new URL(l[1]!.replaceAll("&amp;", "&"), "http://x").searchParams.get("sort"))).toEqual(["place", "place", "atlas", "atlas"]);
+    expect(links.map((l) => new URL(l[1]!.replaceAll("&amp;", "&"), "http://x").searchParams.get("dir") ?? "asc")).toEqual(["asc", "desc", "asc", "desc"]);
+    // Neither order in force: no order on this heading.
+    expect(headOf(html, "Place and program")).not.toContain("aria-sort");
+    for (const [sort, dir, current] of [["place", "desc", "Place, Z to A"], ["atlas", "asc", "Program, A to Z"]] as const) {
+      const sorted = await text(staff, `/samples?scope=all&sort=${sort}&dir=${dir}`);
+      expect(sorted).toMatch(/<th[^>]*aria-sort="(?:ascending|descending)"[^>]*><details[^>]*><summary aria-label="Place and program/);
+      expect(sorted.match(/aria-sort=/g)).toHaveLength(1);
+      expect(headOf(sorted, "Place and program")).toMatch(new RegExp(`aria-current="true"><span class="row-icon">.*?</span>${current}<`, "s"));
+    }
+  });
+
   it("holds the pencil with the place's last word, so it never wraps onto a line alone", async () => {
     const { staff, text } = await setup();
     const cell = cellsOf(rowOf(await text(staff, "/samples?scope=all"), "NET-1"))[4]!;

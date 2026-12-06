@@ -1061,6 +1061,10 @@ export const en = {
       dateDesc: "Newest first",
       numberAsc: "Lowest first",
       numberDesc: "Highest first",
+      /** A column with two orders names each by what it orders: "Place, A to Z", "Program, Z to A". */
+      named: (what: string, order: string) => `${what}, ${order}`,
+      place: "Place",
+      program: "Program",
     },
     /**
      * The accessible name of a column heading's menu. It says what the menu

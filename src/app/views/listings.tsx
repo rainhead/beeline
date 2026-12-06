@@ -345,10 +345,13 @@ export function menuColumn({
   filter,
   filtered,
   onlyOrder,
+  also,
 }: {
   m: Messages;
   label: string;
   kind: SortKind;
+  /** A second order for the same column (Place and program): each order is then named, "Place, A to Z". */
+  also?: { first: string; second: string; kind: SortKind; sort: { current: "asc" | "desc" | null; href(dir: "asc" | "desc"): string } };
   /** A column with one useful order, the descending one: its name and a hint saying what it puts first. */
   onlyOrder?: { label: string; hint: string };
   /** The order this column sets: its direction now (null when the table is ordered by another column) and the link to each. */
@@ -358,6 +361,12 @@ export function menuColumn({
 }): TableColumn {
   if (sort === null && filter === null) return { label };
   const copy = columnCopy(m, label, kind, sort !== null, filter !== null);
+  const named = also === undefined ? undefined : (what: string, from: SortKind) => {
+    const c = columnCopy(m, label, from, true, false);
+    return [m.listings.sort.named(what, c.ascLabel), m.listings.sort.named(what, c.descLabel)] as const;
+  };
+  const first = named?.(also!.first, kind);
+  const second = named?.(also!.second, also!.kind);
   return {
     label,
     menu: {
@@ -370,10 +379,23 @@ export function menuColumn({
               current: sort.current,
               ascHref: sort.href("asc"),
               descHref: sort.href("desc"),
-              ascLabel: copy.ascLabel,
-              descLabel: onlyOrder?.label ?? copy.descLabel,
+              ascLabel: first?.[0] ?? copy.ascLabel,
+              descLabel: onlyOrder?.label ?? first?.[1] ?? copy.descLabel,
               ...(onlyOrder === undefined ? {} : { onlyDesc: { hint: onlyOrder.hint } }),
             },
+      ...(also === undefined || second === undefined
+        ? {}
+        : {
+            moreSorts: [
+              {
+                current: also.sort.current,
+                ascHref: also.sort.href("asc"),
+                descHref: also.sort.href("desc"),
+                ascLabel: second[0],
+                descLabel: second[1],
+              },
+            ],
+          }),
       filter: filter === null ? undefined : filter,
     },
   };
@@ -395,9 +417,11 @@ interface ColumnOptions {
   homeAtlasCode?: string;
   /** A column whose only useful order is the descending one: the row's name and a hint under it. */
   onlyOrder?: { label: string; hint: string };
+  /** A second order, with the names of both ("Place", "Program"): see `menuColumn`. */
+  also?: { key: SortKey; first: string; second: string };
 }
 
-function column({ m, path, query, label, sort, fields = [], controls, homeAtlasCode, onlyOrder }: ColumnOptions): TableColumn {
+function column({ m, path, query, label, sort, fields = [], controls, homeAtlasCode, onlyOrder, also }: ColumnOptions): TableColumn {
   // A column is filtered while any of its fields is narrowing the list, by that field's own rule (the scope's,
   // for instance, counts only a program chosen in the Atlas column's menu).
   const filtered = fields.some((field) => LISTING.inUse(query, field, { homeAtlasCode }));
@@ -406,6 +430,19 @@ function column({ m, path, query, label, sort, fields = [], controls, homeAtlasC
     label,
     kind: sort === null ? "text" : SORTS[sort].kind,
     ...(onlyOrder === undefined ? {} : { onlyOrder }),
+    ...(also === undefined
+      ? {}
+      : {
+          also: {
+            first: also.first,
+            second: also.second,
+            kind: SORTS[also.key].kind,
+            sort: {
+              current: query.sort === also.key ? query.dir : null,
+              href: (dir: "asc" | "desc") => listingHref(path, query, { sort: also.key, dir, page: 1 }),
+            },
+          },
+        }),
     filtered,
     sort:
       sort === null
@@ -820,7 +857,7 @@ function ProgramSelect({ m, query, programs }: { m: Messages; query: ListingQuer
  * Specimens' Place and program column (beeline-wpqm.5): no order, the place filter, and the program filter below it
  * (the Atlas column's menu moved here, so the choice still sets the scope and shows as a pill).
  */
-function placeAndProgramColumn({ m, path, query, label, programs, homeAtlasCode, area }: WithPrograms): TableColumn {
+function placeAndProgramColumn({ m, path, query, label, programs, homeAtlasCode, area, withOrders }: WithPrograms & { withOrders?: boolean }): TableColumn {
   const f = m.listings.filters;
   return column({
     homeAtlasCode,
@@ -828,7 +865,9 @@ function placeAndProgramColumn({ m, path, query, label, programs, homeAtlasCode,
     path,
     query,
     label,
-    sort: null,
+    // Samples keeps both orders the two columns had, the place's and the program's (beeline-8jj2.2); Specimens has none.
+    sort: withOrders === true ? "place" : null,
+    ...(withOrders === true ? { also: { key: "atlas" as const, first: m.listings.sort.place, second: m.listings.sort.program } } : {}),
     fields: ["place", "placeKind", "area", "scope"],
     controls: (
       <>
@@ -1039,7 +1078,7 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
                 cell: (row) => <CollectorNames m={m} collectors={page.collectors.get(row.sample_id) ?? []} link={admin} />,
               },
               {
-                ...placeAndProgramColumn({ ...col, label: copy.colPlaceAndProgram, programs: props.programs ?? atlases }),
+                ...placeAndProgramColumn({ ...col, label: copy.colPlaceAndProgram, programs: props.programs ?? atlases, withOrders: true }),
                 cell: (row) => {
                   // The route asks for the names (withTableCells); without them every program line would read "At large",
                   // a claim about the sample, so absence is a programming error, not a cell.

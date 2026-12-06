@@ -890,7 +890,7 @@ describe("sorting", () => {
     expect(asc.indexOf("Gerlach")).toBeLessThan(asc.indexOf("A-2"));
     const desc = await get(app, "/samples?scope=all&sort=place&dir=desc");
     expect(desc.indexOf("Gerlach")).toBeLessThan(desc.indexOf("Anacortes"));
-    // The Place and program column's menu has no order (beeline-8jj2.2), so the heading shows the direction on the Sample column.
+    // The heading's direction is checked on the Sample column; the Place and program column's two orders are in samples-table-columns.test.ts.
     const byNumber = await get(app, "/samples?scope=all&sort=number&dir=desc");
     const byNumberUp = await get(app, "/samples?scope=all&sort=number&dir=asc");
     // The heading says the direction, to a screen reader and to the eye.

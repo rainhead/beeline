@@ -164,6 +164,11 @@ export interface ColumnSort {
   onlyDesc?: { hint: string };
 }
 
+/** The first of a column's orders that is the one in force, if any. */
+export function currentOrder(sort: ColumnSort | undefined, more: readonly ColumnSort[] | undefined): "asc" | "desc" | null {
+  return [sort, ...(more ?? [])].find((s) => s?.current != null)?.current ?? null;
+}
+
 /** The filter a column offers: a GET form that keeps the rest of the query. */
 export interface ColumnFilter {
   action: string;
@@ -182,6 +187,8 @@ export interface ColumnMenuSpec {
   /** A filter in this column is narrowing the list now; the heading is marked. */
   filtered?: boolean;
   sort?: ColumnSort;
+  /** A column that orders by more than one thing (Place and program) lists the other orders here, after `sort`. */
+  moreSorts?: ColumnSort[];
   filter?: ColumnFilter;
 }
 
@@ -218,12 +225,13 @@ function OrderRow({ href, direction, current, children }: { href: string; direct
  * and puts `aria-sort` on the heading cell.
  */
 export function ColumnMenu({ label, spec }: { label: Child; spec: ColumnMenuSpec }) {
-  const { sort, filter } = spec;
+  const { sort, filter, moreSorts } = spec;
+  const current = currentOrder(sort, moreSorts);
   return (
     <details class="menu col-menu">
       <summary aria-label={spec.menuLabel}>
         <span>{label}</span>
-        {sort?.current != null && <OrderArrow direction={sort.current} />}
+        {current !== null && <OrderArrow direction={current} />}
         <ChevronDownIcon />
       </summary>
       <div class="menu-panel floating-panel panel-anchored">
@@ -238,6 +246,16 @@ export function ColumnMenu({ label, spec }: { label: Child; spec: ColumnMenuSpec
               {sort.descLabel}
             </OrderRow>
             {sort.onlyDesc !== undefined && <Quiet block>{sort.onlyDesc.hint}</Quiet>}
+            {(moreSorts ?? []).map((more) => (
+              <>
+                <OrderRow href={more.ascHref} direction="asc" current={more.current === "asc"}>
+                  {more.ascLabel}
+                </OrderRow>
+                <OrderRow href={more.descHref} direction="desc" current={more.current === "desc"}>
+                  {more.descLabel}
+                </OrderRow>
+              </>
+            ))}
           </div>
         )}
         {filter !== undefined && (

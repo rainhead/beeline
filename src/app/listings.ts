@@ -454,6 +454,14 @@ export interface ListingParseOptions {
   /** The scope this person last chose (remembered in a cookie), used only when the URL doesn't say. */
   preferred?: string | null;
 }
+/**
+ * Whether a scope is a position of the toggle above the table: my records, all records, or the reader's own atlas
+ * (`homeAtlasCode`, undefined for a reader with none). Any other scope, a program or another atlas, was picked from
+ * a column menu and is a filter. Only a position is remembered between visits (the `beeline_scope` cookie), and
+ * the scope's "in use" rule below is its complement.
+ */
+export const isToggleScope = (scope: string, homeAtlasCode?: string): boolean => scope === MINE || scope === ALL || (homeAtlasCode !== undefined && scope === homeAtlasCode);
+
 /** What a field needs to know to say whether it is narrowing the listing. */
 export interface ListingUseContext {
   /** The reader's own atlas, a position of the scope toggle rather than a choice in a menu. */
@@ -523,7 +531,7 @@ const LEAD_FIELDS = {
     emit: (v, { overrides }) => (overrides.scope !== undefined || v !== MINE ? v : null),
     // "mine", "all" and the reader's own atlas are positions of the toggle above the table, so only a program
     // chosen in the Atlas column's menu counts.
-    inUse: (v, use) => v !== MINE && v !== ALL && v !== use.homeAtlasCode,
+    inUse: (v, use) => !isToggleScope(v, use.homeAtlasCode),
     // A scope the toggle has no position for reads as a pill, and clearing it goes back to everything rather
     // than to mine: it was reached from there.
     pill: (v, m, view) => ({

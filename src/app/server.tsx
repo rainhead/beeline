@@ -268,6 +268,7 @@ import {
   type SpecimenRow,
   OUTSIDE,
   STAFF_READER,
+  isToggleScope,
   parseListingQuery,
   withoutUnknownTaxon,
   withoutUnknownPlace,
@@ -1244,18 +1245,6 @@ export function createApp({
     const admin = c.get("admin");
     const atlases = await atlasOptions(db);
     const programs = await scopePrograms(db);
-    const parsed = parseListingQuery(new URL(c.req.url).searchParams, {
-      atlasCodes: atlases.map((a) => a.code),
-      programCodes: programs.map((a) => a.code),
-      preferred: cookies.get(c, SCOPE_COOKIE),
-    });
-    // Every bulk action so far is staff's (beeline-1kb.23). A pick (taxon_rank) that names no taxon is the text as typed here.
-    // A place pick that finds no sample this reader may see is the text as typed here too (beeline-y2ic).
-    const query = await withoutUnknownPlace(db, await withoutUnknownTaxon(db, admin ? parsed : { ...parsed, act: "" as const }), readerOf(c));
-    // Remember an explicit choice only — a bare /samples keeps the cookie.
-    if (c.req.query("scope") !== undefined) {
-      cookies.set(c, SCOPE_COOKIE, query.scope);
-    }
     // The atlas this person belongs to, for the scope toggle's middle
     // position: mine, my atlas, everything. Nobody's for a program member
     // or somebody nobody has asked about, and the toggle is then two-way.
@@ -1267,6 +1256,21 @@ export function createApp({
       .where("pm.person_id", "=", personId)
       .select(["a.code", "a.name"])
       .executeTakeFirst();
+    // A cookie holding anything but a toggle position (older ones may hold a program) is ignored.
+    const remembered = cookies.get(c, SCOPE_COOKIE);
+    const parsed = parseListingQuery(new URL(c.req.url).searchParams, {
+      atlasCodes: atlases.map((a) => a.code),
+      programCodes: programs.map((a) => a.code),
+      preferred: remembered && isToggleScope(remembered, home?.code) ? remembered : undefined,
+    });
+    // Every bulk action so far is staff's (beeline-1kb.23). A pick (taxon_rank) that names no taxon is the text as typed here.
+    // A place pick that finds no sample this reader may see is the text as typed here too (beeline-y2ic).
+    const query = await withoutUnknownPlace(db, await withoutUnknownTaxon(db, admin ? parsed : { ...parsed, act: "" as const }), readerOf(c));
+    // Remember a toggle position only (my records, all, my atlas). A program or another atlas is a filter shown as a
+    // pill: it is not stored, and leaves the remembered position alone. A bare /samples keeps the cookie.
+    if (c.req.query("scope") !== undefined && isToggleScope(query.scope, home?.code)) {
+      cookies.set(c, SCOPE_COOKIE, query.scope);
+    }
     return { personId, admin, reader: readerOf(c), atlases, programs, query, homeAtlas: home ?? null };
   };
 

@@ -11,6 +11,7 @@ import {
   DetailList,
   EmptyState,
   FilterBar,
+  InlineEdit,
   LinkButton,
   Pager,
   PanelRow,
@@ -614,7 +615,7 @@ export function DesignComponents({ m }: { m: Messages }) {
             <summary class="button tonal">
               <ArrowDownTrayIcon /> Download 1,240 specimens <ChevronDownIcon />
             </summary>
-            <div class="menu-panel">
+            <div class="menu-panel floating-panel">
               <div class="menu-section">
                 <PanelRow
                   href="/design/components"
@@ -630,6 +631,70 @@ export function DesignComponents({ m }: { m: Messages }) {
             </div>
           </details>
         </div>
+      </Specimen>
+
+      <h2>Floating panel</h2>
+      <p>
+        The box that opens over a page and closes again: a column menu's panel, the download menu's panel above, and the
+        editor that a table cell's pencil opens. All three are one style (<code>floating-panel</code> in the stylesheet:
+        colour, border, corners and shadow), so a change to it changes every one of them. The two inside a table also
+        share one placement (<code>panel-anchored</code>): the panel hangs below its button with their left edges
+        aligned, moves to their right edges where it would run off the window, opens above the button where it would run
+        off the bottom, and on a phone takes its sides from the window. It is fixed to the window rather than to the
+        table, so the table's sideways scroll cannot cut it off. Every one is a <code>details</code> element, so it
+        opens without scripting, and the menus script closes it on Escape, on a click elsewhere, and when another opens;
+        Cancel in an editor closes it and puts the form back as it was drawn.
+      </p>
+      <p>
+        An editor opens in a panel when its value is in a table cell: the value stays where it is, the row keeps its
+        height and the table does not reflow. In a details list, such as the sample page's, it opens in place instead,
+        taking the value's room, since nothing below it needs to hold still. Pass <code>popover</code> to{" "}
+        <code>InlineEdit</code> for the table case.
+      </p>
+      <Specimen>
+        <div style="min-height: 12rem">
+          <table>
+            <thead>
+              <tr>
+                <th>Sample</th>
+                <th>Place</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>412</td>
+                <td>
+                  <span class="inline-edit-text">Alsea Falls Recreation Site, BentonCo, OR</span>
+                  <InlineEdit label="Change the place of sample 412" action="/design/components" back="/design/components" save="Save" cancel="Cancel" popover>
+                    <Combobox id="design-place" name="locality" label="Place" labelHidden value="Alsea Falls Recreation Site" choices={[{ value: "Alsea Falls Recreation Site", label: "Alsea Falls Recreation Site, BentonCo, OR" }]} free />
+                  </InlineEdit>
+                </td>
+              </tr>
+              <tr>
+                <td>413</td>
+                <td>Corvallis, BentonCo, OR</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </Specimen>
+      <p>The same editor in a details list, opening in place:</p>
+      <Specimen>
+        <DetailList
+          items={[
+            {
+              term: "Place",
+              value: (
+                <>
+                  <span class="inline-edit-text">Alsea Falls Recreation Site, BentonCo, OR</span>
+                  <InlineEdit label="Change the place" action="/design/components" back="/design/components" save="Save" cancel="Cancel">
+                    <Combobox id="design-place-in-place" name="locality" label="Place" labelHidden value="Alsea Falls Recreation Site" choices={[{ value: "Alsea Falls Recreation Site", label: "Alsea Falls Recreation Site, BentonCo, OR" }]} free />
+                  </InlineEdit>
+                </>
+              ),
+            },
+          ]}
+        />
       </Specimen>
 
       <h2>Breadcrumbs</h2>

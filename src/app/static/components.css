@@ -277,8 +277,6 @@ td.align-code .fn-note { font-family: var(--md-sys-typescale-font); font-size: 0
 /* A heading that is a menu: its summary fills the heading, so it is the
    summary that is pushed to the right. */
 th.align-number details.col-menu > summary { justify-content: flex-end; }
-/* The panel is a menu, not a figure: its words stay left-aligned. */
-th.align-number details.col-menu > .menu-panel { text-align: left; font-variant-numeric: normal; }
 /* A row reads along its first line (Peter, 2026-11-06): a cell with a
    second line under it ("imported from Ecdysis") would otherwise push its
    first line above its neighbours'. Baseline rather than top, so a cell
@@ -675,60 +673,69 @@ th[data-filtered] { box-shadow: inset 0 -2px 0 var(--md-sys-color-primary); }
 th[data-filtered] details.col-menu > summary,
 th[data-filtered] details.col-menu > summary:hover,
 th[data-filtered] details.col-menu[open] > summary { color: var(--md-sys-color-primary); }
-/* The panel is fixed so the wrapper's sideways scroll cannot clip it, which
-   leaves it with no place of its own. Without anchor positioning it opens
-   where it would have sat in the heading, as before. With it, the panel is
-   tied to its own heading: below it, its left edges aligned, and where that
-   would run off the right of the window, its right edges aligned instead, and
-   above the heading where it would run off the bottom.
-   `anchor-scope` gives every menu its own `--col-menu`, so a panel never
-   anchors to another column's heading; a browser with anchors but without
-   anchor-scope (Chromium 125 to 130) keeps the old placement. */
-th details.col-menu > .menu-panel {
+/* Floating panels (beeline-y8wj). Three things float over a page: a column menu's panel, the download menu's panel and
+   the editor that a table cell's pencil opens. They share one surface (`.floating-panel`, layout.css: colour, border,
+   radius and shadow), so changing the look changes all three. The two that sit in a table share one placement too
+   (`.panel-anchored`, below), because a table scrolls sideways and clips what is drawn inside it. The download menu
+   hangs from its button in the ordinary flow of the page, so it takes the surface only and places itself (above).
+   Markup: the panel is the child of a <details> that follows its <summary>; the summary is its anchor.
+
+   The panel is fixed so the wrapper's sideways scroll cannot clip it, which leaves it with no place of its own.
+   Without anchor positioning it opens where it would have sat, as before. With it, the panel is tied to its own
+   summary: below it, their left edges aligned, and where that would run off the right of the window, their right
+   edges aligned instead, and above the summary where it would run off the bottom. `anchor-scope` gives every
+   <details> its own `--floating-panel`, so a panel never anchors to another's summary; a browser with anchors but
+   without anchor-scope (Chromium 125 to 130) keeps the old placement. The selector is
+   `details > .floating-panel.panel-anchored` so that it outranks the header menus' absolute placement in layout.css. */
+details > .floating-panel.panel-anchored {
   position: fixed;
   top: auto;
   left: auto;
   margin: var(--space-1) 0;
   min-width: 14rem;
-  /* A long note in a filter (the Ecdysis one) would otherwise stretch the panel
-     across the whole window. */
+  /* A long note in a filter (the Ecdysis one) would otherwise stretch the panel across the whole window. */
   max-width: min(24rem, calc(100vw - 2 * var(--space-4)));
-  /* A heading over dates or codes does not wrap; its menu's notes must. */
+  /* A heading over dates or codes does not wrap, and a cell may be right-aligned or in the monospace face; the
+     panel's words are neither. */
   white-space: normal;
+  text-align: left;
+  font-variant-numeric: normal;
   z-index: 3;
 }
-@supports (anchor-name: --col-menu) and (anchor-scope: --col-menu) {
-  th details.col-menu { anchor-scope: --col-menu; }
-  th details.col-menu > summary { anchor-name: --col-menu; }
-  th details.col-menu > .menu-panel {
-    position-anchor: --col-menu;
-    /* Firefox follows the specification's default (anchors-visible) and hides the panel once its heading has
+@supports (anchor-name: --floating-panel) and (anchor-scope: --floating-panel) {
+  details:has(> .panel-anchored) { anchor-scope: --floating-panel; }
+  details:has(> .panel-anchored) > summary { anchor-name: --floating-panel; }
+  details > .floating-panel.panel-anchored {
+    position-anchor: --floating-panel;
+    /* Firefox follows the specification's default (anchors-visible) and hides the panel once its summary has
        scrolled out of view, so on a phone the lower part of a tall panel could never be reached. */
     position-visibility: always;
     top: anchor(bottom);
     left: anchor(left);
-    position-try-fallbacks: --col-menu-right, --col-menu-above, --col-menu-above-right;
+    position-try-fallbacks: --panel-right, --panel-above, --panel-above-right;
   }
-  /* A right-aligned heading's panel opens from its right edge, so it stays
-     under the figures rather than running off to the right. */
-  th.align-number details.col-menu > .menu-panel {
-    left: auto;
-    right: anchor(right);
-    position-try-fallbacks: --col-menu-left, --col-menu-above-right, --col-menu-above;
+  /* A right-aligned heading's panel opens from its right edge, so it stays under the figures rather than running
+     off to the right. Where the table scrolls sideways (below) the window decides instead. */
+  @media (min-width: 64rem) {
+    th.align-number details > .floating-panel.panel-anchored {
+      left: auto;
+      right: anchor(right);
+      position-try-fallbacks: --panel-left, --panel-above-right, --panel-above;
+    }
   }
-  @position-try --col-menu-left {
+  @position-try --panel-left {
     right: auto;
     left: anchor(left);
   }
-  @position-try --col-menu-right {
+  @position-try --panel-right {
     left: auto;
     right: anchor(right);
   }
-  @position-try --col-menu-above {
+  @position-try --panel-above {
     top: auto;
     bottom: anchor(top);
   }
-  @position-try --col-menu-above-right {
+  @position-try --panel-above-right {
     top: auto;
     bottom: anchor(top);
     left: auto;
@@ -736,25 +743,22 @@ th details.col-menu > .menu-panel {
   }
 }
 /* Where the table scrolls sideways inside its frame (below 64rem, where the heading row is not sticky either), a panel
-   takes its horizontal place from the window and not from its heading: its edges at the page's side margin, as wide as
+   takes its horizontal place from the window and not from its summary: its edges at the page's side margin, as wide as
    the room and no wider than 24rem, so the left edge stays at the margin in a wider window. A heading can be scrolled
    anywhere in the frame, so a panel hung from it ran off the right of the window (and, for a right-aligned column, off
    the left), in a browser without anchor positioning (Safari before 26, where it is placed from the heading's static
-   place) and in Firefox, and in Chromium whose fallback did not always take. The vertical place is the heading's still:
+   place) and in Firefox, and in Chromium whose fallback did not always take. The vertical place is the summary's still:
    below it by the anchor, or above it where below would run off, and by the static place where there is no anchor. The
-   anchored rules above and their fallbacks that change `left` or `right` are put back here, so no browser moves it
-   sideways (beeline-d77w, beeline-0xgh). */
+   fallbacks that change `left` or `right` are turned off, so no browser moves it sideways (beeline-d77w, beeline-0xgh). */
 @media (max-width: 63.99rem) {
-  th details.col-menu > .menu-panel,
-  th.align-number details.col-menu > .menu-panel {
+  details > .floating-panel.panel-anchored {
     left: var(--space-4);
     right: var(--space-4);
     width: auto;
     min-width: 0;
   }
-  @supports (anchor-name: --col-menu) and (anchor-scope: --col-menu) {
-    th details.col-menu > .menu-panel,
-    th.align-number details.col-menu > .menu-panel { position-try-fallbacks: --col-menu-above; }
+  @supports (anchor-name: --floating-panel) and (anchor-scope: --floating-panel) {
+    details > .floating-panel.panel-anchored { position-try-fallbacks: --panel-above; }
   }
 }
 .col-filter {
@@ -984,6 +988,21 @@ dd > .inline-edit[open] { max-width: 24rem; }
 .inline-edit-form { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-1); min-width: 14rem; }
 .inline-edit-form .field { margin: 0; }
 .inline-edit > form + form { margin-top: var(--space-2); }
+/* In a table cell the editor is a floating panel, as a column menu is, so the place text stays and the row keeps its
+   height (Peter, 2026-12-06). It wears the shared surface and placement (`.floating-panel`, `.panel-anchored`, under
+   "Floating panels"); only the editor's own needs are here: the pencil stays beside the text while it is open, the
+   cell is raised above the rows below it, and the form is padded and held to the window. menus.ts closes it on Escape
+   and on a click elsewhere, as it does a column menu. In a definition list (the sample page) the editor still opens
+   in place, and none of this applies. */
+.inline-popover[open] { display: inline-block; margin-left: var(--space-1); }
+.inline-popover[open] > summary { display: inline-flex; }
+td:has(.inline-popover[open]) .inline-edit-text { display: inline; }
+td:has(.inline-popover[open]) { position: relative; z-index: var(--layer-menu); }
+.inline-popover > .inline-edit-form.floating-panel {
+  padding: var(--space-3) var(--space-4);
+  max-height: calc(100vh - 3rem);
+  overflow-y: auto;
+}
 
 /* Additional specimens under a sample's Specimens heading (beeline-3vs.10): a details whose summary is an outlined
    button and gives way to its form while it is open, as the inline edits do. The open request sits above it, its

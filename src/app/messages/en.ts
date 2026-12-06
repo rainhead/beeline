@@ -162,6 +162,33 @@ export const en = {
     retry: "Try again",
     /** Beside a name two people share, for the one with no program on record. */
     noProgram: "no program",
+    /** Beside an area the Place filter suggests: what sort of place it is, one of each kind the store holds (src/app/suggestions.ts). */
+    areaKind: {
+      refuge: "wildlife refuge",
+      wildlife_area: "wildlife area",
+      nps_unit: "national park unit",
+      state_park: "state or provincial park",
+      city_park: "city or county park",
+      park: "park or reserve",
+      island: "island",
+      wilderness: "wilderness",
+      county: "county",
+      ecoregion: "ecoregion",
+    } satisfies Record<AreaKind, string>,
+    /** Beside a state or province the Place filter suggests, and beside each county in it: its name, for the code the store keeps. */
+    regions: {
+      AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut",
+      DE: "Delaware", DC: "District of Columbia", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois",
+      IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland",
+      MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana",
+      NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York",
+      NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania",
+      RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah",
+      VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
+      AB: "Alberta", BC: "British Columbia", MB: "Manitoba", NB: "New Brunswick", NL: "Newfoundland and Labrador",
+      NS: "Nova Scotia", NT: "Northwest Territories", NU: "Nunavut", ON: "Ontario", PE: "Prince Edward Island",
+      QC: "Quebec", SK: "Saskatchewan", YT: "Yukon",
+    } as Readonly<Record<string, string>>,
   },
 
   /**

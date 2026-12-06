@@ -1,5 +1,9 @@
 import { sql, type Kysely } from "kysely";
 import type { Database } from "../model.js";
+import { areaDisplayName } from "../area-name.js";
+import { countyName } from "../label-text.js";
+import { ownSamplesSql, placeColumns, withheld, type Reader } from "./listings.js";
+import type { Messages } from "./messages/index.js";
 
 /**
  * The lists a combobox on a listing offers as the reader types (beeline-td4v).
@@ -26,6 +30,10 @@ export interface SuggestionContext {
   personId: number;
   /** Said where a person has no program on record, so two people with one name can still be told apart. */
   noProgram: string;
+  /** Who is reading, as the listings' place filter takes them: staff, or a volunteer and the samples they collected. */
+  reader: Reader;
+  /** The message catalog, for the words in a note. */
+  m: Messages;
 }
 
 type SuggestionKind = (db: Kysely<Database>, ctx: SuggestionContext) => Promise<Suggestion[]>;
@@ -98,8 +106,96 @@ export async function hostPlantSuggestions(db: Kysely<Database>): Promise<Sugges
   return out.sort((a, b) => a.value.toLowerCase().localeCompare(b.value.toLowerCase()) || a.value.localeCompare(b.value));
 }
 
+/**
+ * The places a reader's place filter can search, for the Place filter
+ * (beeline-y2ic), built from exactly the values `placeMatches` reads and
+ * through the same rule that hides a withheld sample's place from a reader
+ * (`placeColumns`, `withheld`): a locality or a county that only a withheld
+ * sample would show is not offered, a state always is (a withheld sample keeps
+ * its state), and an area only where a sample the reader may see lies inside
+ * it, the rule `listedArea` applies. Staff see everything. A volunteer sees a
+ * withheld sample's place in this list only if they collected it, or the same
+ * place is on a sample not withheld from them. No counts.
+ *
+ * What a row fills is text the filter finds (`placeWords`): a state as stored
+ * (`OR`), a county as `Benton County, OR` (the filter drops "County", and the
+ * state is a second word to find), an area by its name, a locality as it is.
+ * The stored state is the two-letter code, so `OR` also finds any place whose
+ * text holds "or": the filter is looser than the suggestion says, and no
+ * suggestion can be tighter without changing the filter. Order: states, then
+ * counties, then areas, then localities, each alphabetical, so a short typed
+ * word meets the broad places first.
+ */
+export async function placeSuggestions(db: Kysely<Database>, ctx: SuggestionContext): Promise<Suggestion[]> {
+  const { reader, m } = ctx;
+  const p = placeColumns(reader);
+  const own = reader.staff ? sql`` : sql`LEFT JOIN ${ownSamplesSql(reader)} own ON own.sample_id = s.entity_id`;
+  const places = await sql<{ locality: string | null; county: string | null; state: string | null; country: string | null }>`
+    SELECT DISTINCT ${p.locality} AS locality, ${p.county} AS county, s.state_province AS state, s.country AS country
+    FROM sample s ${own}`.execute(db);
+  const areas = await sql<{ kind: keyof Messages["combobox"]["areaKind"]; name: string }>`
+    SELECT DISTINCT sac.kind AS kind, sac.name AS name
+    FROM sample s ${own}
+    JOIN sample_area_current sac ON sac.sample_id = s.entity_id
+    WHERE NOT ${withheld(reader)} AND sac.kind <> 'county'`.execute(db);
+
+  const clean = (v: string | null) => (v ?? "").trim();
+  const regionName = (code: string) => (Object.hasOwn(m.combobox.regions, code) ? m.combobox.regions[code] : undefined);
+  const states: Suggestion[] = [];
+  const counties: Suggestion[] = [];
+  const localities: Suggestion[] = [];
+  const seenState = new Set<string>();
+  const seenCounty = new Set<string>();
+  for (const r of places.rows) {
+    const state = clean(r.state);
+    if (state !== "" && !seenState.has(state)) {
+      seenState.add(state);
+      const note = regionName(state);
+      states.push({ value: state, ...(note === undefined ? {} : { note }) });
+    }
+    const county = countyName(r.county);
+    const at = state === "" ? "" : `, ${state}`;
+    if (county !== "") {
+      const value = `${county}${r.country === "USA" ? " County" : ""}${at}`;
+      if (!seenCounty.has(value.toLowerCase())) {
+        seenCounty.add(value.toLowerCase());
+        const note = regionName(state);
+        counties.push({ value, ...(note === undefined ? {} : { note }) });
+      }
+    }
+    const locality = clean(r.locality);
+    if (locality !== "") {
+      const where = `${county}${at}`.replace(/^, /, "");
+      localities.push({ value: locality, ...(where === "" ? {} : { note: where }) });
+    }
+  }
+  const named = new Map<string, Suggestion>();
+  for (const a of areas.rows.sort((x, y) => x.kind.localeCompare(y.kind))) {
+    const value = areaDisplayName(a.name).trim();
+    if (value !== "" && !named.has(value.toLowerCase())) named.set(value.toLowerCase(), { value, note: m.combobox.areaKind[a.kind] });
+  }
+  const byValue = (a: Suggestion, b: Suggestion) =>
+    a.value.toLowerCase().localeCompare(b.value.toLowerCase()) || a.value.localeCompare(b.value) || (a.note ?? "").localeCompare(b.note ?? "");
+  const seenLocality = new Set<string>();
+  const distinctLocalities = localities.sort(byValue).filter((l) => {
+    const key = `${l.value}\u0000${l.note ?? ""}`;
+    if (seenLocality.has(key)) return false;
+    seenLocality.add(key);
+    return true;
+  });
+  return [...states.sort(byValue), ...counties.sort(byValue), ...[...named.values()].sort(byValue), ...distinctLocalities];
+}
+
 /** The lists there are, by the name in their address. */
 export const SUGGESTION_KINDS: Readonly<Record<string, SuggestionKind>> = {
   collectors: collectorSuggestions,
   "host-plants": (db) => hostPlantSuggestions(db),
+  places: placeSuggestions,
 };
+
+/**
+ * The kinds whose list depends on who asks. Their response is not kept by the
+ * browser at all: the address is the same for every reader and for the person
+ * someone is acting as, so a kept copy could show a reader another's list.
+ */
+export const READER_KINDS: ReadonlySet<string> = new Set(["places"]);

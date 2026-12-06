@@ -286,7 +286,7 @@ import { archiveDir, readArchiveManifest } from "./program-archives.js";
 import { ArchiveTooLarge, ECDYSIS_CHECK_JOB, ECDYSIS_CHECK_MIN_INTERVAL_MS, ecdysisCheckOf, associationYears, associationsCsv, yearAssociationsFile, beingWritten, buildArchive, collectionOf, completeDownload, readsWholeCollection, downloadById, downloadSpecimens, idsOf, ReadSuperseded, startDownload, uploadFileName, uploadStateOf, type DownloadRecord } from "./ecdysis-upload.js";
 import { describeScope, ECDYSIS_COLLECTIONS, readMarkerOf } from "../fetch-ecdysis.js";
 import { SampleListing, SpecimenListing } from "./views/listings.js";
-import { SUGGESTION_KINDS } from "./suggestions.js";
+import { READER_KINDS, SUGGESTION_KINDS } from "./suggestions.js";
 import {
   gatherSample,
   gatherSpecimen,
@@ -2453,8 +2453,9 @@ export function createApp({
     const name = c.req.param("file").slice(0, -".json".length);
     const kind = Object.hasOwn(SUGGESTION_KINDS, name) ? SUGGESTION_KINDS[name] : undefined;
     if (kind === undefined) return c.notFound();
-    const list = await kind(db, { personId: c.get("acting").personId, noProgram: c.get("m").combobox.noProgram });
-    c.header("cache-control", "private, max-age=600");
+    const list = await kind(db, { personId: c.get("acting").personId, noProgram: c.get("m").combobox.noProgram, reader: readerOf(c), m: c.get("m") });
+    // A list that depends on the reader is never kept: the address is the same for the person someone acts as.
+    c.header("cache-control", READER_KINDS.has(name) ? "private, no-store" : "private, max-age=600");
     return c.json(list);
   });
 

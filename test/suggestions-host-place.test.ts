@@ -159,12 +159,126 @@ describe("the host plant suggestion list", () => {
   });
 });
 
+describe("the place suggestion list", () => {
+  const values = (list: Suggestion[]) => list.map((s) => s.value);
+
+  it("is kept by nobody: its address is the same for every reader and for the person they act for", async () => {
+    const { appFor, listOf, vera } = await fixture();
+    expect((await listOf(await appFor(vera), "places")).res.headers.get("cache-control")).toBe("private, no-store");
+  });
+
+  it("offers states, then counties, then areas, then localities, each alphabetical, with the words that tell them apart", async () => {
+    const { appFor, listOf, sam } = await fixture();
+    const { list } = await listOf(await appFor(sam), "places");
+    expect(list.slice(0, 3)).toEqual([
+      { value: "BC", note: "British Columbia" },
+      { value: "OR", note: "Oregon" },
+      { value: "WA", note: "Washington" },
+    ]);
+    const at = (v: string) => values(list).indexOf(v);
+    // Benton is in two states, so two counties; a US county says "County", a regional district does not.
+    expect(list).toContainEqual({ value: "Benton County, OR", note: "Oregon" });
+    expect(list).toContainEqual({ value: "Benton County, WA", note: "Washington" });
+    expect(list).toContainEqual({ value: "Capital, BC", note: "British Columbia" });
+    // An area by the name a page shows, with what it is; a county area is the county's own row, not an area's.
+    expect(list).toContainEqual({ value: "Ankeny National Wildlife Refuge", note: "wildlife refuge" });
+    expect(list).toContainEqual({ value: "Willamette Valley", note: "ecoregion" });
+    expect(list).toContainEqual({ value: "Hidden Wilderness", note: "wilderness" });
+    expect(values(list)).not.toContain("Polk County");
+    // A locality with its county and state.
+    expect(list).toContainEqual({ value: "Corvallis Mill Race", note: "Benton, OR" });
+    expect(at("WA")).toBeLessThan(at("Benton County, OR"));
+    expect(at("Capital, BC")).toBeLessThan(at("Ankeny National Wildlife Refuge"));
+    expect(at("Willamette Valley")).toBeLessThan(at("Benton Plains"));
+    // No counts anywhere.
+    expect(JSON.stringify(list)).not.toMatch(/\d{2,}/);
+  });
+
+  it("keeps a withheld sample's place from a volunteer who did not collect it, and gives it to its collector and to staff", async () => {
+    const { appFor, listOf, sam, vera, wes } = await fixture();
+    const asWes = values((await listOf(await appFor(wes), "places")).list);
+    const asVera = values((await listOf(await appFor(vera), "places")).list);
+    const asSam = values((await listOf(await appFor(sam), "places")).list);
+    for (const hidden of ["Hidden Hollow", "Hidden Wilderness", "Secret Spot", "Secret County, OR", "Pollinator Patch"]) {
+      expect(asWes, `${hidden} offered to a stranger`).not.toContain(hidden);
+      expect(asVera, `${hidden} offered to its collector`).toContain(hidden);
+      expect(asSam, `${hidden} offered to staff`).toContain(hidden);
+    }
+    // A place that a visible sample also has is offered to everyone, though a withheld sample has it too.
+    for (const list of [asWes, asVera, asSam]) expect(list).toContain("Shared Meadow");
+    // Where iNaturalist still shows the county of an obscured sample, so does the list; the state always.
+    expect(asWes).toContain("Linn County, OR");
+    expect(asWes).toContain("OR");
+    // The reader's own withheld sample is theirs to be offered.
+    expect(asWes).toContain("Wes Private Hill");
+    expect(asVera).not.toContain("Wes Private Hill");
+    // Everything a stranger is offered, staff are offered.
+    for (const v of asWes) expect(asSam).toContain(v);
+  });
+
+  it("gives the person someone acts for their list, not the one the signed-in person has alone", async () => {
+    const { appFor, listOf, vera, wes } = await fixture();
+    const app = await appFor(vera);
+    const alone = values((await listOf(app, "places")).list);
+    const acting = values((await listOf(app, "places", `${ACTING_COOKIE}=${encodeURIComponent("Wes Walker")}`)).list);
+    expect(alone).toContain("Hidden Hollow");
+    expect(alone).not.toContain("Wes Private Hill");
+    // Acting for Wes reads as Wes does, and Vera's own samples stay hers (a delegate reads a household's records as the household).
+    expect(acting).toContain("Wes Private Hill");
+    expect(acting).toContain("Hidden Hollow");
+    void wes;
+  });
+
+  it("offers only values that, filled in and applied by the same reader, find a sample, on both listings", async () => {
+    const { appFor, listOf, db, sam, vera, wes } = await fixture();
+    for (const [who, person] of [
+      [reader(sam, true), sam],
+      [reader(vera), vera],
+      [reader(wes), wes],
+    ] as const) {
+      const { list } = await listOf(await appFor(person), "places");
+      expect(list.length).toBeGreaterThan(10);
+      for (const s of list) {
+        const query = { ...EMPTY_QUERY, scope: ALL, place: s.value };
+        expect((await listSamples(db, query, person, who)).total, `${s.value} on samples`).toBeGreaterThan(0);
+        expect((await listSpecimens(db, query, person, who)).total, `${s.value} on specimens`).toBeGreaterThan(0);
+      }
+    }
+    void STAFF_READER;
+  });
+
+  it("finds a county in its own state through its state, which is a second word to find", async () => {
+    const { db, sam } = await fixture();
+    const find = async (place: string) =>
+      (await listSamples(db, { ...EMPTY_QUERY, scope: ALL, place }, sam, STAFF_READER)).rows.map((r) => r.locality).sort();
+    expect(await find("Benton County, WA")).toEqual(["Benton Plains"]);
+    expect(await find("Capital, BC")).toEqual(["Victoria Park"]);
+  });
+
+  it("is searched by its note as well as its value, value first", () => {
+    const options = [
+      { value: "OR", note: "Oregon" },
+      { value: "Benton County, OR", note: "Oregon" },
+      { value: "Benton Plains", note: "Benton, WA" },
+      { value: "Corvallis Mill Race", note: "Benton, OR" },
+    ];
+    expect(searchLoaded(options, "benton").map((o) => o.value)).toEqual(["Benton County, OR", "Benton Plains", "Corvallis Mill Race"]);
+    expect(searchLoaded(options, "oregon").map((o) => o.value)).toEqual(["OR", "Benton County, OR"]);
+  });
+
+  it("shows at most fifty at once", () => {
+    const many = Array.from({ length: 400 }, (_, i) => ({ value: `Locality ${i}` }));
+    expect(searchLoaded(many, "loc")).toHaveLength(50);
+  });
+});
+
 describe("the boxes on the listings", () => {
   it.each(["/samples", "/specimens"])("%s draws the host plant and place boxes as comboboxes that name their lists", async (path) => {
     const { appFor, sam } = await fixture();
     const body = await (await (await appFor(sam)).request(`${path}?scope=all`)).text();
     for (const [id, src] of [
       ["host", "/suggestions/host-plants.json"],
+      ["place", "/suggestions/places.json"],
     ]) {
       const at = body.indexOf(`src="${src}"`);
       expect(at, `${id} on ${path}`).toBeGreaterThan(0);

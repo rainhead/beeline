@@ -753,7 +753,7 @@ function placeColumn({ m, path, query, label }: Shared): TableColumn {
     label,
     sort: "place",
     fields: ["place"],
-    controls: <TextField id="place" name="place" label={f.place} value={query.place} hint={f.placeHint} />,
+    controls: <Combobox id="place" name="place" label={f.place} value={query.place} src="/suggestions/places.json" free hint={f.placeHint} />,
   });
 }
 
@@ -842,7 +842,7 @@ function placeAndProgramColumn({ m, path, query, label, programs, homeAtlasCode 
     fields: ["place", "scope"],
     controls: (
       <>
-        <TextField id="place" name="place" label={f.place} value={query.place} hint={f.placeHint} />
+        <Combobox id="place" name="place" label={f.place} value={query.place} src="/suggestions/places.json" free hint={f.placeHint} />
         <ProgramSelect m={m} query={query} programs={programs} />
       </>
     ),

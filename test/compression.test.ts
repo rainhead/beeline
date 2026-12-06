@@ -64,7 +64,11 @@ describe("response compression", () => {
     const a = await app();
     const plain = await a.request("/samples.csv?scope=all");
     const zipped = await a.request("/samples.csv?scope=all", { headers: GZIP });
-    expect(zipped.headers.get("content-disposition")).toBe(plain.headers.get("content-disposition"));
+    // The name carries the time to the second, and the two requests can fall
+    // either side of a second, so compare the names with their digits masked.
+    const name = (r: Response) => r.headers.get("content-disposition")?.replace(/\d/g, "0");
+    expect(name(zipped)).toMatch(/^attachment; filename=/);
+    expect(name(zipped)).toBe(name(plain));
     expect(zipped.headers.get("cache-control")).toBe(plain.headers.get("cache-control"));
   });
 

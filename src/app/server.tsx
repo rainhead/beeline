@@ -8,6 +8,7 @@ import {
 } from "./additional-specimens.js";
 import { createHash } from "node:crypto";
 import { bodyLimit } from "hono/body-limit";
+import { compress } from "hono/compress";
 import { mkdir, open, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -533,6 +534,13 @@ export function createApp({
   // Outermost, so the time it records is the whole request, every middleware
   // after it included, and so it sees the status an error page settled on.
   app.use(requestTiming({ origin: config.origin }));
+  // Text answers are gzipped for a client that asks (beeline-arqj); Fly's proxy
+  // does not do it. Hono's middleware, which compresses only text, JSON, XML,
+  // SVG and script, leaves alone anything already compressed (xlsx, png, zip),
+  // a server-sent event stream, a range answer, a HEAD and an answer under 1 KB,
+  // and adds `Vary: Accept-Encoding` to what it keeps. gzip only: the middleware
+  // offers no brotli. Inside requestTiming so the time includes compressing.
+  app.use(compress({ encoding: "gzip" }));
   // So every response carries them — error pages and static files included
   // (beeline-m9o; the policy and its reasons are in the module).
   app.use(securityHeaders(config.environment));

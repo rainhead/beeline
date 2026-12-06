@@ -1457,12 +1457,12 @@ describe("the toolbar", () => {
   it("shows the filters in force as pills, each dismissable", async () => {
     const { app } = await listingApp("staffer");
     const body = await get(app, "/samples?scope=all&place=Fallon&qc=clean");
-    expect(body).toContain("Place: Fallon");
+    expect(body).toContain("Place containing: Fallon");
     expect(body).toContain("Flags: Clean");
     // A named group, so assistive technology announces what the pills are.
     expect(body).toContain(`<span class="active-filters active-filters-inline" role="group" aria-label="Filters in force">`);
     // Dismissing one keeps the other.
-    const remove = /href="([^"]*)"[^>]*aria-label="Remove the Place filter"/.exec(body)?.[1] ?? "";
+    const remove = /href="([^"]*)"[^>]*aria-label="Remove the Place containing filter"/.exec(body)?.[1] ?? "";
     expect(remove).toContain("qc=clean");
     expect(remove).not.toContain("place=");
   });

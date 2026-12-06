@@ -268,6 +268,8 @@ import {
   OUTSIDE,
   STAFF_READER,
   parseListingQuery,
+  withoutUnknownTaxon,
+  withoutUnknownPlace,
   csvStream,
   xlsxStream,
   XLSX_CONTENT_TYPE,
@@ -1239,8 +1241,9 @@ export function createApp({
       programCodes: programs.map((a) => a.code),
       preferred: cookies.get(c, SCOPE_COOKIE),
     });
-    // Every bulk action so far is staff's (beeline-1kb.23).
-    const query = admin ? parsed : { ...parsed, act: "" as const };
+    // Every bulk action so far is staff's (beeline-1kb.23). A pick (taxon_rank) that names no taxon is the text as typed here.
+    // A place pick that finds no sample this reader may see is the text as typed here too (beeline-y2ic).
+    const query = await withoutUnknownPlace(db, await withoutUnknownTaxon(db, admin ? parsed : { ...parsed, act: "" as const }), readerOf(c));
     // Remember an explicit choice only — a bare /samples keeps the cookie.
     if (c.req.query("scope") !== undefined) {
       cookies.set(c, SCOPE_COOKIE, query.scope);

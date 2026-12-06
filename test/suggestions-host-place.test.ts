@@ -516,6 +516,59 @@ describe("the exact place filter (place_kind and area)", () => {
     }
   });
 
+  it("carries a taxon pick and a place pick together, on both listings, through the search form and the links between them", async () => {
+    const f = await fixture();
+    await f.conn.run(`INSERT INTO animal (rank, scientific_name) VALUES ('genus', 'Nomada')`);
+    const address = `scope=all&taxon=Nomada&taxon_rank=genus&place=${encodeURIComponent("Benton County, OR")}&place_kind=county`;
+    const app = await f.appFor(f.sam);
+    const both = ['name="taxon_rank" value="genus"', 'name="place_kind" value="county"'];
+    for (const path of ["/samples", "/specimens"]) {
+      const res = await app.request(`${path}?${address}`);
+      expect(res.status, path).toBe(200);
+      const body = await res.text();
+      // The search form carries both as hidden fields, and the pills are the picks' own.
+      const form = body.slice(body.indexOf('<form class="search"'), body.indexOf("</form>", body.indexOf('<form class="search"')));
+      for (const field of both) expect(form, `${path} search form`).toContain(field);
+      expect(body).toContain("Benton County, OR");
+      // Nothing in the fixture is determined as Nomada, so the taxon pick is in force beside the place.
+      expect(body).toMatch(/0 (samples|specimens)/);
+    }
+    // The links the page draws from its own address carry the picks they keep: the scope switch both, and each pill's
+    // remove link the other pick.
+    for (const path of ["/samples", "/specimens"]) {
+      const html = await (await app.request(`${path}?${address}`)).text();
+      const hrefOf = (re: RegExp) => (html.match(re)?.[1] ?? "").replaceAll("&amp;", "&");
+      const scope = hrefOf(new RegExp(`href="(${path}\\?scope=mine[^"]*)"`));
+      expect(scope, `${path} scope`).toContain("taxon_rank=genus");
+      expect(scope, `${path} scope`).toContain("place_kind=county");
+      expect(hrefOf(/href="([^"]*)"[^>]*aria-label="Remove the Place filter"/), `${path} remove place`).toContain("taxon_rank=genus");
+      expect(hrefOf(/href="([^"]*)"[^>]*aria-label="Remove the Taxon filter"/), `${path} remove taxon`).toContain("place_kind=county");
+    }
+    // The place alone finds its sample, so the taxon is what narrowed it.
+    expect((await found(f, { place: "Benton County, OR", placeKind: "county" }, STAFF_READER)).length).toBe(1);
+    expect(await found(f, { place: "Benton County, OR", placeKind: "county", taxon: "Nomada", taxonRank: "genus" }, STAFF_READER)).toEqual([]);
+  });
+
+  it("words the pill as the place for a pick and as words for typed text and for every fallback, on both listings", async () => {
+    const f = await fixture();
+    const app = await f.appFor(f.sam);
+    const chip = async (path: string, query: string) => {
+      const html = await (await app.request(`${path}?scope=all&${query}`)).text();
+      return (html.match(/<span class="chip">(.*?) <a /)?.[1] ?? "").replace(/<[^>]*>/g, "");
+    };
+    for (const path of ["/samples", "/specimens"]) {
+      expect(await chip(path, "place=Benton+County%2C+OR&place_kind=county"), path).toBe("Place: Benton County, OR");
+      expect(await chip(path, "place=Oregon&place_kind=state"), path).toBe("Place: Oregon");
+      expect(await chip(path, "place=Corvallis+Mill+Race%2C+Benton+County%2C+OR&place_kind=locality"), path).toBe("Place: Corvallis Mill Race, Benton County, OR");
+      expect(await chip(path, "place=benton"), path).toBe("Place containing: benton");
+      // A pick that finds nothing is the words typed, and the pill says so.
+      expect(await chip(path, "place=Nowhere+County%2C+OR&place_kind=county"), path).toBe("Place containing: Nowhere County, OR");
+      expect(await chip(path, "place=Corvallis&place_kind=locality"), path).toBe("Place containing: Corvallis");
+    }
+    const html = await (await app.request("/samples?scope=all&place=benton")).text();
+    expect(html).toContain('aria-label="Remove the Place containing filter"');
+  });
+
   it("works with the filters that have stopped DuckDB before, on both listings", async () => {
     const f = await fixture();
     const pick = { place: "Benton County, OR", placeKind: "county" as const };

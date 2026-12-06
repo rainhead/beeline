@@ -9,6 +9,7 @@ declare module "hono/jsx" {
       "demo-counter": { class?: string };
       "determine-grid": Record<string, never>;
       "place-filter-box": { src?: string; "kind-name"?: string; "area-name"?: string; "picked-kind"?: string; "picked-area"?: string; class?: string; children?: unknown };
+      "taxon-filter-box": { "rank-name"?: string; picked?: string; class?: string; children?: unknown };
       "beeline-combobox": { free?: string; src?: string; class?: string; children?: unknown };
     }
   }

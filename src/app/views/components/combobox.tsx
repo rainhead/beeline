@@ -151,3 +151,39 @@ export function PlaceFilterField({
     </Field>
   );
 }
+
+/**
+ * The Taxon box of a listing's column menu (beeline-xngl.1): a text box that
+ * suggests taxa as someone types (the `taxon-filter-box` island,
+ * src/app/islands/taxon-filter.ts) and, when one is picked, sends its rank under
+ * `rankName` beside its name, which is the box's text: with a rank, the text is
+ * that taxon's exact scientific name, and without one it is a typed prefix. A
+ * node is addressed by rank and name, never by entity id (src/app/taxonomy.ts).
+ * Without scripting it is a plain text box, which filters by the start of a name.
+ */
+export function TaxonFilterField({
+  id,
+  name,
+  rankName,
+  label,
+  text,
+  pickedRank,
+  hint,
+}: {
+  id: string;
+  name: string;
+  rankName: string;
+  label: Child;
+  text: string;
+  /** The rank of the taxon the address names with the text, if it names one. */
+  pickedRank: string;
+  hint?: Child;
+}) {
+  return (
+    <Field id={id} label={label} hint={hint}>
+      <taxon-filter-box rank-name={rankName} picked={pickedRank === "" ? undefined : pickedRank}>
+        <input id={id} name={name} type="text" value={text} autocomplete="off" />
+      </taxon-filter-box>
+    </Field>
+  );
+}

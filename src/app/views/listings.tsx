@@ -60,6 +60,7 @@ import {
   TextField,
   Combobox,
   PlaceFilterField,
+  TaxonFilterField,
   type FilterPill,
   type ColumnFilter,
   type TableColumn,
@@ -284,6 +285,8 @@ function activeFilters(
     grain: path === "/specimens" ? "specimen" : "sample",
     atlasName: (code) => atlases.find((a) => a.code === code)?.name ?? code,
     area,
+    taxonPicked: query.taxonRank !== "",
+    placePicked: query.placeKind !== "",
   }).map((pill) => ({
     key: pill.key,
     label: pill.label,
@@ -1003,10 +1006,10 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
                   ...col,
                   label: copy.colSpecimens,
                   sort: "specimens",
-                  fields: ["taxon", "det", "labels", "ecdysis"],
+                  fields: ["taxon", "taxonRank", "det", "labels", "ecdysis"],
                   controls: (
                     <>
-                      <TextField id="taxon" name="taxon" label={f.taxon} value={query.taxon} hint={f.taxonHint} />
+                      <TaxonFilterField id="taxon" name="taxon" rankName="taxon_rank" label={f.taxon} text={query.taxon} pickedRank={query.taxonRank} hint={f.taxonHint} />
                       <DetSelect m={m} query={query} />
                       <SegmentedField
                         name="labels"
@@ -1413,10 +1416,10 @@ export function SpecimenListing(
                   label: copy.colDetermination,
                   sort: "determined",
                   onlyOrder: { label: copy.sortRecentlyDetermined, hint: copy.sortRecentlyDeterminedHint },
-                  fields: ["taxon", "det", "genus"],
+                  fields: ["taxon", "taxonRank", "det", "genus"],
                   controls: (
                     <>
-                      <TextField id="taxon" name="taxon" label={f.taxon} value={query.taxon} hint={f.taxonHint} />
+                      <TaxonFilterField id="taxon" name="taxon" rankName="taxon_rank" label={f.taxon} text={query.taxon} pickedRank={query.taxonRank} hint={f.taxonHint} />
                       <DetSelect m={m} query={query} />
                       <SegmentedField
                         name="genus_agreement"

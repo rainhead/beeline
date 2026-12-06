@@ -102,3 +102,46 @@ export function loadTaxonSpellings(): TaxonSpellingRow[] {
   memo ??= parseTaxonSpellings(readFileSync(CURATED_TAXON_SPELLINGS, "utf8"), CURATED_TAXON_SPELLINGS);
   return memo;
 }
+
+/** One node the picker hides and the node it offers in its place. */
+export interface SpellingPair {
+  hidden: number;
+  offered: number;
+}
+
+/**
+ * Which tree nodes the rows hide, and for each the node offered instead: the one place that says what a pair of
+ * twin spellings is. The picker leaves the hidden node out of its list (`entryTaxa`), and the taxon filter reads
+ * a picked taxon's twins through the same pairs (`spellingGroup`), so the two cannot disagree. A row whose names
+ * this tree lacks gives no pair. Nothing is read from or written to a determination.
+ */
+export function spellingPairs(
+  nodes: readonly { id: number; rank: string; name: string }[],
+  spellings: readonly TaxonSpellingRow[],
+): SpellingPair[] {
+  const offeredBy = new Map(spellings.map((s) => [`${s.rank} ${s.name}`, `${s.rank} ${s.offered_name}`]));
+  const byKey = new Map<string, number[]>();
+  for (const n of nodes) byKey.set(`${n.rank} ${n.name}`, [...(byKey.get(`${n.rank} ${n.name}`) ?? []), n.id]);
+  const out: SpellingPair[] = [];
+  for (const n of nodes) {
+    const offered = offeredBy.get(`${n.rank} ${n.name}`);
+    if (offered === undefined) continue;
+    for (const id of byKey.get(offered) ?? []) out.push({ hidden: n.id, offered: id });
+  }
+  return out;
+}
+
+/** The node and every node that is its twin spelling, whichever of the two it was asked about. */
+export function spellingGroup(pairs: readonly SpellingPair[], id: number): number[] {
+  const group = new Set([id]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const p of pairs) {
+      if ((group.has(p.hidden) || group.has(p.offered)) && (!group.has(p.hidden) || !group.has(p.offered))) {
+        group.add(p.hidden).add(p.offered);
+        grew = true;
+      }
+    }
+  }
+  return [...group].sort((a, b) => a - b);
+}

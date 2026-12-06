@@ -72,6 +72,18 @@ describe("listingAttributes", () => {
     expect(attrs).not.toHaveProperty("filter.protectedPlant");
   });
 
+  it("counts a taxon pick and a place pick, the kind of each under its own address name", () => {
+    const attrs = listingAttributes("samples", "page", { ...EMPTY_QUERY, taxon: "Nomada", taxonRank: "genus", place: "King County, WA", placeKind: "county" }, volunteer);
+    expect(attrs).toMatchObject({
+      filter_count: 4,
+      filters: "place+place_kind+taxon+taxon_rank",
+      "filter.place": true,
+      "filter.place_kind": true,
+      "filter.taxon": true,
+      "filter.taxon_rank": true,
+    });
+  });
+
   it("counts the genus agreement filter under its address name", () => {
     const attrs = listingAttributes("specimens", "page", { ...EMPTY_QUERY, genus: "disagreed" }, volunteer);
     expect(attrs).toMatchObject({ filter_count: 1, filters: "genus_agreement", "filter.genus_agreement": true });

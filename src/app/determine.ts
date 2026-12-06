@@ -4,7 +4,7 @@ import { BEE_FAMILIES, notABee } from "../bee-families.js";
 import { DETERMINATION_STATES, inRankBand, observationGone, type DeterminationState } from "./listings.js";
 import { NumberIndex, type NumberEntry, type NumberProblem } from "../determination-numbers.js";
 import { nearTrapSql } from "../trap-method.js";
-import { loadTaxonSpellings, type TaxonSpellingRow } from "../taxon-spellings.js";
+import { loadTaxonSpellings, spellingPairs, type TaxonSpellingRow } from "../taxon-spellings.js";
 
 /**
  * Volunteers naming their own specimens (beeline-bcq): what the entry screen
@@ -296,23 +296,17 @@ export async function entryTaxa(
   // A spelling the picker does not offer (src/taxon-spellings.ts) is left out of the list, and typing it finds the spelling
   // offered. Only the list changes: the node stays in the tree and in every determination that names it, and a row whose
   // names this store lacks does nothing.
-  const left = new Map(spellings.map((s) => [`${s.rank} ${s.name}`, s.offered_name]));
-  const stored = new Set(nodes.map((n) => `${n.rank} ${n.name}`));
-  const hidden = new Set<number>();
-  const alsoWritten = new Map<string, string[]>();
-  for (const n of nodes) {
-    const offered = left.get(`${n.rank} ${n.name}`);
-    if (offered === undefined || !stored.has(`${n.rank} ${offered}`)) continue;
-    hidden.add(n.id);
-    const key = `${n.rank} ${offered}`;
-    alsoWritten.set(key, [...(alsoWritten.get(key) ?? []), n.name]);
-  }
+  const pairs = spellingPairs(nodes.map((n) => ({ id: n.id, rank: n.rank, name: n.name })), spellings);
+  const hidden = new Set(pairs.map((p) => p.hidden));
+  const nameOf = new Map(nodes.map((n) => [n.id, n.name]));
+  const alsoWritten = new Map<number, string[]>();
+  for (const p of pairs) alsoWritten.set(p.offered, [...(alsoWritten.get(p.offered) ?? []), nameOf.get(p.hidden)!]);
   const taxa = nodes
     // Kingdom to class are scaffolding: nobody names a pinned insect "Insecta".
     .filter((n) => !["kingdom", "phylum", "class"].includes(n.rank) && !hidden.has(n.id))
     .map((n) => {
       const f = above(n.id, "family");
-      const other = alsoWritten.get(`${n.rank} ${n.name}`);
+      const other = alsoWritten.get(n.id);
       return {
         ...(other === undefined ? {} : { alsoWritten: other }),
         id: n.id,

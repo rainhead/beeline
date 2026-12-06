@@ -10,4 +10,5 @@ import "./carousel.js";
 import "./bulk-select.js";
 import "./combobox.js";
 import "./place-filter.js";
+import "./taxon-filter.js";
 import "./determine/grid.js";

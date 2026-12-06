@@ -76,17 +76,55 @@ export interface OpenOptions {
   authored?: string;
 }
 
+/** Every file `authored` must hold, checked before anything is copied so a missing one is reported first. */
+const AUTHORED_REQUIRED = [...Object.keys(AUTHORED_FILES), "person-overlay.csv"];
+
 export async function openBench(sourcePath: string, opts: OpenOptions = {}): Promise<Bench> {
+  if (opts.authored !== undefined) {
+    for (const name of AUTHORED_REQUIRED) {
+      try {
+        await stat(join(opts.authored, name));
+      } catch {
+        throw new Error(`${opts.authored} has no ${name}`);
+      }
+    }
+  }
   const base = process.env.BENCH_TMP ?? tmpdir();
   await mkdir(base, { recursive: true });
   const dir = await mkdtemp(join(base, "beeline-bench-"));
+  const opened: { instance?: DuckDBInstance; db?: Kysely<Database>; jobConn?: DuckDBConnection } = {};
+  try {
+    return await build(sourcePath, opts, dir, opened);
+  } catch (err) {
+    // The caller never got a Bench to close: release what was opened and remove the scratch folder.
+    try {
+      opened.jobConn?.closeSync();
+      await opened.db?.destroy();
+      opened.instance?.closeSync();
+    } catch {
+      // Closing is best effort; the original error is the one to report.
+    }
+    if (process.env.BENCH_KEEP !== "1") await rm(dir, { recursive: true, force: true });
+    throw err;
+  }
+}
+
+async function build(
+  sourcePath: string,
+  opts: OpenOptions,
+  dir: string,
+  opened: { instance?: DuckDBInstance; db?: Kysely<Database>; jobConn?: DuckDBConnection },
+): Promise<Bench> {
   const dbPath = join(dir, "beeline.duckdb");
   await copyFile(sourcePath, dbPath);
   await copyFile(`${sourcePath}.wal`, `${dbPath}.wal`).catch(() => undefined);
 
   const instance = await openDuckDb(dbPath);
+  opened.instance = instance;
   const db = createKysely(instance);
+  opened.db = db;
   const jobConn = await instance.connect();
+  opened.jobConn = jobConn;
   // A copy of an older store is brought forward the way a deploy would bring
   // the real one (ADR 0006), so a stale local file benchmarks today's code
   // rather than failing on a table it predates.

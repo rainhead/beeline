@@ -50,13 +50,13 @@ interface Ping {
 /** Asks /healthz on a schedule until stopped. A slot missed during a stall is skipped, not made up, so a stall counts once. */
 function startPinger(bench: Bench) {
   const pings: Ping[] = [];
-  let stopped = false;
+  // Set by stop(): a ping due at or before it is still sent and recorded, and none is scheduled after it.
+  let cutoff = Infinity;
   const done = (async () => {
     let due = performance.now();
-    while (!stopped) {
+    while (due <= cutoff) {
       const wait = due - performance.now();
       if (wait > 0) await sleep(wait);
-      if (stopped) break;
       const res = await bench.app.request("/healthz", { headers: { origin: ORIGIN } });
       await res.arrayBuffer();
       const now = performance.now();
@@ -67,7 +67,7 @@ function startPinger(bench: Bench) {
   return {
     pings,
     async stop() {
-      stopped = true;
+      cutoff = performance.now();
       await done;
     },
   };
@@ -114,6 +114,8 @@ async function measure(
       const from = performance.now();
       const t = await step(i);
       windows.push([from, performance.now()]);
+      // The histogram samples on a timer: let one tick pass, so a stall at the very end of the step is seen.
+      await sleep(20);
       histogram.disable();
       timings.push(t);
     }
@@ -235,6 +237,7 @@ try {
        JOIN sample_collector sc ON sc.sample_id = s.entity_id
        JOIN inat_account a ON a.person_id = sc.person_id
       WHERE s.inat_observation_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM person_admin pa WHERE pa.person_id = a.person_id)
       GROUP BY ALL ORDER BY count(*) DESC, a.person_id LIMIT 1`,
   );
   if (ed !== undefined) {

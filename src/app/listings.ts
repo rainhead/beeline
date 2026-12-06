@@ -15,6 +15,7 @@ import { areaDisplayName } from "../area-name.js";
 import { loadTaxonSpellings, spellingGroup, spellingPairs, type TaxonSpellingRow } from "../taxon-spellings.js";
 import { defineListing, fieldOf, type ApiText, type QueryOf, type Reject } from "./listing-definition.js";
 import type { Messages } from "./messages/index.js";
+import { en } from "./messages/en.js";
 import { xlsxWriter, type XlsxWriterOptions } from "./xlsx.js";
 
 /**
@@ -467,6 +468,8 @@ export interface ListingViewContext {
   area: ListedArea | null | undefined;
   /** Whether the taxon in force is a pick (`taxon_rank`), so its pill says exact rather than "starting with". */
   taxonPicked: boolean;
+  /** Whether the place in force is a pick (`place_kind`), so its pill says the place and not "containing". */
+  placePicked: boolean;
 }
 
 const field = fieldOf<ListingParseOptions, ListingUseContext, ListingViewContext>();
@@ -622,7 +625,42 @@ const FILTER_FIELDS = {
     api: { meaning: "Latest collecting day, as YYYY-MM-DD." },
   }),
   /** Matches any of locality, county, state/province, country, or an area the point lies inside (a wilderness, county or ecoregion). */
-  place: textField("place", (m) => m.listings.filters.place, { meaning: "Words that must each appear in the locality, county, state or province, country or a named area (wilderness, county, ecoregion) the point lies in. A location withheld from the reader is not searched." }),
+  place: {
+    ...textField("place", (m) => m.listings.filters.place, { meaning: "Words that must each appear in the locality, county, state or province, country or a named area (wilderness, county, ecoregion) the point lies in. A location withheld from the reader is not searched." }),
+    // A pick is kept whole (up to PLACE_PICK_MAX_CHARS) where typed text is cut at MAX_TEXT_CHARS.
+    parse: (params: URLSearchParams, _opts: unknown, _soFar: unknown, reject: (problem: string) => void) => {
+      const raw = (params.get("place") ?? "").trim();
+      const max = (PLACE_KINDS as readonly string[]).includes(params.get("place_kind") ?? "") ? PLACE_PICK_MAX_CHARS : MAX_TEXT_CHARS;
+      if (raw.length > max) reject(`place may be at most ${max} characters.`);
+      return raw.slice(0, max);
+    },
+    // A pick is the place itself; typed text is words found anywhere in a place. The pill clears the kind with the text.
+    pill: (v: string, m: Messages, view: { placePicked: boolean }) => ({
+      label: view.placePicked ? m.listings.filters.place : m.listings.filters.placeContaining,
+      value: v,
+      clear: { place: "", placeKind: "" },
+    }),
+  },
+  /**
+   * What the one place picked from the box's suggestions is (beeline-y2ic): `state`, `county` or `locality`. With it,
+   * `place` is that place's own text as the list filled it in (`OR`, `King County, WA`, `King, King County, WA`) and
+   * the filter is an exact match on it (`placeExact`), read through what this reader may see of each sample's place;
+   * without it `place` is the words typed. A place that matches no sample this reader may see is no pick, and the
+   * text stands as typed (`placeKind` in FILTER_PREPARE). Read beside a place only. A named area is picked through
+   * `area` instead. Not offered by the API: only the pages speak it.
+   */
+  placeKind: field<string>({
+    param: "place_kind",
+    empty: "",
+    parse: (params, _opts, soFar, reject) => {
+      const raw = params.get("place_kind") ?? "";
+      const ok = (PLACE_KINDS as readonly string[]).includes(raw);
+      if (raw !== "" && !ok) reject(`${JSON.stringify(raw)} is not a place_kind. Use one of: ${PLACE_KINDS.join(", ")}, or leave it out.`);
+      return ok && soFar.place !== "" ? raw : "";
+    },
+    write: (v) => v,
+    // The one pill is the place's, which clears both.
+  }),
   /**
    * One area the sample's point lies inside, as `<source>:<source_id>` (areaKey): what the Areas page links a
    * count by (beeline-9jd4). Exact, where the place filter matches words. "" for none. It has no box of its own,
@@ -980,6 +1018,31 @@ export async function withoutUnknownTaxon(db: Kysely<Database>, query: ListingQu
   if (query.taxonRank === "" || (await nodeIdOf(db, query.taxonRank, query.taxon)) !== null) return query;
   return { ...query, taxonRank: "" };
 }
+
+/**
+ * The query as the pages read it: a `place_kind` whose text finds no sample this reader may see is no pick (the text
+ * filters as the words typed), so the pill and the box say so too.
+ */
+export async function withoutUnknownPlace(db: Kysely<Database>, query: ListingQuery, reader: Reader): Promise<ListingQuery> {
+  if (query.placeKind === "") return query;
+  const stands = (await prepareFilters(db, { ...EMPTY_QUERY, place: query.place, placeKind: query.placeKind }, {}, reader)).placeKind;
+  // The query carries the decision (PLACE_DECIDED survives a spread), so nothing downstream of the page decides again:
+  // the pill, the rows, the total, the links and the downloads all agree, whatever happens to the data meanwhile.
+  // A pick that does not stand is typed text, which the page keeps to MAX_TEXT_CHARS as any typed place is.
+  const fallsBack = stands !== query.placeKind;
+  return {
+    ...query,
+    placeKind: fallsBack ? "" : query.placeKind,
+    place: fallsBack ? query.place.slice(0, MAX_TEXT_CHARS) : query.place,
+    [PLACE_DECIDED]: true,
+  } as ListingQuery;
+}
+
+/** Marks a query whose place pick was already decided (`withoutUnknownPlace`): its `placeKind` is the answer. */
+const PLACE_DECIDED = Symbol("placeDecided");
+
+/** How many times a place pick was looked for in the store; a test reads it to see that a page decides once. */
+export const placeProbes = { count: 0 };
 
 export interface SampleRow {
   sample_id: number;
@@ -1732,6 +1795,129 @@ function placeMatches(term: string, p: PlaceColumns) {
   )})`;
 }
 
+/** What a picked place can be (`place_kind`, beeline-y2ic). Areas are picked through `area`. */
+export const PLACE_KINDS = ["state", "county", "locality"] as const;
+export type PlaceKind = (typeof PLACE_KINDS)[number];
+
+/**
+ * One reading of a picked place's text: the locality (null where the kind has none), the county and the state. A
+ * county or a state of null must be blank on the sample; a county is given as the names it may be stored as.
+ */
+interface PlaceReading {
+  locality: string | null;
+  county: readonly string[] | null | undefined;
+  /** The state as the sample may store it (lower case): a code, or what a state's name resolves to. */
+  state: readonly string[] | null | undefined;
+}
+
+/**
+ * The longest text a picked place may have (`place` beside a `place_kind`), where a typed one is cut at
+ * {@link MAX_TEXT_CHARS}. A pick is the text the list filled in (a locality, its county and its state), and one
+ * cut short would never read back as the place; the list offers no row longer than this, so every row survives.
+ */
+export const PLACE_PICK_MAX_CHARS = 500;
+
+/**
+ * Whitespace for the place filter: the ASCII kinds and the no-break space, written out so that this function and the
+ * SQL (`placeNorm`) mean the same set. JavaScript's own `trim()` and `\s` strip more kinds than DuckDB does.
+ */
+const PLACE_SPACE = "[ \\t\\n\\r\\f\\v\\x{a0}]+";
+const PLACE_SPACE_JS = /[ \t\n\r\f\v\u00a0]+/g;
+
+/** A stored or offered place part with runs of whitespace made one space and its edges trimmed; its case and commas stay. */
+export const squashSpace = (value: string): string => value.replace(PLACE_SPACE_JS, " ").replace(/^ | $/g, "");
+
+/**
+ * How a picked place's text and a stored place part are compared, on both sides: whitespace squashed, no space
+ * either side of a comma, lower case. So `A, B`, `A,B` and `A ,  B` are one place, and a stored value is never changed.
+ */
+export const normPlace = (value: string): string => squashSpace(value).replace(/ ?, ?/g, ",").toLowerCase();
+
+/** The SQL twin of {@link normPlace}; a null is blank. */
+const placeNorm = (column: RawBuilder<unknown>) =>
+  sql<string>`lower(regexp_replace(regexp_replace(regexp_replace(coalesce(${column}, ''), ${PLACE_SPACE}, ' ', 'g'), ' ?, ?', ',', 'g'), '^ +| +$', '', 'g'))`;
+
+const COUNTY_SUFFIX = / county$/;
+/**
+ * What a picked state's text can be stored as: the text itself (a code, or a name the store spells out), and the code
+ * the catalog gives a state's name (the list offers `Washington`, the store holds `WA`). The names are the English
+ * catalog's, the same map that writes them in the list. `text` is normalised.
+ */
+const stateStored = (text: string): string[] => {
+  const code = Object.entries(en.combobox.regions).find(([, name]) => name.toLowerCase() === text)?.[0];
+  return [...new Set([text, ...(code === undefined ? [] : [code.toLowerCase()])])];
+};
+/** A county as the list writes it, with "County" and without (a store may hold either), normalised. */
+const countyNames = (text: string): string[] => [...new Set([text, text.replace(COUNTY_SUFFIX, "")])];
+
+/**
+ * The ways a picked place's text can be read, from the right: the state is the last part, then the county, and what is
+ * left is the locality, which may itself hold commas, even empty parts. A locality with no county or no state has fewer
+ * parts, so a text is read every way it could be (`King, King County, WA` as a locality in King County, and also as a
+ * locality "King, King County" in no county), and a sample is found if any reading is exact. Matches the lists
+ * (`placeSuggestions`): `Benton County, OR`, `Capital, BC`, `Corvallis, Benton County, OR`, `Corvallis, OR`, `Corvallis`.
+ * The text is read after {@link normPlace}, as the stored columns are in SQL, so every part is lower case.
+ */
+export function placeReadings(kind: PlaceKind, text: string): PlaceReading[] {
+  const norm = normPlace(text);
+  if (norm === "") return [];
+  const parts = norm.split(",");
+  const n = parts.length;
+  const head = (k: number) => parts.slice(0, k).join(",");
+  const named = (k: number) => parts[k] !== "";
+  if (kind === "state") return n === 1 ? [{ locality: null, county: undefined, state: stateStored(norm) }] : [];
+  if (kind === "county") {
+    return [
+      ...(n >= 2 && named(n - 1) && head(n - 1) !== "" ? [{ locality: null, county: countyNames(head(n - 1)), state: [parts[n - 1]!] }] : []),
+      ...(head(n) !== "" ? [{ locality: null, county: countyNames(head(n)), state: null }] : []),
+    ];
+  }
+  return [
+    ...(n >= 3 && named(n - 1) && named(n - 2) && head(n - 2) !== "" ? [{ locality: head(n - 2), county: countyNames(parts[n - 2]!), state: [parts[n - 1]!] }] : []),
+    ...(n >= 2 && named(n - 1) && head(n - 1) !== "" ? [{ locality: head(n - 1), county: null, state: [parts[n - 1]!] }] : []),
+    { locality: head(n), county: null, state: null },
+    ...(n >= 2 && named(n - 1) && head(n - 1) !== "" ? [{ locality: head(n - 1), county: countyNames(parts[n - 1]!), state: null }] : []),
+  ];
+}
+
+/**
+ * The exact filter of a picked place (`place_kind`): equality on the parts its text names, compared as
+ * {@link normPlace} (in SQL, `placeNorm`) on both sides, read as the reader's own Place cell reads them. The locality
+ * and the county come through `placeColumns(reader)`, so a sample whose locality or county is blanked for this
+ * reader is not found by it, and nothing about it can be learned from the result: the same as for a place that does
+ * not exist. The state is the sample's own, which is never withheld. Null where the text is not read for its kind.
+ */
+export function placeExact(kind: PlaceKind, text: string, p: PlaceColumns): RawBuilder<boolean> | null {
+  const readings = placeReadings(kind, text);
+  if (readings.length === 0) return null;
+  // A county iNaturalist stored with its state or district after a comma is read by its first part.
+  // A US county is compared without its "County" on the stored side as on the picked text's (`countyNames`), so a county
+  // stored as "Benton County" and one stored as "Benton" are the same, whichever way the pick spells it.
+  const countyBase = placeNorm(sql`CASE WHEN ${p.county} LIKE '%,%' THEN split_part(${p.county}, ',', 1) ELSE ${p.county} END`);
+  // The rule the list uses (`countyName`, then " County" added only in the USA): a county iNaturalist stored with a comma
+  // loses its "County" in any country, one stored without a comma only in the USA, where the list writes it back.
+  const countyNorm = sql`CASE WHEN ${p.county} LIKE '%,%' OR s.country = 'USA' THEN regexp_replace(${countyBase}, ' county$', '') ELSE ${countyBase} END`;
+  const one = (r: PlaceReading) => {
+    const parts: RawBuilder<boolean>[] = [];
+    if (r.locality !== null) parts.push(sql<boolean>`${placeNorm(p.locality)} = ${r.locality}`);
+    if (r.county === null) parts.push(sql<boolean>`${placeNorm(p.county)} = ''`);
+    else if (r.county !== undefined) parts.push(sql<boolean>`${countyNorm} IN (${sql.join(r.county.map((c) => sql`${c}`))})`);
+    if (r.state === null) parts.push(sql<boolean>`${placeNorm(sql`s.state_province`)} = ''`);
+    else if (r.state !== undefined) parts.push(sql<boolean>`${placeNorm(sql`s.state_province`)} IN (${sql.join(r.state.map((c) => sql`${c}`))})`);
+    return sql<boolean>`(${sql.join(parts, sql` AND `)})`;
+  };
+  return sql<boolean>`(${sql.join(readings.map(one), sql` OR `)})`;
+}
+
+/**
+ * The place filter's condition: the exact match where the text is a pick that finds a sample this reader may see
+ * (`prepared.placeKind`, resolved beforehand), else the words as typed.
+ */
+function placeCondition(text: string, c: { place: PlaceColumns; prepared: Prepared }) {
+  const kind = c.prepared.placeKind as PlaceKind | null | undefined;
+  return (kind == null || kind === ("" as PlaceKind) ? null : placeExact(kind, text, c.place)) ?? placeMatches(text, c.place);
+}
+
 /**
  * The sample (alias `s`) lies inside this one area, for a reader who may see
  * where it is: an area says where the point is, as its name in the place
@@ -1893,7 +2079,8 @@ const SAMPLE_WHERE: WhereTable<SampleCond> = {
   // Overlap, not containment: a trap sample that was out across the window's start belongs in a window that names its end.
   from: (v) => [(eb) => eb("s.date_end", ">=", asDate(v as string))],
   to: (v) => [(eb) => eb("s.date_start", "<=", asDate(v as string))],
-  place: (v, c) => [placeMatches(v, c.place)],
+  place: (v, c) => [placeCondition(v, c)],
+  placeKind: () => [],
   area: (v, c) => [insideArea(v, c.reader)],
   collector: (v) => [collectedBy(v)],
   member: (v) => [collectedByMember(v)],
@@ -1992,7 +2179,7 @@ const SAMPLE_WHERE: WhereTable<SampleCond> = {
  * changes the statement, and the recorded statements (test/listing-sql-recorded.test.ts) say so.
  */
 const SAMPLE_STEPS: readonly Step[] = [
-  "from", "to", "place", "area", "collector", "member", "q", "taxon", "taxonRank",
+  "from", "to", "place", "placeKind", "area", "collector", "member", "q", "taxon", "taxonRank",
   ["det", "band"], "year", ["det", "state"], "genus", "host", "hostRank", "protectedPlant", "kind", "exact", "labels", "ecdysis", "qc", "flag",
 ];
 checkSteps("samples", SAMPLE_STEPS);
@@ -2016,7 +2203,7 @@ async function filteredSamples(
   ids?: readonly number[],
   prepared?: Prepared,
 ) {
-  const ready = await prepareFilters(db, query, prepared ?? {});
+  const ready = await prepareFilters(db, query, prepared ?? {}, reader);
   const place = placeColumns(reader);
   let base = sampleSelection(db, reader, rollup || joinsNeeded(query, "sample").has("rollup"));
 
@@ -2257,8 +2444,11 @@ export async function listSamples(
   // The flag roll-up is read to choose the page only by a status filter and by the Flags sort. When it was, the page
   // carries the three columns it gave and the rows take them from there, rather than computing it a second time.
   const rolled = joinsNeeded(query, "sample").has("rollup") || orderJoins(query, "sample").has("rollup");
-  const base = await filteredSamples(db, query, personId, reader, opts.exact, rolled, opts.ids);
-  const countQuery = opts.withTotal === false ? undefined : await samplesCountQuery(db, query, personId, reader, opts, base);
+  // Whether a place pick stands is decided once, for the page and its total, so the two cannot disagree. (The taxon
+  // lookups are left to each builder, as they always were.)
+  const prepared: Prepared = { placeKind: await FILTER_PREPARE.placeKind!(query.placeKind, db, query, reader) };
+  const base = await filteredSamples(db, query, personId, reader, opts.exact, rolled, opts.ids, prepared);
+  const countQuery = opts.withTotal === false ? undefined : await samplesCountQuery(db, query, personId, reader, opts, base, prepared);
 
   const limit = opts.limit ?? PAGE_SIZE;
   const offset = opts.offset ?? (query.page - 1) * PAGE_SIZE;
@@ -2416,11 +2606,13 @@ export async function samplesCountQuery(
   reader: Reader,
   opts: ListingPageOptions,
   rowsBase?: Awaited<ReturnType<typeof filteredSamples>>,
+  /** What the filters looked up beforehand, where the page has done it already, so the total uses the same answers. */
+  prepared?: Prepared,
 ) {
   const base =
     rowsBase !== undefined && joinsNeeded(query, "sample").has("rollup")
       ? rowsBase
-      : await filteredSamples(db, query, personId, reader, opts.exact, false, opts.ids);
+      : await filteredSamples(db, query, personId, reader, opts.exact, false, opts.ids, prepared);
   return base.select(({ fn }) => fn.countAll().as("n"));
 }
 
@@ -2507,7 +2699,8 @@ type SpecimenCond = Cond<SpecimenBase>;
 const SPECIMEN_WHERE: WhereTable<SpecimenCond> = {
   from: (v) => [(eb) => eb("s.date_end", ">=", asDate(v as string))],
   to: (v) => [(eb) => eb("s.date_start", "<=", asDate(v as string))],
-  place: (v, c) => [placeMatches(v, c.place)],
+  place: (v, c) => [placeCondition(v, c)],
+  placeKind: () => [],
   area: (v, c) => [insideArea(v, c.reader)],
   collector: (v) => [collectedBy(v)],
   member: (v) => [collectedByMember(v)],
@@ -2570,7 +2763,7 @@ const specimenNamedIn =
 
 /** The order /specimens applies its filters in; see {@link SAMPLE_STEPS}. */
 const SPECIMEN_STEPS: readonly Step[] = [
-  "from", "to", "place", "area", "collector", "member", "q", "taxon", "taxonRank", "det", "genus", "year", "host", "hostRank", "protectedPlant", "kind", "exact", "labels", "ecdysis", "qc", "flag",
+  "from", "to", "place", "placeKind", "area", "collector", "member", "q", "taxon", "taxonRank", "det", "genus", "year", "host", "hostRank", "protectedPlant", "kind", "exact", "labels", "ecdysis", "qc", "flag",
 ];
 checkSteps("specimens", SPECIMEN_STEPS);
 
@@ -2592,7 +2785,7 @@ export async function filteredSpecimens(
   /** What the filters looked up beforehand, where the caller has done it already (listSpecimens calls this twice). */
   prepared?: Prepared,
 ) {
-  const ready = await prepareFilters(db, query, prepared ?? {});
+  const ready = await prepareFilters(db, query, prepared ?? {}, reader);
   const place = placeColumns(reader);
   // The name of record (`d`, `an`), who gave it (`det`) and their ORCID iD: the page's rows select them, and the
   // choice of the page needs only what a filter or the order reads, so a caller says which it selects and does
@@ -2654,9 +2847,11 @@ export async function specimenListingBase(
   taxa?: readonly number[] | null,
   /** The animals a picked taxon stands for (`taxonIdsUnder`), looked up already. */
   picked?: readonly number[] | null,
+  /** What the page looked up already (`prepareFilters`), beyond the taxa: whether a place pick stands. */
+  known?: Prepared,
 ) {
   // The total reads no column of the name of record, only the filters that do (which join it themselves).
-  return filteredSpecimens(db, query, personId, reader, opts.year, opts.exact, false, opts.ids, NO_SPECIMEN_JOINS, taxa == null && picked == null ? undefined : { taxon: taxa, taxonRank: picked });
+  return filteredSpecimens(db, query, personId, reader, opts.year, opts.exact, false, opts.ids, NO_SPECIMEN_JOINS, taxa == null && picked == null && known === undefined ? undefined : { ...(known ?? {}), taxon: taxa, taxonRank: picked });
 }
 
 export async function listSpecimens(
@@ -2668,8 +2863,8 @@ export async function listSpecimens(
 ): Promise<Page<SpecimenRow>> {
   const hidden = withheld(reader);
   const place = placeColumns(reader);
-  const prepared = await prepareFilters(db, query);
-  const base = await specimenListingBase(db, query, personId, reader, opts, prepared.taxon as readonly number[] | null, prepared.taxonRank as readonly number[] | null);
+  const prepared = await prepareFilters(db, query, {}, reader);
+  const base = await specimenListingBase(db, query, personId, reader, opts, prepared.taxon as readonly number[] | null, prepared.taxonRank as readonly number[] | null, prepared);
 
   const limit = opts.limit ?? PAGE_SIZE;
   const offset = opts.offset ?? (query.page - 1) * PAGE_SIZE;
@@ -2861,22 +3056,36 @@ export type Prepared = { [K in FilterKey]?: unknown };
  * The lookups a filter needs done first, since they are asynchronous and the conditions are not: a taxon's
  * animals, found in one small query rather than a correlated recursive subquery in every row's condition.
  */
-const FILTER_PREPARE: { [K in FilterKey]?: (v: ListingQuery[K], db: Kysely<Database>, query: ListingQuery) => Promise<unknown> } = {
+const FILTER_PREPARE: { [K in FilterKey]?: (v: ListingQuery[K], db: Kysely<Database>, query: ListingQuery, reader?: Reader) => Promise<unknown> } = {
   // The typed prefix, unless a pick stands in for it (a pick whose rank and name name no node does not, and the prefix applies).
   taxon: async (v, db, query) => (v === "" || (query.taxonRank !== "" && (await nodeIdOf(db, query.taxonRank, v)) !== null) ? null : await taxonIds(db, v)),
   taxonRank: async (v, db, query) => (v === "" ? null : await taxonIdsUnder(db, v, query.taxon)),
+  // The pick stands only if it finds a sample this reader may see; otherwise the text is the words as typed, never
+  // everything and never an error. A reader is needed to judge: without one the pick is not resolved.
+  placeKind: async (v, db, query, reader) => {
+    // "" is a decision (no pick stands, the words apply) that callers pass along so the probe runs once; null is "not decided".
+    if (v === "") return "";
+    if ((query as { [PLACE_DECIDED]?: true })[PLACE_DECIDED] === true) return v;
+    if (reader === undefined) return null;
+    const exact = placeExact(v as PlaceKind, query.place, placeColumns(reader));
+    if (exact === null) return "";
+    const own = reader.staff ? sql`` : sql`LEFT JOIN ${ownSamplesSql(reader)} own ON own.sample_id = s.entity_id`;
+    placeProbes.count += 1;
+    const { rows } = await sql`SELECT 1 FROM sample s ${own} WHERE ${exact} LIMIT 1`.execute(db);
+    return rows.length > 0 ? v : "";
+  },
 };
 
 /**
  * Runs the lookups the filters in force need. `known` holds results the caller already has, which are not asked
  * again; a key that is missing or null is looked up (the lookup of an empty filter is null too).
  */
-export async function prepareFilters(db: Kysely<Database>, query: ListingQuery, known: Prepared = {}): Promise<Prepared> {
+export async function prepareFilters(db: Kysely<Database>, query: ListingQuery, known: Prepared = {}, reader?: Reader): Promise<Prepared> {
   const out: Prepared = { ...known };
   for (const key of Object.keys(FILTER_PREPARE) as FilterKey[]) {
     if (out[key] != null) continue;
-    const prepare = FILTER_PREPARE[key] as (v: unknown, db: Kysely<Database>, query: ListingQuery) => Promise<unknown>;
-    out[key] = await prepare(query[key], db, query);
+    const prepare = FILTER_PREPARE[key] as (v: unknown, db: Kysely<Database>, query: ListingQuery, reader?: Reader) => Promise<unknown>;
+    out[key] = await prepare(query[key], db, query, reader);
   }
   return out;
 }

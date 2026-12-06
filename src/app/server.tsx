@@ -270,6 +270,7 @@ import {
   STAFF_READER,
   parseListingQuery,
   withoutUnknownTaxon,
+  withoutUnknownPlace,
   csvStream,
   xlsxStream,
   XLSX_CONTENT_TYPE,
@@ -288,7 +289,7 @@ import { archiveDir, readArchiveManifest } from "./program-archives.js";
 import { ArchiveTooLarge, ECDYSIS_CHECK_JOB, ECDYSIS_CHECK_MIN_INTERVAL_MS, ecdysisCheckOf, associationYears, associationsCsv, yearAssociationsFile, beingWritten, buildArchive, collectionOf, completeDownload, readsWholeCollection, downloadById, downloadSpecimens, idsOf, ReadSuperseded, startDownload, uploadFileName, uploadStateOf, type DownloadRecord } from "./ecdysis-upload.js";
 import { describeScope, ECDYSIS_COLLECTIONS, readMarkerOf } from "../fetch-ecdysis.js";
 import { SampleListing, SpecimenListing } from "./views/listings.js";
-import { SUGGESTION_KINDS } from "./suggestions.js";
+import { READER_KINDS, SUGGESTION_KINDS } from "./suggestions.js";
 import {
   gatherSample,
   gatherSpecimen,
@@ -1249,7 +1250,8 @@ export function createApp({
       preferred: cookies.get(c, SCOPE_COOKIE),
     });
     // Every bulk action so far is staff's (beeline-1kb.23). A pick (taxon_rank) that names no taxon is the text as typed here.
-    const query = await withoutUnknownTaxon(db, admin ? parsed : { ...parsed, act: "" as const });
+    // A place pick that finds no sample this reader may see is the text as typed here too (beeline-y2ic).
+    const query = await withoutUnknownPlace(db, await withoutUnknownTaxon(db, admin ? parsed : { ...parsed, act: "" as const }), readerOf(c));
     // Remember an explicit choice only — a bare /samples keeps the cookie.
     if (c.req.query("scope") !== undefined) {
       cookies.set(c, SCOPE_COOKIE, query.scope);
@@ -2462,8 +2464,12 @@ export function createApp({
     const name = c.req.param("file").slice(0, -".json".length);
     const kind = Object.hasOwn(SUGGESTION_KINDS, name) ? SUGGESTION_KINDS[name] : undefined;
     if (kind === undefined) return c.notFound();
-    const list = await kind(db, { personId: c.get("acting").personId, noProgram: c.get("m").combobox.noProgram });
-    c.header("cache-control", "private, max-age=600");
+    const list = await kind(db, { personId: c.get("acting").personId, noProgram: c.get("m").combobox.noProgram, reader: readerOf(c), m: c.get("m") });
+    // A list that depends on the reader is never kept: the address is the same for the person someone acts as.
+    c.header("cache-control", READER_KINDS.has(name) ? "private, no-store" : "private, max-age=600");
+    // A kept copy is read back only for a request with the same cookies, so after signing out, or switching to
+    // another person, the browser asks the server again (which refuses, or answers for that person).
+    c.header("vary", "Cookie");
     return c.json(list);
   });
 

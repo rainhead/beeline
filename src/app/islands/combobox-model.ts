@@ -10,6 +10,9 @@ export interface ComboboxOption<T = unknown> {
   value: string;
   label?: string;
   note?: string;
+  /** What a suggestion from a place list is (`state`, `county`, `area`; a locality has none) and an area's key: a pick reads them (src/app/suggestions.ts). */
+  kind?: string;
+  key?: string;
   /** Whatever the caller needs back from a pick: a taxon, an id. */
   data?: T;
 }
@@ -41,6 +44,72 @@ export function filterOptions<T>(options: readonly ComboboxOption<T>[], query: s
   const q = query.trim();
   if (q === "" || options.some((o) => o.value === q)) return [...options];
   return options.filter((o) => matchesWords(q, o.value) || (o.label !== undefined && matchesWords(q, o.label)));
+}
+
+/** The most a list fetched from the server shows at once: a place list holds thousands, and the rest is reached by typing more. */
+export const LOADED_LIMIT = 50;
+
+/**
+ * The words of a loaded list's text: lower case, split on whitespace and on
+ * the marks a name carries between its words (commas, slashes, hyphens,
+ * quotes, brackets, full stops), so "Bald Hill/Oak Creek" has the word `oak`
+ * and a typed "benton, or" is the words `benton` and `or`. Not
+ * {@link matchesWords}' splitter, which the taxon picker and the fixed lists
+ * keep as it was (a hyphenated epithet stays one word there).
+ */
+const searchWords = (s: string) => s.toLowerCase().split(/[\s,/\-'"\u2018\u2019\u201c\u201d()[\]{}.;:]+/).filter(Boolean);
+
+/** A loaded option with its words, split once when the list arrives and not on every key press. */
+export interface IndexedOption<T = unknown> {
+  option: ComboboxOption<T>;
+  /** The words of the value (and of the label shown in its place), the first word of the value first. */
+  own: string[];
+  note: string[];
+  /** For a state or province: its code, the last word of the note ("state, WA"), which is found as the name is. */
+  code: string | undefined;
+}
+
+export function indexLoaded<T>(options: readonly ComboboxOption<T>[]): IndexedOption<T>[] {
+  return options.map((option) => ({
+    option,
+    own: [...searchWords(option.value), ...(option.label === undefined ? [] : searchWords(option.label))],
+    note: option.note === undefined ? [] : searchWords(option.note),
+    code: option.kind === "state" ? searchWords(option.note ?? "").at(-1) : undefined,
+  }));
+}
+
+/**
+ * The options of a loaded list (a combobox's `src`) that the typed words find,
+ * at most {@link LOADED_LIMIT}. Every typed word must start some word of the
+ * option, in any order ("oregon benton" and "benton oregon" are the same), and
+ * the words may be in the value or in the note beside it ("blackberry" finds
+ * Rubus ursinus by its common name). Four groups, each in the list's own
+ * order: a state or province whose name or code starts with what was typed
+ * (only a list that has such rows, the places), then options whose value starts
+ * with what was typed (the first typed word starts the value's first word), then
+ * options found at a later word of the value, then options found only with the
+ * help of the note. So "wa" shows WA
+ * and the counties that start with it before the counties that merely lie in
+ * WA, and "co" is not buried in every "County".
+ */
+export function searchLoaded<T>(index: readonly IndexedOption<T>[], query: string): ComboboxOption<T>[] {
+  const q = searchWords(query);
+  if (q.length === 0) return [];
+  const found = (words: readonly string[]) => q.every((t) => words.some((w) => w.startsWith(t)));
+  // A state or province whose name or code starts with the text comes before everything else, group 0.
+  const groups: ComboboxOption<T>[][] = [[], [], [], []];
+  // The whole index is scanned, each group keeping its first LOADED_LIMIT: a state far down the list must not be missed
+  // because fifty earlier options already matched. Only a full first group ends the scan, since nothing can pass it.
+  const add = (group: number, option: ComboboxOption<T>) => {
+    if (groups[group]!.length < LOADED_LIMIT) groups[group]!.push(option);
+  };
+  for (const e of index) {
+    if (e.code !== undefined && found([...e.own, e.code]) && (e.own[0]!.startsWith(q[0]!) || e.code.startsWith(q[0]!))) add(0, e.option);
+    else if (found(e.own)) add(e.own[0]!.startsWith(q[0]!) ? 1 : 2, e.option);
+    else if (e.note.length > 0 && found([...e.own, ...e.note])) add(3, e.option);
+    if (groups[0]!.length >= LOADED_LIMIT) break;
+  }
+  return groups.flat().slice(0, LOADED_LIMIT);
 }
 
 /** The list's state as the keys see it. */

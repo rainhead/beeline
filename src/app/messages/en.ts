@@ -162,6 +162,37 @@ export const en = {
     retry: "Try again",
     /** Beside a name two people share, for the one with no program on record. */
     noProgram: "no program",
+    /** Beside an area the Place filter suggests: what sort of place it is, one of each kind the store holds (src/app/suggestions.ts). */
+    areaKind: {
+      refuge: "wildlife refuge",
+      wildlife_area: "wildlife area",
+      nps_unit: "national park unit",
+      state_park: "state or provincial park",
+      city_park: "city or county park",
+      park: "park or reserve",
+      island: "island",
+      wilderness: "wilderness",
+      county: "county",
+      ecoregion: "ecoregion",
+    } satisfies Record<AreaKind, string>,
+    /** Beside a state or province the Place filter suggests, and beside each county in it: its name, for the code the store keeps. */
+    regions: {
+      AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut",
+      DE: "Delaware", DC: "District of Columbia", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois",
+      IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland",
+      MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana",
+      NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York",
+      NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania",
+      RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah",
+      VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
+      AB: "Alberta", BC: "British Columbia", MB: "Manitoba", NB: "New Brunswick", NL: "Newfoundland and Labrador",
+      NS: "Nova Scotia", NT: "Northwest Territories", NU: "Nunavut", ON: "Ontario", PE: "Prince Edward Island",
+      QC: "Quebec", SK: "Saskatchewan", YT: "Yukon",
+    } as Readonly<Record<string, string>>,
+    /** The codes in `regions` that are provinces or territories, not states. */
+    provinces: ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"] as readonly string[],
+    /** Beside a state's or province's name in the Place filter's suggestions: what it is, and the code the store keeps ("state, WA"). */
+    regionNote: (province: boolean, code: string) => `${province ? "province" : "state"}, ${code}`,
   },
 
   /**
@@ -906,6 +937,8 @@ export const en = {
       taxon: "Taxon",
       /** The pill for text typed in the Taxon box without picking a suggestion: it finds names that start with it. */
       taxonStarting: "Taxon starting with",
+      /** The pill for text typed in the Place box without picking a suggestion (or whose pick found nothing): each word is looked for within a place. */
+      placeContaining: "Place containing",
       taxonHint: "Pick a suggestion to find that taxon and everything under it; text typed without a pick finds names that start with it, and what is under them",
       host: "Host plant",
       hostHint: "The plant the bee was collected from, as the observation names it. Also finds the name iNaturalist uses now and the common name. Part of a name will do",

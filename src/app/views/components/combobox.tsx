@@ -110,6 +110,61 @@ export function Combobox({
 }
 
 /**
+ * The Place box of a listing's column menu (beeline-y2ic): a text box that suggests places as someone types (the
+ * `place-filter-box` island, src/app/islands/place-filter.ts; the list is `/suggestions/places.json`, built for the
+ * reader) and, when one is picked, sends what it is beside the text: its kind under `kindName` for a state, county or
+ * locality, whose text is then that place's exact text, or its key under `areaName` for a named area, which the page
+ * shows by name and leaves out of the address as text. With no pick the text is a word match, as it always was.
+ * Without scripting it is a plain text box.
+ */
+export function PlaceFilterField({
+  id,
+  name,
+  label,
+  text,
+  pickedKind,
+  pickedArea,
+  areaShown,
+  alsoText,
+  hint,
+}: {
+  id: string;
+  name: string;
+  label: Child;
+  /** What the box shows: the place text in the address, or the name of the area it holds. */
+  text: string;
+  /** The kind of place the address names with the text, if it names one. */
+  pickedKind: string;
+  /** The area key the address holds, if any. */
+  pickedArea: string;
+  /** Whether the box shows the area's name (the page may name it to this reader), so the address's own `place`, if it has one, is not the box's text. When it does not, the box shows the place text and the area key still goes with an unchanged box. */
+  areaShown: boolean;
+  /** The place text the address holds, which beside a shown area is not the box's text, and a submit that changes nothing keeps it. */
+  alsoText: string;
+  hint?: Child;
+}) {
+  // Without scripting the box is a plain text box named `place`, and what it holds goes as typed words. The island
+  // (place-filter.ts) is told what the page was drawn with, to send the kind or the area only for an unchanged box.
+  const showsArea = pickedArea !== "" && areaShown;
+  return (
+    <Field id={id} label={label} hint={hint}>
+      <place-filter-box
+        src="/suggestions/places.json"
+        kind-name="place_kind"
+        area-name="area"
+        place-name={name}
+        picked-kind={pickedKind === "" ? undefined : pickedKind}
+        picked-area={pickedArea === "" ? undefined : pickedArea}
+        area-shown={showsArea ? "" : undefined}
+        also-place={showsArea && alsoText !== "" ? alsoText : undefined}
+      >
+        <input id={id} name={name} type="text" value={text} autocomplete="off" />
+      </place-filter-box>
+    </Field>
+  );
+}
+
+/**
  * The Taxon box of a listing's column menu (beeline-xngl.1): a text box that
  * suggests taxa as someone types (the `taxon-filter-box` island,
  * src/app/islands/taxon-filter.ts) and, when one is picked, sends its rank under

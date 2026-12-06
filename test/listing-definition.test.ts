@@ -10,7 +10,8 @@ const NON_DEFAULT: { [K in FilterKey]: ListingQuery[K] } = {
   q: "bombus",
   from: "2026-03-01",
   to: "2026-08-31",
-  place: "Benton County",
+  place: "Benton County, OR",
+  placeKind: "county",
   area: "county:41003",
   collector: "rainhead",
   member: PROGRAM_MEMBERSHIP,
@@ -29,7 +30,7 @@ const NON_DEFAULT: { [K in FilterKey]: ListingQuery[K] } = {
   flag: "staff_hold",
 };
 
-const view = { homeAtlasCode: "OBA", grain: "sample" as const, atlasName: (code: string) => code, taxonPicked: false, area: { kind: "county" as const, name: "Benton" } };
+const view = { homeAtlasCode: "OBA", grain: "sample" as const, atlasName: (code: string) => code, taxonPicked: false, placePicked: false, area: { kind: "county" as const, name: "Benton" } };
 
 describe("the listing definitions", () => {
   it("have a representative value for every filter, which differs from its empty one", () => {
@@ -39,8 +40,8 @@ describe("the listing definitions", () => {
 
   it("round-trip each filter's value through the URL", () => {
     for (const key of Object.keys(NON_DEFAULT) as FilterKey[]) {
-      // The rank is read beside a name only.
-      const query = { ...EMPTY_QUERY, [key]: NON_DEFAULT[key], ...(key === "taxonRank" ? { taxon: NON_DEFAULT.taxon } : {}) };
+      // The kind is read beside a place only, the rank beside a name only.
+      const query = { ...EMPTY_QUERY, [key]: NON_DEFAULT[key], ...(key === "placeKind" ? { place: NON_DEFAULT.place } : {}), ...(key === "taxonRank" ? { taxon: NON_DEFAULT.taxon } : {}) };
       expect(parseListingQuery(listingParams(query), OPTIONS), key).toEqual(query);
     }
   });
@@ -48,6 +49,23 @@ describe("the listing definitions", () => {
   it("round-trip every filter, the scope, the sort, the page and the action at once", () => {
     const query: ListingQuery = { ...EMPTY_QUERY, ...NON_DEFAULT, scope: "NWR", sort: "host", dir: "desc", page: 3, act: "reprint" };
     expect(parseListingQuery(listingParams(query), OPTIONS)).toEqual(query);
+  });
+
+  it("read place_kind beside a place only, and treat what is no kind as no pick", () => {
+    const read = (search: string) => parseListingQuery(new URLSearchParams(search), OPTIONS);
+    expect(read("place=King+County%2C+WA&place_kind=county")).toMatchObject({ place: "King County, WA", placeKind: "county" });
+    expect(read("place=King")).toMatchObject({ placeKind: "" });
+    expect(read("place_kind=county")).toMatchObject({ place: "", placeKind: "" });
+    const problems: string[] = [];
+    expect(parseListingQuery(new URLSearchParams("place=King&place_kind=area"), OPTIONS, (p) => problems.push(p))).toMatchObject({ place: "King", placeKind: "" });
+    expect(problems).toEqual(['"area" is not a place_kind. Use one of: state, county, locality, or leave it out.']);
+  });
+
+  it("word the place pill with the text, and clear the kind with it", () => {
+    const [pick] = LISTING.pills({ ...EMPTY_QUERY, place: "King County, WA", placeKind: "county" }, en, { ...view, placePicked: true });
+    expect(pick).toMatchObject({ key: "place", label: "Place", value: "King County, WA", clear: { place: "", placeKind: "" } });
+    const [typed] = LISTING.pills({ ...EMPTY_QUERY, place: "king" }, en, view);
+    expect(typed).toMatchObject({ key: "place", label: "Place containing", value: "king", clear: { place: "", placeKind: "" } });
   });
 
   it("read taxon_rank beside a name only, and treat what is no rank as no pick", () => {
@@ -95,8 +113,8 @@ describe("the listing definitions", () => {
 
   it("show a pill for each filter in use, and clearing it switches that filter off", () => {
     for (const key of Object.keys(NON_DEFAULT) as FilterKey[]) {
-      // The rank has no pill of its own: the taxon's pill is the pick's, and clears both.
-      if (key === "taxonRank") continue;
+      // Neither the kind nor the rank has a pill of its own: the place's and the taxon's pill is the pick's, and clears both.
+      if (key === "placeKind" || key === "taxonRank") continue;
       const query = { ...EMPTY_QUERY, [key]: NON_DEFAULT[key] };
       const pills = LISTING.pills(query, en, view);
       expect(pills.map((p) => p.key), key).toEqual([key]);

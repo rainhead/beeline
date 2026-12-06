@@ -103,6 +103,8 @@ function compiled(label: string, built: { compile(): { sql: string; parameters: 
 }
 
 let people: Record<string, number>;
+/** The county every fixture sample is in, picked. */
+const BENTON = { place: "BentonCo County, OR", placeKind: "county" } as const;
 /** The pick the taxon_rank cases make: the genus Bombus of the fixture's tree. */
 const BOMBUS = { taxon: "Bombus", taxonRank: "genus" } as const;
 interface Who {
@@ -191,6 +193,12 @@ function listingCases(sorts: readonly ListingQuery["sort"][]): Case[] {
     q("filter member=program", { member: PROGRAM_MEMBERSHIP }),
     q("filter member=unrecorded", { member: MEMBER_UNRECORDED }),
     q("filter taxon", { taxon: "Bombus" }),
+    q("filter place_kind=state", { place: "Oregon", placeKind: "state" }),
+    q("filter place_kind=county", { place: "BentonCo County, OR", placeKind: "county" }),
+    q("filter place_kind=locality", { place: "Corvallis, BentonCo County, OR", placeKind: "locality" }),
+    // A pick that finds no sample is the words as typed.
+    q("filter place_kind=locality, found nowhere", { place: "Corvallis, Nowhere County, OR", placeKind: "locality" }),
+    q("filter area", { area: "usfws:13588" }),
     q("filter taxon_rank", BOMBUS),
     q("filter host", { host: "salvia" }),
     q("filter host_rank=none", { hostRank: "none" }),
@@ -226,6 +234,15 @@ function listingCases(sorts: readonly ListingQuery["sort"][]): Case[] {
     q("combo member+det+sort=collector", { member: "WaBA", det: "determined", sort: "collector" }),
     q("combo from+to+sort=place+kind", { from: "2024-06-01", to: "2024-09-30", sort: "place", kind: "net" }),
     q("combo qc=clean+taxon+sort=determiner", { qc: "clean", taxon: "Bombus", sort: "determiner" }),
+    // A picked place with each of the filters that read the name of record or the same table (beeline-75b5), and a sort that does.
+    ...DETERMINATION_STATES.filter((det) => det !== "any").map((det) => q(`combo place_kind=county+det=${det}`, { ...BENTON, det })),
+    q("combo place_kind=county+genus_agreement=agreed", { ...BENTON, genus: "agreed" }),
+    q("combo place_kind=county+genus_agreement=disagreed+det=species", { ...BENTON, genus: "disagreed", det: "species" }),
+    q("combo place_kind=county+host_rank=species", { ...BENTON, hostRank: "species" }),
+    q("combo place_kind=county+host_rank=none+det=undetermined", { ...BENTON, hostRank: "none", det: "undetermined" }),
+    q("combo place_kind=locality+sort=determined", { place: "Corvallis, BentonCo County, OR", placeKind: "locality", sort: "determined" }),
+    q("combo place_kind=county+det=undetermined+sort=determined desc", { ...BENTON, det: "undetermined", sort: "determined", dir: "desc" }),
+    q("combo place_kind=state+sort=determination", { place: "Oregon", placeKind: "state", sort: "determination" }),
     // A picked taxon with each of the filters that read the name of record or the same table (beeline-75b5), and a sort that does.
     ...DETERMINATION_STATES.filter((det) => det !== "any").map((det) => q(`combo taxon_rank+det=${det}`, { ...BOMBUS, det })),
     q("combo taxon_rank+genus_agreement=agreed", { ...BOMBUS, genus: "agreed" }),
@@ -307,7 +324,7 @@ describe("the compiled SQL of every caller of the filtered listing queries", () 
       for (const c of listingCases(SPECIMEN_SORT_KEYS)) {
         const at = `specimens / ${who.name} / ${c.label}`;
         out.push(await recorded(`${at} / listSpecimens`, () => listSpecimens(log, c.query, who.personId, who.reader, { hostNames })));
-        const looked = await prepareFilters(log, c.query);
+        const looked = await prepareFilters(log, c.query, {}, who.reader);
         const taxa = looked.taxon as readonly number[] | null;
         const picked = looked.taxonRank as readonly number[] | null;
         out.push(compiled(`${at} / specimenListingBase total`, (await specimenListingBase(log, c.query, who.personId, who.reader, {}, taxa, picked)).select(({ fn }) => fn.countAll().as("n"))));

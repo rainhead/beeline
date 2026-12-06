@@ -79,16 +79,16 @@ describe("the line under the heading", () => {
   it("drops 'Every' and runs on into the pill and Clear all for a filter, search and the collection year", async () => {
     const { get } = await setup("staff");
     const filtered = await get("/specimens?scope=all&place=Corvallis");
-    expect(text(lede(filtered))).toBe(`${s.narrowedAll} Place: Corvallis × ${en.listings.filters.clear}`);
+    expect(text(lede(filtered))).toBe(`${s.narrowedAll} Place containing: Corvallis × ${en.listings.filters.clear}`);
     expect(filtered).not.toContain("Every specimen");
     // The pills are in the line and nowhere else.
     expect(groups(filtered)).toHaveLength(1);
     expect(lede(filtered)).toContain(`role="group" aria-label="Filters in force"`);
-    expect(filtered.match(/Place: Corvallis/g)).toHaveLength(1);
+    expect(filtered.match(/Place containing: Corvallis/g)).toHaveLength(1);
 
     const several = await get(`/samples?scope=all&q=Vera&year=${CURRENT_SEASON}&place=Corvallis`);
     expect(text(lede(several))).toContain(`${m.narrowedAll} `);
-    for (const pill of [`${en.listings.filters.search}: Vera`, `${en.listings.filters.year}: ${CURRENT_SEASON}`, "Place: Corvallis"]) {
+    for (const pill of [`${en.listings.filters.search}: Vera`, `${en.listings.filters.year}: ${CURRENT_SEASON}`, "Place containing: Corvallis"]) {
       expect(lede(several)).toContain(pill);
     }
     expect(groups(several)).toHaveLength(1);
@@ -111,7 +111,7 @@ describe("the line under the heading", () => {
 
     const withFilter = await get("/specimens?scope=WaBA&place=Corvallis");
     expect(text(lede(withFilter))).toBe(
-      `${s.narrowedProgram} ${en.listings.scope.program}: Washington Bee Atlas × Place: Corvallis × ${en.listings.filters.clear}`,
+      `${s.narrowedProgram} ${en.listings.scope.program}: Washington Bee Atlas × Place containing: Corvallis × ${en.listings.filters.clear}`,
     );
     // It clears the filter and leaves the program.
     const clear = /href="([^"]*)">Clear all</.exec(lede(withFilter))?.[1] ?? "";

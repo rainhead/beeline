@@ -17,6 +17,7 @@ const NON_DEFAULT: { [K in FilterKey]: ListingQuery[K] } = {
   taxon: "Andrena",
   host: "Salix",
   hostRank: "genus",
+  genus: "disagreed",
   protectedPlant: true,
   det: "from_genus",
   year: 2025,

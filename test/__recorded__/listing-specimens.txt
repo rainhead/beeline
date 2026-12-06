@@ -708,6 +708,44 @@ specimens / staff / filter det=from_genus / countSpecimens by atlas
 specimens / staff / filter det=from_genus / countSpecimens by kind
   1. 04eff29d  []
 
+specimens / staff / filter genus_agreement=agreed / listSpecimens
+  1. 7437749f  ["agreed"]
+  2. 7c6a67e9  ["agreed", 50, 0]
+
+specimens / staff / filter genus_agreement=agreed / specimenListingBase total
+  1. 7437749f  ["agreed"]
+
+specimens / staff / filter genus_agreement=agreed / countSpecimens
+  1. 7896865a  ["agreed"]
+
+specimens / staff / filter genus_agreement=agreed / countSpecimens by season
+  1. 0c3b5a3c  ["agreed"]
+
+specimens / staff / filter genus_agreement=agreed / countSpecimens by atlas
+  1. e7c2b161  ["agreed"]
+
+specimens / staff / filter genus_agreement=agreed / countSpecimens by kind
+  1. a1a3dadb  ["agreed"]
+
+specimens / staff / filter genus_agreement=disagreed / listSpecimens
+  1. 7437749f  ["disagreed"]
+  2. 7c6a67e9  ["disagreed", 50, 0]
+
+specimens / staff / filter genus_agreement=disagreed / specimenListingBase total
+  1. 7437749f  ["disagreed"]
+
+specimens / staff / filter genus_agreement=disagreed / countSpecimens
+  1. 7896865a  ["disagreed"]
+
+specimens / staff / filter genus_agreement=disagreed / countSpecimens by season
+  1. 0c3b5a3c  ["disagreed"]
+
+specimens / staff / filter genus_agreement=disagreed / countSpecimens by atlas
+  1. e7c2b161  ["disagreed"]
+
+specimens / staff / filter genus_agreement=disagreed / countSpecimens by kind
+  1. a1a3dadb  ["disagreed"]
+
 specimens / staff / filter labels=waiting / listSpecimens
   1. 3c3498e3  []
   2. 88502553  [50, 0]
@@ -1770,6 +1808,49 @@ specimens / staff / combo det=undetermined+taxon / countSpecimens by kind
   1. 197f8a2d  ["bombus", "bombus%"]
   2. 72d3fdf7  [13, 14]
 
+specimens / staff / combo genus_agreement=agreed+taxon+det=species / listSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 7248e4fa  [13, 14, "agreed"]
+  3. 7b968135  [13, 14, "agreed", 50, 0]
+
+specimens / staff / combo genus_agreement=agreed+taxon+det=species / specimenListingBase total
+  1. 7248e4fa  [13, 14, "agreed"]
+
+specimens / staff / combo genus_agreement=agreed+taxon+det=species / countSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 7045c896  [13, 14, "agreed"]
+
+specimens / staff / combo genus_agreement=agreed+taxon+det=species / countSpecimens by season
+  1. 074fc454  [13, 14, "agreed"]
+  2. 197f8a2d  ["bombus", "bombus%"]
+
+specimens / staff / combo genus_agreement=agreed+taxon+det=species / countSpecimens by atlas
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 772c3422  [13, 14, "agreed"]
+
+specimens / staff / combo genus_agreement=agreed+taxon+det=species / countSpecimens by kind
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. b0db9d85  [13, 14, "agreed"]
+
+specimens / staff / combo genus_agreement=disagreed+collector+sort=determined / listSpecimens
+  1. 36354a16  ["%alice%", "%alice%", "disagreed", 50, 0]
+  2. db75673b  ["%alice%", "%alice%", "disagreed"]
+
+specimens / staff / combo genus_agreement=disagreed+collector+sort=determined / specimenListingBase total
+  1. db75673b  ["%alice%", "%alice%", "disagreed"]
+
+specimens / staff / combo genus_agreement=disagreed+collector+sort=determined / countSpecimens
+  1. be01beb6  ["%alice%", "%alice%", "disagreed"]
+
+specimens / staff / combo genus_agreement=disagreed+collector+sort=determined / countSpecimens by season
+  1. 73d5a816  ["%alice%", "%alice%", "disagreed"]
+
+specimens / staff / combo genus_agreement=disagreed+collector+sort=determined / countSpecimens by atlas
+  1. bc9fb6f9  ["%alice%", "%alice%", "disagreed"]
+
+specimens / staff / combo genus_agreement=disagreed+collector+sort=determined / countSpecimens by kind
+  1. 9c035ddd  ["%alice%", "%alice%", "disagreed"]
+
 specimens / staff / combo det=genus+taxon / listSpecimens
   1. 197f8a2d  ["bombus", "bombus%"]
   2. 54a58c13  [13, 14, 50, 0]
@@ -2720,6 +2801,44 @@ specimens / volunteer / filter det=from_genus / countSpecimens by atlas
 
 specimens / volunteer / filter det=from_genus / countSpecimens by kind
   1. 96934376  [9]
+
+specimens / volunteer / filter genus_agreement=agreed / listSpecimens
+  1. 20977b2a  [9, "agreed"]
+  2. 265b7e97  [9, "agreed", 50, 0, 9]
+
+specimens / volunteer / filter genus_agreement=agreed / specimenListingBase total
+  1. 20977b2a  [9, "agreed"]
+
+specimens / volunteer / filter genus_agreement=agreed / countSpecimens
+  1. 3e65a431  [9, "agreed"]
+
+specimens / volunteer / filter genus_agreement=agreed / countSpecimens by season
+  1. 96a5ff33  [9, "agreed"]
+
+specimens / volunteer / filter genus_agreement=agreed / countSpecimens by atlas
+  1. a5881aa1  [9, "agreed"]
+
+specimens / volunteer / filter genus_agreement=agreed / countSpecimens by kind
+  1. c05461b7  [9, "agreed"]
+
+specimens / volunteer / filter genus_agreement=disagreed / listSpecimens
+  1. 20977b2a  [9, "disagreed"]
+  2. 265b7e97  [9, "disagreed", 50, 0, 9]
+
+specimens / volunteer / filter genus_agreement=disagreed / specimenListingBase total
+  1. 20977b2a  [9, "disagreed"]
+
+specimens / volunteer / filter genus_agreement=disagreed / countSpecimens
+  1. 3e65a431  [9, "disagreed"]
+
+specimens / volunteer / filter genus_agreement=disagreed / countSpecimens by season
+  1. 96a5ff33  [9, "disagreed"]
+
+specimens / volunteer / filter genus_agreement=disagreed / countSpecimens by atlas
+  1. a5881aa1  [9, "disagreed"]
+
+specimens / volunteer / filter genus_agreement=disagreed / countSpecimens by kind
+  1. c05461b7  [9, "disagreed"]
 
 specimens / volunteer / filter labels=waiting / listSpecimens
   1. 250e151b  [9, 50, 0, 9]
@@ -3782,6 +3901,49 @@ specimens / volunteer / combo det=undetermined+taxon / countSpecimens by atlas
 specimens / volunteer / combo det=undetermined+taxon / countSpecimens by kind
   1. 13f3347d  [9, 13, 14]
   2. 197f8a2d  ["bombus", "bombus%"]
+
+specimens / volunteer / combo genus_agreement=agreed+taxon+det=species / listSpecimens
+  1. 1721bcd1  [9, 13, 14, "agreed"]
+  2. 197f8a2d  ["bombus", "bombus%"]
+  3. 5f2518f2  [9, 13, 14, "agreed", 50, 0, 9]
+
+specimens / volunteer / combo genus_agreement=agreed+taxon+det=species / specimenListingBase total
+  1. 1721bcd1  [9, 13, 14, "agreed"]
+
+specimens / volunteer / combo genus_agreement=agreed+taxon+det=species / countSpecimens
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 2e003615  [9, 13, 14, "agreed"]
+
+specimens / volunteer / combo genus_agreement=agreed+taxon+det=species / countSpecimens by season
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. a71ddd53  [9, 13, 14, "agreed"]
+
+specimens / volunteer / combo genus_agreement=agreed+taxon+det=species / countSpecimens by atlas
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 7c1ea7b3  [9, 13, 14, "agreed"]
+
+specimens / volunteer / combo genus_agreement=agreed+taxon+det=species / countSpecimens by kind
+  1. 197f8a2d  ["bombus", "bombus%"]
+  2. 969faef1  [9, 13, 14, "agreed"]
+
+specimens / volunteer / combo genus_agreement=disagreed+collector+sort=determined / listSpecimens
+  1. 432800cd  [9, "%alice%", "%alice%", "disagreed"]
+  2. ced8ef5a  [9, "%alice%", "%alice%", "disagreed", 50, 0, 9]
+
+specimens / volunteer / combo genus_agreement=disagreed+collector+sort=determined / specimenListingBase total
+  1. 432800cd  [9, "%alice%", "%alice%", "disagreed"]
+
+specimens / volunteer / combo genus_agreement=disagreed+collector+sort=determined / countSpecimens
+  1. b64fd517  [9, "%alice%", "%alice%", "disagreed"]
+
+specimens / volunteer / combo genus_agreement=disagreed+collector+sort=determined / countSpecimens by season
+  1. cfa86019  [9, "%alice%", "%alice%", "disagreed"]
+
+specimens / volunteer / combo genus_agreement=disagreed+collector+sort=determined / countSpecimens by atlas
+  1. 7903675e  [9, "%alice%", "%alice%", "disagreed"]
+
+specimens / volunteer / combo genus_agreement=disagreed+collector+sort=determined / countSpecimens by kind
+  1. 2f6eb6c3  [9, "%alice%", "%alice%", "disagreed"]
 
 specimens / volunteer / combo det=genus+taxon / listSpecimens
   1. 197f8a2d  ["bombus", "bombus%"]

@@ -1403,11 +1403,22 @@ export function SpecimenListing(
                   label: copy.colDetermination,
                   sort: "determined",
                   onlyOrder: { label: copy.sortRecentlyDetermined, hint: copy.sortRecentlyDeterminedHint },
-                  fields: ["taxon", "det"],
+                  fields: ["taxon", "det", "genus"],
                   controls: (
                     <>
                       <TextField id="taxon" name="taxon" label={f.taxon} value={query.taxon} hint={f.taxonHint} />
                       <DetSelect m={m} query={query} />
+                      <SegmentedField
+                        name="genus_agreement"
+                        label={f.genus}
+                        value={query.genus}
+                        hint={f.genusHint}
+                        options={[
+                          ["any", f.genusAny],
+                          ["agreed", f.genusAgreed],
+                          ["disagreed", f.genusDisagreed],
+                        ]}
+                      />
                     </>
                   ),
                 }),

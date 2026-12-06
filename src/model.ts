@@ -1346,6 +1346,25 @@ export interface SampleSpecimenTotalView {
   specimen_total: number;
 }
 
+/** A specimen whose label is on paper and the furthest stage it is at now: expert, volunteer or printed (schema/156, beeline-mkvh). */
+export interface SpecimenStageView {
+  specimen_id: number;
+  sample_id: number;
+  stage: "expert" | "volunteer" | "printed";
+}
+
+/** One row per sample: its specimens at each stage, each counted once, zeros where none (schema/156, beeline-mkvh). */
+export interface SampleSpecimenStageView {
+  sample_id: number;
+  expert: number;
+  volunteer: number;
+  printed: number;
+  ready: number;
+  awaiting_place: number;
+  held_back: number;
+  never_printed: number;
+}
+
 /** A printed specimen as last copied into the old Beeline (beeline-83b8.18, src/legacy-copy.ts). */
 export interface LegacyCopyTable {
   specimen_id: number;
@@ -2552,6 +2571,8 @@ export interface Database {
   additional_specimen_request_state: AdditionalSpecimenRequestStateView;
   specimen_from_request: SpecimenFromRequestView;
   sample_specimen_total: SampleSpecimenTotalView;
+  specimen_stage: SpecimenStageView;
+  sample_specimen_stage: SampleSpecimenStageView;
   legacy_copy: LegacyCopyTable;
   printed_label_reprint: PrintedLabelReprintView;
   printed_label_out_of_date: PrintedLabelOutOfDateView;

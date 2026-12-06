@@ -278,6 +278,21 @@ describe("sample listing", () => {
     expect(body).toContain("clean");
   });
 
+  it("says what a sample and a specimen are under each heading, filtered or not", async () => {
+    const { app } = await listingApp();
+    const samples = en.listings.samples.intro;
+    const specimens = en.listings.specimens.intro;
+    for (const path of ["/samples", "/samples?scope=all&q=A-1"]) {
+      const body = await get(app, path);
+      expect(body).toContain(`${samples.before} <a href="/specimens">${samples.link}</a>${samples.after}`);
+      expect(body.indexOf(samples.before)).toBeGreaterThan(body.indexOf("<h1>"));
+    }
+    for (const path of ["/specimens", "/specimens?scope=all&q=A-1"]) {
+      const body = await get(app, path);
+      expect(body).toContain(`${specimens.before} <a href="/samples">${specimens.link}</a>${specimens.after}`);
+    }
+  });
+
   it("links no row to an observation iNaturalist no longer has (beeline-wcc6)", async () => {
     const { app, conn } = await listingApp();
     await conn.run(`UPDATE sample SET inat_observation_id = 5551 WHERE sample_number = 'A-1'`);

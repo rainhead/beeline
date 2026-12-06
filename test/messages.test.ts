@@ -24,6 +24,16 @@ describe("message catalog", () => {
     expect(en.qc.skipped.day("«day»", ["2", "7"], 2)).toBe("«day»: no samples 2 and 7");
   });
 
+  it("says once what the ends of a date range share", () => {
+    const d = (iso: string) => new Date(`${iso}T12:00:00`);
+    expect(en.format.dateRange(d("2025-09-16"), d("2025-09-17"))).toBe("Sep 16–17, 2025");
+    expect(en.format.dateRange(d("2025-08-29"), d("2025-09-02"))).toBe("Aug 29 – Sep 2, 2025");
+    expect(en.format.dateRange(d("2024-12-30"), d("2025-01-02"))).toBe("Dec 30, 2024 – Jan 2, 2025");
+    expect(en.format.dateRange(d("2025-09-16"), d("2025-09-16"))).toBe("Sep 16, 2025");
+    // Strings (the proofing page) pass through as before.
+    expect(en.format.dateRange("«start»", "«end»")).toBe("«start» – «end»");
+  });
+
   it("date formatters pass the proofing placeholder through", () => {
     expect(en.qc.sampleTitle("7", "«sample»")).toBe("Sample 7 · «sample»");
     expect(en.qc.sampleTitle("7", new Date("2026-07-14T12:00:00"))).toContain("Jul");

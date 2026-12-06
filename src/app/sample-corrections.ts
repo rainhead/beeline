@@ -468,7 +468,8 @@ export type SetPlaceResult =
  * sample's own locality changes nothing; any other name is written in, which
  * is staff's alone. Staff may change any sample, a collector their own, a
  * collector never over a locality somebody else set, and nobody a printed
- * sample. One at a time for the sample: its corrections, where it has no
+ * sample. (On a printed sample the observation's own name is written as a
+ * staff locality, since a printed sample does not follow the observation.) One at a time for the sample: its corrections, where it has no
  * observation, and the change log (src/app/sample-queue.ts).
  */
 export function setPlace(deps: CorrectionDeps, actor: Actor, sampleId: number, input: Input<SetPlaceInput>): Promise<SetPlaceResult> {
@@ -521,7 +522,15 @@ export function setPlace(deps: CorrectionDeps, actor: Actor, sampleId: number, i
     const suggestion = offered.find((o) => o.locality === name);
     let result;
     let reason: string | undefined;
-    if (linked && (name === "" || name === observed)) {
+    // A printed sample does not follow the observation (ingest/mint-samples.sql), so "follow iNaturalist again" cannot
+    // bring it the observation's name. Where staff ask for that name and the sample holds another, it is written as a
+    // staff locality, as any written-in name is (the old Beeline's quoted text on a printed sample, say). A printed
+    // sample that already holds the name has nothing to follow or write.
+    const printedObserved = linked && sample.printed && name !== "" && name === observed;
+    if (printedObserved && name === sample.locality) return { ok: true, outcome: "unchanged" };
+    if (printedObserved && admin) {
+      result = await setStaffLocality(writeDeps, target, { value: name, remove: false, note: form.note?.trim() ?? "", author: actor.login });
+    } else if (linked && (name === "" || name === observed)) {
       // Follow iNaturalist again: take away whatever locality stands.
       if (standing === null) return { ok: true, outcome: "unchanged" };
       if (standing !== actor.login && !admin) return refused("not_yours");

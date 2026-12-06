@@ -262,6 +262,27 @@ describe("each correction writes what the page's form writes", () => {
     expect(await json(again)).toEqual({ sample_id: w.linked, outcome: "unchanged" });
   });
 
+  it("takes a note with a locality, as the reason in the overlay row and the history, and refuses one that is too long", async () => {
+    const w = await world();
+    const path = `/samples/${w.linked}/locality`;
+    const saved = await w.send(w.keys.sam, path, { locality: "Staff's name", note: "  quotes from the old Beeline  ", reference: "ticket 9" });
+    expect(await json(saved)).toEqual({ sample_id: w.linked, outcome: "saved" });
+    expect((await overlay(w)).filter((r) => r.field === "locality").map((r) => [r.value, r.reason])).toEqual([["Staff's name", "quotes from the old Beeline"]]);
+    expect(await w.entries("A-1")).toContainEqual({ field: "locality", to: "Staff's name", author: "samstaff", reason: "quotes from the old Beeline", source: "api" });
+
+    // Counted once trimmed, like a reference; an empty note is none.
+    expect((await w.send(w.keys.sam, path, { locality: "Another name", note: ` ${"x".repeat(500)} ` })).status).toBe(200);
+    for (const note of ["x".repeat(501), 5, null, "line\nbreak"]) {
+      const res = await w.send(w.keys.sam, path, { locality: "Third name", note });
+      expect([JSON.stringify(note).slice(0, 12), res.status]).toEqual([JSON.stringify(note).slice(0, 12), 400]);
+      expect((await json(res)).message).toContain('"note"');
+    }
+    expect(await localityOf(w.conn, w.linked)).toBe("Another name");
+    const none = await w.send(w.keys.sam, path, { locality: "Fourth name", note: "   " });
+    expect(none.status).toBe(200);
+    expect((await overlay(w)).filter((r) => r.field === "locality").map((r) => r.reason)).toEqual([""]);
+  });
+
   it("lets staff write a name nobody offered, and puts the point in", async () => {
     const w = await world();
     const named = await w.send(w.keys.sam, `/samples/${w.linked}/locality`, { locality: "Staff's name" });

@@ -327,6 +327,18 @@ export function referenceOf(body: Body): string | undefined {
   return trimmed === "" ? undefined : trimmed;
 }
 
+/**
+ * The reason a locality request gives, if it gave one: 1 to 500 characters once trimmed, like a reference, and an empty
+ * one is none. (Other corrections' notes may run to 2000; a locality's is held to a name's length.)
+ */
+function localityNoteOf(body: Body): string | undefined {
+  const value = Object.hasOwn(body, "note") ? body.note : undefined;
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  if (trimmed.length > MAX_VALUE_CHARS) throw new BadBody(`"note" may be at most ${MAX_VALUE_CHARS} characters.`);
+  return trimmed === "" ? undefined : trimmed;
+}
+
 /** The most characters a value of each kind may have: what a label can hold, and room for a note. */
 const MAX_VALUE_CHARS = 500;
 const MAX_NOTE_CHARS = 2000;
@@ -559,8 +571,8 @@ export function registerCorrectionRoutes(api: Hono<ApiEnv>, corrections: { deps:
   // The place editor: one name, and what the name is decides what is written.
   endpoint(
     "locality",
-    (b) => ({ locality: b.locality as string, reasonFor: localityReasonFor(corrections!.messages) }),
-    { locality: "string" },
+    (b) => ({ locality: b.locality as string, reasonFor: localityReasonFor(corrections!.messages), note: localityNoteOf(b) }),
+    { locality: "string", note: "string" },
     ["locality"],
     setPlace,
     (r) => ({ outcome: r.outcome }),

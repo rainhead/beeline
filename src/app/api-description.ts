@@ -211,7 +211,11 @@ const ENDPOINTS: Endpoint[] = [
     route: "/samples/:id/locality",
     summary: "Set or clear a sample's locality: an offered name is adopted, an empty name follows iNaturalist again.",
     needs: "edit key",
-    body: { locality: "string", reference: REFERENCE },
+    body: {
+      locality: "string",
+      note: "string, optional: why, 1 to 500 characters, kept as the reason beside a locality written in or adopted and shown on the sample's history",
+      reference: REFERENCE,
+    },
     answers: "{ sample_id, outcome }",
   },
   {

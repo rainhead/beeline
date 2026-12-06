@@ -1012,7 +1012,7 @@ function PlaceLine({ m, row, pencil }: { m: Messages; row: SampleRow; pencil: Ch
 function SampleAction({ m, row, admin }: { m: Messages; row: SampleRow; admin: boolean }) {
   const copy = m.listings.samples;
   const edit =
-    row.entered && !row.printed && (admin || row.entered_by_me || (row.mine && !row.entered_settled))
+    row.entered && !row.printed && !row.labels_in_run && (admin || row.entered_by_me || (row.mine && !row.entered_settled))
       ? `/samples/${row.sample_id}/trap`
       : admin
         ? sampleHref(row.sample_id)

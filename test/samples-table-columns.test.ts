@@ -27,6 +27,7 @@ const idOf = async (conn: Parameters<typeof rows>[0], sql: string) => ((await ro
  *  - OLD-1: Vera's, an old Beeline record with no observation
  *  - OBAS-00682: a trap Vera entered in Beeline, nothing printed
  *  - OBAS-00683: a trap Vera entered in Beeline, a label on paper
+ *  - OBAS-00685: a trap Vera entered in Beeline whose label is in a run that has not printed yet
  *  - WREN-1: Wren's, from observation 7003 (no atlas), the place withheld
  */
 async function setup() {
@@ -49,12 +50,13 @@ async function setup() {
   const old = await sample("OLD-1", vera);
   const trap = await sample("OBAS-00682", vera, { kind: "'trap'" });
   const printedTrap = await sample("OBAS-00683", vera, { kind: "'trap'" });
+  const inRun = await sample("OBAS-00685", vera, { kind: "'trap'" });
   const wrens = await sample("WREN-1", wren, { geoprivacy: "'private'", locality: "'Secret Hollow'" });
   await conn.run(`UPDATE sample SET inat_observation_id = 7001 WHERE entity_id = ${net}`);
   await conn.run(`UPDATE sample SET inat_observation_id = 7002 WHERE entity_id = ${gone}`);
   await conn.run(`UPDATE sample SET inat_observation_id = 7003 WHERE entity_id = ${wrens}`);
   await conn.run(`INSERT INTO observation_absent (inat_id) VALUES (7002)`);
-  await conn.run(`INSERT INTO sample_entry (sample_id, entered_by) VALUES (${trap}, ${vera}), (${printedTrap}, ${vera})`);
+  await conn.run(`INSERT INTO sample_entry (sample_id, entered_by) VALUES (${trap}, ${vera}), (${printedTrap}, ${vera}), (${inRun}, ${vera})`);
   // A label on paper for the second trap: its sample is printed, so its entry form is closed.
   const specimen = await idOf(
     conn,
@@ -69,6 +71,16 @@ async function setup() {
                                 latitude, longitude, date_start, date_end)
      SELECT (SELECT max(entity_id) FROM print_run), ${specimen}, 1, 0, 'l', 'c', '14.VII${CURRENT_SEASON}-OBAS00683.1', 'c', 'm', '26091201', 44.5, -123.2, s.date_start, s.date_end
      FROM sample s WHERE s.entity_id = ${printedTrap}`,
+  );
+
+  // A run prepared but not printed holds the label: the sample is not printed, yet its entry form refuses an edit.
+  const waiting = await idOf(conn, `INSERT INTO specimen (sample_id, specimen_number, field_number) VALUES (${inRun}, 1, '26091202') RETURNING entity_id`);
+  await conn.run(`INSERT INTO print_run (prepared_by) VALUES (${sam})`);
+  await conn.run(
+    `INSERT INTO printed_label (print_run_id, specimen_id, sheet, cell, location_text, coordinates_text, date_text, collector_text, method_text, number_text,
+                                latitude, longitude, date_start, date_end)
+     SELECT (SELECT max(entity_id) FROM print_run), ${waiting}, 1, 0, 'l', 'c', '14.VII${CURRENT_SEASON}-OBAS00685.1', 'c', 'm', '26091202', 44.5, -123.2, s.date_start, s.date_end
+     FROM sample s WHERE s.entity_id = ${inRun}`,
   );
 
   const db = createKysely(instance);
@@ -91,7 +103,7 @@ async function setup() {
     expect(res.status, path).toBe(200);
     return res.text();
   };
-  return { conn, staff, volunteer, wrenApp, text, ids: { sam, vera, wren, net, gone, old, trap, printedTrap, wrens } };
+  return { conn, staff, volunteer, wrenApp, text, ids: { sam, vera, wren, net, gone, old, trap, printedTrap, inRun, wrens } };
 }
 
 /** The `<tr>` of the body holding a marker. */
@@ -163,6 +175,18 @@ describe("the Edit or View button", () => {
       expect(cell, marker).not.toContain(`>${copy.edit}<`);
     }
     expect(button(html, "WREN-1")).toContain(`aria-label="${copy.viewSample("WREN-1")}"`);
+  });
+
+  it("leads a sample whose labels are in a run that has not printed to where the entry form is not: the sample page for staff, View for its collector", async () => {
+    const { staff, volunteer, text, ids } = await setup();
+    const staffCell = button(await text(staff, "/samples?scope=all"), "OBAS-00685");
+    expect(staffCell).toContain(`href="/samples/${ids.inRun}"`);
+    expect(staffCell).not.toContain("/trap");
+    const own = button(await text(volunteer, "/samples?scope=all"), "OBAS-00685");
+    expect(own).toContain(`href="/samples/${ids.inRun}"`);
+    expect(own).toContain(`>${copy.view}<`);
+    // The trap route itself refuses the same sample, so the two agree.
+    expect((await staff.request(`/samples/${ids.inRun}/trap`)).status).toBe(404);
   });
 
   it("no longer has a trailing Edit link", async () => {

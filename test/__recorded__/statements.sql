@@ -2119,11 +2119,6 @@ with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER
 -- 26a20874
 with "g" as materialized (select s.kind as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where EXISTS (SELECT 1 FROM specimen_catalog_number ec WHERE ec.specimen_id = sp.entity_id)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
--- 26a9276c
-
-      SELECT entity_id AS id, rank, scientific_name AS name FROM animal_tree
-      WHERE entity_id = ? OR scientific_name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-
 -- 26c656ad
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where exists (select "mine"."sample_id" from "sample_collector" as "mine" where "mine"."sample_id" = "s"."entity_id" and "mine"."person_id" = ?)) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
@@ -4166,9 +4161,6 @@ select "sp"."entity_id" as "specimen_id", "sp"."specimen_number", "sp"."field_nu
 
 -- 477922a1
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "a"."code" = ?
-
--- 477b613e
-SELECT scientific_name AS name, rank FROM animal_tree WHERE entity_id = ?
 
 -- 4785ec85
 with "pg" as (select "s"."entity_id" as "sample_id", CAST(NULL AS INTEGER) as "blocking", CAST(NULL AS INTEGER) as "warning", CAST(NULL AS TEXT) as "flag_list" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" where "s"."date_end" >= CAST(? AS DATE) and "s"."date_start" <= CAST(? AS DATE) order by s.date_start DESC, length(s.sample_number) DESC, s.sample_number DESC, "s"."entity_id" limit ? offset ?) select "s"."entity_id" as "sample_id", "s"."sample_number", "s"."kind", "s"."date_start", "s"."date_end", CASE WHEN FALSE THEN NULL ELSE s.locality END as "locality", CASE WHEN FALSE AND (s.geoprivacy = 'private' OR s.taxon_geoprivacy = 'private')
@@ -10869,6 +10861,10 @@ select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"
         WHERE mc.sample_id = s.entity_id
       )
 
+-- b5ff7787
+
+      SELECT entity_id AS id, rank, scientific_name AS name FROM animal_tree WHERE scientific_name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+
 -- b62b98fe
 with "g" as materialized (select a.code as "group_key" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where s.host_rank IS NOT NULL and s.host_rank NOT IN (?, ?, ?, ?, ?, ?) and s.taxon_geoprivacy IS NOT NULL and "s"."kind" = ?) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
 
@@ -11490,6 +11486,9 @@ select count(*) as "n" from "sample" as "s" left join "host_name_taxon_cache" as
 
 -- bda2b40c
 select "c"."sample_id", "p"."display_name", "p"."given_name", "p"."family_name", "p"."label_name", "c"."position", "o"."orcid" from "sample_collector" as "c" inner join "person" as "p" on "p"."entity_id" = "c"."person_id" left join "person_orcid_of_record" as "o" on "o"."person_id" = "c"."person_id" where "c"."sample_id" in (?, ?) order by "c"."position"
+
+-- bdba3dca
+SELECT entity_id FROM animal_tree WHERE rank = ? AND scientific_name = ?
 
 -- bdc49c51
 

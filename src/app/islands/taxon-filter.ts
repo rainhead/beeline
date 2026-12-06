@@ -1,19 +1,21 @@
 /**
  * The Taxon box in a listing's column menu (beeline-xngl.1): a text box that
- * suggests taxa as someone types, and sends the one picked as an id beside
- * the text. The id is what filters (the `taxon_id` parameter, exactly that
- * taxon and everything filed under it); the text is only what the box shows,
- * and with no pick it filters by the start of a name, as it always did.
+ * suggests taxa as someone types, and sends the rank of the one picked beside
+ * the text, which is then that taxon's exact scientific name (the `taxon_rank`
+ * parameter, so that `taxon=Nomada&taxon_rank=genus` is exactly that taxon and
+ * everything filed under it; a node is addressed by rank and name, never by
+ * entity id). With no pick the text filters by the start of a name, as it always
+ * did, and a genus and a subgenus written alike are told apart by the rank.
  *
  * The list is the one Identify specimens searches, fetched once per page
  * (`loadTaxa`, determine/picker.ts) and ranked the same way (`searchTaxa`), with
  * bees and bycatch both. The box is the general combobox (./combobox.ts) in its
  * `free` mode, so Enter with nothing highlighted submits the text as typed and
  * Escape behaves as it does on the Collector box. This element adds only the
- * id: it holds the id the page was drawn with and the last pick's, each with its
- * text, and an id goes along only while the box holds exactly its text, so
+ * rank: it holds the rank the page was drawn with and the last pick's, each with
+ * its text, and a rank goes along only while the box holds exactly its text, so
  * editing the text after a pick (and putting it back with Escape) can never
- * send an id for a different name, nor lose the page's own.
+ * send the rank of a different name, nor lose the page's own.
  *
  * Server-drawn fallback: a plain <input> that this element takes over, as the
  * combobox does. Without scripting the box is that text box.
@@ -29,7 +31,7 @@ const m = messagesFor(null);
 
 export class TaxonFilterBox extends LitElement {
   static properties = {
-    idName: { attribute: "id-name" },
+    rankName: { attribute: "rank-name" },
     picked: {},
     inputId: { attribute: "input-id" },
     name: {},
@@ -38,9 +40,9 @@ export class TaxonFilterBox extends LitElement {
     failed: { state: true },
     text: { state: true },
   };
-  /** The parameter the picked taxon's id goes under. */
-  declare idName: string;
-  /** The id the page was drawn with (the address held one); empty for none. */
+  /** The parameter the picked taxon's rank goes under. */
+  declare rankName: string;
+  /** The rank the page was drawn with (the address held a pick); empty for none. */
   declare picked: string;
   declare inputId: string;
   declare name: string;
@@ -50,13 +52,13 @@ export class TaxonFilterBox extends LitElement {
   declare failed: boolean;
   /** What the box holds now, as far as this element has been told. */
   declare text: string;
-  /** The taxon the page was drawn with and the text its box showed, and the last pick and its text. A text the box holds goes with the id of whichever of the two named it. */
-  #page = { id: "", text: "" };
-  #pick = { id: "", text: "" };
+  /** The pick the page was drawn with (a rank, and the name its box showed) and the last pick's. A text the box holds goes with the rank of whichever of the two named it. */
+  #page = { rank: "", text: "" };
+  #pick = { rank: "", text: "" };
 
   constructor() {
     super();
-    this.idName = "taxon_id";
+    this.rankName = "taxon_rank";
     this.picked = "";
     this.inputId = "";
     this.name = "";
@@ -80,7 +82,7 @@ export class TaxonFilterBox extends LitElement {
         this.replaceChildren();
       }
       this.text = this.initial;
-      if (this.picked !== "") this.#page = { id: this.picked, text: this.initial };
+      if (this.picked !== "") this.#page = { rank: this.picked, text: this.initial };
     }
     super.connectedCallback();
     this.closest("form")?.addEventListener("formdata", this.#onFormData);
@@ -92,12 +94,12 @@ export class TaxonFilterBox extends LitElement {
   }
 
   /**
-   * The id that goes with what the box holds: that of the last pick while the text is still what was picked, else the
+   * The rank that goes with what the box holds: that of the last pick while the text is still what was picked, else the
    * page's own while the text is what the page showed (Escape puts it back after another pick), else none.
    */
-  #idNow(text = this.#boxText()): string {
-    if (this.#pick.id !== "" && text === this.#pick.text) return this.#pick.id;
-    return this.#page.id !== "" && text === this.#page.text ? this.#page.id : "";
+  #rankNow(text = this.#boxText()): string {
+    if (this.#pick.rank !== "" && text === this.#pick.text) return this.#pick.rank;
+    return this.#page.rank !== "" && text === this.#page.text ? this.#page.rank : "";
   }
 
   #boxText(): string {
@@ -106,7 +108,7 @@ export class TaxonFilterBox extends LitElement {
 
   /** Read at the last moment, so a text put back by Escape is judged as the box holds it, not as it was last told. */
   readonly #onFormData = (e: FormDataEvent) => {
-    e.formData.set(this.idName, this.#idNow());
+    e.formData.set(this.rankName, this.#rankNow());
   };
 
   /** Ask for the list when the box is first used, and again if it did not come. */
@@ -141,11 +143,11 @@ export class TaxonFilterBox extends LitElement {
         }}
         @pick=${(e: CustomEvent<ComboboxOption>) => {
           const t = e.detail.data as PickerTaxon;
-          this.#pick = { id: String(t.id), text: e.detail.value };
+          this.#pick = { rank: t.rank, text: e.detail.value };
           this.text = e.detail.value;
         }}
       ></beeline-combobox>
-      <input type="hidden" name=${this.idName} .value=${this.#idNow(this.text)} />`;
+      <input type="hidden" name=${this.rankName} .value=${this.#rankNow(this.text)} />`;
   }
 }
 customElements.define("taxon-filter-box", TaxonFilterBox);

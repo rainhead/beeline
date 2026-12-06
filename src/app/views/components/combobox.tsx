@@ -112,33 +112,33 @@ export function Combobox({
 /**
  * The Taxon box of a listing's column menu (beeline-xngl.1): a text box that
  * suggests taxa as someone types (the `taxon-filter-box` island,
- * src/app/islands/taxon-filter.ts) and, when one is picked, sends its id under
- * `idName` beside the text. The id decides the filter and the text is only what
- * the box shows, so `text` is the picked taxon's name where the address holds
- * an id. Without scripting it is a plain text box, which filters by the start
- * of a name.
+ * src/app/islands/taxon-filter.ts) and, when one is picked, sends its rank under
+ * `rankName` beside its name, which is the box's text: with a rank, the text is
+ * that taxon's exact scientific name, and without one it is a typed prefix. A
+ * node is addressed by rank and name, never by entity id (src/app/taxonomy.ts).
+ * Without scripting it is a plain text box, which filters by the start of a name.
  */
 export function TaxonFilterField({
   id,
   name,
-  idName,
+  rankName,
   label,
   text,
-  pickedId,
+  pickedRank,
   hint,
 }: {
   id: string;
   name: string;
-  idName: string;
+  rankName: string;
   label: Child;
   text: string;
-  /** The taxon the address names, if any. */
-  pickedId: number | null;
+  /** The rank of the taxon the address names with the text, if it names one. */
+  pickedRank: string;
   hint?: Child;
 }) {
   return (
     <Field id={id} label={label} hint={hint}>
-      <taxon-filter-box id-name={idName} picked={pickedId === null ? undefined : String(pickedId)}>
+      <taxon-filter-box rank-name={rankName} picked={pickedRank === "" ? undefined : pickedRank}>
         <input id={id} name={name} type="text" value={text} autocomplete="off" />
       </taxon-filter-box>
     </Field>

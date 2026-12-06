@@ -1240,8 +1240,8 @@ export function createApp({
       programCodes: programs.map((a) => a.code),
       preferred: cookies.get(c, SCOPE_COOKIE),
     });
-    // Every bulk action so far is staff's (beeline-1kb.23). A taxon id the taxonomy lacks is no filter here.
-    const query = await withoutUnknownTaxon(db, admin ? parsed : { ...parsed, act: "" as const }, new URL(c.req.url).searchParams);
+    // Every bulk action so far is staff's (beeline-1kb.23). A pick (taxon_rank) that names no taxon is the text as typed here.
+    const query = await withoutUnknownTaxon(db, admin ? parsed : { ...parsed, act: "" as const });
     // Remember an explicit choice only — a bare /samples keeps the cookie.
     if (c.req.query("scope") !== undefined) {
       cookies.set(c, SCOPE_COOKIE, query.scope);

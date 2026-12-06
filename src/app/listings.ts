@@ -465,8 +465,6 @@ export interface ListingViewContext {
   atlasName(code: string): string;
   /** The area the `area` filter names, where it could be found. */
   area: ListedArea | null | undefined;
-  /** The taxon the `taxon_id` filter names, where it could be found. */
-  taxon?: ListedTaxon | null | undefined;
 }
 
 const field = fieldOf<ListingParseOptions, ListingUseContext, ListingViewContext>();
@@ -574,7 +572,11 @@ function choiceField<V extends string>(
   });
 }
 
-const TAXON_TEXT = textField("taxon", (m) => m.listings.filters.taxon, { meaning: "A taxon name. Anything below it in the taxonomy matches too, so a family name finds its genera." });
+const TAXON_TEXT = {
+  ...textField("taxon", (m) => m.listings.filters.taxon, { meaning: "A taxon name. Anything below it in the taxonomy matches too, so a family name finds its genera." }),
+  // The pill clears the rank with the name: a rank alone means nothing.
+  pill: (v: string, m: Messages) => ({ label: m.listings.filters.taxon, value: v, clear: { taxon: "", taxonRank: "" } }),
+};
 
 /**
  * The filters, in the order the URL writes them and the pills show them. Each
@@ -653,34 +655,29 @@ const FILTER_FIELDS = {
       };
     },
   }),
+  /** A taxon name; anything below it in the taxonomy matches too. With `taxon_rank` it is one taxon's exact name instead. */
+  taxon: TAXON_TEXT,
   /**
-   * One taxon the box's suggestions offered, by its id in the animal tree (beeline-xngl.1): exactly that taxon and
-   * everything filed under it, and the twin spelling of the picked taxon with what is filed under it (src/taxon-spellings.ts;
-   * the twins of the taxa found below it are not looked for, which is enough because both spellings of a pair share a
-   * parent: the rows are held to one genus, `spellingProblem`). Where it is present it
-   * decides the filter, and the `taxon` text beside it, which is only what the box showed, reads as empty (it is
-   * defined after this one for that reason). An id that names no taxon is no filter on the pages, and the text beside it then
-   * filters as it would alone (`withoutUnknownTaxon`). It is not offered by the API: nothing a program can read gives the id.
+   * The rank of the one taxon the box's suggestions offered (beeline-xngl.1). With it, `taxon` is that taxon's exact
+   * scientific name, and the filter is the node the pair (rank, name) names, its twin spelling, and everything filed
+   * under them (`taxonIdsUnder`); without it `taxon` is the typed prefix. A node is addressed by rank and name, never by
+   * entity id, which a rebuild redraws (src/app/taxonomy.ts), so an address stays good across stores. Read only
+   * beside a name (it is defined after `taxon` for that reason). A pair that names no node is no pick on the pages,
+   * which then filter by the text as typed (`withoutUnknownTaxon`). It is not offered by the API for now: only the pages
+   * speak it, and opening it later is an `api` text.
    */
-  taxonId: field<number | null>({
-    param: "taxon_id",
-    empty: null,
-    parse: (params, _opts, _soFar, reject) => {
-      const raw = params.get("taxon_id") ?? "";
-      const id = /^[1-9]\d{0,9}$/.test(raw) && Number(raw) <= 2_147_483_647 ? Number(raw) : null;
-      if (raw !== "" && id === null) reject(`${JSON.stringify(raw)} is not a taxon_id. Use the whole number the taxonomy gives the taxon, or leave it out.`);
-      return id;
+  taxonRank: field<string>({
+    param: "taxon_rank",
+    empty: "",
+    parse: (params, _opts, soFar, reject) => {
+      const raw = params.get("taxon_rank") ?? "";
+      const ok = /^[a-z]{1,20}$/.test(raw);
+      if (raw !== "" && !ok) reject(`${JSON.stringify(raw)} is not a taxon_rank. Use a rank of the taxonomy, such as genus, or leave it out.`);
+      return ok && soFar.taxon !== "" ? raw : "";
     },
-    write: (v) => String(v),
-    pill: (v, m, view) => ({ label: m.listings.filters.taxon, value: view.taxon?.name ?? String(v) }),
+    write: (v) => v,
+    // The one pill is the taxon's, which clears both.
   }),
-  /** A taxon name; anything below it in the taxonomy matches too. */
-  taxon: {
-    ...TAXON_TEXT,
-    // A picked taxon decides the filter; the text is only what the box shows, so it is not a second filter.
-    parse: (params: URLSearchParams, opts: ListingParseOptions, soFar: Readonly<Record<string, unknown>>, reject: Reject): string =>
-      soFar.taxonId != null ? "" : TAXON_TEXT.parse(params, opts, soFar, reject),
-  },
   /** The floral host, as the observation named it. */
   host: textField("host", (m) => m.listings.filters.host, { meaning: "Part of the floral host's name, in any case. It matches the name as the observation gave it, what iNaturalist calls the host now, or its common name, so a row can be found by a name it does not show." }),
   /** How far the host plant is identified (HostRankFilter), judged on the sample's host name and rank. */
@@ -928,40 +925,36 @@ export async function taxonIds(db: Kysely<Database>, term: string): Promise<numb
   return result.rows.map((row) => Number(row.entity_id)).sort((a, b) => a - b);
 }
 
-/** A taxon as a listing names it in the pill of the `taxon_id` filter. */
-export interface ListedTaxon {
-  name: string;
-  rank: string;
-}
-
-/** The taxon an id names, or null where the animal tree has no such node. */
-export async function listedTaxon(db: Kysely<Database>, id: number | null): Promise<ListedTaxon | null | undefined> {
-  if (id === null) return undefined;
-  const { rows } = await sql<ListedTaxon>`SELECT scientific_name AS name, rank FROM animal_tree WHERE entity_id = ${id}`.execute(db);
-  return rows[0] ?? null;
+/** The id of the node a rank and a scientific name name, the pair that is the tree's own unique key; null where there is none. */
+export async function nodeIdOf(db: Kysely<Database>, rank: string, name: string): Promise<number | null> {
+  const { rows } = await sql<{ entity_id: number }>`SELECT entity_id FROM animal_tree WHERE rank = ${rank} AND scientific_name = ${name}`.execute(db);
+  return rows[0] === undefined ? null : Number(rows[0].entity_id);
 }
 
 /**
- * The taxa a picked taxon stands for (beeline-xngl.1): the node, every node filed under it, and the same for its
- * twin spelling where the tree holds a species under two (`spellingGroup`, src/taxon-spellings.ts: the picker offers
- * one, and a determination may name the other). Null where the tree has no such node. The descent is a recursive
- * query over the tree's own rows with UNION, so a cycle in the tree ends rather than loops (beeline-ik79), resolved
- * to ids before the listing's statement as `taxonIds` is. It is exact: Nomada's id never reaches Nomadinae, or a
- * genus whose name only begins like it.
+ * The taxa a picked taxon stands for (beeline-xngl.1): the node a rank and name name, every node filed under it, and
+ * the same for its twin spelling where the tree holds a species under two (`spellingGroup`, src/taxon-spellings.ts: the
+ * picker offers one, and a determination may name the other). Null where the tree has no such node. The descent is a
+ * recursive query over the tree's own rows with UNION, so a cycle in the tree ends rather than loops (beeline-ik79),
+ * resolved to ids before the listing's statement as `taxonIds` is. It is exact: Nomada never reaches Nomadinae, or a
+ * genus whose name only begins like it. Only the picked node's twin is added, not the twins of the taxa found below
+ * it, which is enough because both spellings of a pair share a parent (the rows are held to one genus,
+ * `spellingProblem`).
  */
 export async function taxonIdsUnder(
   db: Kysely<Database>,
-  id: number,
+  rank: string,
+  name: string,
   spellings: readonly TaxonSpellingRow[] = loadTaxonSpellings(),
 ): Promise<number[] | null> {
-  const names = [...new Set(spellings.flatMap((s) => [s.name, s.offered_name]))];
+  const names = [...new Set([name, ...spellings.flatMap((s) => [s.name, s.offered_name])])];
   const found = (
     await sql<{ id: number; rank: string; name: string }>`
-      SELECT entity_id AS id, rank, scientific_name AS name FROM animal_tree
-      WHERE entity_id = ${id} ${names.length === 0 ? sql`` : sql`OR scientific_name IN (${sql.join(names)})`}`.execute(db)
+      SELECT entity_id AS id, rank, scientific_name AS name FROM animal_tree WHERE scientific_name IN (${sql.join(names)})`.execute(db)
   ).rows.map((r) => ({ id: Number(r.id), rank: r.rank, name: r.name }));
-  if (!found.some((n) => n.id === id)) return null;
-  const roots = spellingGroup(spellingPairs(found, spellings), id);
+  const picked = found.find((n) => n.rank === rank && n.name === name);
+  if (picked === undefined) return null;
+  const roots = spellingGroup(spellingPairs(found, spellings), picked.id);
   const result = await sql<{ entity_id: number }>`
     WITH RECURSIVE under(entity_id) AS (
       SELECT entity_id FROM animal_tree WHERE entity_id IN (${sql.join(roots)})
@@ -973,12 +966,12 @@ export async function taxonIdsUnder(
 }
 
 /**
- * The query as the pages read it: a `taxon_id` that names no taxon is no filter, and the text typed beside it, which
- * the parser read as empty because an id decides, is read again from the request, so it filters as it would alone.
+ * The query as the pages read it: a `taxon_rank` whose rank and name name no node is no pick, so the text beside it
+ * filters as typed, by prefix.
  */
-export async function withoutUnknownTaxon(db: Kysely<Database>, query: ListingQuery, params: URLSearchParams): Promise<ListingQuery> {
-  if (query.taxonId === null || (await listedTaxon(db, query.taxonId)) !== null) return query;
-  return { ...query, taxonId: null, taxon: text(params.get("taxon")) };
+export async function withoutUnknownTaxon(db: Kysely<Database>, query: ListingQuery): Promise<ListingQuery> {
+  if (query.taxonRank === "" || (await nodeIdOf(db, query.taxonRank, query.taxon)) !== null) return query;
+  return { ...query, taxonRank: "" };
 }
 
 export interface SampleRow {
@@ -1235,8 +1228,6 @@ export interface Page<Row> {
   findings?: Map<number, ListedFlag[]>;
   /** The area the `area` filter names, for its pill; null where the reader is shown nothing in it or the store holds no such area, absent with no filter. */
   area?: ListedArea | null;
-  /** The taxon the `taxon_id` filter names, for its pill; null where the tree has no such node, absent with no filter. */
-  taxon?: ListedTaxon | null;
   /** specimen_id → its newest volunteer and newest expert determination; present only where asked for (`withDeterminations`). */
   determinations?: Map<number, ListedDeterminations>;
   /** specimen_id → the label's own date line (`14.VII2025-3.2`); present only where asked for (`withTableCells`). */
@@ -1900,9 +1891,9 @@ const SAMPLE_WHERE: WhereTable<SampleCond> = {
   collector: (v) => [collectedBy(v)],
   member: (v) => [collectedByMember(v)],
   q: (v) => [sampleSearch(v)],
-  taxon: (_v, c) => [sampleNamedIn(c.prepared.taxon as readonly number[])],
-  // The picked taxon's own ids; none where the id names no taxon, which is no filter.
-  taxonId: (_v, c) => (c.prepared.taxonId == null ? [] : [sampleNamedIn(c.prepared.taxonId as readonly number[])]),
+  // The picked taxon's ids where there is a pick (taxon_rank), else the typed prefix's.
+  taxon: (_v, c) => [sampleNamedIn((c.prepared.taxonRank ?? c.prepared.taxon) as readonly number[])],
+  taxonRank: () => [],
   // On a sample a naming band means at least one of its specimens is named that far, as the taxon filter finds a
   // sample by any one specimen (the part "band"). "Undetermined" means at least one of its specimens is still
   // waiting for a name; "determined" means none is, and there is something to determine; a sample with no
@@ -1912,7 +1903,7 @@ const SAMPLE_WHERE: WhereTable<SampleCond> = {
     // determination_of_record and the statement joins host_name_taxon_cache (every sample selection does), so with
     // a taxon, which reads it already, the determination join carries a condition that is always true. It keeps
     // the two reads from being treated as one (the SQL is in test/listings.test.ts, beeline-75b5).
-    const apart = c.prepared.taxon != null || c.prepared.taxonId != null;
+    const apart = c.prepared.taxon != null || c.prepared.taxonRank != null;
     if (part === "band") {
       const band = inRankBand(v, "an.rank");
       if (band === null) return [];
@@ -1994,7 +1985,7 @@ const SAMPLE_WHERE: WhereTable<SampleCond> = {
  * changes the statement, and the recorded statements (test/listing-sql-recorded.test.ts) say so.
  */
 const SAMPLE_STEPS: readonly Step[] = [
-  "from", "to", "place", "area", "collector", "member", "q", "taxon", "taxonId",
+  "from", "to", "place", "area", "collector", "member", "q", "taxon", "taxonRank",
   ["det", "band"], "year", ["det", "state"], "genus", "host", "hostRank", "protectedPlant", "kind", "exact", "labels", "ecdysis", "qc", "flag",
 ];
 checkSteps("samples", SAMPLE_STEPS);
@@ -2402,7 +2393,6 @@ export async function listSamples(
     collectors,
     findings,
     area: await listedArea(db, query.area, reader, Math.max(sampleRows.length, Number(count?.n ?? 0))),
-    ...(query.taxonId === null ? {} : { taxon: (await listedTaxon(db, query.taxonId)) ?? null }),
   };
 }
 
@@ -2535,8 +2525,8 @@ const SPECIMEN_WHERE: WhereTable<SpecimenCond> = {
   },
   // On a specimen listing the taxon filter is about *this* specimen's determination, not its sample's: two
   // specimens from one sample are routinely different bees.
-  taxon: (_v, c) => [specimenNamedIn(c.prepared.taxon as readonly number[])],
-  taxonId: (_v, c) => (c.prepared.taxonId == null ? [] : [specimenNamedIn(c.prepared.taxonId as readonly number[])]),
+  taxon: (_v, c) => [specimenNamedIn((c.prepared.taxonRank ?? c.prepared.taxon) as readonly number[])],
+  taxonRank: () => [],
   det: (v) => {
     const out: SpecimenCond[] = [];
     if (v === "undetermined") out.push((eb) => eb("d.specimen_id", "is", null));
@@ -2573,7 +2563,7 @@ const specimenNamedIn =
 
 /** The order /specimens applies its filters in; see {@link SAMPLE_STEPS}. */
 const SPECIMEN_STEPS: readonly Step[] = [
-  "from", "to", "place", "area", "collector", "member", "q", "taxon", "taxonId", "det", "genus", "year", "host", "hostRank", "protectedPlant", "kind", "exact", "labels", "ecdysis", "qc", "flag",
+  "from", "to", "place", "area", "collector", "member", "q", "taxon", "taxonRank", "det", "genus", "year", "host", "hostRank", "protectedPlant", "kind", "exact", "labels", "ecdysis", "qc", "flag",
 ];
 checkSteps("specimens", SPECIMEN_STEPS);
 
@@ -2659,7 +2649,7 @@ export async function specimenListingBase(
   picked?: readonly number[] | null,
 ) {
   // The total reads no column of the name of record, only the filters that do (which join it themselves).
-  return filteredSpecimens(db, query, personId, reader, opts.year, opts.exact, false, opts.ids, NO_SPECIMEN_JOINS, taxa == null && picked == null ? undefined : { taxon: taxa, taxonId: picked });
+  return filteredSpecimens(db, query, personId, reader, opts.year, opts.exact, false, opts.ids, NO_SPECIMEN_JOINS, taxa == null && picked == null ? undefined : { taxon: taxa, taxonRank: picked });
 }
 
 export async function listSpecimens(
@@ -2672,7 +2662,7 @@ export async function listSpecimens(
   const hidden = withheld(reader);
   const place = placeColumns(reader);
   const prepared = await prepareFilters(db, query);
-  const base = await specimenListingBase(db, query, personId, reader, opts, prepared.taxon as readonly number[] | null, prepared.taxonId as readonly number[] | null);
+  const base = await specimenListingBase(db, query, personId, reader, opts, prepared.taxon as readonly number[] | null, prepared.taxonRank as readonly number[] | null);
 
   const limit = opts.limit ?? PAGE_SIZE;
   const offset = opts.offset ?? (query.page - 1) * PAGE_SIZE;
@@ -2802,7 +2792,6 @@ export async function listSpecimens(
     total: Number(count?.n ?? 0),
     collectors: await collectorsOf(db, specimenRows.map((r) => r.sample_id), { withPrograms: cells }),
     area: await listedArea(db, query.area, reader, Math.max(specimenRows.length, Number(count?.n ?? 0))),
-    ...(query.taxonId === null ? {} : { taxon: (await listedTaxon(db, query.taxonId)) ?? null }),
   };
 }
 
@@ -2845,7 +2834,6 @@ export type Join = "rollup" | "determination" | "determiner";
 const FILTER_NEEDS: { [K in FilterKey]?: (v: ListingQuery[K], grain: Grain) => readonly Join[] } = {
   qc: (v) => (v !== "any" && v !== "locality" ? ["rollup"] : []),
   taxon: (v, grain) => (grain === "specimen" && v !== "" ? ["determination"] : []),
-  taxonId: (v, grain) => (grain === "specimen" && v !== null ? ["determination"] : []),
   det: (v, grain) => (grain === "specimen" && v !== "any" ? ["determination"] : []),
 };
 
@@ -2866,9 +2854,10 @@ export type Prepared = { [K in FilterKey]?: unknown };
  * The lookups a filter needs done first, since they are asynchronous and the conditions are not: a taxon's
  * animals, found in one small query rather than a correlated recursive subquery in every row's condition.
  */
-const FILTER_PREPARE: { [K in FilterKey]?: (v: ListingQuery[K], db: Kysely<Database>) => Promise<unknown> } = {
-  taxon: async (v, db) => (v === "" ? null : await taxonIds(db, v)),
-  taxonId: async (v, db) => (v === null ? null : await taxonIdsUnder(db, v)),
+const FILTER_PREPARE: { [K in FilterKey]?: (v: ListingQuery[K], db: Kysely<Database>, query: ListingQuery) => Promise<unknown> } = {
+  // The typed prefix, unless a pick stands in for it (a pick whose rank and name name no node does not, and the prefix applies).
+  taxon: async (v, db, query) => (v === "" || (query.taxonRank !== "" && (await nodeIdOf(db, query.taxonRank, v)) !== null) ? null : await taxonIds(db, v)),
+  taxonRank: async (v, db, query) => (v === "" ? null : await taxonIdsUnder(db, v, query.taxon)),
 };
 
 /**
@@ -2879,8 +2868,8 @@ export async function prepareFilters(db: Kysely<Database>, query: ListingQuery, 
   const out: Prepared = { ...known };
   for (const key of Object.keys(FILTER_PREPARE) as FilterKey[]) {
     if (out[key] != null) continue;
-    const prepare = FILTER_PREPARE[key] as (v: unknown, db: Kysely<Database>) => Promise<unknown>;
-    out[key] = await prepare(query[key], db);
+    const prepare = FILTER_PREPARE[key] as (v: unknown, db: Kysely<Database>, query: ListingQuery) => Promise<unknown>;
+    out[key] = await prepare(query[key], db, query);
   }
   return out;
 }

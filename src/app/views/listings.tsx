@@ -17,7 +17,6 @@ import {
   listingParams,
   type AtlasOption,
   type ListedArea,
-  type ListedTaxon,
   type ListedFlag,
   type ListingQuery,
   type Page,
@@ -278,14 +277,12 @@ function activeFilters(
   atlases: readonly AtlasOption[],
   homeAtlas: AtlasOption | null,
   area: ListedArea | null | undefined,
-  taxon: ListedTaxon | null | undefined,
 ): ScopedPill[] {
   return LISTING.pills(query, m, {
     homeAtlasCode: homeAtlas?.code,
     grain: path === "/specimens" ? "specimen" : "sample",
     atlasName: (code) => atlases.find((a) => a.code === code)?.name ?? code,
     area,
-    taxon,
   }).map((pill) => ({
     key: pill.key,
     label: pill.label,
@@ -904,7 +901,7 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
   const f = m.listings.filters;
   const path = "/samples";
   const col = { m, path, query, homeAtlasCode: props.homeAtlas?.code };
-  const pills = activeFilters(m, path, query, props.programs ?? atlases, props.homeAtlas ?? null, page.area, page.taxon);
+  const pills = activeFilters(m, path, query, props.programs ?? atlases, props.homeAtlas ?? null, page.area);
   return (
     <>
       <PageHeader title={copy.heading} lede={<Lede m={m} path={path} copy={copy} query={query} atlases={props.programs ?? atlases} pills={pills} />} />
@@ -998,10 +995,10 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
                   ...col,
                   label: copy.colSpecimens,
                   sort: "specimens",
-                  fields: ["taxonId", "taxon", "det", "labels", "ecdysis"],
+                  fields: ["taxon", "taxonRank", "det", "labels", "ecdysis"],
                   controls: (
                     <>
-                      <TaxonFilterField id="taxon" name="taxon" idName="taxon_id" label={f.taxon} text={query.taxonId === null ? query.taxon : (page.taxon?.name ?? "")} pickedId={query.taxonId} hint={f.taxonHint} />
+                      <TaxonFilterField id="taxon" name="taxon" rankName="taxon_rank" label={f.taxon} text={query.taxon} pickedRank={query.taxonRank} hint={f.taxonHint} />
                       <DetSelect m={m} query={query} />
                       <SegmentedField
                         name="labels"
@@ -1295,7 +1292,7 @@ export function SpecimenListing(
   const f = m.listings.filters;
   const path = "/specimens";
   const col = { m, path, query, homeAtlasCode: props.homeAtlas?.code };
-  const pills = activeFilters(m, path, query, props.programs ?? atlases, props.homeAtlas ?? null, page.area, page.taxon);
+  const pills = activeFilters(m, path, query, props.programs ?? atlases, props.homeAtlas ?? null, page.area);
   // The reprint action's mode (query.act, cleared by the route for anyone
   // but staff): a tick column, whose heading box ticks every row on the page
   // that can be marked and is drawn hidden for the island to reveal.
@@ -1408,10 +1405,10 @@ export function SpecimenListing(
                   label: copy.colDetermination,
                   sort: "determined",
                   onlyOrder: { label: copy.sortRecentlyDetermined, hint: copy.sortRecentlyDeterminedHint },
-                  fields: ["taxonId", "taxon", "det", "genus"],
+                  fields: ["taxon", "taxonRank", "det", "genus"],
                   controls: (
                     <>
-                      <TaxonFilterField id="taxon" name="taxon" idName="taxon_id" label={f.taxon} text={query.taxonId === null ? query.taxon : (page.taxon?.name ?? "")} pickedId={query.taxonId} hint={f.taxonHint} />
+                      <TaxonFilterField id="taxon" name="taxon" rankName="taxon_rank" label={f.taxon} text={query.taxon} pickedRank={query.taxonRank} hint={f.taxonHint} />
                       <DetSelect m={m} query={query} />
                       <SegmentedField
                         name="genus_agreement"

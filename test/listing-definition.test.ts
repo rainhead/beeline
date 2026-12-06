@@ -14,8 +14,8 @@ const NON_DEFAULT: { [K in FilterKey]: ListingQuery[K] } = {
   area: "county:41003",
   collector: "rainhead",
   member: PROGRAM_MEMBERSHIP,
-  taxonId: 4242,
   taxon: "Andrena",
+  taxonRank: "genus",
   host: "Salix",
   hostRank: "genus",
   genus: "disagreed",
@@ -29,7 +29,7 @@ const NON_DEFAULT: { [K in FilterKey]: ListingQuery[K] } = {
   flag: "staff_hold",
 };
 
-const view = { homeAtlasCode: "OBA", grain: "sample" as const, atlasName: (code: string) => code, area: { kind: "county" as const, name: "Benton" }, taxon: { name: "Nomada", rank: "genus" } };
+const view = { homeAtlasCode: "OBA", grain: "sample" as const, atlasName: (code: string) => code, area: { kind: "county" as const, name: "Benton" } };
 
 describe("the listing definitions", () => {
   it("have a representative value for every filter, which differs from its empty one", () => {
@@ -39,31 +39,32 @@ describe("the listing definitions", () => {
 
   it("round-trip each filter's value through the URL", () => {
     for (const key of Object.keys(NON_DEFAULT) as FilterKey[]) {
-      const query = { ...EMPTY_QUERY, [key]: NON_DEFAULT[key] };
+      // The rank is read beside a name only.
+      const query = { ...EMPTY_QUERY, [key]: NON_DEFAULT[key], ...(key === "taxonRank" ? { taxon: NON_DEFAULT.taxon } : {}) };
       expect(parseListingQuery(listingParams(query), OPTIONS), key).toEqual(query);
     }
   });
 
   it("round-trip every filter, the scope, the sort, the page and the action at once", () => {
-    // A picked taxon decides the filter, so the text beside it is not read back (a test of its own, below).
-    const query: ListingQuery = { ...EMPTY_QUERY, ...NON_DEFAULT, taxon: "", scope: "NWR", sort: "host", dir: "desc", page: 3, act: "reprint" };
+    const query: ListingQuery = { ...EMPTY_QUERY, ...NON_DEFAULT, scope: "NWR", sort: "host", dir: "desc", page: 3, act: "reprint" };
     expect(parseListingQuery(listingParams(query), OPTIONS)).toEqual(query);
   });
 
-  it("read a taxon_id as the filter and the taxon text beside it as only what the box shows", () => {
+  it("read taxon_rank beside a name only, and treat what is no rank as no pick", () => {
     const read = (search: string) => parseListingQuery(new URLSearchParams(search), OPTIONS);
-    expect(read("taxon=Nomada&taxon_id=77")).toMatchObject({ taxon: "", taxonId: 77 });
-    expect(read("taxon=Nomada")).toMatchObject({ taxon: "Nomada", taxonId: null });
-    // Not a whole number: no filter on the pages, and the API is told why.
+    expect(read("taxon=Nomada&taxon_rank=genus")).toMatchObject({ taxon: "Nomada", taxonRank: "genus" });
+    expect(read("taxon=Nomada")).toMatchObject({ taxon: "Nomada", taxonRank: "" });
+    // A rank with no name means nothing.
+    expect(read("taxon_rank=genus")).toMatchObject({ taxon: "", taxonRank: "" });
+    // Not shaped like a rank: the text stands alone as a prefix, and a program is told why.
     const problems: string[] = [];
-    expect(parseListingQuery(new URLSearchParams("taxon=Nomada&taxon_id=Nomada"), OPTIONS, (p) => problems.push(p))).toMatchObject({ taxon: "Nomada", taxonId: null });
-    expect(problems).toEqual(['"Nomada" is not a taxon_id. Use the whole number the taxonomy gives the taxon, or leave it out.']);
-    for (const bad of ["0", "-3", "1.5", "99999999999", "7 "]) expect(read(`taxon_id=${bad}`).taxonId, bad).toBeNull();
+    expect(parseListingQuery(new URLSearchParams("taxon=Nomada&taxon_rank=Genus%201"), OPTIONS, (p) => problems.push(p))).toMatchObject({ taxon: "Nomada", taxonRank: "" });
+    expect(problems).toEqual(['"Genus 1" is not a taxon_rank. Use a rank of the taxonomy, such as genus, or leave it out.']);
   });
 
-  it("word the taxon_id pill with the taxon's name, and clear the id with it", () => {
-    const [pill] = LISTING.pills({ ...EMPTY_QUERY, taxonId: 77 }, en, view);
-    expect(pill).toMatchObject({ key: "taxonId", label: "Taxon", value: "Nomada", clear: { taxonId: null } });
+  it("word the taxon pill with the text, and clear the rank with it", () => {
+    const [pill] = LISTING.pills({ ...EMPTY_QUERY, taxon: "Nomada", taxonRank: "genus" }, en, view);
+    expect(pill).toMatchObject({ key: "taxon", label: "Taxon", value: "Nomada", clear: { taxon: "", taxonRank: "" } });
   });
 
   it("keep the plain listing out of the URL, and the sort's own direction with it", () => {
@@ -92,6 +93,8 @@ describe("the listing definitions", () => {
 
   it("show a pill for each filter in use, and clearing it switches that filter off", () => {
     for (const key of Object.keys(NON_DEFAULT) as FilterKey[]) {
+      // The rank has no pill of its own: the taxon's pill is the pick's, and clears both.
+      if (key === "taxonRank") continue;
       const query = { ...EMPTY_QUERY, [key]: NON_DEFAULT[key] };
       const pills = LISTING.pills(query, en, view);
       expect(pills.map((p) => p.key), key).toEqual([key]);

@@ -4,7 +4,7 @@ import type { InatClient } from "../src/app/auth.js";
 import { createApp } from "../src/app/server.js";
 import { ACTING_COOKIE, IMPERSONATING_COOKIE } from "../src/app/acting.js";
 import { en } from "../src/app/messages/en.js";
-import { ALL, EMPTY_QUERY, STAFF_READER, listSamples, listSpecimens, type ListingQuery, type Reader } from "../src/app/listings.js";
+import { ALL, EMPTY_QUERY, STAFF_READER, listSamples, listSpecimens, squashSpace, withoutUnknownPlace, PLACE_PICK_MAX_CHARS, type ListingQuery, type Reader } from "../src/app/listings.js";
 import { indexLoaded, searchLoaded as search } from "../src/app/islands/combobox-model.js";
 import { refreshPlantCommonNames } from "../src/plant-common-names.js";
 import { createMemoryDb, insertCleanSample, scratchPaths } from "./helpers.js";
@@ -106,6 +106,18 @@ async function fixture() {
   await withAreaSource(mixedHidden, "osm", "relation/1", "park", "Mixed Park");
   const mixedOpen = await sample(wes, { locality: "'Mixed Open'", county: "'Mixy'" });
   await withAreaSource(mixedOpen, "osm", "relation/1", "park", "Mixed Park");
+
+  // PLACES THAT ARE AWKWARD TO WRITE BACK: a long locality; commas with no space, two spaces and a trailing one; whitespace at an
+  // edge (a tab, a newline, a no-break space); a county stored with "County" and no comma; a state spelled out, not its code.
+  await sample(wes, { locality: `'Long Locality ${"x".repeat(130)}'`, county: "'Longy'", state_province: "'OR'" });
+  await sample(wes, { locality: "'A,B'", county: "'Commy'", state_province: "'OR'" });
+  await sample(wes, { locality: "'A,  B'", county: "'Commy'", state_province: "'OR'" });
+  await sample(wes, { locality: "'Tail,'", county: "'Commy'", state_province: "'OR'" });
+  await sample(wes, { locality: "concat(chr(9), 'Edge Tab')", county: "'Commy'", state_province: "'OR'" });
+  await sample(wes, { locality: "concat('Edge Line', chr(10))", county: "'Commy'", state_province: "'OR'" });
+  await sample(wes, { locality: "concat('Nbsp', chr(160), 'Place', chr(160))", county: "'Commy'", state_province: "'OR'" });
+  await sample(wes, { locality: "'Cloud Meadow'", county: "'Cloud County'", state_province: "'OR'" });
+  await sample(wes, { locality: "'Spelled Out'", county: "'Stated'", state_province: "'Oregon'" });
 
   await conn.run(
     `INSERT INTO specimen (sample_id, specimen_number, field_number) SELECT entity_id, 1, concat('9', lpad(CAST(entity_id AS TEXT), 7, '0')) FROM sample`,
@@ -272,12 +284,14 @@ describe("the place suggestion list", () => {
     const rows = (await listSamples(db, { ...EMPTY_QUERY, scope: ALL }, person, rdr, { limit: 1000, offset: 0 })).rows;
     const expected = new Set<string>();
     for (const r of rows) {
-      const state = (r.state_province ?? "").trim();
-      const county = (r.county ?? "").trim();
-      const label = county === "" ? state : `${county}${r.country === "USA" ? " County" : ""}${state === "" ? "" : `, ${state}`}`;
+      const state = squashSpace(r.state_province ?? "");
+      const county = squashSpace(r.county ?? "");
+      const suffix = r.country === "USA" && !/ county$/i.test(county) ? " County" : "";
+      const label = county === "" ? state : `${county}${suffix}${state === "" ? "" : `, ${state}`}`;
       if (state !== "") expected.add(Object.hasOwn(en.combobox.regions, state) ? en.combobox.regions[state]! : state);
       if (county !== "") expected.add(label);
-      if ((r.locality ?? "").trim() !== "") expected.add(label === "" ? r.locality!.trim() : `${r.locality!.trim()}, ${label}`);
+      const locality = squashSpace(r.locality ?? "");
+      if (locality !== "") expected.add(label === "" ? locality : `${locality}, ${label}`);
     }
     const offered = new Set(list.filter((x) => x.kind !== "area").map((x) => x.value));
     expect([...offered].sort()).toEqual([...expected].sort());
@@ -354,21 +368,74 @@ describe("the place suggestion list", () => {
     expect(has(acting, "Hidden Hollow")).toBe(true);
   });
 
-  it("offers only picks that, applied by the same reader, find a sample, on both listings", { timeout: 180_000 }, async () => {
+  it("offers only picks that stand: applied by the same reader, each finds a sample as the place itself, on both listings", { timeout: 240_000 }, async () => {
     const { appFor, listOf, db, sam, vera, wes } = await fixture();
-    for (const [who, person] of [
-      [reader(sam, true), sam],
-      [reader(vera), vera],
-      [reader(wes), wes],
+    for (const [name, who, person] of [
+      ["staff", reader(sam, true), sam],
+      ["a collector", reader(vera), vera],
+      ["a stranger", reader(wes), wes],
     ] as const) {
       const { list } = await listOf(await appFor(person), "places");
-      expect(list.length).toBeGreaterThan(10);
-      for (const s of list) {
-        const query = { ...EMPTY_QUERY, scope: ALL, ...pickOf(s) };
-        expect((await listSamples(db, query, person, who)).total, `${s.value} on samples`).toBeGreaterThan(0);
-        expect((await listSpecimens(db, query, person, who)).total, `${s.value} on specimens`).toBeGreaterThan(0);
+      expect(list.length, name).toBeGreaterThan(30);
+      for (const row of list) {
+        const query = { ...EMPTY_QUERY, scope: ALL, ...pickOf(row) };
+        // The page's own reading of the address: a pick that found nothing would come back as the typed words (kind cleared).
+        const read = await withoutUnknownPlace(db, query, who);
+        const label = `${name}: ${row.value}`;
+        if (row.kind !== "area") expect(read.placeKind, label).toBe(row.kind ?? "locality");
+        expect((await listSamples(db, read, person, who)).total, `${label} on samples`).toBeGreaterThan(0);
+        expect((await listSpecimens(db, read, person, who)).total, `${label} on specimens`).toBeGreaterThan(0);
       }
     }
+  });
+
+  it("offers the awkward places, and each reads back as its own place alone", async () => {
+    const { appFor, listOf, db, wes } = await fixture();
+    const list = (await listOf(await appFor(wes), "places")).list;
+    const longOne = list.find((r) => r.value.startsWith("Long Locality"))!;
+    expect(longOne.value.length).toBeGreaterThan(100);
+    expect(longOne.value.length).toBeLessThanOrEqual(PLACE_PICK_MAX_CHARS);
+    for (const v of ["A,B, Commy County, OR", "A,  B, Commy County, OR", "Tail,, Commy County, OR", "Edge Tab, Commy County, OR", "Edge Line, Commy County, OR", "Nbsp Place, Commy County, OR".replace("Nbsp P", "Nbsp\u00a0P")]) {
+      expect(values(list).map(squashSpace), v).toContain(squashSpace(v));
+    }
+    // The whole long text is a place, through the address as the page parses it: it is not cut at the typed limit.
+    const res = await (await appFor(wes)).request(`/samples?scope=all&place=${encodeURIComponent(longOne.value)}&place_kind=locality`);
+    const html = await res.text();
+    expect(html).toContain(`Place: ${longOne.value}`);
+    expect(html).toMatch(/1 sample/);
+    // "A,B" and "A,  B" are one place once written the same way: a pick of either finds both, and not "Tail,".
+    for (const pick of ["A,B, Commy County, OR", "A, B, Commy County, OR"]) {
+      const rows = (await listSamples(db, { ...EMPTY_QUERY, scope: ALL, place: pick, placeKind: "locality" }, wes, reader(wes))).rows;
+      expect(rows.map((r) => squashSpace(r.locality ?? "")).sort(), pick).toEqual(["A, B", "A,B"]);
+    }
+    // Case does not stop a pick, nor does "County" in any case.
+    for (const pick of ["benton county, or", "BENTON COUNTY, OR", "Benton, OR"]) {
+      expect((await listSamples(db, { ...EMPTY_QUERY, scope: ALL, place: pick, placeKind: "county" }, wes, reader(wes))).total, pick).toBe(1);
+      expect((await withoutUnknownPlace(db, { ...EMPTY_QUERY, scope: ALL, place: pick, placeKind: "county" }, reader(wes))).placeKind, pick).toBe("county");
+    }
+    // Whitespace at an edge does not stop a pick, nor does extra whitespace inside.
+    for (const pick of ["Edge Tab, Commy County, OR", "  Edge   Tab , Commy,OR"]) {
+      expect((await listSamples(db, { ...EMPTY_QUERY, scope: ALL, place: pick, placeKind: "locality" }, wes, reader(wes))).total, pick).toBe(1);
+    }
+  });
+
+  it("offers a county once however the store spells it, and a state once however the store spells it", async () => {
+    const { appFor, listOf, db, wes } = await fixture();
+    const list = (await listOf(await appFor(wes), "places")).list;
+    const v = values(list);
+    // Stored "Cloud County" with no comma: "Cloud County, OR", never "Cloud County County, OR"; either form of it finds it.
+    expect(v.filter((x) => x.startsWith("Cloud County"))).toEqual(["Cloud County, OR"]);
+    expect(v.some((x) => /county county/i.test(x))).toBe(false);
+    for (const place of ["Cloud County, OR", "Cloud, OR"]) {
+      expect((await listSamples(db, { ...EMPTY_QUERY, scope: ALL, place, placeKind: "county" }, wes, reader(wes))).total, place).toBe(1);
+    }
+    // A state stored spelled out ("Oregon") and as its code ("OR") are one row, and either form is found by the pick.
+    expect(v.filter((x) => x === "Oregon")).toHaveLength(1);
+    expect(v.filter((x) => x === "OR")).toHaveLength(0);
+    const byName = (await listSamples(db, { ...EMPTY_QUERY, scope: ALL, place: "Oregon", placeKind: "state" }, wes, reader(wes))).rows;
+    expect(byName.map((r) => r.locality)).toContain("Spelled Out");
+    expect(byName.map((r) => r.locality)).toContain("Corvallis Mill Race");
+    expect(new Set(byName.map((r) => squashSpace(r.state_province ?? ""))).size).toBe(2);
   });
 
   it("finds a county in its own state through its state, which is a second word to find", async () => {
@@ -567,6 +634,86 @@ describe("the exact place filter (place_kind and area)", () => {
     }
     const html = await (await app.request("/samples?scope=all&place=benton")).text();
     expect(html).toContain('aria-label="Remove the Place containing filter"');
+  });
+
+  it("draws the same page for a stranger who picks a withheld place as for one who picks a place that is not there", async () => {
+    const f = await fixture();
+    const app = await f.appFor(f.wes);
+    const page = async (path: string, place: string, decoy: string) => {
+      const addr = (t: string) => `${path}?scope=all&place=${encodeURIComponent(t)}&place_kind=locality`;
+      const enc = (t: string) => new URLSearchParams({ place: t }).toString().slice("place=".length);
+      const alike = async (t: string, other: string) =>
+        (await (await app.request(addr(t))).text()).split(t).join("PLACE").split(enc(t)).join("PLACE").split(other).join("PLACE");
+      return { real: await alike(place, decoy), decoy: await alike(decoy, place) };
+    };
+    for (const path of ["/samples", "/specimens"]) {
+      for (const [place, decoy] of [
+        ["Hidden Hollow, Linn County, OR", "Hiddex Hollow, Linn County, OR"], // obscured: the locality is withheld, the county shown
+        ["Secret Spot, Secret County, OR", "Secret Spox, Secret County, OR"], // private: the county goes too
+        ["Taxon Hollow, Tprivate County, OR", "Taxon Hollox, Tprivate County, OR"], // protected plant, private
+      ] as const) {
+        const { real, decoy: other } = await page(path, place, decoy);
+        // The pill, the box, the hidden kind, the counts and the links: the whole page.
+        expect(real, `${path} ${place}`).toBe(other);
+        expect(real).toContain("Place containing: PLACE");
+        expect(real).toMatch(/0 (samples|specimens)/);
+        expect(real).not.toContain('name="place_kind"');
+      }
+    }
+    // The same address for staff finds the sample, so it was the reader that made the difference.
+    const staff = await (await f.appFor(f.sam)).request(`/samples?scope=all&place=${encodeURIComponent("Hidden Hollow, Linn County, OR")}&place_kind=locality`);
+    expect(await staff.text()).toContain("Place: Hidden Hollow, Linn County, OR");
+  });
+
+  it("gives a stranger the same download for a withheld place picked as for a place that is not there, and staff the row", async () => {
+    const f = await fixture();
+    const get = async (who: number, t: string) => (await (await f.appFor(who)).request(`/samples.csv?scope=all&place=${encodeURIComponent(t)}&place_kind=locality`)).text();
+    const real = await get(f.wes, "Hidden Hollow, Linn County, OR");
+    const decoy = await get(f.wes, "Hiddex Hollow, Linn County, OR");
+    expect(real).toBe(decoy);
+    expect(real).not.toContain("Hidden Hollow");
+    expect(await get(f.sam, "Hidden Hollow, Linn County, OR")).toContain("Hidden Hollow");
+  });
+
+  it("names an area that holds only withheld samples to a stranger no more than a key that is not one", async () => {
+    const f = await fixture();
+    const app = await f.appFor(f.wes);
+    for (const path of ["/samples", "/specimens"]) {
+      const page = async (key: string) => (await (await app.request(`${path}?scope=all&area=${encodeURIComponent(key)}`)).text()).split(key).join("KEY").split(encodeURIComponent(key)).join("KEY");
+      const real = await page("wilderness.net:99");
+      expect(real, path).toBe(await page("wilderness.net:98"));
+      expect(real).not.toContain("Hidden Wilderness");
+      expect(real).not.toContain("Hidden Hollow");
+      // Staff are named the area.
+      expect(await (await (await f.appFor(f.sam)).request(`${path}?scope=all&area=wilderness.net:99`)).text()).toContain("Hidden Wilderness");
+    }
+  });
+
+  it("keeps the page's own area and place, kind and all, in the Place menu's form without scripting", async () => {
+    const f = await fixture();
+    const app = await f.appFor(f.sam);
+    const menu = async (query: string) => {
+      const html = await (await app.request(`/samples?scope=all&${query}`)).text();
+      const at = html.indexOf("<place-filter-box");
+      return html.slice(html.lastIndexOf("<div", at), html.indexOf("</place-filter-box>", at) + 400);
+    };
+    // A pick: the kind rides along, the box is the place.
+    const pick = await menu("place=Benton+County%2C+OR&place_kind=county");
+    expect(pick).toContain('name="place"');
+    expect(pick).toContain('type="hidden" name="place_kind" value="county"');
+    // An area: the box shows its name and is not a place to search; the key rides along.
+    const area = await menu("area=usfws%3A13588");
+    expect(area).toContain("Ankeny National Wildlife Refuge");
+    expect(area).toContain('type="hidden" name="area" value="usfws:13588"');
+    expect(area).not.toMatch(/<input id="place" name="place"/);
+    // Both in a hand-written address: the area's name is shown, and the place and its kind ride along too.
+    const both = await menu("area=usfws%3A13588&place=Marion+County%2C+OR&place_kind=county");
+    expect(both).toContain('type="hidden" name="area" value="usfws:13588"');
+    expect(both).toContain('type="hidden" name="place" value="Marion County, OR"');
+    expect(both).toContain('type="hidden" name="place_kind" value="county"');
+    // Nothing in the address: nothing is carried.
+    const none = await menu("");
+    expect(none).not.toContain('type="hidden"');
   });
 
   it("works with the filters that have stopped DuckDB before, on both listings", async () => {

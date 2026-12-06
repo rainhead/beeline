@@ -29,6 +29,8 @@ interface Pick {
   text: string;
   kind: string;
   area: string;
+  /** For the page's own meaning only: the place the address holds beside an area, which the box does not show. */
+  place?: string;
 }
 
 export class PlaceFilterBox extends LitElement {
@@ -38,6 +40,8 @@ export class PlaceFilterBox extends LitElement {
     areaName: { attribute: "area-name" },
     pickedKind: { attribute: "picked-kind" },
     pickedArea: { attribute: "picked-area" },
+    placeName: { attribute: "place-name" },
+    alsoPlace: { attribute: "also-place" },
     inputId: { attribute: "input-id" },
     name: {},
     initial: {},
@@ -49,10 +53,15 @@ export class PlaceFilterBox extends LitElement {
   /** What the address held when the page was drawn, with the text the box then showed. */
   declare pickedKind: string;
   declare pickedArea: string;
+  /** The parameter the text goes under, and the place the address held beside an area. The box's own input is unnamed when it shows an area. */
+  declare placeName: string;
+  declare alsoPlace: string;
   declare inputId: string;
   declare name: string;
   declare initial: string;
   #page: Pick = { text: "", kind: "", area: "" };
+  /** What the server drew in the box (its `value` attribute), as opposed to what the box held when this element took it over. */
+  #drawn = "";
   #pick: Pick | null = null;
 
   constructor() {
@@ -62,6 +71,8 @@ export class PlaceFilterBox extends LitElement {
     this.areaName = "area";
     this.pickedKind = "";
     this.pickedArea = "";
+    this.placeName = "place";
+    this.alsoPlace = "";
     this.inputId = "";
     this.name = "";
     this.initial = "";
@@ -77,10 +88,12 @@ export class PlaceFilterBox extends LitElement {
       if (input !== null) {
         this.inputId ||= input.id;
         this.name ||= input.name;
+        // The box may have been edited before this ran: it keeps the edit, but the pick belongs to the text the page drew.
         this.initial ||= input.value;
+        this.#drawn = input.defaultValue;
         this.replaceChildren();
-      }
-      this.#page = { text: this.initial, kind: this.pickedKind, area: this.pickedArea };
+      } else this.#drawn = this.initial;
+      this.#page = { text: this.#drawn, kind: this.pickedKind, area: this.pickedArea, place: this.alsoPlace };
     }
     super.connectedCallback();
     this.closest("form")?.addEventListener("formdata", this.#onFormData);
@@ -102,13 +115,24 @@ export class PlaceFilterBox extends LitElement {
     return { text, kind: "", area: "" };
   }
 
-  /** Read at the last moment, so a text put back by Escape is judged as the box holds it. */
+  /**
+   * Read at the last moment, so a text put back by Escape is judged as the box holds it. An area is the address by
+   * its key, and the name in the box is not a place to search: a submit that changes nothing keeps the address's own
+   * place beside the area, if it had one, and a changed box sends no place of the old kind.
+   */
   readonly #onFormData = (e: FormDataEvent) => {
-    const { kind, area } = this.#meaning();
-    e.formData.set(this.kindName, area === "" ? kind : "");
-    e.formData.set(this.areaName, area);
-    // An area is the address by its key; its name in the box is not a place to search.
-    if (area !== "" && this.#meaning().text !== "") e.formData.delete(this.name);
+    const meaning = this.#meaning();
+    if (this.name !== this.placeName) e.formData.delete(this.name);
+    e.formData.set(this.areaName, meaning.area);
+    if (meaning.area !== "") {
+      const untouched = meaning === this.#page;
+      e.formData.set(this.kindName, untouched ? meaning.kind : "");
+      if (untouched && (meaning.place ?? "") !== "") e.formData.set(this.placeName, meaning.place!);
+      else e.formData.delete(this.placeName);
+    } else {
+      e.formData.set(this.kindName, meaning.kind);
+      e.formData.set(this.placeName, meaning.text);
+    }
   };
 
   override render() {

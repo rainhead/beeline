@@ -2,7 +2,7 @@ import { sql, type Kysely } from "kysely";
 import type { Database } from "../model.js";
 import { areaDisplayName } from "../area-name.js";
 import { countyName } from "../label-text.js";
-import { areaKey, ownSamplesSql, placeColumns, withheld, type Reader } from "./listings.js";
+import { PLACE_PICK_MAX_CHARS, areaKey, ownSamplesSql, placeColumns, squashSpace, withheld, type Reader } from "./listings.js";
 import type { Messages } from "./messages/index.js";
 
 /**
@@ -145,7 +145,8 @@ export async function placeSuggestions(db: Kysely<Database>, ctx: SuggestionCont
     JOIN sample_area_current sac ON sac.sample_id = s.entity_id
     WHERE NOT ${withheld(reader)} AND sac.kind <> 'county'`.execute(db);
 
-  const clean = (v: string | null) => (v ?? "").trim();
+  // The same whitespace the filter squashes (`normPlace`), not JavaScript's wider trim, so a row reads back as its place.
+  const clean = (v: string | null) => squashSpace(v ?? "");
   const regionName = (code: string) => (Object.hasOwn(m.combobox.regions, code) ? m.combobox.regions[code] : undefined);
   const states: Suggestion[] = [];
   const counties: Suggestion[] = [];
@@ -154,19 +155,24 @@ export async function placeSuggestions(db: Kysely<Database>, ctx: SuggestionCont
   const seenCounty = new Set<string>();
   for (const r of places.rows) {
     const state = clean(r.state);
-    if (state !== "" && !seenState.has(state)) {
-      seenState.add(state);
+    if (state !== "") {
       // A state is offered by its name, with what it is and its code beside; a code the catalog has no name for stays as it is.
+      // A store that spells a state out ("Washington") and one that holds its code ("WA") are one row, found by either.
       const name = regionName(state);
-      states.push(
+      const row: Suggestion =
         name === undefined
           ? { value: state, kind: "state" }
-          : { value: name, note: m.combobox.regionNote(m.combobox.provinces.includes(state), state), kind: "state" },
-      );
+          : { value: name, note: m.combobox.regionNote(m.combobox.provinces.includes(state), state), kind: "state" };
+      if (!seenState.has(row.value.toLowerCase())) {
+        seenState.add(row.value.toLowerCase());
+        states.push(row);
+      }
     }
-    const county = countyName(r.county);
-    // The county as a person says it, once: the county's own row and the note of each locality in it.
-    const label = county === "" ? state : `${county}${r.country === "USA" ? " County" : ""}${state === "" ? "" : `, ${state}`}`;
+    const county = clean(countyName(clean(r.county)));
+    // The county as a person says it, once: the county's own row and the note of each locality in it. A county the store
+    // already spells with "County" does not get a second one.
+    const suffix = r.country === "USA" && !/ county$/i.test(county) ? " County" : "";
+    const label = county === "" ? state : `${county}${suffix}${state === "" ? "" : `, ${state}`}`;
     if (county !== "" && !seenCounty.has(label.toLowerCase())) {
       seenCounty.add(label.toLowerCase());
       const note = regionName(state);
@@ -199,7 +205,9 @@ export async function placeSuggestions(db: Kysely<Database>, ctx: SuggestionCont
     seenLocality.add(l.value.toLowerCase());
     return true;
   });
-  return [...states.sort(byValue), ...counties.sort(byValue), ...named.sort(byValue), ...distinctLocalities];
+  // A pick must survive whole in the address (PLACE_PICK_MAX_CHARS): a row longer than that is not offered.
+  const fits = (r: Suggestion) => r.value.length <= PLACE_PICK_MAX_CHARS;
+  return [...states.sort(byValue), ...counties.sort(byValue), ...named.sort(byValue), ...distinctLocalities].filter(fits);
 }
 
 /** The lists there are, by the name in their address. */

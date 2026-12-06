@@ -756,7 +756,12 @@ function collectorsColumn({ m, path, query, label, atlases, noOrder }: WithAtlas
 
 /** What the Place box shows: the name of the area the address holds where the page may name it, else the place text. */
 function placeBoxText(query: ListingQuery, area: ListedArea | null | undefined): string {
-  return query.area !== "" && area != null ? areaDisplayName(area.name) : query.place;
+  return placeShowsArea(query, area) ? areaDisplayName(area!.name) : query.place;
+}
+
+/** Whether the box shows an area's name: the address holds an area and the page may name it to this reader. */
+function placeShowsArea(query: ListingQuery, area: ListedArea | null | undefined): boolean {
+  return query.area !== "" && area != null;
 }
 
 function placeColumn({ m, path, query, label, area }: Shared): TableColumn {
@@ -768,7 +773,7 @@ function placeColumn({ m, path, query, label, area }: Shared): TableColumn {
     label,
     sort: "place",
     fields: ["place", "placeKind", "area"],
-    controls: <PlaceFilterField id="place" name="place" label={f.place} text={placeBoxText(query, area)} pickedKind={query.placeKind} pickedArea={query.area} hint={f.placeHint} />,
+    controls: <PlaceFilterField id="place" name="place" label={f.place} text={placeBoxText(query, area)} pickedKind={query.placeKind} pickedArea={query.area} areaShown={placeShowsArea(query, area)} alsoText={query.place} hint={f.placeHint} />,
   });
 }
 
@@ -857,7 +862,7 @@ function placeAndProgramColumn({ m, path, query, label, programs, homeAtlasCode,
     fields: ["place", "placeKind", "area", "scope"],
     controls: (
       <>
-        <PlaceFilterField id="place" name="place" label={f.place} text={placeBoxText(query, area)} pickedKind={query.placeKind} pickedArea={query.area} hint={f.placeHint} />
+        <PlaceFilterField id="place" name="place" label={f.place} text={placeBoxText(query, area)} pickedKind={query.placeKind} pickedArea={query.area} areaShown={placeShowsArea(query, area)} alsoText={query.place} hint={f.placeHint} />
         <ProgramSelect m={m} query={query} programs={programs} />
       </>
     ),

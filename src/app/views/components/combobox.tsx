@@ -124,6 +124,8 @@ export function PlaceFilterField({
   text,
   pickedKind,
   pickedArea,
+  areaShown,
+  alsoText,
   hint,
 }: {
   id: string;
@@ -135,19 +137,33 @@ export function PlaceFilterField({
   pickedKind: string;
   /** The area key the address holds, if any. */
   pickedArea: string;
+  /** Whether the box shows the area's name (the page may name it to this reader), so the address's own `place`, if it has one, is not the box's text. */
+  areaShown: boolean;
+  /** The place text the address holds, which beside a shown area is not the box's text, and a submit that changes nothing keeps it. */
+  alsoText: string;
   hint?: Child;
 }) {
+  // With an area the box shows the area's name, which is not a place to search, so the box is not named `place`: the
+  // address's own place (if any), kind and area go as hidden fields, and the island replaces them as the text changes.
+  const showsArea = pickedArea !== "" && areaShown;
+  const alsoPlace = showsArea ? alsoText : "";
   return (
     <Field id={id} label={label} hint={hint}>
       <place-filter-box
         src="/suggestions/places.json"
         kind-name="place_kind"
         area-name="area"
+        place-name={name}
         picked-kind={pickedKind === "" ? undefined : pickedKind}
         picked-area={pickedArea === "" ? undefined : pickedArea}
+        also-place={alsoPlace === "" ? undefined : alsoPlace}
       >
-        <input id={id} name={name} type="text" value={text} autocomplete="off" />
+        <input id={id} name={showsArea ? undefined : name} type="text" value={text} autocomplete="off" />
       </place-filter-box>
+      {/* Without scripting these keep what the page was drawn with, so that submitting a box nobody touched changes nothing. */}
+      {pickedKind !== "" && <input type="hidden" name="place_kind" value={pickedKind} />}
+      {pickedArea !== "" && <input type="hidden" name="area" value={pickedArea} />}
+      {showsArea && alsoPlace !== "" && <input type="hidden" name={name} value={alsoPlace} />}
     </Field>
   );
 }

@@ -580,18 +580,32 @@ describe("the exact place filter (place_kind and area)", () => {
   it("falls back to the typed words for a pick that is not one, that does not read, or that finds nothing here, never to everything", async () => {
     const f = await fixture();
     const all = (await found(f, {}, STAFF_READER)).length;
-    // An unknown kind is no kind (the address parser drops it); text that does not read for its kind, or finds no sample, is the words.
+    // Each text is no place of its kind, but its words are found in a sample, so a filter applied exactly instead of
+    // falling back would find nothing and fail here.
     for (const over of [
-      { place: "A,,B", placeKind: "locality" as const },
-      { place: "Oregon, Washington", placeKind: "state" as const },
-      { place: "Nowhere Land, Alpha County, OR", placeKind: "locality" as const },
-      { place: "Nowhere County, OR", placeKind: "county" as const },
-      { place: "Atlantis", placeKind: "state" as const },
+      { place: "A,,B", placeKind: "locality" as const }, // an empty part: does not read
+      { place: "Benton, Corvallis", placeKind: "state" as const }, // two parts is no state
+      { place: "Corvallis", placeKind: "state" as const }, // a locality's name is no state
+      { place: "Corvallis Mill Race, Benton County", placeKind: "locality" as const }, // the state is missing
+      { place: "Rail Trail, Alpha County, OR", placeKind: "locality" as const }, // no such locality, though a word of it is
+      { place: "Benton County, Corvallis", placeKind: "county" as const }, // "Corvallis" is no state
     ]) {
+      const label = JSON.stringify(over);
+      const words = await found(f, { place: over.place }, STAFF_READER);
+      expect(words.length, `${label} is found as words`).toBeGreaterThan(0);
       const asked = await found(f, over, STAFF_READER);
-      expect(asked.length, JSON.stringify(over)).toBeLessThan(all);
-      expect(asked).toEqual(await found(f, { place: over.place }, STAFF_READER));
+      expect(asked.length, label).toBeLessThan(all);
+      expect(asked, label).toEqual(words);
+      expect((await withoutUnknownPlace(f.db, { ...EMPTY_QUERY, scope: ALL, ...over }, STAFF_READER)).placeKind, label).toBe("");
     }
+    // A pick of 130 characters that does not stand is cut as typed text is, in the page's own query and in its links.
+    const long = `Nowhere ${"x".repeat(130)}, Alpha County, OR`;
+    const cut = await withoutUnknownPlace(f.db, { ...EMPTY_QUERY, scope: ALL, place: long, placeKind: "locality" }, STAFF_READER);
+    expect(cut.place).toHaveLength(100);
+    expect(cut.placeKind).toBe("");
+    const html = await (await (await f.appFor(f.sam)).request(`/samples?scope=all&place=${encodeURIComponent(long)}&place_kind=locality`)).text();
+    expect(html).toContain(`Place containing: ${cut.place}`);
+    expect(html).not.toContain("x".repeat(101));
   });
 
   it("carries a taxon pick and a place pick together, on both listings, through the search form and the links between them", async () => {
@@ -723,19 +737,21 @@ describe("the exact place filter (place_kind and area)", () => {
     expect(both).toContain('also-place="Marion County, OR"');
   });
 
-  it("decides a place pick once for a page request: one probe for the rows, the total, the links and the download", async () => {
+  it("decides a place pick once for each page request and download, for staff and for a stranger", async () => {
     const f = await fixture();
-    const app = await f.appFor(f.sam);
-    for (const path of ["/samples", "/specimens", "/samples.csv"]) {
-      placeProbes.count = 0;
-      const res = await app.request(`${path}?scope=all&place=${encodeURIComponent("Benton County, OR")}&place_kind=county`);
-      expect(res.status, path).toBe(200);
-      await res.text();
-      expect(placeProbes.count, path).toBe(1);
+    for (const [name, who] of [["staff", f.sam], ["a stranger", f.wes]] as const) {
+      const app = await f.appFor(who);
+      for (const path of ["/samples", "/specimens", "/samples.csv", "/specimens.xlsx"]) {
+        placeProbes.count = 0;
+        const res = await app.request(`${path}?scope=all&place=${encodeURIComponent("Benton County, OR")}&place_kind=county`);
+        await res.arrayBuffer();
+        // A download this reader may not have is refused before any probe; every other request decides once.
+        expect(placeProbes.count, `${name} ${path} (${res.status})`).toBe(res.status === 200 ? 1 : 0);
+      }
     }
     // A pick that does not stand is decided once too, and the page is then the words.
     placeProbes.count = 0;
-    const html = await (await app.request(`/specimens?scope=all&place=${encodeURIComponent("Nowhere County, OR")}&place_kind=county`)).text();
+    const html = await (await (await f.appFor(f.sam)).request(`/specimens?scope=all&place=${encodeURIComponent("Nowhere County, OR")}&place_kind=county`)).text();
     expect(placeProbes.count).toBe(1);
     expect(html).toContain("Place containing: Nowhere County, OR");
   });
@@ -745,6 +761,19 @@ describe("the exact place filter (place_kind and area)", () => {
       const rows = stateRows(order, en);
       expect(rows, order.join()).toEqual([{ value: "Oregon", note: "state, OR", kind: "state" }]);
     }
+  });
+
+  it("reads a county's 'County' the way the list writes it: stripped from a comma form anywhere, from a bare form only in the USA", async () => {
+    const f = await fixture();
+    await f.conn.run(`UPDATE sample SET county = 'Capital County, BC' WHERE locality = 'Victoria Park'`);
+    await insertCleanSample(f.conn, { collector_id: String(f.wes), sample_number: "'ZZ-1'", locality: "'Gulf Hollow'", county: "'Gulf County'", state_province: "'BC'", country: "'CAN'" });
+    const list = (await f.listOf(await f.appFor(f.sam), "places")).list.map((r) => r.value);
+    expect(list).toContain("Capital, BC"); // the comma form lost its "County"
+    expect(list).toContain("Gulf County, BC"); // a bare form outside the USA is left as stored
+    const find = async (place: string) =>
+      (await listSamples(f.db, { ...EMPTY_QUERY, scope: ALL, place, placeKind: "county" }, f.sam, STAFF_READER)).rows.map((r) => r.locality);
+    expect(await find("Capital, BC")).toEqual(["Victoria Park"]);
+    expect(await find("Gulf County, BC")).toEqual(["Gulf Hollow"]);
   });
 
   it("finds a US county stored with its 'County' by a pick that leaves it out, and one stored without it by a pick that has it", async () => {

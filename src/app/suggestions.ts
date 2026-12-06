@@ -143,12 +143,10 @@ export function stateRows(stored: readonly string[], m: Messages): Suggestion[] 
  * withheld sample's place in this list only if they collected it, or the same
  * place is on a sample not withheld from them. No counts.
  *
- * What a row fills is text the filter finds (`placeWords`): a state as stored
- * (`OR`), a county as `Benton County, OR` (the filter drops "County", and the
- * state is a second word to find), an area by its name, a locality as it is.
- * The stored state is the two-letter code, so `OR` also finds any place whose
- * text holds "or": the filter is looser than the suggestion says, and no
- * suggestion can be tighter without changing the filter. Order: states, then
+ * What a row fills is text that a pick reads back exactly (`placeExact`, `place_kind`): a state by its name
+ * (`Washington`, with its code in the note, found by name or code), a county as `Benton County, OR`, an area by its
+ * name (picked through its key), a locality with where it is (`King, King County, WA`). Typed text without a pick is
+ * the word match (`placeWords`), which is looser: `or` also finds any place whose text holds "or". Order: states, then
  * counties, then areas, then localities, each alphabetical, so a short typed
  * word meets the broad places first.
  */

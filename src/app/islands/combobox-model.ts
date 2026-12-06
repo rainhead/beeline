@@ -84,9 +84,11 @@ export function indexLoaded<T>(options: readonly ComboboxOption<T>[]): IndexedOp
  * option, in any order ("oregon benton" and "benton oregon" are the same), and
  * the words may be in the value or in the note beside it ("blackberry" finds
  * Rubus ursinus by its common name). Four groups, each in the list's own
- * order: a state or province whose name or code starts with what was typed, then options whose value starts with what was typed (the first typed word
- * starts the value's first word), then options found at a later word of the
- * value, then options found only with the help of the note. So "wa" shows WA
+ * order: a state or province whose name or code starts with what was typed
+ * (only a list that has such rows, the places), then options whose value starts
+ * with what was typed (the first typed word starts the value's first word), then
+ * options found at a later word of the value, then options found only with the
+ * help of the note. So "wa" shows WA
  * and the counties that start with it before the counties that merely lie in
  * WA, and "co" is not buried in every "County".
  */

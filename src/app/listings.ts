@@ -1028,7 +1028,14 @@ export async function withoutUnknownPlace(db: Kysely<Database>, query: ListingQu
   const stands = (await prepareFilters(db, { ...EMPTY_QUERY, place: query.place, placeKind: query.placeKind }, {}, reader)).placeKind;
   // The query carries the decision (PLACE_DECIDED survives a spread), so nothing downstream of the page decides again:
   // the pill, the rows, the total, the links and the downloads all agree, whatever happens to the data meanwhile.
-  return { ...query, placeKind: stands === query.placeKind ? query.placeKind : "", [PLACE_DECIDED]: true } as ListingQuery;
+  // A pick that does not stand is typed text, which the page keeps to MAX_TEXT_CHARS as any typed place is.
+  const fallsBack = stands !== query.placeKind;
+  return {
+    ...query,
+    placeKind: fallsBack ? "" : query.placeKind,
+    place: fallsBack ? query.place.slice(0, MAX_TEXT_CHARS) : query.place,
+    [PLACE_DECIDED]: true,
+  } as ListingQuery;
 }
 
 /** Marks a query whose place pick was already decided (`withoutUnknownPlace`): its `placeKind` is the answer. */
@@ -1828,7 +1835,7 @@ export const normPlace = (value: string): string => squashSpace(value).replace(/
 
 /** The SQL twin of {@link normPlace}; a null is blank. */
 const placeNorm = (column: RawBuilder<unknown>) =>
-  sql<string>`lower(trim(regexp_replace(regexp_replace(coalesce(${column}, ''), ${PLACE_SPACE}, ' ', 'g'), ' ?, ?', ',', 'g')))`;
+  sql<string>`lower(regexp_replace(regexp_replace(regexp_replace(coalesce(${column}, ''), ${PLACE_SPACE}, ' ', 'g'), ' ?, ?', ',', 'g'), '^ +| +$', '', 'g'))`;
 
 const COUNTY_SUFFIX = / county$/;
 /**
@@ -1887,7 +1894,9 @@ export function placeExact(kind: PlaceKind, text: string, p: PlaceColumns): RawB
   // A US county is compared without its "County" on the stored side as on the picked text's (`countyNames`), so a county
   // stored as "Benton County" and one stored as "Benton" are the same, whichever way the pick spells it.
   const countyBase = placeNorm(sql`CASE WHEN ${p.county} LIKE '%,%' THEN split_part(${p.county}, ',', 1) ELSE ${p.county} END`);
-  const countyNorm = sql`CASE WHEN s.country = 'USA' THEN regexp_replace(${countyBase}, ' county$', '') ELSE ${countyBase} END`;
+  // The rule the list uses (`countyName`, then " County" added only in the USA): a county iNaturalist stored with a comma
+  // loses its "County" in any country, one stored without a comma only in the USA, where the list writes it back.
+  const countyNorm = sql`CASE WHEN ${p.county} LIKE '%,%' OR s.country = 'USA' THEN regexp_replace(${countyBase}, ' county$', '') ELSE ${countyBase} END`;
   const one = (r: PlaceReading) => {
     const parts: RawBuilder<boolean>[] = [];
     if (r.locality !== null) parts.push(sql<boolean>`${placeNorm(p.locality)} = ${r.locality}`);

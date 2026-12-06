@@ -130,7 +130,7 @@ describe("filing the county changes the log lacks", () => {
       sampleHistory(log, { store, id: String(id), collector: "name:Ada Adams", sample_number: "1", date_start: filed.find((c) => c.sample_id === String(id))!.date_start }, true);
     expect(page(ids.active[0]).map((c) => c.new_value)).toEqual(["Cowichan Valley"]);
     expect(page(ids.active[1]).map((c) => c.sample_id)).toEqual([String(ids.active[1])]);
-    expect(await readFile(join(dir, "backfill", "sample-change.before-apply.csv"), "utf8")).not.toContain(String(ids.active[0]) + ",");
+    expect(await readFile(join(dir, "backfill", "sample-change.before-apply.csv"), "utf8")).not.toContain("," + String(ids.active[0]) + "\n");
 
     // Run again: nothing is filed twice, and the log is as it was.
     const after = await readFile(logPath(), "utf8");

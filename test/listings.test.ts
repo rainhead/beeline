@@ -414,13 +414,69 @@ describe("sample listing", () => {
     expect(body).toContain("C-1");
   });
 
-  it("remembers a staff member's chosen scope for the next visit", async () => {
-    const { app } = await listingApp("staffer");
-    const res = await app.request("/samples?scope=WaBA");
-    const cookie = res.headers.get("set-cookie") ?? "";
-    expect(cookie).toContain("beeline_scope=WaBA");
-    const next = await app.request("/samples", { headers: { cookie: "beeline_scope=WaBA" } });
-    expect(await next.text()).toContain("B-2");
+  describe("the remembered scope (beeline-kny2)", () => {
+    // Bob belongs to WaBA, so the toggle's middle position is WaBA for him. His own records are B-1, B-2 and B-3.
+    const remembered = (res: Response) => res.headers.get("set-cookie") ?? "";
+    const bare = async (app: Awaited<ReturnType<typeof listingApp>>["app"], cookie?: string) =>
+      (await app.request("/samples", { headers: cookie === undefined ? {} : { cookie } })).text();
+
+    it("remembers the toggle's positions: mine, all and the reader's own atlas", async () => {
+      const { app } = await listingApp("bob");
+      for (const scope of ["mine", "all", "WaBA"]) {
+        expect(remembered(await app.request(`/samples?scope=${scope}`))).toContain(`beeline_scope=${scope}`);
+      }
+      const atHome = await bare(app, "beeline_scope=WaBA");
+      expect(atHome).toContain("B-2");
+      expect(atHome).not.toContain("B-3");
+      expect(await bare(app, "beeline_scope=all")).toContain("A-1");
+    });
+
+    it("does not remember a program or an atlas that is not the reader's own", async () => {
+      const { app } = await listingApp("bob");
+      for (const scope of ["OBA", "outside", "NWR"]) {
+        expect(remembered(await app.request(`/samples?scope=${scope}`))).not.toContain("beeline_scope");
+      }
+      // A reader with no atlas of their own has no middle position, so no atlas is remembered for them.
+      const staff = await listingApp("staffer");
+      expect(remembered(await staff.app.request("/samples?scope=WaBA"))).not.toContain("beeline_scope");
+      expect(remembered(await staff.app.request("/samples?scope=all"))).toContain("beeline_scope=all");
+    });
+
+    it("ignores a cookie that holds a program, or an atlas that is not the reader's own", async () => {
+      const { app } = await listingApp("bob");
+      for (const stale of ["OBA", "NWR", "outside"]) {
+        const body = await bare(app, `beeline_scope=${stale}`);
+        // The default, my records: Bob's B-3, and none of Alice's.
+        expect(body).toContain("B-3");
+        expect(body).not.toContain("A-1");
+      }
+      const staff = await listingApp("staffer");
+      expect(await bare(staff.app, "beeline_scope=WaBA")).not.toContain("B-2");
+    });
+
+    it("leaves the remembered position alone while a program is visited", async () => {
+      const { app } = await listingApp("bob");
+      const visit = await app.request("/samples?scope=OBA", { headers: { cookie: "beeline_scope=all" } });
+      expect(await visit.text()).toContain("A-1");
+      // No Set-Cookie, so the browser keeps "all", and the next bare visit lands there.
+      expect(remembered(visit)).not.toContain("beeline_scope");
+      expect(await bare(app, "beeline_scope=all")).toContain("A-1");
+    });
+
+    it("leaves the remembered position alone for a scope that does not exist", async () => {
+      const { app } = await listingApp("bob");
+      // An unknown scope is read as my records, which is a fallback and not a choice.
+      const visit = await app.request("/samples?scope=nowhere", { headers: { cookie: "beeline_scope=all" } });
+      expect(remembered(visit)).not.toContain("beeline_scope");
+    });
+
+    it("uses the home atlas of the person acted for, not the signed-in one", async () => {
+      // Bob's atlas is WaBA; Sam Staff, signed in, has none. Viewing as Bob must therefore remember WaBA.
+      const { app } = await listingApp("staffer");
+      const viewAs = { cookie: `beeline_impersonating=${encodeURIComponent("Bob Barnes")}` };
+      expect(remembered(await app.request("/samples?scope=WaBA", { headers: viewAs }))).toContain("beeline_scope=WaBA");
+      expect(remembered(await app.request("/samples?scope=OBA", { headers: viewAs }))).not.toContain("beeline_scope");
+    });
   });
 
   it("shows Washington as WABA, as the atlas writes it, while its scope stays WaBA (beeline-uiar)", async () => {

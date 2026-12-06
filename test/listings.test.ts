@@ -933,24 +933,39 @@ describe("floral hosts by what iNaturalist calls them (beeline-rfkj.4)", () => {
     return out;
   };
 
-  /** What a person sees of a page: without titles and hidden text, and so without any common name. */
-  const seen = (html: string) => html.replace(/ title="[^"]*"/g, "").replace(/<span class="visually-hidden">.*?<\/span>/g, "");
-
-  it("puts the common name in the scientific name's tooltip, shows it nowhere, and has none where there is none", async () => {
-    const { app } = await hostApp();
+  it("shows the common name on a quiet line under the scientific name, once, and has none where there is none", async () => {
+    const { app, conn } = await hostApp();
     const body = await get(app, "/samples?scope=all");
-    expect(body).toContain(`<span class="taxon" title="woolly alpha"><i>Alpha</i> <i>oldname</i><span class="visually-hidden">, woolly alpha</span></span>`);
+    // The name keeps its tooltip but not the hidden copy, because the text is on the screen now.
+    expect(body).toContain(`<span class="taxon" title="woolly alpha"><i>Alpha</i> <i>oldname</i></span><p class="quiet">woolly alpha</p>`);
     // Named for the plant the host is now, though its row says Alpha vetus.
-    expect(body).toContain(`<span class="taxon" title="new alpha"><i>Alpha</i> <i>vetus</i><span class="visually-hidden">, new alpha</span></span>`);
-    // A split, and a name with no id, have no common name and no tooltip.
+    expect(body).toContain(`<span class="taxon" title="new alpha"><i>Alpha</i> <i>vetus</i></span><p class="quiet">new alpha</p>`);
+    // A split, and a name with no id, have no common name, no tooltip and no second line.
     expect(body).toMatch(/<span class="taxon"><i>Splitus<\/i> <i>vetus<\/i><\/span><\/td>/);
     expect(body).toMatch(/<span class="taxon"><i>Plain<\/i> <i>name<\/i><\/span><\/td>/);
-    // Nothing of a common name is visible.
-    expect(seen(body)).not.toContain("woolly alpha");
-    expect(seen(body)).not.toContain("new alpha");
+    // Read out once: not as hidden text beside the visible line.
+    expect(body).not.toContain(`<span class="visually-hidden">, woolly alpha</span>`);
+    expect(body.split("woolly alpha").length - 1).toBe(2); // the title and the line
     const specimens = await get(app, "/specimens?scope=all");
-    expect(specimens).toContain(`title="woolly alpha"`);
-    expect(seen(specimens)).not.toContain("woolly alpha");
+    expect(specimens).toContain(`<span class="taxon" title="woolly alpha"><i>Alpha</i> <i>oldname</i></span><p class="quiet">woolly alpha</p>`);
+    expect(specimens).not.toContain(`<span class="visually-hidden">, woolly alpha</span>`);
+    // A plant with no common name gets no line.
+    await conn.run(`UPDATE sample SET host_inat_taxon_id = 5 WHERE sample_number = 'A-1'`);
+    expect(await get(app, "/samples?scope=all")).toMatch(/<span class="taxon"><i>Alpha<\/i> <i>oldname<\/i><\/span><\/td>/);
+  });
+
+  it("puts a trap's host in this order: scientific name, common name, then near the trap", async () => {
+    const { app, conn } = await hostApp();
+    await conn.run(`UPDATE sample SET host_inat_taxon_id = 1, host_name_as_observed = 'Alpha oldname' WHERE sample_number = 'C-1'`);
+    await setMethodText(conn, "sample_number = 'C-1'", "pan traps");
+    const body = await get(app, "/samples?scope=all&host=woolly");
+    const at = (needle: string) => body.indexOf(needle, body.indexOf("C-1"));
+    const name = at(`<i>oldname</i>`);
+    const common = at(`<p class="quiet">woolly alpha</p>`);
+    const trap = at(en.listings.filters.nearTrap);
+    expect(name).toBeGreaterThan(-1);
+    expect(common).toBeGreaterThan(name);
+    expect(trap).toBeGreaterThan(common);
   });
 
   it("names a host as the view does, including one iNaturalist has said is absent, which has no current taxon", async () => {
@@ -1129,7 +1144,7 @@ describe("floral hosts by what iNaturalist calls them (beeline-rfkj.4)", () => {
     await conn.run(`UPDATE sample SET host_name_as_observed = 'alpha  LANATA' WHERE sample_number = 'C-1'`);
     await lookedUp(conn, "alpha lanata", [{ id: 1, name: "Alpha lanata", matched: "Alpha lanata" }]);
     const body = await get(app, "/samples?scope=all");
-    expect(body).toContain(`<span class="taxon" title="woolly alpha"><i>alpha</i> <i>LANATA</i><span class="visually-hidden">, woolly alpha</span></span>`);
+    expect(body).toContain(`<span class="taxon" title="woolly alpha"><i>alpha</i> <i>LANATA</i></span><p class="quiet">woolly alpha</p>`);
     const find = async (term: string, listing = "samples") => numbers(await get(app, `/${listing}?scope=all&host=${encodeURIComponent(term)}`));
     expect(await find("woolly")).toEqual(["A-1", "C-1"]);
     expect(await find("Familia")).toEqual([]);

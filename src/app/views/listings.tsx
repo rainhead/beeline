@@ -283,6 +283,7 @@ function activeFilters(
     grain: path === "/specimens" ? "specimen" : "sample",
     atlasName: (code) => atlases.find((a) => a.code === code)?.name ?? code,
     area,
+    taxonPicked: query.taxonRank !== "",
   }).map((pill) => ({
     key: pill.key,
     label: pill.label,

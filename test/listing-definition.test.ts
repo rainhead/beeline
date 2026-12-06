@@ -29,7 +29,7 @@ const NON_DEFAULT: { [K in FilterKey]: ListingQuery[K] } = {
   flag: "staff_hold",
 };
 
-const view = { homeAtlasCode: "OBA", grain: "sample" as const, atlasName: (code: string) => code, area: { kind: "county" as const, name: "Benton" } };
+const view = { homeAtlasCode: "OBA", grain: "sample" as const, atlasName: (code: string) => code, taxonPicked: false, area: { kind: "county" as const, name: "Benton" } };
 
 describe("the listing definitions", () => {
   it("have a representative value for every filter, which differs from its empty one", () => {
@@ -63,8 +63,10 @@ describe("the listing definitions", () => {
   });
 
   it("word the taxon pill with the text, and clear the rank with it", () => {
-    const [pill] = LISTING.pills({ ...EMPTY_QUERY, taxon: "Nomada", taxonRank: "genus" }, en, view);
-    expect(pill).toMatchObject({ key: "taxon", label: "Taxon", value: "Nomada", clear: { taxon: "", taxonRank: "" } });
+    const [pick] = LISTING.pills({ ...EMPTY_QUERY, taxon: "Nomada", taxonRank: "genus" }, en, { ...view, taxonPicked: true });
+    expect(pick).toMatchObject({ key: "taxon", label: "Taxon", value: "Nomada", clear: { taxon: "", taxonRank: "" } });
+    const [typed] = LISTING.pills({ ...EMPTY_QUERY, taxon: "Nom" }, en, view);
+    expect(typed).toMatchObject({ key: "taxon", label: "Taxon starting with", value: "Nom", clear: { taxon: "", taxonRank: "" } });
   });
 
   it("keep the plain listing out of the URL, and the sort's own direction with it", () => {

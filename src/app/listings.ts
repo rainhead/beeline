@@ -465,6 +465,8 @@ export interface ListingViewContext {
   atlasName(code: string): string;
   /** The area the `area` filter names, where it could be found. */
   area: ListedArea | null | undefined;
+  /** Whether the taxon in force is a pick (`taxon_rank`), so its pill says exact rather than "starting with". */
+  taxonPicked: boolean;
 }
 
 const field = fieldOf<ListingParseOptions, ListingUseContext, ListingViewContext>();
@@ -574,8 +576,13 @@ function choiceField<V extends string>(
 
 const TAXON_TEXT = {
   ...textField("taxon", (m) => m.listings.filters.taxon, { meaning: "A taxon name. Anything below it in the taxonomy matches too, so a family name finds its genera." }),
-  // The pill clears the rank with the name: a rank alone means nothing.
-  pill: (v: string, m: Messages) => ({ label: m.listings.filters.taxon, value: v, clear: { taxon: "", taxonRank: "" } }),
+  // A pick is the taxon itself; typed text finds names that start with it. The pill clears the rank with the name:
+  // a rank alone means nothing.
+  pill: (v: string, m: Messages, view: { taxonPicked: boolean }) => ({
+    label: view.taxonPicked ? m.listings.filters.taxon : m.listings.filters.taxonStarting,
+    value: v,
+    clear: { taxon: "", taxonRank: "" },
+  }),
 };
 
 /**

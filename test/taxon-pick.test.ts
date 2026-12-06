@@ -307,12 +307,13 @@ describe("the Taxon box's pick on the pages and in the API", () => {
     const w = await app();
     const body = await (await w.server.request("/specimens?scope=all&taxon=Nom")).text();
     expect(body).toContain(`<taxon-filter-box rank-name="taxon_rank"><input id="taxon" name="taxon" type="text" value="Nom" autocomplete="off"/></taxon-filter-box>`);
+    expect(body).toContain(`<span class="chip">Taxon starting with: Nom <a href="/specimens?scope=all" aria-label="Remove the Taxon starting with filter"`);
   });
 
   it("filters by the text, with a pill, when the rank and name name no node", async () => {
     const w = await app();
     const body = await (await w.server.request("/specimens?scope=all&taxon=Nomadinae&taxon_rank=genus")).text();
-    expect(body).toContain(`<span class="chip">Taxon: Nomadinae `);
+    expect(body).toContain(`<span class="chip">Taxon starting with: Nomadinae `);
     expect(body).toContain("6 specimens");
     // The page does not hold the stale rank: the box is drawn as a plain text box.
     expect(body).toContain(`<taxon-filter-box rank-name="taxon_rank"><input id="taxon" name="taxon" type="text" value="Nomadinae"`);

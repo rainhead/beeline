@@ -911,6 +911,16 @@ function DetSelect({ m, query }: { m: Messages; query: ListingQuery }) {
   );
 }
 
+/** What the listing lists, with the other listing as a link. */
+function Intro({ copy, href }: { copy: { before: string; link: string; after: string }; href: string }) {
+  return (
+    <>
+      {copy.before} <a href={href}>{copy.link}</a>
+      {copy.after}
+    </>
+  );
+}
+
 export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSamples?: boolean }) {
   const { m, query, page, atlases, admin } = props;
   const copy = m.listings.samples;
@@ -920,7 +930,11 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
   const pills = activeFilters(m, path, query, props.programs ?? atlases, props.homeAtlas ?? null, page.area);
   return (
     <>
-      <PageHeader title={copy.heading} lede={<Lede m={m} path={path} copy={copy} query={query} atlases={props.programs ?? atlases} pills={pills} />} />
+      <PageHeader
+        title={copy.heading}
+        intro={<Intro copy={copy.intro} href="/specimens" />}
+        lede={<Lede m={m} path={path} copy={copy} query={query} atlases={props.programs ?? atlases} pills={pills} />}
+      />
       {props.mayEnterTrapSamples && (
         <p class="row">
           <LinkButton href="/trap-samples/new" variant="tonal">{m.trapSample.enterLink}</LinkButton>
@@ -1320,6 +1334,7 @@ export function SpecimenListing(
     <>
       <PageHeader
         title={copy.heading}
+        intro={<Intro copy={copy.intro} href="/samples" />}
         lede={<Lede m={m} path={path} copy={copy} query={query} atlases={props.programs ?? atlases} pills={pills} identify={copy.identify} />}
       />
       <Toolbar path={path} props={props} quick />

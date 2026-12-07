@@ -467,7 +467,8 @@ function column({ m, path, query, label, sort, fields = [], controls, homeAtlasC
 /**
  * The Specimens cell: the sample's total, linking to its specimens once one has a label on paper, and under it one quiet
  * line per stage a specimen is at now, each only above zero (sample_specimen_stage, schema/156, beeline-8jj2.4). The
- * held-back line ends with the sample's blocking flags, as plain text with each one's explanation on hover. The sample's
+ * held-back line ends with the sample's blocking flags, as plain text with each one's explanation on hover; under a flag
+ * filter a flagged sample with nothing held back gets a "flagged: …" line instead. The sample's
  * heads-up flags (severity "warning") show nowhere in the cell until each is a warning icon in the cell it concerns
  * (beeline-oxqm).
  */
@@ -476,14 +477,23 @@ function SpecimensCell({
   row,
   stages,
   flags,
+  query,
 }: {
   m: Messages;
   row: SampleRow;
   stages: SampleStages | undefined;
   flags: readonly ListedFlag[];
+  query: ListingQuery;
 }) {
   const f = m.listings.filters;
   const lines: Child[] = [];
+  const blocking = flags.filter((x) => x.severity === "blocking");
+  /** Short flag names, each with its explanation on hover. */
+  const flagNames = (list: readonly ListedFlag[]) =>
+    m.format.listParts(list.map((x) => m.listings.status.flag[x.rule])).map((part, i) => {
+      if (part.type === "literal") return part.value;
+      return <span title={m.qcInstructions[list[Math.floor(i / 2)]!.rule]}>{part.value}</span>;
+    });
   if (stages !== undefined) {
     const line = (count: number, text: (count: number) => string, title?: string) =>
       count > 0 && lines.push(<span class="nowrap" title={title}>{text(count)}</span>);
@@ -493,28 +503,31 @@ function SpecimensCell({
     line(stages.ready, f.labelsReadyCount);
     line(stages.awaiting_place, f.labelsAwaitingPlaceCount, m.record.sample.printRelease.awaitingPlace);
     if (stages.held_back > 0) {
-      const blocking = flags.filter((x) => x.severity === "blocking");
       lines.push(
         <>
           <span class="nowrap">{f.labelsHeldBackCount(stages.held_back)}</span>
           {blocking.length > 0 && (
             <>
               {" "}
-              <Quiet>
-                (
-                {m.format.listParts(blocking.map((x) => m.listings.status.flag[x.rule])).map((part, i) => {
-                  if (part.type === "literal") return part.value;
-                  const flag = blocking[Math.floor(i / 2)]!;
-                  return <span title={m.qcInstructions[flag.rule]}>{part.value}</span>;
-                })}
-                )
-              </Quiet>
+              <Quiet>({flagNames(blocking)})</Quiet>
             </>
           )}
         </>,
       );
     }
     line(stages.never_printed, f.neverPrintedCount);
+  }
+  // While a flag filter is in force, a flagged sample with nothing held back says why it matched, in one quiet line. Without
+  // a filter nothing is said, and a sample with places held back already names its flags on that line, never twice. A
+  // heads-up flag stays hidden (beeline-oxqm) unless the filter is for that very kind.
+  const filtering = query.qc !== "any" || query.flag !== "";
+  const shown = flags.filter((x) => x.severity === "blocking" || (query.flag !== "" && x.rule === query.flag));
+  if (filtering && (stages === undefined || stages.held_back === 0) && shown.length > 0) {
+    lines.push(
+      <Quiet>
+        {f.flaggedNames}: {flagNames(shown)}
+      </Quiet>,
+    );
   }
   return (
     <>
@@ -1250,7 +1263,7 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
                 // then one line per stage (SpecimensCell). The flags' two filters are in this menu, since the cell
                 // says what holds labels back and the Flags column is gone (beeline-8jj2.4).
                 align: "number",
-                cell: (row) => <SpecimensCell m={m} row={row} stages={page.stages?.get(row.sample_id)} flags={page.findings?.get(row.sample_id) ?? []} />,
+                cell: (row) => <SpecimensCell m={m} row={row} stages={page.stages?.get(row.sample_id)} flags={page.findings?.get(row.sample_id) ?? []} query={query} />,
               },
             ]}
           />

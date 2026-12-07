@@ -1058,6 +1058,8 @@ export const en = {
       qcClean: "Clean",
       /** A locality flag, or no locality at all: what a suggested locality fixes (beeline-7ywr). */
       qcLocality: "Locality missing or unusable",
+      /** Before a sample's flag names in its Specimens cell, while a flag filter is in force and nothing is held back: why the row matched. */
+      flaggedNames: "flagged",
       /** One kind of flag, named by its short name (status.flag). */
       flagKind: "Kind of flag",
       flagKindAny: "Any",

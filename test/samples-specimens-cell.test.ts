@@ -65,6 +65,9 @@ async function setup() {
   // Only a heads-up flag (a county missing).
   const heads = await sample("8", 1, { county: "NULL" });
   await specimens(heads, [1]);
+  // Fully printed, and a blocking flag on it: nothing is held back, so only a flag filter says why it is flagged.
+  const blocked = await sample("6", 1, { locality: "NULL" });
+  await specimens(blocked, [1]);
   const app = createApp({
     ...(await scratchPaths()),
     db: createKysely(instance),
@@ -77,7 +80,7 @@ async function setup() {
     expect(res.status, path).toBe(200);
     return res.text();
   };
-  return { text, conn, ids: { mix, held, part, awaiting, never, done, heads } };
+  return { text, conn, ids: { mix, held, part, awaiting, never, done, heads, blocked } };
 }
 
 /** The Specimens cell of the row naming a sample, as the lines it shows (its divs), with tags kept to see titles. */
@@ -186,5 +189,47 @@ describe("the Flags column folded into the Specimens column", () => {
     expect(kind).not.toContain(row(ids.mix));
     // The Specimens column reads as filtered while one is in force.
     expect(kind).toContain(`${en.listings.filters.flagKind}: ${en.listings.status.flag.missing_required_field}`);
+  });
+});
+
+describe("the flags a filtered row names (beeline-8jj2.4)", () => {
+  const flagged = (name: string) => `${f.flaggedNames}: ${name}`;
+  const missing = en.listings.status.flag.missing_required_field;
+
+  it("says nothing about a blocked sample whose places are all printed, without a flag filter", async () => {
+    const { text } = await setup();
+    expect((await cell(text, "6")).map(plain)).toEqual(["1 specimen", f.printedNotIdentifiedCount(1)]);
+  });
+
+  it("under qc=blocking, names its blocking flags quietly, each with its explanation on hover", async () => {
+    const { text } = await setup();
+    const lines = await cell(text, "6", "/samples?scope=all&qc=blocking");
+    expect(lines.map(plain)).toEqual(["1 specimen", f.printedNotIdentifiedCount(1), flagged(missing)]);
+    expect(lines[2]).toContain(`<span title="${en.qcInstructions.missing_required_field}">${missing}</span>`);
+    expect(lines[2]).not.toContain("<a ");
+  });
+
+  it("under flag=<kind>, names that kind", async () => {
+    const { text } = await setup();
+    expect((await cell(text, "6", "/samples?scope=all&flag=missing_required_field")).map(plain).at(-1)).toBe(flagged(missing));
+  });
+
+  it("a sample with places held back names its flags on that line only, never twice", async () => {
+    const { text } = await setup();
+    for (const path of ["/samples?scope=all&qc=blocking", "/samples?scope=all&flag=missing_required_field", "/samples?scope=all&qc=flagged"]) {
+      const lines = (await cell(text, "OBAS-00682", path)).map(plain);
+      expect(lines, path).toEqual(["3 specimens", `${f.labelsHeldBackCount(3)} (${missing})`]);
+    }
+  });
+
+  it("keeps a heads-up flag hidden, unless the flag filter is for that kind", async () => {
+    const { text } = await setup();
+    const quiet = [ "1 specimen", f.printedNotIdentifiedCount(1)];
+    expect((await cell(text, "8", "/samples?scope=all&qc=warning")).map(plain)).toEqual(quiet);
+    expect((await cell(text, "8", "/samples?scope=all&qc=flagged")).map(plain)).toEqual(quiet);
+    expect((await cell(text, "8", "/samples?scope=all&flag=missing_recommended_field")).map(plain)).toEqual([
+      ...quiet,
+      flagged(en.listings.status.flag.missing_recommended_field),
+    ]);
   });
 });

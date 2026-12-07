@@ -1025,6 +1025,10 @@ export const en = {
       ecdysisExpected: "Expected in Ecdysis, not there",
       ecdysisHint:
         "In what Beeline last read from Ecdysis. For Washington that is the Washington Bee Atlas dataset, not the whole collection. Expected means it has a printed label, is not marked missing, and Ecdysis already holds bees of its program from the same year.",
+      /** The pill of the filter to one sample's specimens (beeline-8jj2.3); its value is the sample's name. */
+      sample: "Sample",
+      /** The first line of a sample's Specimens cell: its total, linking to those specimens once any has a label on paper. */
+      specimensCount: (count: number) => `${n(count)} ${count === 1 ? "specimen" : "specimens"}`,
       /** Beside a sample's specimen count. */
       labelsWaitingCount: (count: number) => `${n(count)} waiting on labels`,
       /** Beside a sample's number of specimens while a request for additional specimens is open (beeline-3vs.10). */

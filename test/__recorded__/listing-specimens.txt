@@ -331,6 +331,26 @@ specimens / staff / filter area / countSpecimens by atlas
 specimens / staff / filter area / countSpecimens by kind
   1. cdad642b  ["usfws", "13588"]
 
+specimens / staff / filter sample / listSpecimens
+  1. 0144c083  [12]
+  2. 1e8cfa5e  [12, 50, 0]
+  3. 9dfef2f0  [12]
+
+specimens / staff / filter sample / specimenListingBase total
+  1. 0144c083  [12]
+
+specimens / staff / filter sample / countSpecimens
+  1. 33a35ec8  [12]
+
+specimens / staff / filter sample / countSpecimens by season
+  1. 2ba74b8f  [12]
+
+specimens / staff / filter sample / countSpecimens by atlas
+  1. 4054aafc  [12]
+
+specimens / staff / filter sample / countSpecimens by kind
+  1. 2996dc2a  [12]
+
 specimens / staff / filter collector / listSpecimens
   1. 41d68521  ["%alice%", "%alice%"]
   2. 99099fe2  [15, 22, 29, 36]
@@ -553,6 +573,26 @@ specimens / staff / filter area / countSpecimens by atlas
 
 specimens / staff / filter area / countSpecimens by kind
   1. cdad642b  ["usfws", "13588"]
+
+specimens / staff / filter sample / listSpecimens
+  1. 0144c083  [12]
+  2. 1e8cfa5e  [12, 50, 0]
+  3. 9dfef2f0  [12]
+
+specimens / staff / filter sample / specimenListingBase total
+  1. 0144c083  [12]
+
+specimens / staff / filter sample / countSpecimens
+  1. 33a35ec8  [12]
+
+specimens / staff / filter sample / countSpecimens by season
+  1. 2ba74b8f  [12]
+
+specimens / staff / filter sample / countSpecimens by atlas
+  1. 4054aafc  [12]
+
+specimens / staff / filter sample / countSpecimens by kind
+  1. 2996dc2a  [12]
 
 specimens / staff / filter taxon_rank / listSpecimens
   1. 0625a116  [13, 14, 50, 0]
@@ -3373,6 +3413,26 @@ specimens / volunteer / filter area / countSpecimens by atlas
 specimens / volunteer / filter area / countSpecimens by kind
   1. 68ae3824  [9, "usfws", "13588"]
 
+specimens / volunteer / filter sample / listSpecimens
+  1. 64acebf7  [9, 12, 50, 0, 9]
+  2. 9dfef2f0  [12]
+  3. e583158d  [9, 12]
+
+specimens / volunteer / filter sample / specimenListingBase total
+  1. e583158d  [9, 12]
+
+specimens / volunteer / filter sample / countSpecimens
+  1. 782058f1  [9, 12]
+
+specimens / volunteer / filter sample / countSpecimens by season
+  1. 969868a7  [9, 12]
+
+specimens / volunteer / filter sample / countSpecimens by atlas
+  1. 4e523bf3  [9, 12]
+
+specimens / volunteer / filter sample / countSpecimens by kind
+  1. d4ab3a46  [9, 12]
+
 specimens / volunteer / filter collector / listSpecimens
   1. 05ae83ad  [9, "%alice%", "%alice%", 50, 0, 9]
   2. 99099fe2  [15, 22, 29, 36]
@@ -3594,6 +3654,26 @@ specimens / volunteer / filter area / countSpecimens by atlas
 
 specimens / volunteer / filter area / countSpecimens by kind
   1. 68ae3824  [9, "usfws", "13588"]
+
+specimens / volunteer / filter sample / listSpecimens
+  1. 64acebf7  [9, 12, 50, 0, 9]
+  2. 9dfef2f0  [12]
+  3. e583158d  [9, 12]
+
+specimens / volunteer / filter sample / specimenListingBase total
+  1. e583158d  [9, 12]
+
+specimens / volunteer / filter sample / countSpecimens
+  1. 782058f1  [9, 12]
+
+specimens / volunteer / filter sample / countSpecimens by season
+  1. 969868a7  [9, 12]
+
+specimens / volunteer / filter sample / countSpecimens by atlas
+  1. 4e523bf3  [9, 12]
+
+specimens / volunteer / filter sample / countSpecimens by kind
+  1. d4ab3a46  [9, 12]
 
 specimens / volunteer / filter taxon_rank / listSpecimens
   1. 1d80e43a  [9, 13, 14]

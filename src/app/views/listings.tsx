@@ -517,12 +517,15 @@ function SpecimensCell({
     }
     line(stages.never_printed, f.neverPrintedCount);
   }
-  // While a flag filter is in force, a flagged sample with nothing held back says why it matched, in one quiet line. Without
-  // a filter nothing is said, and a sample with places held back already names its flags on that line, never twice. A
-  // heads-up flag stays hidden (beeline-oxqm) unless the filter is for that very kind.
+  // While a flag filter is in force, a flagged sample says why it matched in one quiet line. Without a filter nothing is
+  // said. A sample with places held back already names its blocking flags on that line, so the line is then only for a
+  // heads-up flag the `flag` filter is for. A heads-up flag stays hidden (beeline-oxqm) unless the filter is for that kind.
   const filtering = query.qc !== "any" || query.flag !== "";
-  const shown = flags.filter((x) => x.severity === "blocking" || (query.flag !== "" && x.rule === query.flag));
-  if (filtering && (stages === undefined || stages.held_back === 0) && shown.length > 0) {
+  const heldBack = stages !== undefined && stages.held_back > 0;
+  const shown = flags.filter(
+    (x) => (x.severity === "blocking" && !heldBack) || (query.flag !== "" && x.rule === query.flag && x.severity === "warning"),
+  );
+  if (filtering && shown.length > 0) {
     lines.push(
       <Quiet>
         {f.flaggedNames}: {flagNames(shown)}

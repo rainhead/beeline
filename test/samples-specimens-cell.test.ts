@@ -62,6 +62,8 @@ async function setup() {
   // Everything on paper and nothing else: one line only.
   const done = await sample("7", 1);
   await specimens(done, [1]);
+  // Places held back, and a heads-up flag as well (a county missing).
+  await sample("10", 2, { locality: "NULL", county: "NULL" });
   // Only a heads-up flag (a county missing).
   const heads = await sample("8", 1, { county: "NULL" });
   await specimens(heads, [1]);
@@ -231,5 +233,15 @@ describe("the flags a filtered row names (beeline-8jj2.4)", () => {
       ...quiet,
       flagged(en.listings.status.flag.missing_recommended_field),
     ]);
+  });
+
+  it("under flag=<heads-up kind>, a sample with places held back names that kind alone on a second line", async () => {
+    const { text } = await setup();
+    const noCounty = en.listings.status.flag.missing_recommended_field;
+    const lines = (await cell(text, "10", "/samples?scope=all&flag=missing_recommended_field")).map(plain);
+    expect(lines).toEqual(["2 specimens", `${f.labelsHeldBackCount(2)} (${missing})`, flagged(noCounty)]);
+    // Without the filter, or under one for a blocking kind, the heads-up flag stays hidden and nothing repeats.
+    expect((await cell(text, "10")).map(plain)).toEqual(["2 specimens", `${f.labelsHeldBackCount(2)} (${missing})`]);
+    expect((await cell(text, "10", "/samples?scope=all&flag=missing_required_field")).map(plain)).toEqual(["2 specimens", `${f.labelsHeldBackCount(2)} (${missing})`]);
   });
 });

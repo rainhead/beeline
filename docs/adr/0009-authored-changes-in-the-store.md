@@ -84,9 +84,13 @@ keep their own append-only tables.
 ### Logical time
 
 - **The change id orders recording, and promises order within one sample.**
-  It is drawn as the last statement before COMMIT, inside a short turn that
-  every change takes. DuckDB draws a sequence outside transactions, so without
-  the turn two overlapping acts could commit in the other order.
+  The act's transaction draws it first and inserts the `change` row before
+  its decisions and effects, which refer to it. Every act takes one turn,
+  held from the draw to the commit. DuckDB draws a sequence outside
+  transactions, so without the turn two overlapping acts could commit in the
+  other order. The turn stays short because an act works out what it will
+  write before taking it: what the turn covers is the inserts and the
+  commit.
 - **No clock row.** A single row updated by every act would make any
   correction that overlaps a promotion fail, because DuckDB fails the second
   writer of a row and does not make it wait.
@@ -125,11 +129,17 @@ rules derive from the versions it names is a fault to report.
 ### Outside the store
 
 - **A journal file.** One line for each committed act, with its decisions and
-  effects, appended after the commit, never read by the app, and kept in the
-  nightly archive. Today the files beside the store survive a damaged store or
-  a return to the copy made before a migration; the journal keeps that
-  property. After a restore, a person reads its tail and repeats the decisions
-  through the API.
+  effects, written after the commit, never read by the app for its own work,
+  and kept in the nightly archive. Today the files beside the store survive a
+  damaged store or a return to the copy made before a migration; the journal
+  keeps that property. The store is its source: the journal's last line names
+  the highest change id it holds, and after each commit, and again at boot,
+  every act above that id is appended in order. So a process that stops
+  between a commit and its append loses nothing while the store survives,
+  and the journal catches up at the next boot. What is lost is only an act
+  committed in the moments before the store itself was destroyed. After a
+  restore, a person reads the journal's tail past the restored store's
+  highest change id and repeats those decisions through the API.
 - **What a polled source said is kept whole.** Beeline keeps every distinct
   iNaturalist response (`observation_load`). It keeps only the latest pull of
   the old Beeline, and on 2026-12-06 the label text of 78 samples was
@@ -158,10 +168,15 @@ rules derive from the versions it names is a fault to report.
 ### After a store is put back
 
 With the snapshot in the store, a store restored to an earlier copy no longer
-records the reversals the way today's pass does when the file is ahead. The
-full pass compares the highest sample id filed in the log with the store's
-last id, and writes a marker line in the log when the store is behind, so the
-history does not silently describe changes the store no longer has.
+records the reversals the way today's pass does when the file is ahead. A
+check by the highest sample id would miss a restore that only undid changes
+to existing samples, so the check compares values. At boot, for each sample
+and field, the latest value the log states is compared with `sample_state`.
+Where they differ, the store is behind the log: the pass writes a marker line
+naming the restore and records the reversals, as today's pass does, so the
+history does not describe changes the store no longer has. Once the log is in
+the store (step 5) it is restored with the store, and the journal's highest
+change id, compared with the store's, does this job instead.
 
 ## Consequences
 

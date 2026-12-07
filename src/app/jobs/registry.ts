@@ -675,7 +675,7 @@ export function buildJobs(
   /** What a job needs that is not configuration: the print runs' connection, which the app opens (src/app/main.ts). */
   extras: { printConn?: DuckDBConnection } = {},
 ): Job[] {
-  const samplePaths: SampleLogPaths = { log: config.sampleChangesPath, state: config.sampleStatePath };
+  const samplePaths: SampleLogPaths = { log: config.sampleChangesPath, state: config.sampleStatePath, table: true };
   return [
     {
       // Once a night, at midnight, ahead of the other night jobs (Peter,
@@ -786,7 +786,8 @@ export function buildJobs(
             config.programContactsPath ?? deploymentPath("data/program-contacts.csv"),
             config.personChangesPath,
             config.sampleChangesPath,
-            config.sampleStatePath,
+            // The snapshot is in the store and goes with it. The file it was imported from, if there is one, is kept.
+            `${config.sampleStatePath}.imported`,
           ],
           release: config.release ?? null,
           queryCopy: config.queryCopyPath ?? deploymentPath(DEFAULT_QUERY_COPY_PATH),

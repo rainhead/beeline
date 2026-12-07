@@ -3,7 +3,7 @@ import type { DuckDBConnection } from "@duckdb/node-api";
 import { sql, type Kysely } from "kysely";
 import type { Database } from "../model.js";
 import { kyselyReader } from "../person-change.js";
-import { recordSampleChanges, type SampleChangeSource } from "../sample-change.js";
+import { recordSampleChanges, type SampleChangeSource, type SampleLogPaths } from "../sample-change.js";
 import { setSampleMethodRow } from "../sample-method-row.js";
 import { loadTrapSample, mayEditTrapSample, setTrapSampleLocality, startMoveHolder } from "../trap-sample.js";
 import { deriveForObserver } from "./inat-check.js";
@@ -172,7 +172,7 @@ export interface CorrectionDeps {
   sampleOverlayPath: string;
   /** Reads one taxon from iNaturalist for a floral host being set; iNaturalist's API unless a test injects one. */
   hostTaxon?: HostTaxonReader;
-  samplePaths: { log: string; state: string };
+  samplePaths: SampleLogPaths;
   derivePaths?: { demDir?: string; gazetteerPath?: string };
   /** True while the nightly pipeline or the weekly sweep runs, the two jobs that rewrite samples wholesale. */
   syncJobRunning: () => boolean;

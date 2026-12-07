@@ -5,7 +5,7 @@ import { openAppDb, seedAdmins } from "./db.js";
 import { CURATED_OVERLAY, mergeOverlays, readOverlay } from "../person-overlay.js";
 import { cachedPipelineJwt } from "../inat-jwt.js";
 import { kyselyReader, recordPersonChanges } from "../person-change.js";
-import { readSampleChanges, recordSampleChanges } from "../sample-change.js";
+import { bootSampleHistory, readSampleChanges } from "../sample-change.js";
 import { loadPlantListAtBoot } from "../load-plant-list.js";
 import { ensureSampleOverlayFile } from "../sample-overlay.js";
 import { ensureProgramContactsFile } from "../program-contacts.js";
@@ -124,13 +124,26 @@ try {
 // whole corpus as it stands, recorded as zero events — and every later one
 // records only what changed while nothing else was recording.
 try {
-  const samples = await recordSampleChanges(
+  const boot = await bootSampleHistory(
     kyselyReader(db),
-    { log: config.sampleChangesPath, state: config.sampleStatePath },
+    { log: config.sampleChangesPath, state: config.sampleStatePath, table: true },
     { source: "reconcile" },
   );
+  const samples = boot.pass;
+  if (boot.imported.imported) {
+    console.log(
+      `sample snapshot imported from ${config.sampleStatePath} into the store: ${boot.imported.rows} row(s), ` +
+        `${boot.imported.appended} entr${boot.imported.appended === 1 ? "y" : "ies"} appended to the log; the file is now ${config.sampleStatePath}.imported`,
+    );
+  }
+  if (boot.restore.behind > 0) {
+    console.warn(
+      `the store looks put back to an earlier copy: ${boot.restore.behind} sample(s) were behind the sample change log, ` +
+        `so their snapshot rows were set to what the log last said and the pass that follows records the reversals`,
+    );
+  }
   if (samples.baselined) {
-    console.log(`sample change log baselined: snapshot written to ${config.sampleStatePath}`);
+    console.log("sample change log baselined: the snapshot was written to the store");
   } else if (samples.refused !== null) {
     console.warn(`sample history not recorded: ${samples.refused}`);
   } else if (samples.appended > 0) {
@@ -142,7 +155,7 @@ try {
   if (samples.seeded > 0) {
     console.log(
       `${samples.seeded} samples that share a collector, number and date with another were given a row in ` +
-        `${config.sampleStatePath} from their state as it stands; nothing was recorded for them`,
+        `the sample snapshot from their state as it stands; nothing was recorded for them`,
     );
   }
   if (samples.contested > 0) {

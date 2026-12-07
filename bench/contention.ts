@@ -148,7 +148,7 @@ async function runPhase(
             await promoteObservations(bench.jobConn);
             await recordSampleChanges(
               duckdbReader(bench.jobConn),
-              { log: bench.paths.sampleLog, state: bench.paths.sampleState },
+              bench.samplePaths,
               { source: "observation_promotion" },
             );
             phase.nightlyMs.push(performance.now() - started);
@@ -235,7 +235,7 @@ try {
   // second or so — and belongs to no phase.
   await recordSampleChanges(
     duckdbReader(bench.jobConn),
-    { log: bench.paths.sampleLog, state: bench.paths.sampleState },
+    bench.samplePaths,
     { source: "observation_promotion" },
   );
   // Likewise the first promotion: on a store that has not been promoted since

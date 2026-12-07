@@ -473,6 +473,8 @@ export function createApp({
   const samplePaths = {
     log: sampleChangesPath ?? deploymentPath(SAMPLE_CHANGE_LOG),
     state: sampleStatePath ?? deploymentPath(SAMPLE_STATE_SNAPSHOT),
+    // The snapshot is in the store; the file is only what it is imported from (ADR 0009).
+    table: true as const,
   };
   // The two jobs that rewrite samples wholesale. While one runs, a staff
   // point is refused rather than written: the job's own area step may

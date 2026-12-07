@@ -164,7 +164,7 @@ if (flags.compare !== undefined) {
 
 const authored = flags.authored ?? join(dirname(source), "authored");
 try {
-  await stat(join(authored, "sample-state.csv"));
+  await stat(join(authored, "sample-change.csv"));
 } catch {
   console.error(`no authored files at ${authored}: extract a backup and keep authored/ beside the store, or give --authored=<dir>`);
   process.exit(2);
@@ -175,9 +175,9 @@ try {
   const env = await environment(bench, source);
   const authoredBytes: Record<string, number> = {};
   for (const f of ["sample-state.csv", "sample-change.csv", "sample-overlay.csv", "corrections.csv", "person-overlay.csv"]) {
-    authoredBytes[f] = (await stat(join(authored, f))).size;
+    authoredBytes[f] = (await stat(join(authored, f)).catch(() => stat(join(authored, `${f}.imported`)))).size;
   }
-  const paths = { log: bench.paths.sampleLog, state: bench.paths.sampleState };
+  const paths = bench.samplePaths;
   const made = await createKey(bench.db, { inatUserId: bench.staff.inatUserId, name: "bench", scope: "staff", lifetimeDays: 30, offered: KEY_SCOPES });
   if ("problem" in made) throw new Error(`could not make a staff key: ${made.problem}`);
   const staffKey = made.key;

@@ -349,6 +349,28 @@ samples / staff / filter area / countSamples by atlas
 samples / staff / filter area / countSamples by kind
   1. 46b769ef  ["usfws", "13588"]
 
+samples / staff / filter sample / listSamples
+  1. 25a3182e  [50, 0, 11, 11, 11]
+  2. 3a6b1bcc  []
+  3. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
+  4. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+samples / staff / filter sample / samplesCountQuery
+  1. 3a6b1bcc  []
+
+samples / staff / filter sample / countSamples
+  1. 3a6b1bcc  []
+
+samples / staff / filter sample / countSamples by season
+  1. 10f116a3  []
+
+samples / staff / filter sample / countSamples by atlas
+  1. 944d3dc9  []
+
+samples / staff / filter sample / countSamples by kind
+  1. a6a1e660  []
+
 samples / staff / filter collector / listSamples
   1. 918a9a22  ["%alice%", "%alice%", 50, 0, 11, 11, 11]
   2. 99099fe2  [15, 22, 29, 36]
@@ -591,6 +613,28 @@ samples / staff / filter area / countSamples by atlas
 
 samples / staff / filter area / countSamples by kind
   1. 46b769ef  ["usfws", "13588"]
+
+samples / staff / filter sample / listSamples
+  1. 25a3182e  [50, 0, 11, 11, 11]
+  2. 3a6b1bcc  []
+  3. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
+  4. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+samples / staff / filter sample / samplesCountQuery
+  1. 3a6b1bcc  []
+
+samples / staff / filter sample / countSamples
+  1. 3a6b1bcc  []
+
+samples / staff / filter sample / countSamples by season
+  1. 10f116a3  []
+
+samples / staff / filter sample / countSamples by atlas
+  1. 944d3dc9  []
+
+samples / staff / filter sample / countSamples by kind
+  1. a6a1e660  []
 
 samples / staff / filter taxon_rank / listSamples
   1. 2bac0e3f  [13, 14]
@@ -3271,6 +3315,28 @@ samples / volunteer / filter area / countSamples by atlas
 samples / volunteer / filter area / countSamples by kind
   1. 665b205a  [9, "usfws", "13588"]
 
+samples / volunteer / filter sample / listSamples
+  1. 1207a63d  [9]
+  2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
+  3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  4. 760cfab2  [9, 50, 0, 9, 9, 9, 9]
+  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+samples / volunteer / filter sample / samplesCountQuery
+  1. 1207a63d  [9]
+
+samples / volunteer / filter sample / countSamples
+  1. 1207a63d  [9]
+
+samples / volunteer / filter sample / countSamples by season
+  1. bacb748d  [9]
+
+samples / volunteer / filter sample / countSamples by atlas
+  1. c0bf8ad2  [9]
+
+samples / volunteer / filter sample / countSamples by kind
+  1. e0b7747a  [9]
+
 samples / volunteer / filter collector / listSamples
   1. 34e04567  [9, "%alice%", "%alice%", 50, 0, 9, 9, 9, 9]
   2. 99099fe2  [15, 22, 29, 36]
@@ -3512,6 +3578,28 @@ samples / volunteer / filter area / countSamples by atlas
 
 samples / volunteer / filter area / countSamples by kind
   1. 665b205a  [9, "usfws", "13588"]
+
+samples / volunteer / filter sample / listSamples
+  1. 1207a63d  [9]
+  2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
+  3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  4. 760cfab2  [9, 50, 0, 9, 9, 9, 9]
+  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+
+samples / volunteer / filter sample / samplesCountQuery
+  1. 1207a63d  [9]
+
+samples / volunteer / filter sample / countSamples
+  1. 1207a63d  [9]
+
+samples / volunteer / filter sample / countSamples by season
+  1. bacb748d  [9]
+
+samples / volunteer / filter sample / countSamples by atlas
+  1. c0bf8ad2  [9]
+
+samples / volunteer / filter sample / countSamples by kind
+  1. e0b7747a  [9]
 
 samples / volunteer / filter taxon_rank / listSamples
   1. 99099fe2  [15, 22, 29, 36]

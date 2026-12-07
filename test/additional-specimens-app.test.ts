@@ -174,7 +174,7 @@ describe("the Add additional specimens button", () => {
     expect(await pageOf(s.apps.alice, s.trap)).toContain(t.history(1));
     // The Samples listing shows the total.
     const listing = await (await s.apps.sam.request(`/samples?scope=all&sort=specimens&dir=desc`)).text();
-    expect(listing).toMatch(/>\s*4\s*</);
+    expect(listing).toMatch(/>\s*4 specimens\s*</);
   });
 
   it("puts the request back when its run is canceled", async () => {

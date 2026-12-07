@@ -197,9 +197,11 @@ fly deploy -c fly.production.toml --env BEELINE_MAINTENANCE=1
 fly ssh sftp shell --app beeline-production
 #   put beeline.duckdb                       -> /app/data/beeline.duckdb
 #   put data/corrections.csv                 -> /app/data/corrections.csv
-#   put data/person-overlay.csv              (and sample-overlay, person-change,
-#   put data/sample-state.csv                 sample-change, sample-state — the
-#                                             six that a rebuild cannot reconstruct)
+#   put data/person-overlay.csv              (and sample-overlay, person-change and
+#                                             sample-change — the files a rebuild cannot
+#                                             reconstruct; the sample snapshot is in the
+#                                             store, and a copy's data/sample-state.csv, if
+#                                             it has one, is put beside it as it is)
 #   put data/secrets/inat-oauth-token        -> /app/data/secrets/
 fly machine update --env BEELINE_MAINTENANCE= <id> --app beeline-production
 ```
@@ -863,7 +865,10 @@ to the copy, if that ever changes. Inside:
   the retired private store, encrypted with `BEELINE_PRIVATE_DB_KEY`
   ([ADR 0003](../adr/0003-private-data-store.md)); its only copy off the
   server is in Peter's password manager.
-- `authored/` — the overlays and change logs a rebuild cannot reconstruct.
+- `authored/` — the overlays and change logs a rebuild cannot reconstruct. The
+  sample snapshot is not among them as a live file: since beeline-j5bd it is the
+  `sample_state` table in the store and is restored with it. The file it was
+  imported from, `sample-state.csv.imported`, is carried while it exists.
 - `manifest.json` — what each store held, table by table and in the rest of
   its schema, the DuckDB version that wrote the copies, and the SHA-256 of
   every file.
@@ -943,6 +948,27 @@ than passing it. What it leaves in `dir` is what a restore puts back.
    again, the second re-rendered from the store.
 5. `fly machine update --env BEELINE_MAINTENANCE= <id> --app beeline-production`. Boot applies any
    migration newer than the copy, as it does for every deploy.
+
+**The sample snapshot comes back with the store.** The restored store holds
+`sample_state` as it was, and the restored `sample-change.csv` may hold entries
+made after that copy. At boot, before its full pass, the app compares the two
+(ADR 0009, "After a store is put back"): where the log is ahead it sets those
+rows to what the log last said, files one `restore_found` line naming how many
+samples, and records the reversals as entries. Read the boot log for `the store
+looks put back to an earlier copy`; the count is the number of samples whose
+changes were undone. **Do not put `sample-state.csv.imported` at
+`/app/data/sample-state.csv` by hand** unless the store is also put back to
+before the import: a file beside a filled table wins, and records every change
+made since the file as if it were new. An archive from before the import holds
+`sample-state.csv` instead: put it where the older archives say, and the next
+boot imports it into the restored store, which should then be one from before
+the import as well.
+
+**Going back to a release older than the import.** The older release finds no
+`sample-state.csv`, takes the store as its baseline, records nothing for the
+changes made since, and files one `ids_restart` line. That is harmless to the
+log; the cost is the lost entries. Put the file back and the release before
+the import reads it as it always did, but only with the store it came from.
 
 **`store-backup` then reads as failing on `/jobs` and `/healthz/jobs`, and
 that is expected.** The copy was taken while that run was in progress, so the

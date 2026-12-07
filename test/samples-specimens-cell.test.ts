@@ -177,6 +177,9 @@ describe("the Flags column folded into the Specimens column", () => {
     const blocking = await text("/samples?scope=all&qc=blocking");
     expect(blocking).toContain(row(ids.held));
     expect(blocking).not.toContain(row(ids.done));
+    // The page chosen by the flag roll-up still shows the held-back line and its flag names.
+    const chosen = await cell(text, "OBAS-00682", "/samples?scope=all&qc=blocking");
+    expect(chosen.map(plain)).toEqual(["3 specimens", `${f.labelsHeldBackCount(3)} (${en.listings.status.flag.missing_required_field})`]);
     const kind = await text("/samples?scope=all&flag=missing_required_field");
     expect(kind).toContain(row(ids.held));
     expect(kind).toContain(row(ids.part));

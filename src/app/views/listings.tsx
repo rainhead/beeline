@@ -1230,7 +1230,7 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
                           ["locality", f.qcLocality],
                         ]}
                       />
-                      {/* One kind of flag, named as its chip was (beeline-ik0d). */}
+                      {/* One kind of flag, named as the flag's short name is on the sample page (beeline-ik0d). */}
                       <SelectField
                         id="flag"
                         name="flag"

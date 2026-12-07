@@ -10,7 +10,7 @@ How each part of Beeline works, one file per area. Read the file for the area yo
 - [The front page](the-front-page.md) — `src/app/dashboard.ts`, `src/app/views/qc.tsx`
 - [Your bees](your-bees.md) — `schema/111_view_expert_identification.sql`, `src/app/your-bees.ts`, `src/app/views/your-bees.tsx`
 - [One record](one-record.md) — `src/app/record.ts`, `src/app/views/record.tsx`
-- [Printing](printing.md) — `schema/035`, `schema/117_views_additional_specimens.sql`, `schema/155`, `src/print-run.ts`, `src/additional-specimens.ts`, `src/registry-mark.ts`
+- [Printing](printing.md) — `schema/035`, `schema/117_views_additional_specimens.sql`, `schema/155`, `schema/156`, `src/print-run.ts`, `src/additional-specimens.ts`, `src/registry-mark.ts`
 - [Determinations from Ecdysis](determinations-from-ecdysis.md) — `src/load-ecdysis.ts`, `src/adopt-ecdysis.ts`
 - [The upload to Ecdysis](the-upload-to-ecdysis.md) — `src/app/ecdysis-upload.ts`, `src/app/dwc-archive.ts`, `src/app/views/program-data.tsx`, `src/app/views/exports.tsx`
 - [Volunteers identifying their own specimens](volunteers-identifying-their-own-specimens.md) — `src/app/determine.ts`, `src/app/views/determine.tsx`

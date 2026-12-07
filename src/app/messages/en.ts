@@ -109,8 +109,18 @@ const datePrecise = (d: Date | string, precision: "month" | "year" | null) => {
   if (precision === "year") return String(d.getFullYear());
   return d.toLocaleDateString(locale, { year: "numeric", month: "short" });
 };
-const dateRange = (start: Date | string, end: Date | string) =>
-  date(start) === date(end) ? date(start) : `${date(start)} – ${date(end)}`;
+// Same options and same (unset) time zone as `date`, so a DATE column's day cannot land on a different day here.
+const rangeFormat = new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric" });
+// Two bare days in one month close up ("Sep 16–17, 2025"); any other range keeps Intl's spaced en dash.
+const dateRange = (start: Date | string, end: Date | string) => {
+  if (date(start) === date(end)) return date(start);
+  if (typeof start === "string" || typeof end === "string") return `${date(start)} – ${date(end)}`;
+  // Newer ICU spaces the dash with thin spaces; plain spaces keep it the same as the string case above.
+  return rangeFormat
+    .formatRange(start, end)
+    .replace(/\s–\s/u, " – ")
+    .replace(/^(\D+ \d+) – (\d+,)/u, "$1–$2");
+};
 // Where a record was collected, from whichever parts it carries. A formatter
 // rather than a helper in each view: which separator joins a locality to its
 // county is a language's decision, not a screen's — and it was retyped in
@@ -680,6 +690,12 @@ export const en = {
     samples: {
       title: "Samples",
       heading: "Samples",
+      /** The sentence under the heading saying what a sample is. It stays when filters narrow the list. The link between the parts goes to Specimens. */
+      intro: {
+        before: "A sample is everything one person collected at one place on one day from one plant, or from one trap. Each insect in it is a specimen, listed one by one on",
+        link: "Specimens",
+        after: ".",
+      },
       ledeMine: "Every sample you collected.",
       ledeAtlas: (atlas: string) => `Every sample in the ${atlas}.`,
       ledeAll: "Every sample in every atlas.",
@@ -707,13 +723,17 @@ export const en = {
       colMethod: "Method",
       colSpecimens: "Specimens",
       colStatus: "Flags",
-      colAtlas: "Atlas",
-      /** A sample collected where no member atlas reaches: ordinary, and said so rather than left blank. */
-      atlasOutside: "outside",
-      /** Read aloud, never shown: the column of links out. */
-      colLinks: "Links",
-      viewOnInat: "View on iNaturalist",
+      /** The column's two lines: the place, then the full name of the program the sample was collected in (beeline-8jj2.2). */
+      colPlaceAndProgram: "Place and program",
+      /** Read aloud, never shown: the column holding each row's Edit or View button. */
+      colActions: "Edit or View",
+      /** The Sample cell's second line: where the sample came from, by name. Struck through where the observation is gone from iNaturalist. */
+      sourceInaturalist: "iNaturalist",
       edit: "Edit",
+      view: "View",
+      /** The buttons' accessible names: the visible word alone does not say which sample. */
+      editSample: (sample: string) => `Edit sample ${sample}`,
+      viewSample: (sample: string) => `View sample ${sample}`,
       /**
        * Changing a sample's locality from its place (beeline-7ywr,
        * beeline-8w8n): a pencil, in the listing's Place cell and the sample
@@ -765,6 +785,12 @@ export const en = {
     specimens: {
       title: "Specimens",
       heading: "Specimens",
+      /** The sentence under the heading saying what a specimen is. It stays when filters narrow the list. The link between the parts goes to Samples. */
+      intro: {
+        before: "A specimen is one insect, with its own field number and label. Specimens collected together make up a sample, listed on",
+        link: "Samples",
+        after: ".",
+      },
       ledeMine: "Every specimen from your samples.",
       /** After ledeMine, a link to /determinations. */
       identify: "Identify them.",
@@ -999,6 +1025,10 @@ export const en = {
       ecdysisExpected: "Expected in Ecdysis, not there",
       ecdysisHint:
         "In what Beeline last read from Ecdysis. For Washington that is the Washington Bee Atlas dataset, not the whole collection. Expected means it has a printed label, is not marked missing, and Ecdysis already holds bees of its program from the same year.",
+      /** The pill of the filter to one sample's specimens (beeline-8jj2.3); its value is the sample's name. */
+      sample: "Sample",
+      /** The first line of a sample's Specimens cell: its total, linking to those specimens once any has a label on paper. */
+      specimensCount: (count: number) => `${n(count)} ${count === 1 ? "specimen" : "specimens"}`,
       /** Beside a sample's specimen count. */
       labelsWaitingCount: (count: number) => `${n(count)} waiting on labels`,
       /** Beside a sample's number of specimens while a request for additional specimens is open (beeline-3vs.10). */
@@ -1035,6 +1065,10 @@ export const en = {
       dateDesc: "Newest first",
       numberAsc: "Lowest first",
       numberDesc: "Highest first",
+      /** A column with two orders names each by what it orders: "Place, A to Z", "Program, Z to A". */
+      named: (what: string, order: string) => `${what}, ${order}`,
+      place: "Place",
+      program: "Program",
     },
     /**
      * The accessible name of a column heading's menu. It says what the menu

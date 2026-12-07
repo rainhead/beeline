@@ -13,6 +13,7 @@ const NON_DEFAULT: { [K in FilterKey]: ListingQuery[K] } = {
   place: "Benton County, OR",
   placeKind: "county",
   area: "county:41003",
+  sample: "12",
   collector: "rainhead",
   member: PROGRAM_MEMBERSHIP,
   taxon: "Andrena",

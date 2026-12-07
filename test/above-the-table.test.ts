@@ -61,7 +61,7 @@ async function setup(signedInAs: "staff" | "volunteer") {
 }
 
 /** The line under the heading: the heading block's paragraph. */
-const lede = (html: string) => /<div class="page-header"><h1>[^<]*<\/h1><p>(.*?)<\/p><\/div>/s.exec(html)?.[1] ?? "";
+const lede = (html: string) => /<div class="page-header"><h1>[^<]*<\/h1>(?:<p class="intro">.*?<\/p>)?<p>(.*?)<\/p><\/div>/s.exec(html)?.[1] ?? "";
 const text = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 const groups = (html: string) => html.match(/role="group" aria-label="Filters in force"/g) ?? [];
 const bar = (html: string) => /<div class="table-bar">(.*?)<table|<div class="table-bar">(.*)/s.exec(html)?.[0] ?? "";

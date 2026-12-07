@@ -4,6 +4,7 @@ import { personHandle } from "../roster.js";
 import { areaDisplayName } from "../../area-name.js";
 import {
   ALL,
+  EMPTY_QUERY,
   MEMBER_ANY,
   MEMBER_UNRECORDED,
   MINE,
@@ -28,10 +29,12 @@ import {
   type ListedDetermination,
   type SpecimenRow,
   type ListedCollector,
+  sampleName,
 } from "../listings.js";
 import { sampleHref, specimenHref, type LocalitySuggestion } from "../record.js";
 import { ArrowDownTrayIcon, ArrowUpTrayIcon, ChevronDownIcon } from "./icons.js";
 import { MAX_ROWS as UPLOAD_MAX_ROWS } from "../upload-plan.js";
+import { inatObservationUrl } from "../inat-link.js";
 import type { Messages } from "../messages/index.js";
 import {
   Absent,
@@ -51,7 +54,6 @@ import {
   PageHeader,
   Pager,
   PanelRow,
-  Pill,
   CheckboxField,
   SearchForm,
   SegmentedField,
@@ -279,6 +281,7 @@ function activeFilters(
   atlases: readonly AtlasOption[],
   homeAtlas: AtlasOption | null,
   area: ListedArea | null | undefined,
+  sample: Page<unknown>["sample"] = undefined,
 ): ScopedPill[] {
   return LISTING.pills(query, m, {
     homeAtlasCode: homeAtlas?.code,
@@ -287,7 +290,11 @@ function activeFilters(
     area,
     taxonPicked: query.taxonRank !== "",
     placePicked: query.placeKind !== "",
-  }).map((pill) => ({
+    sampleName: sample == null ? sample : sampleName(sample),
+  })
+    // The sample filter selects nothing on Samples, so no pill claims it does.
+    .filter((pill) => pill.key !== "sample" || path === "/specimens")
+    .map((pill) => ({
     key: pill.key,
     label: pill.label,
     value: pill.value,
@@ -345,10 +352,13 @@ export function menuColumn({
   filter,
   filtered,
   onlyOrder,
+  also,
 }: {
   m: Messages;
   label: string;
   kind: SortKind;
+  /** A second order for the same column (Place and program): each order is then named, "Place, A to Z". */
+  also?: { first: string; second: string; kind: SortKind; sort: { current: "asc" | "desc" | null; href(dir: "asc" | "desc"): string } };
   /** A column with one useful order, the descending one: its name and a hint saying what it puts first. */
   onlyOrder?: { label: string; hint: string };
   /** The order this column sets: its direction now (null when the table is ordered by another column) and the link to each. */
@@ -358,6 +368,12 @@ export function menuColumn({
 }): TableColumn {
   if (sort === null && filter === null) return { label };
   const copy = columnCopy(m, label, kind, sort !== null, filter !== null);
+  const named = also === undefined ? undefined : (what: string, from: SortKind) => {
+    const c = columnCopy(m, label, from, true, false);
+    return [m.listings.sort.named(what, c.ascLabel), m.listings.sort.named(what, c.descLabel)] as const;
+  };
+  const first = named?.(also!.first, kind);
+  const second = named?.(also!.second, also!.kind);
   return {
     label,
     menu: {
@@ -370,10 +386,23 @@ export function menuColumn({
               current: sort.current,
               ascHref: sort.href("asc"),
               descHref: sort.href("desc"),
-              ascLabel: copy.ascLabel,
-              descLabel: onlyOrder?.label ?? copy.descLabel,
+              ascLabel: first?.[0] ?? copy.ascLabel,
+              descLabel: onlyOrder?.label ?? first?.[1] ?? copy.descLabel,
               ...(onlyOrder === undefined ? {} : { onlyDesc: { hint: onlyOrder.hint } }),
             },
+      ...(also === undefined || second === undefined
+        ? {}
+        : {
+            moreSorts: [
+              {
+                current: also.sort.current,
+                ascHref: also.sort.href("asc"),
+                descHref: also.sort.href("desc"),
+                ascLabel: second[0],
+                descLabel: second[1],
+              },
+            ],
+          }),
       filter: filter === null ? undefined : filter,
     },
   };
@@ -395,9 +424,11 @@ interface ColumnOptions {
   homeAtlasCode?: string;
   /** A column whose only useful order is the descending one: the row's name and a hint under it. */
   onlyOrder?: { label: string; hint: string };
+  /** A second order, with the names of both ("Place", "Program"): see `menuColumn`. */
+  also?: { key: SortKey; first: string; second: string };
 }
 
-function column({ m, path, query, label, sort, fields = [], controls, homeAtlasCode, onlyOrder }: ColumnOptions): TableColumn {
+function column({ m, path, query, label, sort, fields = [], controls, homeAtlasCode, onlyOrder, also }: ColumnOptions): TableColumn {
   // A column is filtered while any of its fields is narrowing the list, by that field's own rule (the scope's,
   // for instance, counts only a program chosen in the Atlas column's menu).
   const filtered = fields.some((field) => LISTING.inUse(query, field, { homeAtlasCode }));
@@ -406,6 +437,19 @@ function column({ m, path, query, label, sort, fields = [], controls, homeAtlasC
     label,
     kind: sort === null ? "text" : SORTS[sort].kind,
     ...(onlyOrder === undefined ? {} : { onlyOrder }),
+    ...(also === undefined
+      ? {}
+      : {
+          also: {
+            first: also.first,
+            second: also.second,
+            kind: SORTS[also.key].kind,
+            sort: {
+              current: query.sort === also.key ? query.dir : null,
+              href: (dir: "asc" | "desc") => listingHref(path, query, { sort: also.key, dir, page: 1 }),
+            },
+          },
+        }),
     filtered,
     sort:
       sort === null
@@ -553,7 +597,7 @@ function DownloadMenu({
       <summary class="button tonal">
         <ArrowDownTrayIcon /> {label} <ChevronDownIcon />
       </summary>
-      <div class="menu-panel">
+      <div class="menu-panel floating-panel">
         <div class="menu-section">
           {rows.map((row) => (
             <PanelRow href={row.href} icon={<ArrowDownTrayIcon />} hints={row.hints}>
@@ -764,19 +808,6 @@ function placeShowsArea(query: ListingQuery, area: ListedArea | null | undefined
   return query.area !== "" && area != null;
 }
 
-function placeColumn({ m, path, query, label, area }: Shared): TableColumn {
-  const f = m.listings.filters;
-  return column({
-    m,
-    path,
-    query,
-    label,
-    sort: "place",
-    fields: ["place", "placeKind", "area"],
-    controls: <PlaceFilterField id="place" name="place" label={f.place} text={placeBoxText(query, area)} pickedKind={query.placeKind} pickedArea={query.area} areaShown={placeShowsArea(query, area)} alsoText={query.place} hint={f.placeHint} />,
-  });
-}
-
 function hostColumn({ m, path, query, label, noOrder }: Shared): TableColumn {
   const f = m.listings.filters;
   return column({
@@ -830,27 +861,10 @@ function ProgramSelect({ m, query, programs }: { m: Messages; query: ListingQuer
 }
 
 /**
- * The Atlas column narrows by setting scope. "My records" is not in its menu: it is the scope toggle's first position,
- * which is where it is reached.
- */
-function atlasColumn({ m, path, query, label, programs, homeAtlasCode }: WithPrograms): TableColumn {
-  return column({
-    homeAtlasCode,
-    m,
-    path,
-    query,
-    label,
-    sort: "atlas",
-    fields: ["scope"],
-    controls: <ProgramSelect m={m} query={query} programs={programs} />,
-  });
-}
-
-/**
  * Specimens' Place and program column (beeline-wpqm.5): no order, the place filter, and the program filter below it
  * (the Atlas column's menu moved here, so the choice still sets the scope and shows as a pill).
  */
-function placeAndProgramColumn({ m, path, query, label, programs, homeAtlasCode, area }: WithPrograms): TableColumn {
+function placeAndProgramColumn({ m, path, query, label, programs, homeAtlasCode, area, withOrders }: WithPrograms & { withOrders?: boolean }): TableColumn {
   const f = m.listings.filters;
   return column({
     homeAtlasCode,
@@ -858,7 +872,9 @@ function placeAndProgramColumn({ m, path, query, label, programs, homeAtlasCode,
     path,
     query,
     label,
-    sort: null,
+    // Samples keeps both orders the two columns had, the place's and the program's (beeline-8jj2.2); Specimens has none.
+    sort: withOrders === true ? "place" : null,
+    ...(withOrders === true ? { also: { key: "atlas" as const, first: m.listings.sort.place, second: m.listings.sort.program } } : {}),
     fields: ["place", "placeKind", "area", "scope"],
     controls: (
       <>
@@ -911,24 +927,139 @@ function DetSelect({ m, query }: { m: Messages; query: ListingQuery }) {
   );
 }
 
+/** What the listing lists, with the other listing as a link. */
+function Intro({ copy, href }: { copy: { before: string; link: string; after: string }; href: string }) {
+  return (
+    <>
+      {copy.before} <a href={href}>{copy.link}</a>
+      {copy.after}
+    </>
+  );
+}
+
+/**
+ * The Sample cell: the sample number as stored, plain text, and under it where the sample came from, by name:
+ * iNaturalist linking to the observation, or the same word struck through where the observation is gone
+ * (beeline-wcc6: a link would open a page that is not there). Only the source, upstream; where the sample's records
+ * went downstream is another question (beeline-8jj2).
+ */
+function SampleCell({ m, row }: { m: Messages; row: SampleRow }) {
+  const name = m.listings.samples.sourceInaturalist;
+  return (
+    <>
+      {row.sample_number}
+      {row.inat_observation_id !== null && (
+        <p class="fn-label links-out">
+          {row.observation_gone ? <s>{name}</s> : <a href={inatObservationUrl(row.inat_observation_id)}>{name}</a>}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Text with its last word and `after` held together, so a pencil never wraps onto a line of its own. */
+function GlueToLastWord({ text, after }: { text: string; after: Child }) {
+  const cut = text.lastIndexOf(" ");
+  return (
+    <>
+      {cut >= 0 && <span class="inline-edit-text">{text.slice(0, cut + 1)}</span>}
+      <span class="nowrap">
+        <span class="inline-edit-text">{text.slice(cut + 1)}</span>
+        {after}
+      </span>
+    </>
+  );
+}
+
+/**
+ * The place on the Place and program cell's first line, and the pencil (when there is one) after it, glued to the
+ * place's last word so it never wraps onto a line of its own. Where the location is withheld, the place is followed
+ * by "location hidden", and the pencil goes after that.
+ */
+function PlaceLine({ m, row, pencil }: { m: Messages; row: SampleRow; pencil: Child }) {
+  if (pencil === null) return <PlaceCell m={m} row={row} />;
+  const place = m.format.place([row.locality, row.county, row.state_province]);
+  const hidden = m.listings.locationHidden;
+  if (!row.location_withheld) {
+    return place === "" ? (
+      <span class="nowrap">
+        <span class="inline-edit-text">
+          <PlaceCell m={m} row={row} />
+        </span>
+        {pencil}
+      </span>
+    ) : (
+      <GlueToLastWord text={place} after={pencil} />
+    );
+  }
+  return place === "" ? (
+    <span class="nowrap">
+      <span class="inline-edit-text">
+        <Absent label={hidden} spelled />
+      </span>
+      {pencil}
+    </span>
+  ) : (
+    <>
+      <span class="inline-edit-text">{place} · </span>
+      <Meta>
+        <GlueToLastWord text={hidden} after={pencil} />
+      </Meta>
+    </>
+  );
+}
+
+/**
+ * The first cell of a Samples row: Edit where the viewer may edit the sample, View otherwise (Peter, 2026-12-06).
+ * Staff always see Edit: to the entry form where a sample entered in Beeline has no label on paper, else to the sample
+ * page, where staff edit. Anyone else sees Edit by the rules the old links had: the entry form for staff, a
+ * sample's collectors and its enterer (beeline-3vs.5), whatever an observation linked to it later says, and for an old
+ * Beeline record with no observation to fix upstream, its collectors' own form (ADR 0004, beeline-2c3.8).
+ */
+function SampleAction({ m, row, admin }: { m: Messages; row: SampleRow; admin: boolean }) {
+  const copy = m.listings.samples;
+  const edit =
+    row.entered && !row.printed && !row.labels_in_run && (admin || row.entered_by_me || (row.mine && !row.entered_settled))
+      ? `/samples/${row.sample_id}/trap`
+      : admin
+        ? sampleHref(row.sample_id)
+        : row.inat_observation_id === null && !row.entered && row.mine
+          ? `/samples/${row.sample_id}/edit`
+          : null;
+  return edit !== null ? (
+    <LinkButton href={edit} variant="tonal" label={copy.editSample(row.sample_number)}>
+      {copy.edit}
+    </LinkButton>
+  ) : (
+    <LinkButton href={sampleHref(row.sample_id)} variant="outlined" label={copy.viewSample(row.sample_number)}>
+      {copy.view}
+    </LinkButton>
+  );
+}
+
 export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSamples?: boolean }) {
   const { m, query, page, atlases, admin } = props;
   const copy = m.listings.samples;
   const f = m.listings.filters;
   const path = "/samples";
   const col = { m, path, query, homeAtlasCode: props.homeAtlas?.code, area: page.area };
-  const pills = activeFilters(m, path, query, props.programs ?? atlases, props.homeAtlas ?? null, page.area);
+  const pills = activeFilters(m, path, query, props.programs ?? atlases, props.homeAtlas ?? null, page.area, page.sample);
   return (
     <>
-      <PageHeader title={copy.heading} lede={<Lede m={m} path={path} copy={copy} query={query} atlases={props.programs ?? atlases} pills={pills} />} />
-      {props.mayEnterTrapSamples && (
-        <p class="row">
-          <LinkButton href="/trap-samples/new" variant="tonal">{m.trapSample.enterLink}</LinkButton>
-        </p>
-      )}
+      <PageHeader
+        title={copy.heading}
+        intro={<Intro copy={copy.intro} href="/specimens" />}
+        lede={<Lede m={m} path={path} copy={copy} query={query} atlases={props.programs ?? atlases} pills={pills} />}
+      />
       <Toolbar path={path} props={props} />
       {/* Staff alone upload an edited samples file for now (staff_only_samples). */}
-      <ListingActions m={m} copy={copy} path={path} query={query} total={page.total} staff={admin} upload={admin} />
+      <ListingActions m={m} copy={copy} path={path} query={query} total={page.total} staff={admin} upload={admin}>
+        {props.mayEnterTrapSamples && (
+          <LinkButton href="/trap-samples/new" variant="tonal">
+            {m.trapSample.enterLink}
+          </LinkButton>
+        )}
+      </ListingActions>
       {page.rows.length === 0 ? (
         <EmptyState heading={copy.emptyHeading}>{isFiltered(query) ? copy.emptyFiltered : copy.emptyMine}</EmptyState>
       ) : (
@@ -936,11 +1067,13 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
           <DataTable
             rows={page.rows}
             columns={[
+              // Read aloud, never drawn: the Edit or View button, first so a table wider than the window does not hide it.
+              { label: copy.colActions, hidden: true, cellClass: "actions", cell: (row) => <SampleAction m={m} row={row} admin={admin} /> },
               {
                 ...column({ ...col, label: copy.colSample, sort: "number" }),
                 // Text such as OBAS-00657, not a number, whatever the sort menu calls it.
                 align: "code",
-                cell: (row) => <Pill href={sampleHref(row.sample_id)}>{row.sample_number}</Pill>,
+                cell: (row) => <SampleCell m={m} row={row} />,
               },
               {
                 ...dateColumn({ ...col, label: copy.colDate }),
@@ -949,34 +1082,39 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
               },
               {
                 ...collectorsColumn({ ...col, label: copy.colCollectors, atlases }),
-                // The label form: on a listing, the question about a
-                // collector is whose name will be printed (/design/names).
-                cell: (row) => m.format.list((page.collectors.get(row.sample_id) ?? []).map((c) => c.label)),
+                cell: (row) => <CollectorNames m={m} collectors={page.collectors.get(row.sample_id) ?? []} link={admin} />,
               },
               {
-                ...placeColumn({ ...col, label: copy.colPlace }),
-                cell: (row) => (
-                  <>
-                    <span class="inline-edit-text">
-                      <PlaceCell m={m} row={row} />
-                    </span>
-                    {placeEditable(row, admin) && (
-                      <PlaceEdit
-                        m={m}
-                        sampleId={row.sample_id}
-                        sampleNumber={row.sample_number}
-                        locality={row.locality}
-                        county={row.county}
-                        stateProvince={row.state_province}
-                        observed={row.inat_observation_id === null ? null : row.observed_locality}
-                        suggestions={parseLocalityChoices(row.locality_choices)}
-                        free={admin || row.entered}
-                        printed={row.printed}
-                        back={listingHref(path, query)}
-                      />
-                    )}
-                  </>
-                ),
+                ...placeAndProgramColumn({ ...col, label: copy.colPlaceAndProgram, programs: props.programs ?? atlases, withOrders: true }),
+                cell: (row) => {
+                  // The route asks for the names (withTableCells); without them every program line would read "At large",
+                  // a claim about the sample, so absence is a programming error, not a cell.
+                  if (page.programNames === undefined) throw new Error("SampleListing needs page.programNames (listSamples withTableCells)");
+                  const pencil = placeEditable(row, admin) ? (
+                    <PlaceEdit
+                      m={m}
+                      sampleId={row.sample_id}
+                      sampleNumber={row.sample_number}
+                      locality={row.locality}
+                      county={row.county}
+                      stateProvince={row.state_province}
+                      observed={row.inat_observation_id === null ? null : row.observed_locality}
+                      suggestions={parseLocalityChoices(row.locality_choices)}
+                      free={admin || row.entered}
+                      printed={row.printed}
+                      back={listingHref(path, query)}
+                      popover
+                    />
+                  ) : null;
+                  return (
+                    <>
+                      <div>
+                        <PlaceLine m={m} row={row} pencil={pencil} />
+                      </div>
+                      <div>{page.programNames.get(row.sample_id) ?? m.listings.scope.outside}</div>
+                    </>
+                  );
+                },
               },
               { ...hostColumn({ ...col, label: copy.colHost }), cell: (row) => <HostCell m={m} row={row} /> },
               // Two values, so a filter and no order: sorting would only
@@ -988,8 +1126,7 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
                   sort: null,
                   fields: ["kind"],
                   controls: (
-                    <SelectField
-                      id="kind"
+                    <SegmentedField
                       name="kind"
                       label={f.method}
                       value={query.kind}
@@ -1031,14 +1168,20 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
                     </>
                   ),
                 }),
-                // A count, usually alone; a sample with labels waiting adds
-                // "3 waiting on labels" on a line below it, both against the
-                // right edge.
+                // "N specimens" first, against the right edge, linking to those specimens once one has a
+                // label on paper; a sample with labels waiting adds "3 waiting on labels" on a line below.
                 align: "number",
                 cell: (row) => (
                   <>
                     {/* The number as pages show it (sample_specimen_total), and "+ 3 pending" while a request for additional specimens is open (beeline-3vs.10). */}
-                    {m.format.number(row.specimen_total)}
+                    {/* Specimens are records only once a label is on paper (`printed`), so before that the link would open an empty list. */}
+                    {row.printed ? (
+                      <a class="nowrap" href={listingHref("/specimens", EMPTY_QUERY, { scope: ALL, sample: String(row.sample_id) })}>
+                        {f.specimensCount(row.specimen_total)}
+                      </a>
+                    ) : (
+                      <span class="nowrap">{f.specimensCount(row.specimen_total)}</span>
+                    )}
                     {row.specimens_pending > 0 && <> {f.specimensPending(row.specimens_pending)}</>}
                     {row.labels_waiting > 0 && <Meta block>{f.labelsWaitingCount(row.labels_waiting)}</Meta>}
                   </>
@@ -1089,42 +1232,6 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
                     sampleId={row.sample_id}
                     selected={query.flag}
                   />
-                ),
-              },
-              {
-                ...atlasColumn({ ...col, label: copy.colAtlas, programs: props.programs ?? atlases }),
-                cell: (row) => <OrAbsent value={row.atlas_abbreviation} label={copy.atlasOutside} spelled />,
-              },
-              // Read aloud, never drawn: the column of links out. Links out,
-              // not a value: empty when there is nothing to offer.
-              {
-                label: copy.colLinks,
-                hidden: true,
-                cellClass: "actions",
-                cell: (row) => (
-                  <>
-                    {row.observation_gone ? null : row.inat_observation_id !== null ? (
-                      // Not where iNaturalist no longer has it: the link would
-                      // open a page that is not there (beeline-wcc6).
-                      <a
-                        class="inat-link"
-                        href={`https://www.inaturalist.org/observations/${row.inat_observation_id}`}
-                        title={copy.viewOnInat}
-                      >
-                        <img src="/static/inat-logo.png" alt={copy.viewOnInat} width="66" height="12" />
-                      </a>
-                    ) : (
-                      // No observation to fix upstream: an old Beeline record is
-                      // corrected here by its collectors (ADR 0004, beeline-2c3.8).
-                      !row.entered && row.mine && <a href={`/samples/${row.sample_id}/edit`}>{copy.edit}</a>
-                    )}
-                    {/* A sample entered in Beeline has its own form, for staff, its
-                        collectors and its enterer (beeline-3vs.5), whatever an
-                        observation linked to it later says. */}
-                    {row.entered && !row.printed && (admin || row.entered_by_me || (row.mine && !row.entered_settled)) && (
-                      <a href={`/samples/${row.sample_id}/trap`}>{copy.edit}</a>
-                    )}
-                  </>
                 ),
               },
             ]}
@@ -1308,7 +1415,7 @@ export function SpecimenListing(
   const f = m.listings.filters;
   const path = "/specimens";
   const col = { m, path, query, homeAtlasCode: props.homeAtlas?.code, area: page.area };
-  const pills = activeFilters(m, path, query, props.programs ?? atlases, props.homeAtlas ?? null, page.area);
+  const pills = activeFilters(m, path, query, props.programs ?? atlases, props.homeAtlas ?? null, page.area, page.sample);
   // The reprint action's mode (query.act, cleared by the route for anyone
   // but staff): a tick column, whose heading box ticks every row on the page
   // that can be marked and is drawn hidden for the island to reveal.
@@ -1320,6 +1427,7 @@ export function SpecimenListing(
     <>
       <PageHeader
         title={copy.heading}
+        intro={<Intro copy={copy.intro} href="/samples" />}
         lede={<Lede m={m} path={path} copy={copy} query={query} atlases={props.programs ?? atlases} pills={pills} identify={copy.identify} />}
       />
       <Toolbar path={path} props={props} quick />

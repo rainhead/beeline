@@ -114,6 +114,21 @@ describe("the Place cell's editor", () => {
     expect(page).toContain(`<a href="/samples?scope=all" data-close-details="">${t.cancel}</a>`);
   });
 
+  it("opens as a floating panel in the table's cell, and the sample page's editor opens in place (beeline-y8wj)", async () => {
+    const { appFor, open } = await setup();
+    const listing = await (await appFor("sam").request("/samples?scope=all")).text();
+    // The details carries the popover marker that menus.ts closes, and the form wears the shared panel classes.
+    expect(listing).toContain(`<details class="inline-edit inline-popover">`);
+    expect(listing).toContain(`<form method="post" action="/samples/${open}/place" class="inline-edit-form floating-panel panel-anchored">`);
+    expect(listing).not.toContain(`<details class="inline-edit">`);
+    // The value stays beside the pencil, so the cell keeps its height: it is drawn in the cell, outside the details.
+    expect(listing).toContain(`class="inline-edit-text"`);
+    const record = await (await appFor("sam").request(`/samples/${open}`)).text();
+    expect(record).toContain(`<details class="inline-edit">`);
+    expect(record).not.toContain("inline-popover");
+    expect(record).not.toContain("floating-panel");
+  });
+
   it("is offered to the collector on their own sample, choices only, and to nobody else", async () => {
     const { appFor, open } = await setup();
     const own = await (await appFor("alice").request("/samples?scope=mine")).text();

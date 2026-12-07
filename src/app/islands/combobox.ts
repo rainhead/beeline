@@ -39,7 +39,7 @@
  * option) and `cancel` (Escape).
  */
 import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { filterOptions, indexLoaded, keyAction, searchLoaded, type IndexedOption, type ComboboxOption } from "./combobox-model.js";
+import { afterReset, filterOptions, indexLoaded, keyAction, searchLoaded, type IndexedOption, type ComboboxOption } from "./combobox-model.js";
 import { loadSuggestions } from "./suggestions.js";
 import { messagesFor } from "../messages/index.js";
 
@@ -104,6 +104,17 @@ export class BeelineCombobox extends LitElement {
   #all = false;
   /** Closes the list a moment after focus leaves the combobox; cancelled if focus comes back first. */
   #closeTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The form this box is in, whose reset puts the box back as it was drawn (beeline-u7r7). */
+  #form: HTMLFormElement | null = null;
+  /**
+   * The form's own reset restores the input's `value` attribute, which the
+   * drawn input carries for it; this puts what the element holds in step, and
+   * closes the list, so the box and its suggestions agree.
+   */
+  #onReset = () => {
+    Object.assign(this, afterReset(this.value));
+    this.#all = false;
+  };
   readonly #listId = `combobox-${++lists}`;
 
   constructor() {
@@ -163,6 +174,8 @@ export class BeelineCombobox extends LitElement {
       this.query = this.value;
     }
     super.connectedCallback();
+    this.#form = this.closest("form");
+    this.#form?.addEventListener("reset", this.#onReset);
     // Moved while its list was open: disconnecting took the listeners that
     // keep the list placed, and Lit does not draw again on its own.
     if (this.hasUpdated) this.requestUpdate();
@@ -171,6 +184,8 @@ export class BeelineCombobox extends LitElement {
   override disconnectedCallback() {
     clearTimeout(this.#closeTimer);
     this.#listen(false);
+    this.#form?.removeEventListener("reset", this.#onReset);
+    this.#form = null;
     super.disconnectedCallback();
   }
 
@@ -418,6 +433,7 @@ export class BeelineCombobox extends LitElement {
         autocapitalize=${this.free ? nothing : "off"}
         spellcheck=${this.free ? nothing : "false"}
         writingsuggestions=${this.free ? nothing : "false"}
+        value=${this.value || nothing}
         .value=${this.query}
         placeholder=${this.placeholder || nothing}
         ?disabled=${this.disabled}

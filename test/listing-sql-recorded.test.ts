@@ -188,6 +188,7 @@ function listingCases(sorts: readonly ListingQuery["sort"][]): Case[] {
     q("filter from+to", { from: "2024-06-01", to: "2024-09-30" }),
     q("filter place", { place: "Corvallis" }),
     q("filter area", { area: "usfws:13588" }),
+    q("filter sample", { sample: "12" }),
     q("filter collector", { collector: "alice" }),
     q("filter member=WaBA", { member: "WaBA" }),
     q("filter member=program", { member: PROGRAM_MEMBERSHIP }),
@@ -199,6 +200,7 @@ function listingCases(sorts: readonly ListingQuery["sort"][]): Case[] {
     // A pick that finds no sample is the words as typed.
     q("filter place_kind=locality, found nowhere", { place: "Corvallis, Nowhere County, OR", placeKind: "locality" }),
     q("filter area", { area: "usfws:13588" }),
+    q("filter sample", { sample: "12" }),
     q("filter taxon_rank", BOMBUS),
     q("filter host", { host: "salvia" }),
     q("filter host_rank=none", { hostRank: "none" }),

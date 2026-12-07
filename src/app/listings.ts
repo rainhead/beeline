@@ -16,6 +16,7 @@ import { loadTaxonSpellings, spellingGroup, spellingPairs, type TaxonSpellingRow
 import { defineListing, fieldOf, type ApiText, type QueryOf, type Reject } from "./listing-definition.js";
 import type { Messages } from "./messages/index.js";
 import { en } from "./messages/en.js";
+import { labelsInRunSql } from "../labels-in-run.js";
 import { xlsxWriter, type XlsxWriterOptions } from "./xlsx.js";
 
 /**
@@ -478,6 +479,8 @@ export interface ListingViewContext {
   taxonPicked: boolean;
   /** Whether the place in force is a pick (`place_kind`), so its pill says the place and not "containing". */
   placePicked: boolean;
+  /** What the `sample` filter's pill calls the sample (`sampleName`), where the store holds it; absent or null falls back to the id. */
+  sampleName?: string | null;
 }
 
 const field = fieldOf<ListingParseOptions, ListingUseContext, ListingViewContext>();
@@ -683,6 +686,18 @@ const FILTER_FIELDS = {
       label: m.areas.filter,
       value: view.area == null ? m.areas.filterUnknown : areaDisplayName(view.area.name),
     }),
+  }),
+  /**
+   * One sample, by its entity id: the Samples listing's Specimens cell links its total here (beeline-8jj2.3).
+   * Specimens only; on Samples it selects nothing of its own. Digits only, anything else is ignored. It has no box
+   * of its own, and its pill names the sample (`sampleName`). Not offered by the API: only the pages speak it.
+   */
+  sample: field<string>({
+    param: "sample",
+    empty: "",
+    parse: (params) => (/^[0-9]{1,15}$/.test(params.get("sample") ?? "") ? (params.get("sample") as string) : ""),
+    write: (v) => v,
+    pill: (v, m, view) => ({ label: m.listings.filters.sample, value: view.sampleName ?? v }),
   }),
   /** A collector's name or iNat login. Matches anyone on the sample, not just its primary (beeline-77j). */
   collector: textField("collector", (m) => m.listings.filters.collector, { meaning: "A collector's name or iNaturalist login. Matches anyone on the sample, not only the primary collector." }),
@@ -1110,6 +1125,8 @@ export interface SampleRow {
    * not replace.
    */
   printed: boolean;
+  /** A print run that has not printed holds the sample's labels (`labelsInRunSql`): its entry form is closed, as for a printed one. */
+  labels_in_run: boolean;
   /** Specimens with no label on paper yet, in an active season (sample_labels_waiting); 0 otherwise. */
   labels_waiting: number;
   locality_choices: string | null;
@@ -1268,7 +1285,7 @@ export interface ListingPageOptions {
    * statements of their own, so the download, the API, the archive and the upload's comparison never pay for them:
    * the label's date line of each specimen (`Page.labelLines`, nameLabelLines), the full name of each sample's
    * program (`Page.programNames`, nameSamplePrograms), and, for each collector, their id and their own program's
-   * abbreviation (`collectorsOf` `withPrograms`).
+   * abbreviation (`collectorsOf` `withPrograms`). The Samples table reads the last two (beeline-8jj2.2).
    */
   withTableCells?: boolean;
   /**
@@ -1306,6 +1323,8 @@ export interface Page<Row> {
   findings?: Map<number, ListedFlag[]>;
   /** The area the `area` filter names, for its pill; null where the reader is shown nothing in it or the store holds no such area, absent with no filter. */
   area?: ListedArea | null;
+  /** The sample the `sample` filter names, for its pill; null where the store holds no such sample, absent with no filter. Specimens only. */
+  sample?: { sample_number: string } | null;
   /** specimen_id → its newest volunteer and newest expert determination; present only where asked for (`withDeterminations`). */
   determinations?: Map<number, ListedDeterminations>;
   /** specimen_id → the label's own date line (`14.VII2025-3.2`); present only where asked for (`withTableCells`). */
@@ -1330,6 +1349,12 @@ export interface ListedDeterminations {
   volunteer: ListedDetermination | null;
   expert: ListedDetermination | null;
 }
+
+/**
+ * What a sample is called on screen, as the `sample` filter's pill names it: the sample number as stored.
+ * What names a sample on screen is undecided (beeline-d0s5), so this is the one place that choice is made.
+ */
+export const sampleName = (sample: { sample_number: string }): string => sample.sample_number;
 
 /** An area as a listing names it in a filter's pill. */
 export interface ListedArea {
@@ -2090,6 +2115,8 @@ const SAMPLE_WHERE: WhereTable<SampleCond> = {
   place: (v, c) => [placeCondition(v, c)],
   placeKind: () => [],
   area: (v, c) => [insideArea(v, c.reader)],
+  // Specimens only: a sample listing selects nothing of its own by it.
+  sample: () => [],
   collector: (v) => [collectedBy(v)],
   member: (v) => [collectedByMember(v)],
   q: (v) => [sampleSearch(v)],
@@ -2187,7 +2214,7 @@ const SAMPLE_WHERE: WhereTable<SampleCond> = {
  * changes the statement, and the recorded statements (test/listing-sql-recorded.test.ts) say so.
  */
 const SAMPLE_STEPS: readonly Step[] = [
-  "from", "to", "place", "placeKind", "area", "collector", "member", "q", "taxon", "taxonRank",
+  "from", "to", "place", "placeKind", "area", "sample", "collector", "member", "q", "taxon", "taxonRank",
   ["det", "band"], "year", ["det", "state"], "genus", "host", "hostRank", "protectedPlant", "kind", "exact", "labels", "ecdysis", "qc", "flag",
 ];
 checkSteps("samples", SAMPLE_STEPS);
@@ -2550,6 +2577,7 @@ export async function listSamples(
         sql<boolean>`EXISTS (SELECT 1 FROM sample_collector mine
                              WHERE mine.sample_id = s.entity_id AND mine.person_id = ${personId})`.as("mine"),
         sql<boolean>`EXISTS (SELECT 1 FROM printed_sample ps WHERE ps.sample_id = s.entity_id)`.as("printed"),
+        sql<boolean>`${sql.raw(labelsInRunSql("s.entity_id"))}`.as("labels_in_run"),
         sql<number>`coalesce((SELECT w.waiting FROM sample_labels_waiting w WHERE w.sample_id = s.entity_id), 0)`.as(
           "labels_waiting",
         ),
@@ -2584,9 +2612,11 @@ export async function listSamples(
   // as on the sample page (visibleFindings, src/app/record.ts): a hold's
   // note can say where the sample was (CodeRabbit).
   const wordsFor = sampleRows.filter((r) => !r.location_withheld).map((r) => r.sample_id);
-  const [collectors, words] = await Promise.all([
-    collectorsOf(db, ids),
+  const cells = opts.withTableCells === true;
+  const [collectors, words, programNames] = await Promise.all([
+    collectorsOf(db, ids, { withPrograms: cells }),
     opts.withFlagWords === false ? Promise.resolve([]) : findingWords(db, wordsFor),
+    cells ? nameSamplePrograms(db, ids) : Promise.resolve(undefined),
   ]);
   for (const w of words) {
     const flag = findings.get(Number(w.sample_id))?.find((x) => x.rule === w.rule_name);
@@ -2594,6 +2624,7 @@ export async function listSamples(
   }
   return {
     rows: sampleRows,
+    ...(programNames === undefined ? {} : { programNames }),
     total: Number(count?.n ?? 0),
     collectors,
     findings,
@@ -2710,6 +2741,7 @@ const SPECIMEN_WHERE: WhereTable<SpecimenCond> = {
   place: (v, c) => [placeCondition(v, c)],
   placeKind: () => [],
   area: (v, c) => [insideArea(v, c.reader)],
+  sample: (v) => [(eb) => eb("s.entity_id", "=", Number(v))],
   collector: (v) => [collectedBy(v)],
   member: (v) => [collectedByMember(v)],
   q: (v) => {
@@ -2771,7 +2803,7 @@ const specimenNamedIn =
 
 /** The order /specimens applies its filters in; see {@link SAMPLE_STEPS}. */
 const SPECIMEN_STEPS: readonly Step[] = [
-  "from", "to", "place", "placeKind", "area", "collector", "member", "q", "taxon", "taxonRank", "det", "genus", "year", "host", "hostRank", "protectedPlant", "kind", "exact", "labels", "ecdysis", "qc", "flag",
+  "from", "to", "place", "placeKind", "area", "sample", "collector", "member", "q", "taxon", "taxonRank", "det", "genus", "year", "host", "hostRank", "protectedPlant", "kind", "exact", "labels", "ecdysis", "qc", "flag",
 ];
 checkSteps("specimens", SPECIMEN_STEPS);
 
@@ -3002,6 +3034,9 @@ export async function listSpecimens(
     total: Number(count?.n ?? 0),
     collectors: await collectorsOf(db, specimenRows.map((r) => r.sample_id), { withPrograms: cells }),
     area: await listedArea(db, query.area, reader, Math.max(specimenRows.length, Number(count?.n ?? 0))),
+    ...(query.sample === ""
+      ? {}
+      : { sample: (await db.selectFrom("sample").select("sample_number").where("entity_id", "=", Number(query.sample)).executeTakeFirst()) ?? null }),
   };
 }
 

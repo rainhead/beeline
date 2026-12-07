@@ -50,6 +50,10 @@ import { GENUS_ORDINAL, SPECIES_ORDINAL, rankBand } from "../src/app/listings.js
 import { oregonToday } from "../src/oregon-today.js";
 import { createMemoryDb, insertCleanSample, CURRENT_SEASON, rows, scratchPaths, setMethodText } from "./helpers.js";
 
+/** A sample's number on /samples: plain text in the cell after the button's, with its source on a line below (beeline-8jj2.2). */
+const SAMPLE_CELL_A_TO_C = /<td class="align-code">([A-C]-\d)</g;
+const SAMPLE_CELL_D = /<td class="align-code">(D-\d)</g;
+
 const unusedInat: InatClient = {
   authorizeUrl: () => "unused",
   exchangeCode: () => Promise.reject(new Error("not under test")),
@@ -260,7 +264,8 @@ describe("sample listing", () => {
     expect(body).toContain("B-1");
     // The label form, because that is the name that will be printed.
     expect(body).toContain("B. Barnes");
-    expect(body).not.toContain("Bob Barnes");
+    // Bob's full name is only the name's hover text (title), never the text shown.
+    expect(body).not.toMatch(/>Bob Barnes</);
     // Bob's solo sample stays his.
     expect(body).not.toContain("B-2");
     expect(body).toContain("3 samples");
@@ -276,6 +281,21 @@ describe("sample listing", () => {
     expect(body).toContain(`${s.flagMissing.locality}<span class="visually-hidden">: ${s.flagSeverity.blocking}</span>`);
     expect(body).toContain(`<p>${en.qcInstructions.missing_required_field}</p>`);
     expect(body).toContain("clean");
+  });
+
+  it("says what a sample and a specimen are under each heading, filtered or not", async () => {
+    const { app } = await listingApp();
+    const samples = en.listings.samples.intro;
+    const specimens = en.listings.specimens.intro;
+    for (const path of ["/samples", "/samples?scope=all&q=A-1"]) {
+      const body = await get(app, path);
+      expect(body).toContain(`${samples.before} <a href="/specimens">${samples.link}</a>${samples.after}`);
+      expect(body.indexOf(samples.before)).toBeGreaterThan(body.indexOf("<h1>"));
+    }
+    for (const path of ["/specimens", "/specimens?scope=all&q=A-1"]) {
+      const body = await get(app, path);
+      expect(body).toContain(`${specimens.before} <a href="/samples">${specimens.link}</a>${specimens.after}`);
+    }
   });
 
   it("links no row to an observation iNaturalist no longer has (beeline-wcc6)", async () => {
@@ -484,7 +504,8 @@ describe("sample listing", () => {
     const { app } = fx;
     const page = await get(app, "/samples?scope=WaBA");
     expect(page).toContain("B-2");
-    expect(page).toContain(">WABA<");
+    // The Place and program cell names the program in full; the abbreviation is the archives' and the scope's.
+    expect(page).toContain("<div>Washington Bee Atlas</div>");
     // Every row's atlas column in the samples CSV and the specimen columns, which the archives share.
     const [sampleHead, ...sampleLines] = (await (await app.request("/samples.csv?scope=WaBA")).text()).trim().split("\n");
     const [specimenHead, ...specimenRows] = await specimenTable(fx, "scope=WaBA");
@@ -497,9 +518,7 @@ describe("sample listing", () => {
       expect(rows.length, name).toBeGreaterThan(0);
       expect(new Set(rows.map((l) => l[atlas])), name).toEqual(new Set(["WABA"]));
     }
-    // Sorting by atlas sorts by what the column shows, on both listings.
-    expect(await get(app, "/samples?scope=all&sort=atlas")).toContain(">WABA<");
-    // The Specimens page has no Atlas column or order since beeline-wpqm.5; its program line is checked row by row in specimens-table-columns.test.ts.
+    // Neither listing has an Atlas column or order any more (beeline-wpqm.5, beeline-8jj2.2); the program line is checked row by row in specimens-table-columns.test.ts and samples-table-columns.test.ts.
     expect(await get(app, "/programs/WaBA")).toContain(en.programs.meta("WABA", true));
   });
 
@@ -646,9 +665,8 @@ describe("sample listing", () => {
       );
     }
     const body = await get(app, "/samples");
-    // The number is a link to the sample's own page (beeline-2c3.34), so
-    // match the link text rather than a bare cell.
-    const order = ["12", "9", "3"].map((n) => body.indexOf(`>${n}</a>`));
+    // The number is plain text in the Sample cell (beeline-8jj2.2).
+    const order = ["12", "9", "3"].map((n) => body.indexOf(`<td class="align-code">${n}<`));
     expect(order.every((i) => i >= 0)).toBe(true);
     // Descending, and 12 above 9 — length before text, so digits read as numbers.
     expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -872,11 +890,14 @@ describe("sorting", () => {
     expect(asc.indexOf("Gerlach")).toBeLessThan(asc.indexOf("A-2"));
     const desc = await get(app, "/samples?scope=all&sort=place&dir=desc");
     expect(desc.indexOf("Gerlach")).toBeLessThan(desc.indexOf("Anacortes"));
+    // The heading's direction is checked on the Sample column; the Place and program column's two orders are in samples-table-columns.test.ts.
+    const byNumber = await get(app, "/samples?scope=all&sort=number&dir=desc");
+    const byNumberUp = await get(app, "/samples?scope=all&sort=number&dir=asc");
     // The heading says the direction, to a screen reader and to the eye.
-    expect(desc).toContain(`<th aria-sort="descending">`);
-    expect(asc).toContain(`<th aria-sort="ascending">`);
+    expect(byNumber).toMatch(/<th[^>]*aria-sort="descending"/);
+    expect(byNumberUp).toMatch(/<th[^>]*aria-sort="ascending"/);
     // Exactly one column orders the table.
-    expect(desc.match(/<th aria-sort=/g)).toHaveLength(1);
+    expect(byNumber.match(/<th[^>]*aria-sort=/g)).toHaveLength(1);
   });
 
   // The Specimens page no longer has a column for the determination's name or its determiner: those keys fall back to
@@ -960,11 +981,11 @@ describe("floral hosts by what iNaturalist calls them (beeline-rfkj.4)", () => {
     await host("C-1", null, "Plain name");
     return fx;
   }
-  // A sample's number is the pill on /samples; on /specimens it is inside the label's date line, without its hyphen (beeline-wpqm.5).
+  // A sample's number is plain text in its own cell on /samples (beeline-8jj2.2); on /specimens it is inside the label's date line, without its hyphen (beeline-wpqm.5).
   const numbers = (body: string) =>
     [
       ...new Set([
-        ...[...body.matchAll(/class="pill">([A-C]-\d)</g)].map((m) => m[1]!),
+        ...[...body.matchAll(SAMPLE_CELL_A_TO_C)].map((m) => m[1]!),
         ...[...body.matchAll(/-([A-C])(\d)\.\d+</g)].map((m) => `${m[1]}-${m[2]}`),
       ]),
     ].sort();
@@ -1270,11 +1291,11 @@ describe("floral hosts by what iNaturalist calls them (beeline-rfkj.4)", () => {
       await make("D-3", 888, "Uncached obs");
       return fx;
     }
-    // A sample's number is the pill on /samples; on /specimens it is inside the label's date line, without its hyphen (beeline-wpqm.5).
+    // A sample's number is plain text in its own cell on /samples (beeline-8jj2.2); on /specimens it is inside the label's date line, without its hyphen (beeline-wpqm.5).
     const dnumbers = (body: string) =>
       [
         ...new Set([
-          ...[...body.matchAll(/class="pill">(?:F-)?(D-\d)</g)].map((m) => m[1]!),
+          ...[...body.matchAll(SAMPLE_CELL_D)].map((m) => m[1]!),
           ...[...body.matchAll(/-(D)(\d)\.\d+</g)].map((m) => `${m[1]}-${m[2]}`),
         ]),
       ].sort();
@@ -1380,19 +1401,19 @@ describe("a column whose filter is in use is marked (beeline-5ei8)", () => {
   it("keeps the sorted column's marker and the filtered column's apart", async () => {
     const { app, conn } = await listingApp("staffer");
     await conn.run(`UPDATE sample SET kind = 'trap' WHERE sample_number = 'B-1'`);
-    const body = await get(app, "/samples?scope=all&kind=trap&sort=place");
+    const body = await get(app, "/samples?scope=all&kind=trap&sort=number");
     expect(body.match(/aria-sort=/g)).toHaveLength(1);
     expect(body.match(/data-filtered/g)).toHaveLength(1);
     expect(heading(body, "Method")).not.toContain("aria-sort");
-    expect(heading(body, "Place")).not.toContain("data-filtered");
+    expect(heading(body, "Sample")).not.toContain("data-filtered");
   });
 
-  it("does not mark the Atlas column for the scope toggle's own positions", async () => {
+  it("does not mark the Place and program column for the scope toggle's own positions", async () => {
     const { app } = await listingApp("staffer");
     expect(await get(app, "/samples?scope=all")).not.toContain("data-filtered");
     expect(await get(app, "/samples")).not.toContain("data-filtered");
-    // A program chosen in the Atlas column's menu does narrow, and is marked.
-    expect(heading(await get(app, "/samples?scope=WaBA"), "Atlas")).toContain("data-filtered");
+    // A program chosen in the Place and program column's menu does narrow, and is marked.
+    expect(heading(await get(app, "/samples?scope=WaBA"), "Place and program")).toContain("data-filtered");
   });
 });
 
@@ -1474,8 +1495,8 @@ describe("missing values", () => {
   it("spells out an absence that tells the reader something, and dashes one that repeats", async () => {
     const { app } = await listingApp("staffer");
     const samples = await get(app, "/samples?scope=all");
-    // Outside every atlas is an answer, so it is written.
-    expect(samples).toContain(`<span class="meta absent">outside</span>`);
+    // Outside every atlas is an answer, so it is written: the program line says At large.
+    expect(samples).toContain("<div>At large</div>");
     // No floral host repeats down the column: a dash, with its meaning read aloud.
     expect(samples).toContain(
       `<span class="meta absent"><span aria-hidden="true">—</span><span class="visually-hidden">none</span></span>`,
@@ -2146,7 +2167,7 @@ describe("a location iNaturalist keeps from everyone but its observer, on the li
     return fx;
   }
   const rowOf = (body: string, sample: string) =>
-    new RegExp(`<tr><td[^>]*><a href="/samples/\\d+" class="pill">${sample}</a>.*?</tr>`, "s").exec(body)?.[0] ?? "";
+    new RegExp(`<tr>(?:(?!</tr>).)*?<td class="align-code">${sample}<.*?</tr>`, "s").exec(body)?.[0] ?? "";
 
   it("withholds another volunteer's locality, keeping the county and state, and says so", async () => {
     const { app } = await protectedApp("alice");
@@ -2793,7 +2814,7 @@ describe("searching by an iNaturalist observation (beeline-slkv)", () => {
   };
   const samplesFor = async (app: Awaited<ReturnType<typeof listingApp>>["app"], q: string, scope = "all") => {
     const body = await get(app, `/samples?scope=${scope}&q=${encodeURIComponent(q)}`);
-    return [...new Set([...body.matchAll(/class="pill">([A-C]-\d)</g)].map((m) => m[1]!))].sort();
+    return [...new Set([...body.matchAll(SAMPLE_CELL_A_TO_C)].map((m) => m[1]!))].sort();
   };
   const specimensFor = async (app: Awaited<ReturnType<typeof listingApp>>["app"], q: string, scope = "all") => {
     const body = await get(app, `/specimens?scope=${scope}&q=${encodeURIComponent(q)}`);

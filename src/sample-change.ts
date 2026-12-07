@@ -210,7 +210,7 @@ const LOG_HEADER = LOG_COLUMNS.join(",");
 const LOG_WIDTH_WITHOUT_IDS = LOG_COLUMNS.length - 2;
 
 /** Snapshot columns: the reference, then every field the log can speak about. */
-const STATE_COLUMNS = ["collector", "sample_number", "date_start", ...NON_MOVERS] as const;
+export const STATE_COLUMNS = ["collector", "sample_number", "date_start", ...NON_MOVERS] as const;
 /** The header before the snapshot carried ids: still read, never written. */
 const STATE_HEADER_WITHOUT_IDS = STATE_COLUMNS.join(",");
 const STATE_HEADER = `sample_id,${STATE_HEADER_WITHOUT_IDS}`;

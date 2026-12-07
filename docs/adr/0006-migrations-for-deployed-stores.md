@@ -1,7 +1,9 @@
 # ADR 0006: Migrations carry deployed stores forward; the schema stays the schema
 
 **Status:** accepted (2026-08-23) · **Amended** (2026-11-22, beeline-0apa): what
-`--check` compares; see the last section · narrows the "no migration system" stance in
+`--check` compares; see the last section · **Amended** by
+[ADR 0009](0009-authored-changes-in-the-store.md) (2026-12-06): boot may carry
+outside data in once · narrows the "no migration system" stance in
 [roadmap.md](../roadmap.md) · operational context in
 [ADR 0005](0005-app-process-owns-the-store.md)
 

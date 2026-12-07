@@ -8,7 +8,9 @@ snapshot carries ids since cutover (beeline-7r0g, 2026-11-13 — second addendum
 so does every sample entry, and a sample's history is read by its id
 (beeline-zytd, 2026-11-14 — third addendum) · the event change log is a table,
 written by whoever makes the change (beeline-2zej.1.1, 2026-11-19 — fourth
-addendum)
+addendum) · **superseded in part** by
+[ADR 0009](0009-authored-changes-in-the-store.md) (2026-12-06): authored changes
+move into the store, and the snapshot and identity rules stay only in its importer
 
 ## Context
 

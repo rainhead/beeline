@@ -137,9 +137,18 @@ rules derive from the versions it names is a fault to report.
   every act above that id is appended in order. So a process that stops
   between a commit and its append loses nothing while the store survives,
   and the journal catches up at the next boot. What is lost is only an act
-  committed in the moments before the store itself was destroyed. After a
-  restore, a person reads the journal's tail past the restored store's
-  highest change id and repeats those decisions through the API.
+  committed in the moments before the store itself was destroyed.
+- **After a restore.** A restored store hands out again the change ids it had
+  not reached, so ids in the journal can repeat. At boot, a store whose
+  highest change id is below the journal's last one has been put back: boot
+  appends a line saying so, naming the store's highest change id, and from
+  that line on the journal follows the restored store. A reader takes the
+  journal in the stretches between such lines. The acts that were lost are the
+  ones between the restored store's highest change id and the restore line. A
+  person goes through them and repeats each act a person made, through the
+  API: a decision by its value, and an act with no decision (a trap count, a
+  release) by the new values its effects record. Acts of a job, such as a
+  nightly promotion, are not repeated; the next run derives them again.
 - **What a polled source said is kept whole.** Beeline keeps every distinct
   iNaturalist response (`observation_load`). It keeps only the latest pull of
   the old Beeline, and on 2026-12-06 the label text of 78 samples was

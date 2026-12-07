@@ -317,9 +317,9 @@ COMMENT ON VIEW sample_number_conflict IS 'A sample whose number its collector u
 -- Written as a LEFT JOIN that found nothing, not NOT EXISTS (beeline-vwbd).
 -- A filter on sample_id reaches the conflict side either way, but through a
 -- NOT EXISTS it did not reach specimen_on_paper, so asking for one sample's
--- finding still worked out which of all the specimens are on paper: 53 ms
--- for one sample on production's store of 2026-12-06, against 9 with the
--- join. specimen_on_paper may hold several rows per sample, but only the
+-- finding still worked out which of all the specimens are on paper: 53 to
+-- 82 ms for one sample on production's store of 2026-12-06, against 9 to 17
+-- with the join (the range is the machine being busy). specimen_on_paper may hold several rows per sample, but only the
 -- samples that matched none are kept, so no sample is counted twice.
 CREATE VIEW qc_rule_sample_number AS
 SELECT c.sample_id,
@@ -518,8 +518,10 @@ COMMENT ON VIEW qc_rule_count_below_printed IS 'A sample whose declared specimen
 -- clears the flag) or for the volunteer to correct the observation's date or
 -- number. A sample whose date staff set, one of several days (an observation
 -- cannot evidence a range) and a printed one (its date is the label's; not
--- on paper is specimen_on_paper's own test, schema/101, as qc_rule_sample_number
--- asks it) never raise it. Measured on production's copy of 2026-11-25: no
+-- on paper is specimen_on_paper's own test, schema/101, which qc_rule_sample_number
+-- asks too) never raise it. It keeps NOT EXISTS: for one sample it takes 4 ms
+-- on production's store of 2026-12-06, so there is nothing to gain from the
+-- join that qc_rule_sample_number needed (beeline-vwbd). Measured on production's copy of 2026-11-25: no
 -- sample is in this state, so it raises nothing when deployed.
 CREATE VIEW qc_rule_observation_date_differs AS
 SELECT s.entity_id AS sample_id,

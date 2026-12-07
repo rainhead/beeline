@@ -49,9 +49,9 @@ UNION ALL SELECT * FROM qc_rule_non_tracheophyte_host;
 -- of the 23 is planning a query this wide, not running it. With the sample
 -- on every finding, a filter on ONE sample id reaches each rule's own
 -- tables. That held for every rule but duplicate_sample_number until
--- beeline-vwbd (its NOT EXISTS hid specimen_on_paper from the filter: 53 ms
--- for one sample against 9 after). A filter on a SET of ids, such as a
--- listing page's 50 samples, does not reach the tables that rule's first
+-- beeline-vwbd (its NOT EXISTS hid specimen_on_paper from the filter: 53 to
+-- 82 ms for one sample against 9 to 17 after). A filter on a SET of ids, such
+-- as a listing page's 50 samples, does not reach the tables that rule's first
 -- case (samples sharing a collector, date and number) matches against: that
 -- case still reads every sample's key, 60 to 80 ms on production's store of
 -- 2026-12-06, so a page's flags pay it whatever the rewrite.

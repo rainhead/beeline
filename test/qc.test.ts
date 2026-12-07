@@ -545,6 +545,23 @@ describe("QC findings and printability", () => {
     ]);
   });
 
+  test("the sample-number rule gives a printed sample with three specimens no row, and an unprinted one exactly one", async () => {
+    // The rule keeps only samples that matched no specimen on paper, by a LEFT
+    // JOIN (beeline-vwbd). A sample with several specimens on paper must not
+    // survive on one of its rows, and a sample matching none must give one row
+    // whatever the filter. Asked for one sample at a time, as the sample page does.
+    const printed = await insertCleanSample(conn, { sample_number: "'5'" });
+    await conn.run(
+      `INSERT INTO specimen (sample_id, specimen_number, field_number) VALUES (${printed}, 1, '26000010'), (${printed}, 2, '26000011'), (${printed}, 3, '26000012')`,
+    );
+    const twin = await insertCleanSample(conn, { sample_number: "'5'" });
+    const ruleRows = (id: number) =>
+      rows(conn, `SELECT sample_id, rule_name FROM qc_rule_sample_number WHERE sample_id = ${id}`);
+    expect(await ruleRows(printed)).toEqual([]);
+    expect(await ruleRows(twin)).toEqual([[twin, "duplicate_sample_number"]]);
+    expect(await rows(conn, "SELECT sample_id FROM qc_rule_sample_number")).toEqual([[twin]]);
+  });
+
   test("zero-count samples are not printable even when clean", async () => {
     const id = await insertCleanSample(conn, { specimen_count: "0" });
     expect(await findings(id)).toEqual([]);

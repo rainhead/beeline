@@ -1174,8 +1174,8 @@ describe("the file", () => {
 
   it("reads, through its cache, exactly what a fresh parse of the file says, whoever appended", async () => {
     const fresh = async () => {
-      const { changes, restarts, shared } = parseSampleChanges(await readFile(paths.log, "utf8"));
-      return { changes, restarts, shared };
+      const { changes, restarts, shared, restores } = parseSampleChanges(await readFile(paths.log, "utf8"));
+      return { changes, restarts, shared, restores };
     };
     const id = await insertCleanSample(conn);
     await record();

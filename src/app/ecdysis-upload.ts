@@ -32,6 +32,7 @@ import {
   type SpecimenRow,
 } from "./listings.js";
 import type { CsvTiming } from "./request-timing.js";
+import { inatObservationUrl } from "./inat-link.js";
 
 /**
  * The two files a person uploads to Ecdysis by hand (beeline-8dx9.12, Peter,
@@ -1062,8 +1063,6 @@ export async function buildArchive(
  */
 export const ASSOCIATION_HEADER = ["subject identifier: catalogNumber", "resourceUrl", "verbatimSciname"] as const;
 
-export const observationUrl = (observationId: number | bigint): string => `https://www.inaturalist.org/observations/${observationId}`;
-
 const ASSOCIATION_PAGE = 5_000;
 
 /**
@@ -1097,7 +1096,7 @@ async function associationsCsvIn(trx: Kysely<Database>, recorded: readonly Writt
   const lines = [csvExactLine(ASSOCIATION_HEADER)];
   const catalogNumbers = new Map(recorded.map((w) => [w.id, w.catalogNumber]));
   const found = await associationRows(trx, recorded.map((w) => w.id));
-  for (const r of found) lines.push(csvExactLine([catalogNumbers.get(r.specimenId), observationUrl(r.observationId), r.host]));
+  for (const r of found) lines.push(csvExactLine([catalogNumbers.get(r.specimenId), inatObservationUrl(r.observationId), r.host]));
   return { csv: lines.join(""), rows: found.length };
 }
 

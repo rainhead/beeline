@@ -16,6 +16,7 @@ import { loadTaxonSpellings, spellingGroup, spellingPairs, type TaxonSpellingRow
 import { defineListing, fieldOf, type ApiText, type QueryOf, type Reject } from "./listing-definition.js";
 import type { Messages } from "./messages/index.js";
 import { en } from "./messages/en.js";
+import { labelsInRunSql } from "../labels-in-run.js";
 import { xlsxWriter, type XlsxWriterOptions } from "./xlsx.js";
 
 /**
@@ -1124,6 +1125,8 @@ export interface SampleRow {
    * not replace.
    */
   printed: boolean;
+  /** A print run that has not printed holds the sample's labels (`labelsInRunSql`): its entry form is closed, as for a printed one. */
+  labels_in_run: boolean;
   /** Specimens with no label on paper yet, in an active season (sample_labels_waiting); 0 otherwise. */
   labels_waiting: number;
   locality_choices: string | null;
@@ -1282,7 +1285,7 @@ export interface ListingPageOptions {
    * statements of their own, so the download, the API, the archive and the upload's comparison never pay for them:
    * the label's date line of each specimen (`Page.labelLines`, nameLabelLines), the full name of each sample's
    * program (`Page.programNames`, nameSamplePrograms), and, for each collector, their id and their own program's
-   * abbreviation (`collectorsOf` `withPrograms`).
+   * abbreviation (`collectorsOf` `withPrograms`). The Samples table reads the last two (beeline-8jj2.2).
    */
   withTableCells?: boolean;
   /**
@@ -2574,6 +2577,7 @@ export async function listSamples(
         sql<boolean>`EXISTS (SELECT 1 FROM sample_collector mine
                              WHERE mine.sample_id = s.entity_id AND mine.person_id = ${personId})`.as("mine"),
         sql<boolean>`EXISTS (SELECT 1 FROM printed_sample ps WHERE ps.sample_id = s.entity_id)`.as("printed"),
+        sql<boolean>`${sql.raw(labelsInRunSql("s.entity_id"))}`.as("labels_in_run"),
         sql<number>`coalesce((SELECT w.waiting FROM sample_labels_waiting w WHERE w.sample_id = s.entity_id), 0)`.as(
           "labels_waiting",
         ),
@@ -2608,9 +2612,11 @@ export async function listSamples(
   // as on the sample page (visibleFindings, src/app/record.ts): a hold's
   // note can say where the sample was (CodeRabbit).
   const wordsFor = sampleRows.filter((r) => !r.location_withheld).map((r) => r.sample_id);
-  const [collectors, words] = await Promise.all([
-    collectorsOf(db, ids),
+  const cells = opts.withTableCells === true;
+  const [collectors, words, programNames] = await Promise.all([
+    collectorsOf(db, ids, { withPrograms: cells }),
     opts.withFlagWords === false ? Promise.resolve([]) : findingWords(db, wordsFor),
+    cells ? nameSamplePrograms(db, ids) : Promise.resolve(undefined),
   ]);
   for (const w of words) {
     const flag = findings.get(Number(w.sample_id))?.find((x) => x.rule === w.rule_name);
@@ -2618,6 +2624,7 @@ export async function listSamples(
   }
   return {
     rows: sampleRows,
+    ...(programNames === undefined ? {} : { programNames }),
     total: Number(count?.n ?? 0),
     collectors,
     findings,

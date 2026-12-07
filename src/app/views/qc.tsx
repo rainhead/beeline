@@ -5,6 +5,7 @@ import { BatchList } from "./your-bees.js";
 import { determineHref } from "./determine.js";
 import type { Geoprivacy, QcSeverity } from "../../model.js";
 import type { LocalityBasis } from "../../locality-rule.js";
+import { inatObservationUrl } from "../inat-link.js";
 import type { Messages } from "../messages/index.js";
 import { dayHref, type IssueSummary, type Newsletter } from "../newsletters.js";
 import { dayText } from "./newsletters.js";
@@ -302,7 +303,7 @@ function Row({ m, row, others }: { m: Messages; row: DashboardRow; others: strin
   const title =
     row.sample_number === null ? m.qc.unnumberedTitle(row.date_start) : m.qc.sampleTitle(row.sample_number, row.date_start);
   const observationHref =
-    row.inat_observation_id === null ? null : `https://www.inaturalist.org/observations/${row.inat_observation_id}`;
+    row.inat_observation_id === null ? null : inatObservationUrl(row.inat_observation_id);
   const fixHref = row.observation_gone
     ? null
     : (observationHref ?? (row.sample_id === null ? null : `/samples/${row.sample_id}/edit`));

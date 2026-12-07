@@ -1593,6 +1593,40 @@ export interface SampleHoldTable {
   held_by: number | null;
 }
 
+/**
+ * What the sample change log last said about a sample (beeline-j5bd), as text. Not yet read or written. No foreign
+ * key to sample; null means the log has never stated the field, and a value that is empty is an empty string. The
+ * columns after sample_id are STATE_COLUMNS (src/sample-change.ts), in order.
+ */
+export interface SampleStateTable {
+  sample_id: number;
+  collector: string | null;
+  sample_number: string | null;
+  date_start: string | null;
+  kind: string | null;
+  date_end: string | null;
+  specimen_count: string | null;
+  observation: string | null;
+  location: string | null;
+  location_source: string | null;
+  geoprivacy: string | null;
+  taxon_geoprivacy: string | null;
+  country: string | null;
+  state_province: string | null;
+  county: string | null;
+  locality: string | null;
+  protocol: string | null;
+  sampling_effort: string | null;
+  method: string | null;
+  trap_count: string | null;
+  host: string | null;
+  atlas: string | null;
+  atlas_assigned_by: string | null;
+  co_collectors: string | null;
+  hold: string | null;
+  waivers: string | null;
+}
+
 /** A staff decision that a settled season's sample may print, or may not (beeline-3vs.7): a row of its own, kept as written. */
 export interface SamplePrintReleaseEventTable {
   entity_id: Generated<number>;
@@ -2479,6 +2513,7 @@ export interface Database {
   qc_rule: QcRuleTable;
   sample_promotion_finding: SamplePromotionFindingTable;
   sample_hold: SampleHoldTable;
+  sample_state: SampleStateTable;
   sample_print_release_event: SamplePrintReleaseEventTable;
   sample_place_stamped: SamplePlaceStampedTable;
   sample_print_release: SamplePrintReleaseView;

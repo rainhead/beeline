@@ -29,6 +29,7 @@ export function PlaceEdit({
   free,
   printed = false,
   back,
+  popover = false,
 }: {
   m: Messages;
   sampleId: number;
@@ -47,6 +48,8 @@ export function PlaceEdit({
   printed?: boolean;
   /** Where Save and Cancel return to. */
   back: string;
+  /** Drawn in a table cell: the editor floats over the rows below rather than reflowing the table. */
+  popover?: boolean;
 }) {
   const t = m.listings.samples.placeEdit;
   // iNaturalist's own name first, then Beeline's, best first, then what the
@@ -66,7 +69,7 @@ export function PlaceEdit({
   add(locality, t.noteCurrent);
   const id = `place-${sampleId}`;
   return (
-    <InlineEdit label={t.open(sampleNumber)} action={`/samples/${sampleId}/place`} back={back} save={t.save} cancel={t.cancel}>
+    <InlineEdit label={t.open(sampleNumber)} action={`/samples/${sampleId}/place`} back={back} save={t.save} cancel={t.cancel} popover={popover}>
       <Combobox id={id} name="locality" label={t.label} labelHidden value={locality} choices={choices} free={free} />
       {printed && <Meta block>{t.printed}</Meta>}
     </InlineEdit>

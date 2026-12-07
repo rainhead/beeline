@@ -11,16 +11,51 @@ import { describe, expect, it } from "vitest";
 describe("column menu panel", () => {
   it("is anchored to its own heading, with fallbacks that keep it in the window", async () => {
     const css = await readFile("src/app/static/components.css", "utf8");
-    // Each menu names its own anchor, so a panel never anchors to another column's heading.
-    expect(css).toMatch(/th details\.col-menu \{ anchor-scope: --col-menu; \}/);
-    expect(css).toMatch(/th details\.col-menu > summary \{ anchor-name: --col-menu; \}/);
-    const panel = css.match(/@supports \(anchor-name: --col-menu\) and \(anchor-scope: --col-menu\) \{[\s\S]*?position-anchor: --col-menu;[\s\S]*?\n  \}/);
+    // Each details names its own anchor, so a panel never anchors to another column's heading.
+    expect(css).toMatch(/details:has\(> \.panel-anchored\) \{ anchor-scope: --floating-panel; \}/);
+    expect(css).toMatch(/details:has\(> \.panel-anchored\) > summary \{ anchor-name: --floating-panel; \}/);
+    const panel = css.match(/@supports \(anchor-name: --floating-panel\) and \(anchor-scope: --floating-panel\) \{[\s\S]*?position-anchor: --floating-panel;[\s\S]*?\n  \}/);
     expect(panel, "the anchored panel rule").not.toBeNull();
     expect(panel![0]).toContain("top: anchor(bottom)");
     expect(panel![0]).toContain("left: anchor(left)");
-    expect(panel![0]).toContain("position-try-fallbacks: --col-menu-right");
+    expect(panel![0]).toContain("position-try-fallbacks: --panel-right");
     // The panel stays fixed so the table wrapper's sideways scroll cannot clip it.
-    expect(css).toMatch(/th details\.col-menu > \.menu-panel \{\s*position: fixed;/);
+    expect(css).toMatch(/details > \.floating-panel\.panel-anchored \{\s*position: fixed;/);
+  });
+});
+
+/**
+ * One floating panel (beeline-y8wj): a column menu's panel, the download menu's
+ * panel and the editor a table cell opens share one surface rule and, for the
+ * two inside a table, one placement. This holds that they use the shared
+ * classes and that nothing re-declares the surface under another name.
+ */
+describe("floating panel", () => {
+  const layout = () => readFile("src/app/static/layout.css", "utf8");
+  const components = () => readFile("src/app/static/components.css", "utf8");
+
+  it("has one surface rule, and no other rule draws a panel's border and shadow", async () => {
+    const surface = (await layout()).match(/details\.menu > \.menu-panel,\s*\.floating-panel \{([^}]*)\}/);
+    expect(surface, "the shared surface rule").not.toBeNull();
+    for (const part of ["background:", "border:", "border-radius:", "box-shadow:"]) expect(surface![1]).toContain(part);
+    const shadow = "box-shadow: 0 4px 12px rgb(0 0 0 / 0.18)";
+    expect((await layout()).split(shadow).length - 1, "the shadow is written once in layout.css").toBe(1);
+    expect(await components()).not.toContain(shadow);
+  });
+
+  it("is worn by the column menu, the download menu and a table cell's editor, and only the first and last are anchored", async () => {
+    const column = await readFile("src/app/views/components/listing.tsx", "utf8");
+    expect(column).toContain('<div class="menu-panel floating-panel panel-anchored">');
+    const listings = await readFile("src/app/views/listings.tsx", "utf8");
+    expect(listings).toContain('<div class="menu-panel floating-panel">');
+    const edit = await readFile("src/app/views/components/inline-edit.tsx", "utf8");
+    expect(edit).toContain('"inline-edit-form floating-panel panel-anchored"');
+  });
+
+  it("is closed by the menus script on Escape and a click elsewhere, whether a menu or a table cell's editor", async () => {
+    const script = await readFile("src/app/islands/menus.ts", "utf8");
+    expect(script).toContain('"details.menu[open], details.inline-popover[open]"');
+    expect(script).toContain("opened.matches(FLOATING)");
   });
 });
 
@@ -113,16 +148,18 @@ describe("column menu panel on a narrow window", () => {
     const css = await readFile("src/app/static/components.css", "utf8");
     const block = css.match(/@media \(max-width: 63\.99rem\) \{[\s\S]*?\n\}\n/);
     expect(block, "the narrow-window block").not.toBeNull();
-    const rule = block![0].match(/th details\.col-menu > \.menu-panel,\s*th\.align-number details\.col-menu > \.menu-panel \{[^}]*\}/);
-    expect(rule, "the rule for both kinds of column").not.toBeNull();
+    const rule = block![0].match(/details > \.floating-panel\.panel-anchored \{[^}]*\}/);
+    expect(rule, "the rule for every anchored panel").not.toBeNull();
     expect(rule![0]).toContain("left: var(--space-4)");
     expect(rule![0]).toContain("right: var(--space-4)");
     expect(rule![0]).toContain("width: auto");
     // The fallbacks that change left or right would override it, so only the one that moves it above its heading stays.
-    expect(block![0]).toMatch(/position-try-fallbacks: --col-menu-above; \}/);
-    expect(block![0]).not.toMatch(/--col-menu-(left|right|above-right)/);
+    expect(block![0]).toMatch(/position-try-fallbacks: --panel-above; \}/);
+    expect(block![0]).not.toMatch(/--panel-(left|right|above-right)/);
+    // The right-aligned column's own placement is for wide windows only, so it cannot override the narrow rule.
+    expect(css).toMatch(/@media \(min-width: 64rem\) \{\s*th\.align-number details > \.floating-panel\.panel-anchored/);
     // It comes after the anchored rules it overrides.
-    expect(css.indexOf("@media (max-width: 63.99rem)")).toBeGreaterThan(css.indexOf("@position-try --col-menu-above-right"));
+    expect(css.indexOf("@media (max-width: 63.99rem)")).toBeGreaterThan(css.indexOf("@position-try --panel-above-right"));
   });
 });
 

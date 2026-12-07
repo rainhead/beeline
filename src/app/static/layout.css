@@ -100,16 +100,21 @@ details.menu > summary {
 }
 details.menu > summary::-webkit-details-marker { display: none; }
 details.menu > summary:hover, details.menu[open] > summary { background: var(--md-sys-color-surface); }
-details.menu > .menu-panel {
-  position: absolute;
-  top: calc(100% + var(--space-1));
-  min-width: 12rem;
-  padding: var(--space-2) 0;
+/* The surface every floating panel wears (components.css, "Floating panels"): the header's menus, a column menu, the
+   download menu and an editor opened from a table cell. One rule, so changing it changes them all. */
+details.menu > .menu-panel,
+.floating-panel {
   background: var(--md-sys-color-surface);
   color: var(--md-sys-color-on-surface);
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--radius-md);
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.18);
+}
+details.menu > .menu-panel {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  min-width: 12rem;
+  padding: var(--space-2) 0;
   z-index: var(--layer-menu);
   display: flex;
   flex-direction: column;

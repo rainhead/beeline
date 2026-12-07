@@ -553,7 +553,7 @@ function DownloadMenu({
       <summary class="button tonal">
         <ArrowDownTrayIcon /> {label} <ChevronDownIcon />
       </summary>
-      <div class="menu-panel">
+      <div class="menu-panel floating-panel">
         <div class="menu-section">
           {rows.map((row) => (
             <PanelRow href={row.href} icon={<ArrowDownTrayIcon />} hints={row.hints}>
@@ -987,6 +987,7 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
                         free={admin || row.entered}
                         printed={row.printed}
                         back={listingHref(path, query)}
+                        popover
                       />
                     )}
                   </>

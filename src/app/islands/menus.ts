@@ -1,11 +1,14 @@
 /**
- * Dismissal for the header's <details class="menu"> dropdowns. The menus are
- * fully functional without this (native <details> toggling); scripting adds
- * only the conventions a dropdown is expected to honor: clicking elsewhere or
- * pressing Escape closes it, and opening one closes the others.
+ * Dismissal for the header's <details class="menu"> dropdowns, and for an
+ * editor that a table cell's pencil opens as a floating panel (<details
+ * class="inline-popover">, components.css, "Floating panels"). They are fully
+ * functional without this (native <details> toggling); scripting adds only
+ * the conventions a floating panel is expected to honor: clicking elsewhere
+ * or pressing Escape closes it, and opening one closes the others.
  */
 
-const openMenus = () => document.querySelectorAll<HTMLDetailsElement>("details.menu[open]");
+const FLOATING = "details.menu, details.inline-popover";
+const openMenus = () => document.querySelectorAll<HTMLDetailsElement>("details.menu[open], details.inline-popover[open]");
 
 document.addEventListener("click", (e) => {
   for (const menu of openMenus()) {
@@ -28,7 +31,7 @@ document.addEventListener(
   "toggle",
   (e) => {
     const opened = e.target;
-    if (!(opened instanceof HTMLDetailsElement) || !opened.classList.contains("menu") || !opened.open) return;
+    if (!(opened instanceof HTMLDetailsElement) || !opened.matches(FLOATING) || !opened.open) return;
     for (const menu of openMenus()) {
       if (menu !== opened) menu.open = false;
     }

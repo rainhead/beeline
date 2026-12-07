@@ -60,6 +60,11 @@ COMMENT ON VIEW sample_awaiting_place IS 'Settled samples staff have released fo
 -- freeze cannot disagree. A specimen numbered above the count stays
 -- individuated and is qc_rule_count_below_printed's to name.
 --
+-- Who is pending is stated a second time in schema/156 (sample_specimen_stage's
+-- `ready`: the waiting places no run holds yet, where a sample has a count, no
+-- blocking flag and is not awaiting its place), so that view need not read this
+-- one. A change to the rules here changes that view too.
+--
 -- An open request for additional specimens (beeline-3vs.10) adds its places,
 -- count_seen + 1 .. through_place, that nothing numbers, in any season and
 -- whatever the declared count says now (additional_count); a declared place

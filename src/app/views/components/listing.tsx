@@ -226,7 +226,7 @@ export function ColumnMenu({ label, spec }: { label: Child; spec: ColumnMenuSpec
         {sort?.current != null && <OrderArrow direction={sort.current} />}
         <ChevronDownIcon />
       </summary>
-      <div class="menu-panel">
+      <div class="menu-panel floating-panel panel-anchored">
         {sort !== undefined && (
           <div class="menu-section">
             {sort.onlyDesc === undefined && (

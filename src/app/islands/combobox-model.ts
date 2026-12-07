@@ -178,3 +178,13 @@ export function keyAction(state: KeyState, key: string, alt = false, shift = fal
       return same;
   }
 }
+
+/**
+ * What a box shows and holds after its form is reset (Cancel in an inline
+ * editor, beeline-u7r7): what the server drew, with its list closed and
+ * nothing highlighted, whatever was typed or picked since. A box drawn with no
+ * value is empty again.
+ */
+export function afterReset(value: string): { query: string; open: false; active: -1 } {
+  return { query: value, open: false, active: -1 };
+}

@@ -4,6 +4,7 @@ import { personHandle } from "../roster.js";
 import { areaDisplayName } from "../../area-name.js";
 import {
   ALL,
+  EMPTY_QUERY,
   MEMBER_ANY,
   MEMBER_UNRECORDED,
   MINE,
@@ -28,6 +29,7 @@ import {
   type ListedDetermination,
   type SpecimenRow,
   type ListedCollector,
+  sampleName,
 } from "../listings.js";
 import { sampleHref, specimenHref, type LocalitySuggestion } from "../record.js";
 import { ArrowDownTrayIcon, ArrowUpTrayIcon, ChevronDownIcon } from "./icons.js";
@@ -279,6 +281,7 @@ function activeFilters(
   atlases: readonly AtlasOption[],
   homeAtlas: AtlasOption | null,
   area: ListedArea | null | undefined,
+  sample: Page<unknown>["sample"] = undefined,
 ): ScopedPill[] {
   return LISTING.pills(query, m, {
     homeAtlasCode: homeAtlas?.code,
@@ -287,7 +290,11 @@ function activeFilters(
     area,
     taxonPicked: query.taxonRank !== "",
     placePicked: query.placeKind !== "",
-  }).map((pill) => ({
+    sampleName: sample == null ? sample : sampleName(sample),
+  })
+    // The sample filter selects nothing on Samples, so no pill claims it does.
+    .filter((pill) => pill.key !== "sample" || path === "/specimens")
+    .map((pill) => ({
     key: pill.key,
     label: pill.label,
     value: pill.value,
@@ -553,7 +560,7 @@ function DownloadMenu({
       <summary class="button tonal">
         <ArrowDownTrayIcon /> {label} <ChevronDownIcon />
       </summary>
-      <div class="menu-panel">
+      <div class="menu-panel floating-panel">
         <div class="menu-section">
           {rows.map((row) => (
             <PanelRow href={row.href} icon={<ArrowDownTrayIcon />} hints={row.hints}>
@@ -927,7 +934,7 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
   const f = m.listings.filters;
   const path = "/samples";
   const col = { m, path, query, homeAtlasCode: props.homeAtlas?.code, area: page.area };
-  const pills = activeFilters(m, path, query, props.programs ?? atlases, props.homeAtlas ?? null, page.area);
+  const pills = activeFilters(m, path, query, props.programs ?? atlases, props.homeAtlas ?? null, page.area, page.sample);
   return (
     <>
       <PageHeader
@@ -987,6 +994,7 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
                         free={admin || row.entered}
                         printed={row.printed}
                         back={listingHref(path, query)}
+                        popover
                       />
                     )}
                   </>
@@ -1045,14 +1053,20 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
                     </>
                   ),
                 }),
-                // A count, usually alone; a sample with labels waiting adds
-                // "3 waiting on labels" on a line below it, both against the
-                // right edge.
+                // "N specimens" first, against the right edge, linking to those specimens once one has a
+                // label on paper; a sample with labels waiting adds "3 waiting on labels" on a line below.
                 align: "number",
                 cell: (row) => (
                   <>
                     {/* The number as pages show it (sample_specimen_total), and "+ 3 pending" while a request for additional specimens is open (beeline-3vs.10). */}
-                    {m.format.number(row.specimen_total)}
+                    {/* Specimens are records only once a label is on paper (`printed`), so before that the link would open an empty list. */}
+                    {row.printed ? (
+                      <a class="nowrap" href={listingHref("/specimens", EMPTY_QUERY, { scope: ALL, sample: String(row.sample_id) })}>
+                        {f.specimensCount(row.specimen_total)}
+                      </a>
+                    ) : (
+                      <span class="nowrap">{f.specimensCount(row.specimen_total)}</span>
+                    )}
                     {row.specimens_pending > 0 && <> {f.specimensPending(row.specimens_pending)}</>}
                     {row.labels_waiting > 0 && <Meta block>{f.labelsWaitingCount(row.labels_waiting)}</Meta>}
                   </>
@@ -1322,7 +1336,7 @@ export function SpecimenListing(
   const f = m.listings.filters;
   const path = "/specimens";
   const col = { m, path, query, homeAtlasCode: props.homeAtlas?.code, area: page.area };
-  const pills = activeFilters(m, path, query, props.programs ?? atlases, props.homeAtlas ?? null, page.area);
+  const pills = activeFilters(m, path, query, props.programs ?? atlases, props.homeAtlas ?? null, page.area, page.sample);
   // The reprint action's mode (query.act, cleared by the route for anyone
   // but staff): a tick column, whose heading box ticks every row on the page
   // that can be marked and is drawn hidden for the island to reveal.

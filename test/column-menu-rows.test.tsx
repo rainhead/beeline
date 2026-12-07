@@ -18,7 +18,7 @@ const twoOrders = (current: "asc" | "desc" | null) => ({
 /** The menu's panel and its summary, cut apart. */
 function parts(out: string) {
   const summary = out.slice(out.indexOf("<summary"), out.indexOf("</summary>"));
-  const panel = out.slice(out.indexOf('<div class="menu-panel">'), out.indexOf("</details>"));
+  const panel = out.slice(out.indexOf('<div class="menu-panel floating-panel panel-anchored">'), out.indexOf("</details>"));
   return { summary, panel };
 }
 

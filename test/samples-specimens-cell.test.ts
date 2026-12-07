@@ -94,7 +94,15 @@ async function cell(text: (path: string) => Promise<string>, sampleNumber: strin
   if (td === undefined) throw new Error(`no Specimens cell for ${sampleNumber}`);
   return [...td.matchAll(/<div>([\s\S]*?)<\/div>/g)].map((m) => m[1]!);
 }
-const plain = (html: string) => html.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+/** The text a row shows: tags removed until none is left (one pass could join "<scr<b>ipt>" into a tag), spaces collapsed. */
+const plain = (html: string) => {
+  let text = html;
+  for (let prev = ""; prev !== text; ) {
+    prev = text;
+    text = text.replace(/<[^>]*>/g, "");
+  }
+  return text.replace(/\s+/g, " ").trim();
+};
 
 describe("the Specimens cell's lines", () => {
   it("shows each stage above zero, in order, after the total", async () => {

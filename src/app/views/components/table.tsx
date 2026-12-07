@@ -1,5 +1,5 @@
 import type { Child } from "hono/jsx";
-import { ColumnMenu, type ColumnMenuSpec } from "./listing.js";
+import { ColumnMenu, currentOrder, type ColumnMenuSpec } from "./listing.js";
 
 /**
  * What a column holds, which decides how its heading and cells are set
@@ -91,7 +91,7 @@ export function DataTable<Row = never>(
               const cls = alignClass(column.align);
               if (column.hidden) return <th class={cls} aria-label={column.label} />;
               if (column.menu === undefined) return <th class={cls}>{column.heading ?? column.label}</th>;
-              const current = column.menu.sort?.current ?? null;
+              const current = currentOrder(column.menu.sort, column.menu.moreSorts);
               return (
                 <th
                   class={cls}

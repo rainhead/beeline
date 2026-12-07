@@ -1295,7 +1295,7 @@ export function createApp({
     const m = c.get("m");
     const { personId, admin, reader, atlases, programs, query, homeAtlas } = await listingRequest(c);
     countListingView(listingAttributes("samples", "page", query, viewer(c)));
-    const results = await listSamples(db, query, personId, reader, { hostNames: "common", withLocalityChoices: true });
+    const results = await listSamples(db, query, personId, reader, { hostNames: "common", withLocalityChoices: true, withTableCells: true });
     return c.html(
       await page(
         c,

@@ -3,6 +3,7 @@ import { liveEndOf } from "../../live-end.js";
 import type { Messages } from "../messages/index.js";
 import { determineHref } from "./determine.js";
 import { ecdysisRecordUrl } from "../ecdysis-link.js";
+import { inatObservationUrl } from "../inat-link.js";
 import type { SpecimenLabelRow, SpecimenReprint } from "../print-runs.js";
 import type { PrintRunState } from "../../model.js";
 import type { SampleChange } from "../../sample-change.js";
@@ -342,7 +343,7 @@ export function SampleFacts({
             {String(sample.inat_observation_id)} <Meta>{s.observationGone(sample.observation_gone_since)}</Meta>
           </>
         ) : (
-          <a href={`https://www.inaturalist.org/observations/${sample.inat_observation_id}`}>
+          <a href={inatObservationUrl(sample.inat_observation_id)}>
             {String(sample.inat_observation_id)}
           </a>
         ),
@@ -1100,7 +1101,7 @@ function SampleActions({ m, sample, trapEditHref, deleteHref }: { m: Messages; s
   if (sample.inat_observation_id !== null) {
     return (
       <p class="row">
-        <LinkButton href={`https://www.inaturalist.org/observations/${sample.inat_observation_id}`}>
+        <LinkButton href={inatObservationUrl(sample.inat_observation_id)}>
           {s.viewOnInat}
         </LinkButton>
       </p>

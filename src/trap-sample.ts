@@ -2,6 +2,7 @@ import type { DuckDBConnection } from "@duckdb/node-api";
 import { matchCollectors, type MatchedCollector } from "./collector-match.js";
 import { withPrintRunLock } from "./print-run.js";
 import { en } from "./app/messages/en.js";
+import { labelsInRunSql } from "./labels-in-run.js";
 import { setSampleMethodRow } from "./sample-method-row.js";
 
 /**
@@ -845,7 +846,7 @@ export async function loadTrapSample(conn: DuckDBConnection, id: number): Promis
             (SELECT list(p.display_name ORDER BY c.position) FROM sample_collector c JOIN person p ON p.entity_id = c.person_id
              WHERE c.sample_id = s.entity_id) AS collectors,
             NOT EXISTS (SELECT 1 FROM printed_sample ps WHERE ps.sample_id = s.entity_id)
-              AND NOT EXISTS (SELECT 1 FROM sample_label_in_progress lp WHERE lp.sample_id = s.entity_id AND lp.printing_count > 0)
+              AND NOT ${labelsInRunSql("s.entity_id")}
               AS editable
      FROM sample s JOIN sample_entry e ON e.sample_id = s.entity_id
      LEFT JOIN sample_location l ON l.sample_id = s.entity_id

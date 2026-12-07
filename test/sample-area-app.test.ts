@@ -32,6 +32,12 @@ afterAll(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
+/**
+ * The link a sample's row carries on /samples or /specimens: the sample's page, or where the row's Edit button goes (its
+ * correction form, or its entry form), whichever the reader is offered (beeline-8jj2.2).
+ */
+const rowLink = (id: number) => new RegExp(`href="/samples/${id}(?:/edit|/trap)?"`);
+
 async function person(conn: DuckDBConnection, name: string, login: string, userId: number): Promise<number> {
   const [[id]] = (await (
     await conn.run(`INSERT INTO person (display_name) VALUES ('${name}') RETURNING entity_id`)
@@ -96,11 +102,11 @@ describe("a sample inside a wilderness", () => {
     // finding it by the wilderness either.
     const bob = appFor("bob");
     expect(await (await bob.request(`/samples/${sampleId}`)).text()).not.toContain(escaped(note));
-    expect(await (await bob.request(placeSearch("alsea wilderness"))).text()).not.toContain(`/samples/${sampleId}"`);
+    expect(await (await bob.request(placeSearch("alsea wilderness"))).text()).not.toMatch(rowLink(sampleId));
     // Alice collected it, so she sees both.
     const alice = appFor("alice");
     expect(await (await alice.request(`/samples/${sampleId}`)).text()).toContain(escaped(note));
-    expect(await (await alice.request(placeSearch("alsea wilderness"))).text()).toContain(`/samples/${sampleId}"`);
+    expect(await (await alice.request(placeSearch("alsea wilderness"))).text()).toMatch(rowLink(sampleId));
   });
 });
 
@@ -110,14 +116,14 @@ describe("a sample in an ecoregion (beeline-l5so)", () => {
     const bob = appFor("bob");
     expect(await (await bob.request(`/samples/${sampleId}`)).text()).toContain(escaped(ecoNote));
     expect(await (await bob.request(`/specimens/${specimenId}`)).text()).toContain(escaped(ecoNote));
-    expect(await (await bob.request(placeSearch("coast range"))).text()).toContain(`/samples/${sampleId}"`);
+    expect(await (await bob.request(placeSearch("coast range"))).text()).toMatch(rowLink(sampleId));
   });
 
   it("keeps the ecoregion to those who may see where the sample is", async () => {
     const { appFor, sampleId } = await setup("'obscured'");
     const bob = appFor("bob");
     expect(await (await bob.request(`/samples/${sampleId}`)).text()).not.toContain(escaped(ecoNote));
-    expect(await (await bob.request(placeSearch("coast range"))).text()).not.toContain(`/samples/${sampleId}"`);
+    expect(await (await bob.request(placeSearch("coast range"))).text()).not.toMatch(rowLink(sampleId));
     expect(await (await appFor("alice").request(`/samples/${sampleId}`)).text()).toContain(escaped(ecoNote));
   });
 
@@ -241,23 +247,23 @@ describe("the Areas page (beeline-9jd4)", () => {
     const { appFor, sampleId, settledId } = await withSettledRefugeSample();
     const bob = appFor("bob");
     const html = await (await bob.request(areaSearch("/samples", REFUGE_KEY))).text();
-    expect(html).toContain(`/samples/${settledId}"`);
+    expect(html).toMatch(rowLink(settledId));
     expect(html).toContain("Corvallis");
     // The sample in the wilderness is in the same county and not in the refuge.
-    expect(html).not.toContain(`/samples/${sampleId}"`);
+    expect(html).not.toMatch(rowLink(sampleId));
     expect(html).toContain("William L. Finley National Wildlife Refuge");
     expect(html).toContain(en.areas.filter);
     // The specimens listing takes the same filter: the one specimen is the wilderness sample's.
     const specimens = await (await bob.request(areaSearch("/specimens", "wilderness.net:9001"))).text();
-    expect(specimens).toContain(`/samples/${sampleId}"`);
-    expect(await (await bob.request(areaSearch("/specimens", REFUGE_KEY))).text()).not.toContain(`/samples/${sampleId}"`);
+    expect(specimens).toMatch(rowLink(sampleId));
+    expect(await (await bob.request(areaSearch("/specimens", REFUGE_KEY))).text()).not.toMatch(rowLink(sampleId));
   });
 
   it("an area the store does not hold finds nothing, and says so", async () => {
     const { appFor, sampleId, settledId } = await withSettledRefugeSample();
     const html = await (await appFor("bob").request(areaSearch("/samples", "usfws:nowhere"))).text();
-    expect(html).not.toContain(`/samples/${sampleId}"`);
-    expect(html).not.toContain(`/samples/${settledId}"`);
+    expect(html).not.toMatch(rowLink(sampleId));
+    expect(html).not.toMatch(rowLink(settledId));
     expect(html).toContain(en.areas.filterUnknown);
   });
 
@@ -266,16 +272,16 @@ describe("the Areas page (beeline-9jd4)", () => {
     const { appFor, sampleId } = await setup("'obscured'");
     const key = "wilderness.net:9001";
     const bobs = await (await appFor("bob").request(areaSearch("/samples", key))).text();
-    expect(bobs).not.toContain(`/samples/${sampleId}"`);
+    expect(bobs).not.toMatch(rowLink(sampleId));
     // Nor is he told the area's name: the store holds an area only once a
     // sample lies inside it, so the name alone would say one does.
     expect(bobs).not.toContain("Alsea Wilderness");
     expect(bobs).toContain(en.areas.filterUnknown);
     const bobsSpecimens = await (await appFor("bob").request(areaSearch("/specimens", key))).text();
-    expect(bobsSpecimens).not.toContain(`/samples/${sampleId}"`);
+    expect(bobsSpecimens).not.toMatch(rowLink(sampleId));
     expect(bobsSpecimens).not.toContain("Alsea Wilderness");
     // Alice collected it, so she finds it.
-    expect(await (await appFor("alice").request(areaSearch("/samples", key))).text()).toContain(`/samples/${sampleId}"`);
+    expect(await (await appFor("alice").request(areaSearch("/samples", key))).text()).toMatch(rowLink(sampleId));
   });
 });
 

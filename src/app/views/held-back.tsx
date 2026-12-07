@@ -1,3 +1,4 @@
+import { inatObservationUrl } from "../inat-link.js";
 import type { Messages } from "../messages/index.js";
 import type { HeldBack, HeldBackRecord } from "../held-back.js";
 import { programDataHref, type ProgramDataAccess } from "../programs.js";
@@ -115,7 +116,7 @@ function recordColumns(m: Messages): CellColumn<HeldBackRecord>[] {
           {r.observationId === null ? (
             blank
           ) : (
-            <a href={`https://www.inaturalist.org/observations/${r.observationId}`}>{r.observationId}</a>
+            <a href={inatObservationUrl(r.observationId)}>{r.observationId}</a>
           )}
           {r.sample !== null && (
             <Meta block>

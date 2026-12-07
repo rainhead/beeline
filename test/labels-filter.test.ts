@@ -84,13 +84,16 @@ describe("waiting on labels", () => {
     for (const id of [ids.w, ids.x, ids.h, ids.s, ids.t]) expect(printed).not.toContain(sampleLink(id));
   });
 
-  it("counts what is waiting beside the specimens, and only where something is", async () => {
+  it("says what is waiting under the specimens, as ready or held back, and only where something is", async () => {
     const { get } = await setup();
     const page = await get("/samples?scope=all");
-    expect(page).toContain(f.labelsWaitingCount(3)); // W
-    expect(page).toContain(f.labelsWaitingCount(1)); // X
-    expect(page).toContain(f.labelsWaitingCount(2)); // H
-    expect(page.split("waiting on labels").length - 1).toBe(3);
+    // W's three and X's one are in the prepared run, which prints whatever a flag says: ready.
+    expect(page).toContain(f.labelsReadyCount(3)); // W
+    expect(page).toContain(f.labelsReadyCount(1)); // X
+    // H lacks a locality, so its two places are held back.
+    expect(page).toContain(f.labelsHeldBackCount(2));
+    expect(page.split("ready to print").length - 1).toBe(2);
+    expect(page).not.toContain("waiting on labels");
   });
 
   it("on specimens: the specimen's own label", async () => {

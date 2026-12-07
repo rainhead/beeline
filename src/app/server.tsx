@@ -262,6 +262,7 @@ import {
   hostNamesOnce,
   listSamples,
   listSpecimens,
+  samplePageQuery,
   specimenPageQuery,
   type Reader,
   type Page,
@@ -1293,9 +1294,12 @@ export function createApp({
 
   app.get("/samples", async (c) => {
     const m = c.get("m");
-    const { personId, admin, reader, atlases, programs, query, homeAtlas } = await listingRequest(c);
-    countListingView(listingAttributes("samples", "page", query, viewer(c)));
-    const results = await listSamples(db, query, personId, reader, { hostNames: "common", withLocalityChoices: true, withTableCells: true });
+    const listed = await listingRequest(c);
+    const { personId, admin, reader, atlases, programs, homeAtlas } = listed;
+    // The page's menus no longer offer the order by flags (samplePageQuery rewrites it to the date order); the usage counter records the sort as asked.
+    const query = samplePageQuery(listed.query);
+    countListingView(listingAttributes("samples", "page", listed.query, viewer(c)));
+    const results = await listSamples(db, query, personId, reader, { hostNames: "common", withLocalityChoices: true, withTableCells: true, withStages: true });
     return c.html(
       await page(
         c,
@@ -1324,7 +1328,7 @@ export function createApp({
     const body = csvStream(
       SAMPLE_CSV_HEADER,
       async (limit, offset) =>
-        listSamples(db, query, personId, reader, { limit, offset, withTotal: false, withFlagWords: false, hostNames: await hostNames() }),
+        listSamples(db, query, personId, reader, { limit, offset, withTotal: false, hostNames: await hostNames() }),
       sampleCsvRow,
       csvGenerationTiming("samples"),
     );
@@ -1345,7 +1349,6 @@ export function createApp({
         limit: Math.max(0, Math.min(limit, UPLOAD_MAX_ROWS - offset)),
         offset,
         withTotal: false,
-        withFlagWords: false,
         hostNames: "common",
       });
     return c.body(xlsxStream("samples", workbook.header, rows, samplesFileRow, csvGenerationTiming("samples"), workbook.options), 200, {

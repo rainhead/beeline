@@ -2,6 +2,10 @@ import type { DuckDBConnection } from "@duckdb/node-api";
 import { beforeEach, describe, expect, it } from "vitest";
 import { requestAdditionalSpecimens, withdrawAdditionalSpecimens } from "../src/additional-specimens.js";
 import { approveRun, cancelRun, markPrinted, prepareRun, requestReprint } from "../src/print-run.js";
+import { ALL, EMPTY_QUERY, STAFF_READER, listSamples } from "../src/app/listings.js";
+import { createKysely } from "../src/db.js";
+import type { Kysely } from "kysely";
+import type { Database } from "../src/model.js";
 import { createMemoryDb, insertCleanSample, rows, SETTLED_SEASON } from "./helpers.js";
 
 // The stage views (beeline-mkvh): where each specimen is now, counted once.
@@ -11,6 +15,7 @@ const T2 = new Date("2026-09-21T17:00:00Z");
 const T3 = new Date("2026-09-22T16:00:00Z");
 
 let conn: DuckDBConnection;
+let db: Kysely<Database>;
 let ash: number;
 let seq = 0;
 
@@ -18,7 +23,9 @@ const settled = { date_start: `DATE '${SETTLED_SEASON}-07-14'`, date_end: `DATE 
 const by = (now: Date) => ({ personId: ash, now });
 
 beforeEach(async () => {
-  ({ conn } = await createMemoryDb());
+  let instance;
+  ({ instance, conn } = await createMemoryDb());
+  db = createKysely(instance);
   const [[id]] = (await rows(conn, `INSERT INTO person (display_name, given_name, family_name) VALUES ('Ada Ash', 'Ada', 'Ash') RETURNING entity_id`)) as [[number]];
   ash = id;
   seq = 0;
@@ -48,10 +55,19 @@ const determine = (specimenId: number, expert: boolean, name: string | null = "A
 const STAGES = ["expert", "volunteer", "printed", "ready", "awaiting_place", "held_back", "never_printed"] as const;
 type Stages = Record<(typeof STAGES)[number], number>;
 
-/** One sample's row of sample_specimen_stage, with only the stages that are not zero. */
+/**
+ * One sample's row of sample_specimen_stage, with only the stages that are not zero. It also holds the Samples listing's
+ * read of the same sample equal to the view (beeline-8jj2.4): the page reads sample_specimen_stage_part for its samples
+ * and applies the flags it has already read, which saves the view's own read of blocking_sample, and every fixture that
+ * asks for a sample's stages here checks the two agree.
+ */
 async function stages(sampleId: number): Promise<Partial<Stages>> {
   const found = (await rows(conn, `SELECT ${STAGES.join(", ")} FROM sample_specimen_stage WHERE sample_id = ${sampleId}`)) as number[][];
   expect(found).toHaveLength(1);
+  const page = await listSamples(db, { ...EMPTY_QUERY, scope: ALL }, ash, STAFF_READER, { ids: [sampleId], withStages: true, withTotal: false });
+  const read = page.stages?.get(sampleId);
+  expect(read, "the page's read has the sample").toBeDefined();
+  expect(STAGES.map((st) => read![st]), "the page's read equals sample_specimen_stage").toEqual(found[0]!.map(Number));
   return Object.fromEntries(STAGES.map((s, i) => [s, Number(found[0]![i])]).filter(([, n]) => n !== 0));
 }
 

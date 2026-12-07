@@ -722,7 +722,6 @@ export const en = {
       /** The record page's word for net or trap, so the two pages call it one thing. */
       colMethod: "Method",
       colSpecimens: "Specimens",
-      colStatus: "Flags",
       /** The column's two lines: the place, then the full name of the program the sample was collected in (beeline-8jj2.2). */
       colPlaceAndProgram: "Place and program",
       /** Read aloud, never shown: the column holding each row's Edit or View button. */
@@ -1029,8 +1028,20 @@ export const en = {
       sample: "Sample",
       /** The first line of a sample's Specimens cell: its total, linking to those specimens once any has a label on paper. */
       specimensCount: (count: number) => `${n(count)} ${count === 1 ? "specimen" : "specimens"}`,
-      /** Beside a sample's specimen count. */
-      labelsWaitingCount: (count: number) => `${n(count)} waiting on labels`,
+      /**
+       * The lines under a sample's total in its Specimens cell, one per stage a specimen is at now, each said only above
+       * zero (schema/156, beeline-8jj2.4). They say where specimens are, not where they go next.
+       */
+      identifiedByExpertCount: (count: number) => `${n(count)} identified by an expert`,
+      identifiedByVolunteerCount: (count: number) => `${n(count)} identified by a volunteer`,
+      printedNotIdentifiedCount: (count: number) => `${n(count)} printed, not identified`,
+      labelsReadyCount: (count: number) => `${n(count)} ready to print`,
+      /** A released settled sample the nightly update has not placed yet; the hover says why, as the sample page does (printRelease.awaitingPlace). */
+      labelsAwaitingPlaceCount: (count: number) => `${n(count)} awaiting a place`,
+      /** The sample's blocking flags follow, in brackets, each with its explanation on hover. */
+      labelsHeldBackCount: (count: number) => `${n(count)} held back`,
+      /** A settled sample staff have not released: its labels do not print (printRelease.settled). */
+      neverPrintedCount: (count: number) => `${n(count)} never printed`,
       /** Beside a sample's number of specimens while a request for additional specimens is open (beeline-3vs.10). */
       specimensPending: (count: number) => `+ ${n(count)} pending`,
       method: "Method",
@@ -1047,7 +1058,9 @@ export const en = {
       qcClean: "Clean",
       /** A locality flag, or no locality at all: what a suggested locality fixes (beeline-7ywr). */
       qcLocality: "Locality missing or unusable",
-      /** One kind of flag, named as its chip is (status.flag). */
+      /** Before a sample's flag names in its Specimens cell, while a flag filter is in force and nothing is held back: why the row matched. */
+      flaggedNames: "flagged",
+      /** One kind of flag, named by its short name (status.flag). */
       flagKind: "Kind of flag",
       flagKindAny: "Any",
       apply: "Apply",

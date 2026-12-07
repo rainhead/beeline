@@ -119,7 +119,7 @@ export const MEMBER_ANY = "";
 export type QcStatus = "any" | "flagged" | "blocking" | "warning" | "clean" | "locality";
 
 /**
- * Every QC rule, for the Flags column's "kind of flag" filter (beeline-ik0d).
+ * Every QC rule, for the "kind of flag" filter in the Specimens column's menu (beeline-ik0d, beeline-8jj2.4).
  * The schema is the authority (qc_rule, schema/050); a test holds this list
  * to it, as it holds the message catalog's keys.
  */
@@ -1127,8 +1127,6 @@ export interface SampleRow {
   printed: boolean;
   /** A print run that has not printed holds the sample's labels (`labelsInRunSql`): its entry form is closed, as for a printed one. */
   labels_in_run: boolean;
-  /** Specimens with no label on paper yet, in an active season (sample_labels_waiting); 0 otherwise. */
-  labels_waiting: number;
   locality_choices: string | null;
   observed_locality: string | null;
   locality_set_by_other: boolean;
@@ -1261,11 +1259,10 @@ export interface ListingPageOptions {
   /** False skips counting the whole selection; `total` is then 0. */
   withTotal?: boolean;
   /**
-   * False skips reading the findings whose words make a Flags chip
-   * (findingWords): a download shows no chips. The kinds of flag are still
-   * listed, since they come free with the counts.
+   * True reads where each of the page's samples' specimens are now (`Page.stages`, sampleStages) for its Specimens
+   * cell. Only the Samples page shows it: a download, the API's rows and the samples upload's comparison do not.
    */
-  withFlagWords?: boolean;
+  withStages?: boolean;
   /**
    * True reads the names offered for each sample's point (`locality_choices`, nameLocalityChoices) for the page's
    * samples; they are null otherwise. Only the Samples page shows them, for the Place cell's editor: the downloads,
@@ -1319,8 +1316,10 @@ export interface Page<Row> {
   total: number;
   /** sample_id → everyone who collected it, in recordedBy order. */
   collectors: Map<number, ListedCollector[]>;
-  /** sample_id → its flags, for the samples listing's Flags column; absent on specimens. */
+  /** sample_id → its flags, for the samples listing's Specimens cell; absent on specimens. */
   findings?: Map<number, ListedFlag[]>;
+  /** sample_id → how many of its specimens are at each stage, for the samples listing's Specimens cell; present only where asked for (`withStages`). */
+  stages?: Map<number, SampleStages>;
   /** The area the `area` filter names, for its pill; null where the reader is shown nothing in it or the store holds no such area, absent with no filter. */
   area?: ListedArea | null;
   /** The sample the `sample` filter names, for its pill; null where the store holds no such sample, absent with no filter. Specimens only. */
@@ -1658,20 +1657,19 @@ const QC_COUNT_SELECTIONS = [
 ] as const;
 
 /**
- * Which kinds of flag each sample carries, for the Flags column
- * (beeline-ik0d), gathered in the pass that counts them: as rule names it
+ * Which kinds of flag each sample carries, for the Specimens cell's held-back
+ * line and the filters in its menu (beeline-ik0d, beeline-8jj2.4), gathered in the pass that counts them: as rule names it
  * costs nothing more, measured on production's store. What the findings say
  * costs more than it is worth here. Gathered in this pass, it adds about a
  * third to every samples page, since every sample's details are built to be
  * aggregated; asked for afterwards by the page's ids, the union of rules is
  * built again over every sample, the ids not reaching inside it, which cost
- * the same. So only the two chips whose words come from a finding read
- * their rule's own view, for the page's samples (findingWords), and the rest
- * leave their details to the sample page. "rule:severity", comma-separated.
+ * the same. So the listing leaves what a finding says to the sample page.
+ * "rule:severity", comma-separated.
  */
 const FLAG_LIST = sql<string | null>`string_agg(DISTINCT concat(f.rule_name, ':', r.severity), ',')`.as("flag_list");
 
-/** The sample (alias `s`) carries this kind of flag: the Flags column's filter. */
+/** The sample (alias `s`) carries this kind of flag: the filter by one kind of flag. */
 const flaggedWith = (rule: QcRuleName) =>
   sql<boolean>`EXISTS (SELECT 1 FROM sample_qc_finding kf WHERE kf.sample_id = s.entity_id AND kf.rule_name = ${rule})`;
 
@@ -1687,20 +1685,46 @@ function parseFlags(list: string | null): ListedFlag[] {
     .sort((a, b) => (a.severity === b.severity ? a.rule.localeCompare(b.rule) : a.severity === "blocking" ? -1 : 1));
 }
 
+/** How many of a sample's specimens are at each stage, each counted once: the columns of sample_specimen_stage (schema/156). */
+export interface SampleStages {
+  expert: number;
+  volunteer: number;
+  printed: number;
+  ready: number;
+  awaiting_place: number;
+  held_back: number;
+  never_printed: number;
+}
+
 /**
- * The findings whose words make their chip — which fields are missing, and a
- * hold's reason — for one page of samples, each from its rule's own view,
- * which is cheap where the union is not (about 8 ms for a page of 50).
+ * Where each of the given samples' specimens are now, as sample_specimen_stage says, for a page of samples
+ * (beeline-8jj2.4). That view reads blocking_sample, which costs about 300 ms however few samples are asked for
+ * (beeline-vwbd) and which the page has already paid for in the flags it reads, so this reads the view under it,
+ * sample_specimen_stage_part, for the ids, and takes `blocked` from those flags. The rule for a blocked sample is
+ * the view's own, stated again: test/specimen-stage.test.ts holds the two equal on every fixture.
  */
-async function findingWords(db: Kysely<Database>, sampleIds: number[]) {
-  if (sampleIds.length === 0) return [];
-  const ids = sql.join(sampleIds);
-  return (
-    await sql<{ sample_id: number; rule_name: QcRuleName; details: string | null }>`
-      SELECT sample_id, rule_name, details FROM qc_rule_missing_required_field WHERE sample_id IN (${ids})
-      UNION ALL
-      SELECT sample_id, rule_name, details FROM qc_rule_staff_hold WHERE sample_id IN (${ids})`.execute(db)
-  ).rows;
+export async function sampleStages(db: Kysely<Database>, blocked: ReadonlyMap<number, boolean>): Promise<Map<number, SampleStages>> {
+  const stages = new Map<number, SampleStages>();
+  if (blocked.size === 0) return stages;
+  const parts = await db
+    .selectFrom("sample_specimen_stage_part")
+    .selectAll()
+    .where("sample_id", "in", [...blocked.keys()])
+    .execute();
+  for (const p of parts) {
+    // The places a flag holds back are the ones that would otherwise print, on a sample with a count.
+    const prints = p.count_positive && blocked.get(p.sample_id) !== true;
+    stages.set(p.sample_id, {
+      expert: p.expert,
+      volunteer: p.volunteer,
+      printed: p.printed,
+      ready: p.run_ready + (prints ? p.unrun : 0),
+      awaiting_place: p.awaiting_place,
+      held_back: prints ? 0 : p.unrun,
+      never_printed: p.never_printed,
+    });
+  }
+  return stages;
 }
 
 /** The place columns as one haystack: a person types a place, not a column. */
@@ -2467,6 +2491,17 @@ export function specimenPageQuery(query: ListingQuery): ListingQuery {
   return DROPPED_SPECIMEN_PAGE_SORTS.includes(query.sort) ? { ...query, sort: DEFAULT_SORT, dir: defaultDirection(DEFAULT_SORT) } : query;
 }
 
+/**
+ * The sorts the Samples page has no column for since the Flags column folded into the Specimens cell (beeline-8jj2.4).
+ * They stay valid sort keys: the API accepts every one in SAMPLE_SORT_KEYS. This list is the page's alone.
+ */
+const DROPPED_SAMPLE_PAGE_SORTS: readonly SortKey[] = ["flags"];
+
+/** The query the Samples page runs: a sort its menus no longer offer orders by date, written out so the heading shows the order really in force. */
+export function samplePageQuery(query: ListingQuery): ListingQuery {
+  return DROPPED_SAMPLE_PAGE_SORTS.includes(query.sort) ? { ...query, sort: DEFAULT_SORT, dir: defaultDirection(DEFAULT_SORT) } : query;
+}
+
 export async function listSamples(
   db: Kysely<Database>,
   query: ListingQuery,
@@ -2578,9 +2613,6 @@ export async function listSamples(
                              WHERE mine.sample_id = s.entity_id AND mine.person_id = ${personId})`.as("mine"),
         sql<boolean>`EXISTS (SELECT 1 FROM printed_sample ps WHERE ps.sample_id = s.entity_id)`.as("printed"),
         sql<boolean>`${sql.raw(labelsInRunSql("s.entity_id"))}`.as("labels_in_run"),
-        sql<number>`coalesce((SELECT w.waiting FROM sample_labels_waiting w WHERE w.sample_id = s.entity_id), 0)`.as(
-          "labels_waiting",
-        ),
         located(
           hidden,
           sql<string | null>`(SELECT ol.locality FROM observation_locality ol WHERE ol.inat_id = s.inat_observation_id)`,
@@ -2608,26 +2640,20 @@ export async function listSamples(
   if (opts.withLocalityChoices === true) await nameLocalityChoices(db, sampleRows);
   else for (const r of sampleRows) r.locality_choices = null;
   const findings = new Map(sampleRows.map((r) => [r.sample_id, parseFlags(r.flag_list)] as const));
-  // Where the location is withheld from this reader, a finding's words go,
-  // as on the sample page (visibleFindings, src/app/record.ts): a hold's
-  // note can say where the sample was (CodeRabbit).
-  const wordsFor = sampleRows.filter((r) => !r.location_withheld).map((r) => r.sample_id);
   const cells = opts.withTableCells === true;
-  const [collectors, words, programNames] = await Promise.all([
+  const [collectors, stages, programNames] = await Promise.all([
     collectorsOf(db, ids, { withPrograms: cells }),
-    opts.withFlagWords === false ? Promise.resolve([]) : findingWords(db, wordsFor),
+    // A sample is blocked where its flags, which this page has read already, include a blocking one.
+    opts.withStages === true ? sampleStages(db, new Map(sampleRows.map((r) => [r.sample_id, Number(r.blocking) > 0] as const))) : undefined,
     cells ? nameSamplePrograms(db, ids) : Promise.resolve(undefined),
   ]);
-  for (const w of words) {
-    const flag = findings.get(Number(w.sample_id))?.find((x) => x.rule === w.rule_name);
-    if (flag !== undefined && w.details !== null && w.details !== "") flag.details.push(w.details);
-  }
   return {
     rows: sampleRows,
     ...(programNames === undefined ? {} : { programNames }),
     total: Number(count?.n ?? 0),
     collectors,
     findings,
+    ...(stages === undefined ? {} : { stages }),
     area: await listedArea(db, query.area, reader, Math.max(sampleRows.length, Number(count?.n ?? 0))),
   };
 }
@@ -2635,7 +2661,7 @@ export async function listSamples(
 /**
  * The query for a samples page's total: the page's own filters ({@link filteredSamples}),
  * joined to the flag roll-up only when {@link joinsNeeded} says a filter reads it. The page's
- * rows select the roll-up for their Flags column, so they are given `rowsBase`, which has it;
+ * rows select the roll-up for their Specimens cell, so they are given `rowsBase`, which has it;
  * when a status filter needs it the count reuses that base, and otherwise builds one without.
  */
 export async function samplesCountQuery(
@@ -2656,9 +2682,9 @@ export async function samplesCountQuery(
 }
 
 /**
- * One kind of flag on a sample, as the Flags column shows it (beeline-ik0d):
- * the rule, whether it blocks printing, and, for the two rules whose chip is
- * made from them (findingWords), what its findings say.
+ * One kind of flag on a sample (beeline-ik0d): the rule, whether it blocks
+ * printing, and, on the sample page, what its findings say (the listing leaves
+ * `details` empty).
  */
 export interface ListedFlag {
   rule: QcRuleName;

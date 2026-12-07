@@ -23,6 +23,7 @@ import {
   type ListingQuery,
   type Page,
   type SampleRow,
+  type SampleStages,
   type SortKey,
   type SortKind,
   SORTS,
@@ -40,7 +41,6 @@ import {
   Absent,
   Button,
   Callout,
-  Chip,
   DataTable,
   LinkButton,
   EmptyState,
@@ -67,7 +67,6 @@ import {
   type ColumnFilter,
   type TableColumn,
   PlaceEdit,
-  FlagChips,
 } from "./components/index.js";
 
 /**
@@ -466,24 +465,92 @@ function column({ m, path, query, label, sort, fields = [], controls, homeAtlasC
 }
 
 /**
- * The Flags cell (beeline-ik0d, Peter 2026-11-04): the sample's flags as
- * chips (`FlagChips`), blocking first, or a chip saying nothing is flagged.
+ * The Specimens cell: the sample's total, linking to its specimens once one has a label on paper, and under it one quiet
+ * line per stage a specimen is at now, each only above zero (sample_specimen_stage, schema/156, beeline-8jj2.4). The
+ * held-back line ends with the sample's blocking flags, as plain text with each one's explanation on hover; under a flag
+ * filter a flagged sample with nothing held back gets a "flagged: …" line instead. The sample's
+ * heads-up flags (severity "warning") show nowhere in the cell until each is a warning icon in the cell it concerns
+ * (beeline-oxqm).
  */
-function FlagsCell({
+function SpecimensCell({
   m,
+  row,
+  stages,
   flags,
-  sampleId,
-  selected,
+  query,
 }: {
   m: Messages;
+  row: SampleRow;
+  stages: SampleStages | undefined;
   flags: readonly ListedFlag[];
-  sampleId: number;
-  /** The kind the listing is filtered to, shown first so it is never among the hidden (CodeRabbit). */
-  selected: string;
+  query: ListingQuery;
 }) {
-  if (flags.length === 0) return <Chip tone="success">{m.listings.status.clean}</Chip>;
-  const ordered = [...flags.filter((f) => f.rule === selected), ...flags.filter((f) => f.rule !== selected)];
-  return <FlagChips m={m} flags={ordered} sampleId={sampleId} />;
+  const f = m.listings.filters;
+  const lines: Child[] = [];
+  const blocking = flags.filter((x) => x.severity === "blocking");
+  /** Short flag names, each with its explanation on hover. */
+  const flagNames = (list: readonly ListedFlag[]) =>
+    m.format.listParts(list.map((x) => m.listings.status.flag[x.rule])).map((part, i) => {
+      if (part.type === "literal") return part.value;
+      return <span title={m.qcInstructions[list[Math.floor(i / 2)]!.rule]}>{part.value}</span>;
+    });
+  if (stages !== undefined) {
+    const line = (count: number, text: (count: number) => string, title?: string) =>
+      count > 0 && lines.push(<span class="nowrap" title={title}>{text(count)}</span>);
+    line(stages.expert, f.identifiedByExpertCount);
+    line(stages.volunteer, f.identifiedByVolunteerCount);
+    line(stages.printed, f.printedNotIdentifiedCount);
+    line(stages.ready, f.labelsReadyCount);
+    line(stages.awaiting_place, f.labelsAwaitingPlaceCount, m.record.sample.printRelease.awaitingPlace);
+    if (stages.held_back > 0) {
+      lines.push(
+        <>
+          <span class="nowrap">{f.labelsHeldBackCount(stages.held_back)}</span>
+          {blocking.length > 0 && (
+            <>
+              {" "}
+              <Quiet>({flagNames(blocking)})</Quiet>
+            </>
+          )}
+        </>,
+      );
+    }
+    line(stages.never_printed, f.neverPrintedCount);
+  }
+  // While a flag filter is in force, a flagged sample says why it matched in one quiet line. Without a filter nothing is
+  // said. A sample with places held back already names its blocking flags on that line, so the line is then only for a
+  // heads-up flag the `flag` filter is for. A heads-up flag stays hidden (beeline-oxqm) unless the filter is for that kind.
+  const filtering = query.qc !== "any" || query.flag !== "";
+  const heldBack = stages !== undefined && stages.held_back > 0;
+  const shown = flags.filter(
+    (x) => (x.severity === "blocking" && !heldBack) || (query.flag !== "" && x.rule === query.flag && x.severity === "warning"),
+  );
+  if (filtering && shown.length > 0) {
+    lines.push(
+      <Quiet>
+        {f.flaggedNames}: {flagNames(shown)}
+      </Quiet>,
+    );
+  }
+  return (
+    <>
+      <div>
+        {/* Specimens are records only once a label is on paper (`printed`), so before that the link would open an empty list. */}
+        {row.printed ? (
+          <a class="nowrap" href={listingHref("/specimens", EMPTY_QUERY, { scope: ALL, sample: String(row.sample_id) })}>
+            {f.specimensCount(row.specimen_total)}
+          </a>
+        ) : (
+          <span class="nowrap">{f.specimensCount(row.specimen_total)}</span>
+        )}
+        {/* "+ 3 pending" says the places of a request for additional specimens are not yet printed (beeline-3vs.10), which the stages do not say. */}
+        {row.specimens_pending > 0 && <> {f.specimensPending(row.specimens_pending)}</>}
+      </div>
+      {lines.map((line) => (
+        <div>{line}</div>
+      ))}
+    </>
+  );
 }
 
 /** The words a listing's row of actions needs, in the listing's own catalog. */
@@ -1148,7 +1215,7 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
                   ...col,
                   label: copy.colSpecimens,
                   sort: "specimens",
-                  fields: ["taxon", "taxonRank", "det", "labels", "ecdysis"],
+                  fields: ["taxon", "taxonRank", "det", "labels", "ecdysis", "qc", "flag"],
                   controls: (
                     <>
                       <TaxonFilterField id="taxon" name="taxon" rankName="taxon_rank" label={f.taxon} text={query.taxon} pickedRank={query.taxonRank} hint={f.taxonHint} />
@@ -1165,36 +1232,6 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
                         ]}
                       />
                       <EcdysisSelect m={m} query={query} />
-                    </>
-                  ),
-                }),
-                // "N specimens" first, against the right edge, linking to those specimens once one has a
-                // label on paper; a sample with labels waiting adds "3 waiting on labels" on a line below.
-                align: "number",
-                cell: (row) => (
-                  <>
-                    {/* The number as pages show it (sample_specimen_total), and "+ 3 pending" while a request for additional specimens is open (beeline-3vs.10). */}
-                    {/* Specimens are records only once a label is on paper (`printed`), so before that the link would open an empty list. */}
-                    {row.printed ? (
-                      <a class="nowrap" href={listingHref("/specimens", EMPTY_QUERY, { scope: ALL, sample: String(row.sample_id) })}>
-                        {f.specimensCount(row.specimen_total)}
-                      </a>
-                    ) : (
-                      <span class="nowrap">{f.specimensCount(row.specimen_total)}</span>
-                    )}
-                    {row.specimens_pending > 0 && <> {f.specimensPending(row.specimens_pending)}</>}
-                    {row.labels_waiting > 0 && <Meta block>{f.labelsWaitingCount(row.labels_waiting)}</Meta>}
-                  </>
-                ),
-              },
-              {
-                ...column({
-                  ...col,
-                  label: copy.colStatus,
-                  sort: "flags",
-                  fields: ["qc", "flag"],
-                  controls: (
-                    <>
                       <SelectField
                         id="qc"
                         name="qc"
@@ -1209,7 +1246,7 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
                           ["locality", f.qcLocality],
                         ]}
                       />
-                      {/* One kind of flag, named as its chip is (beeline-ik0d). */}
+                      {/* One kind of flag, named as the flag's short name is on the sample page (beeline-ik0d). */}
                       <SelectField
                         id="flag"
                         name="flag"
@@ -1225,14 +1262,11 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
                     </>
                   ),
                 }),
-                cell: (row) => (
-                  <FlagsCell
-                    m={m}
-                    flags={page.findings?.get(row.sample_id) ?? []}
-                    sampleId={row.sample_id}
-                    selected={query.flag}
-                  />
-                ),
+                // "N specimens" first, against the right edge, linking to those specimens once one has a label on paper,
+                // then one line per stage (SpecimensCell). The flags' two filters are in this menu, since the cell
+                // says what holds labels back and the Flags column is gone (beeline-8jj2.4).
+                align: "number",
+                cell: (row) => <SpecimensCell m={m} row={row} stages={page.stages?.get(row.sample_id)} flags={page.findings?.get(row.sample_id) ?? []} query={query} />,
               },
             ]}
           />

@@ -1,9 +1,8 @@
 samples / staff / filter none (scope all) / listSamples
-  1. 3a6b1bcc  []
-  2. 49b2f80e  [50, 0, 11, 11, 11]
-  3. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  4. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  1. 2d463294  [50, 0, 11, 11, 11]
+  2. 3a6b1bcc  []
+  3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / staff / filter none (scope all) / samplesCountQuery
   1. 3a6b1bcc  []
@@ -21,8 +20,8 @@ samples / staff / filter none (scope all) / countSamples by kind
   1. a6a1e660  []
 
 samples / staff / filter scope=mine / listSamples
-  1. 20df407d  [11, 50, 0, 11, 11, 11]
-  2. a08f9b0c  [11]
+  1. a08f9b0c  [11]
+  2. fbd3abc1  [11, 50, 0, 11, 11, 11]
 
 samples / staff / filter scope=mine / samplesCountQuery
   1. a08f9b0c  [11]
@@ -40,11 +39,10 @@ samples / staff / filter scope=mine / countSamples by kind
   1. 38055b88  [11]
 
 samples / staff / filter scope=OBA / listSamples
-  1. 25f1d8f3  [15, 29, 15, 29]
-  2. 38ac7446  [15, 29]
-  3. a6aa573f  ["OBA", 50, 0, 11, 11, 11]
-  4. bda2b40c  [15, 29]
-  5. d8451cc9  ["OBA"]
+  1. 38ac7446  [15, 29]
+  2. 3ade74bb  ["OBA", 50, 0, 11, 11, 11]
+  3. bda2b40c  [15, 29]
+  4. d8451cc9  ["OBA"]
 
 samples / staff / filter scope=OBA / samplesCountQuery
   1. d8451cc9  ["OBA"]
@@ -62,11 +60,10 @@ samples / staff / filter scope=OBA / countSamples by kind
   1. 5a488e8d  ["OBA"]
 
 samples / staff / filter scope=WaBA / listSamples
-  1. 25f1d8f3  [19, 33, 19, 33]
-  2. 38ac7446  [19, 33]
-  3. a6aa573f  ["WaBA", 50, 0, 11, 11, 11]
-  4. bda2b40c  [19, 33]
-  5. d8451cc9  ["WaBA"]
+  1. 38ac7446  [19, 33]
+  2. 3ade74bb  ["WaBA", 50, 0, 11, 11, 11]
+  3. bda2b40c  [19, 33]
+  4. d8451cc9  ["WaBA"]
 
 samples / staff / filter scope=WaBA / samplesCountQuery
   1. d8451cc9  ["WaBA"]
@@ -84,11 +81,10 @@ samples / staff / filter scope=WaBA / countSamples by kind
   1. 5a488e8d  ["WaBA"]
 
 samples / staff / filter scope=BC / listSamples
-  1. 25f1d8f3  [22, 36, 22, 36]
-  2. 38ac7446  [22, 36]
-  3. a6aa573f  ["BC", 50, 0, 11, 11, 11]
-  4. bda2b40c  [22, 36]
-  5. d8451cc9  ["BC"]
+  1. 38ac7446  [22, 36]
+  2. 3ade74bb  ["BC", 50, 0, 11, 11, 11]
+  3. bda2b40c  [22, 36]
+  4. d8451cc9  ["BC"]
 
 samples / staff / filter scope=BC / samplesCountQuery
   1. d8451cc9  ["BC"]
@@ -106,11 +102,10 @@ samples / staff / filter scope=BC / countSamples by kind
   1. 5a488e8d  ["BC"]
 
 samples / staff / filter scope=outside / listSamples
-  1. 25f1d8f3  [26, 40, 26, 40]
-  2. 38ac7446  [26, 40]
-  3. 3d160c47  []
-  4. 7aabfe21  [50, 0, 11, 11, 11]
-  5. bda2b40c  [26, 40]
+  1. 38ac7446  [26, 40]
+  2. 3d160c47  []
+  3. bda2b40c  [26, 40]
+  4. e42ff3b1  [50, 0, 11, 11, 11]
 
 samples / staff / filter scope=outside / samplesCountQuery
   1. 3d160c47  []
@@ -129,7 +124,7 @@ samples / staff / filter scope=outside / countSamples by kind
 
 samples / staff / filter scope=NWR / listSamples
   1. 846c8d80  []
-  2. dad45afd  [50, 0, 11, 11, 11]
+  2. e1eca54b  [50, 0, 11, 11, 11]
 
 samples / staff / filter scope=NWR / samplesCountQuery
   1. 846c8d80  []
@@ -147,11 +142,10 @@ samples / staff / filter scope=NWR / countSamples by kind
   1. 0955a8eb  []
 
 samples / staff / filter scope=MM / listSamples
-  1. 25f1d8f3  [26, 40, 26, 40]
-  2. 38ac7446  [26, 40]
-  3. 3d160c47  []
-  4. 7aabfe21  [50, 0, 11, 11, 11]
-  5. bda2b40c  [26, 40]
+  1. 38ac7446  [26, 40]
+  2. 3d160c47  []
+  3. bda2b40c  [26, 40]
+  4. e42ff3b1  [50, 0, 11, 11, 11]
 
 samples / staff / filter scope=MM / samplesCountQuery
   1. 3d160c47  []
@@ -169,7 +163,7 @@ samples / staff / filter scope=MM / countSamples by kind
   1. ee34aa32  []
 
 samples / staff / filter q=text (corvallis) / listSamples
-  1. 8dd59181  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 50, 0, 11, 11, 11]
+  1. 99bb77e3  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 50, 0, 11, 11, 11]
   2. bd95ea06  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%"]
 
 samples / staff / filter q=text (corvallis) / samplesCountQuery
@@ -188,11 +182,10 @@ samples / staff / filter q=text (corvallis) / countSamples by kind
   1. 580fc25d  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%"]
 
 samples / staff / filter q=field-style text (100) / listSamples
-  1. 24f23ac2  [15, 15]
-  2. 534a046f  [100, 100, "%100%", "%100%", "%100%", "%100%", 50, 0, 11, 11, 11]
-  3. 90d87111  [100, 100, "%100%", "%100%", "%100%", "%100%"]
-  4. d383f00f  [15]
-  5. f255ab57  [15]
+  1. 586e5a7c  [100, 100, "%100%", "%100%", "%100%", "%100%", 50, 0, 11, 11, 11]
+  2. 90d87111  [100, 100, "%100%", "%100%", "%100%", "%100%"]
+  3. d383f00f  [15]
+  4. f255ab57  [15]
 
 samples / staff / filter q=field-style text (100) / samplesCountQuery
   1. 90d87111  [100, 100, "%100%", "%100%", "%100%", "%100%"]
@@ -210,7 +203,7 @@ samples / staff / filter q=field-style text (100) / countSamples by kind
   1. 400e4960  [100, 100, "%100%", "%100%", "%100%", "%100%"]
 
 samples / staff / filter q=observation number / listSamples
-  1. 534a046f  [9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%", 50, 0, 11, 11, 11]
+  1. 586e5a7c  [9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%", 50, 0, 11, 11, 11]
   2. 90d87111  [9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%"]
 
 samples / staff / filter q=observation number / samplesCountQuery
@@ -229,7 +222,7 @@ samples / staff / filter q=observation number / countSamples by kind
   1. 400e4960  [9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%"]
 
 samples / staff / filter q=observation URL / listSamples
-  1. 5240a2e0  [9000003, 9000003, 50, 0, 11, 11, 11]
+  1. 977b0764  [9000003, 9000003, 50, 0, 11, 11, 11]
   2. d1019f92  [9000003, 9000003]
 
 samples / staff / filter q=observation URL / samplesCountQuery
@@ -248,11 +241,10 @@ samples / staff / filter q=observation URL / countSamples by kind
   1. 1e41d33d  [9000003, 9000003]
 
 samples / staff / filter from / listSamples
-  1. 487529d6  ["2024-06-01", 50, 0, 11, 11, 11]
-  2. 63df8f05  ["2024-06-01"]
-  3. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  4. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  1. 63df8f05  ["2024-06-01"]
+  2. a3dd7b11  ["2024-06-01", 50, 0, 11, 11, 11]
+  3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / staff / filter from / samplesCountQuery
   1. 63df8f05  ["2024-06-01"]
@@ -270,8 +262,8 @@ samples / staff / filter from / countSamples by kind
   1. fe4e60d3  ["2024-06-01"]
 
 samples / staff / filter to / listSamples
-  1. 3c362055  ["2024-09-30", 50, 0, 11, 11, 11]
-  2. 7791c346  ["2024-09-30"]
+  1. 7791c346  ["2024-09-30"]
+  2. a5e828f0  ["2024-09-30", 50, 0, 11, 11, 11]
 
 samples / staff / filter to / samplesCountQuery
   1. 7791c346  ["2024-09-30"]
@@ -289,7 +281,7 @@ samples / staff / filter to / countSamples by kind
   1. 1908ba59  ["2024-09-30"]
 
 samples / staff / filter from+to / listSamples
-  1. 260dd4d9  ["2024-06-01", "2024-09-30", 50, 0, 11, 11, 11]
+  1. 215d63ab  ["2024-06-01", "2024-09-30", 50, 0, 11, 11, 11]
   2. cb83bfbb  ["2024-06-01", "2024-09-30"]
 
 samples / staff / filter from+to / samplesCountQuery
@@ -308,11 +300,10 @@ samples / staff / filter from+to / countSamples by kind
   1. 605c188e  ["2024-06-01", "2024-09-30"]
 
 samples / staff / filter place / listSamples
-  1. 9df81a77  ["%corvallis%", 50, 0, 11, 11, 11]
-  2. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  3. a4206af3  ["%corvallis%"]
-  4. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  1. a4206af3  ["%corvallis%"]
+  2. ae992965  ["%corvallis%", 50, 0, 11, 11, 11]
+  3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / staff / filter place / samplesCountQuery
   1. a4206af3  ["%corvallis%"]
@@ -331,8 +322,8 @@ samples / staff / filter place / countSamples by kind
 
 samples / staff / filter area / listSamples
   1. 2bd9097b  ["usfws", "13588"]
-  2. 911128b8  ["usfws", "13588"]
-  3. bbad68a7  ["usfws", "13588", 50, 0, 11, 11, 11]
+  2. 2fefcb78  ["usfws", "13588", 50, 0, 11, 11, 11]
+  3. 911128b8  ["usfws", "13588"]
 
 samples / staff / filter area / samplesCountQuery
   1. 911128b8  ["usfws", "13588"]
@@ -350,11 +341,10 @@ samples / staff / filter area / countSamples by kind
   1. 46b769ef  ["usfws", "13588"]
 
 samples / staff / filter sample / listSamples
-  1. 3a6b1bcc  []
-  2. 49b2f80e  [50, 0, 11, 11, 11]
-  3. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  4. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  1. 2d463294  [50, 0, 11, 11, 11]
+  2. 3a6b1bcc  []
+  3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / staff / filter sample / samplesCountQuery
   1. 3a6b1bcc  []
@@ -372,11 +362,10 @@ samples / staff / filter sample / countSamples by kind
   1. a6a1e660  []
 
 samples / staff / filter collector / listSamples
-  1. 99099fe2  [15, 22, 29, 36]
-  2. ae094301  ["%alice%", "%alice%"]
-  3. b0219c73  ["%alice%", "%alice%", 50, 0, 11, 11, 11]
+  1. 6ff62093  ["%alice%", "%alice%", 50, 0, 11, 11, 11]
+  2. 99099fe2  [15, 22, 29, 36]
+  3. ae094301  ["%alice%", "%alice%"]
   4. c28c29a5  [15, 22, 29, 36]
-  5. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
 
 samples / staff / filter collector / samplesCountQuery
   1. ae094301  ["%alice%", "%alice%"]
@@ -394,11 +383,10 @@ samples / staff / filter collector / countSamples by kind
   1. d4f4b3d7  ["%alice%", "%alice%"]
 
 samples / staff / filter member=WaBA / listSamples
-  1. 83c58d95  ["WaBA", 50, 0, 11, 11, 11]
+  1. 5547860d  ["WaBA", 50, 0, 11, 11, 11]
   2. 99099fe2  [19, 26, 33, 40]
   3. c28c29a5  [19, 26, 33, 40]
-  4. c428f8dc  [19, 26, 33, 40, 19, 26, 33, 40]
-  5. d33282eb  ["WaBA"]
+  4. d33282eb  ["WaBA"]
 
 samples / staff / filter member=WaBA / samplesCountQuery
   1. d33282eb  ["WaBA"]
@@ -417,7 +405,7 @@ samples / staff / filter member=WaBA / countSamples by kind
 
 samples / staff / filter member=program / listSamples
   1. 410bf33f  []
-  2. 55060bff  [50, 0, 11, 11, 11]
+  2. d8f21298  [50, 0, 11, 11, 11]
 
 samples / staff / filter member=program / samplesCountQuery
   1. 410bf33f  []
@@ -435,11 +423,10 @@ samples / staff / filter member=program / countSamples by kind
   1. 35a39512  []
 
 samples / staff / filter member=unrecorded / listSamples
-  1. 5b5fe6f5  [50, 0, 11, 11, 11]
+  1. 903438db  [50, 0, 11, 11, 11]
   2. 99099fe2  [15, 22, 29, 36]
   3. c28c29a5  [15, 22, 29, 36]
-  4. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  5. e279157f  []
+  4. e279157f  []
 
 samples / staff / filter member=unrecorded / samplesCountQuery
   1. e279157f  []
@@ -462,8 +449,7 @@ samples / staff / filter taxon / listSamples
   3. 2bac0e3f  [13, 14]
   4. 99099fe2  [15, 22, 29, 36]
   5. c28c29a5  [15, 22, 29, 36]
-  6. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  7. faf562bf  [13, 14, 50, 0, 11, 11, 11]
+  6. fb258f9c  [13, 14, 50, 0, 11, 11, 11]
 
 samples / staff / filter taxon / samplesCountQuery
   1. 197f8a2d  ["bombus", "bombus%"]
@@ -486,12 +472,11 @@ samples / staff / filter taxon / countSamples by kind
   2. ea388cfd  [13, 14]
 
 samples / staff / filter place_kind=state / listSamples
-  1. 4e701587  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "oregon", "or"]
-  2. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
+  1. 42f0be00  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "oregon", "or", 50, 0, 11, 11, 11]
+  2. 4e701587  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "oregon", "or"]
   3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
   4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
   5. d564379b  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "oregon", "or"]
-  6. f493f2d3  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "oregon", "or", 50, 0, 11, 11, 11]
 
 samples / staff / filter place_kind=state / samplesCountQuery
   1. 4e701587  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "oregon", "or"]
@@ -516,10 +501,9 @@ samples / staff / filter place_kind=state / countSamples by kind
 samples / staff / filter place_kind=county / listSamples
   1. 0917f7ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
   2. 9faac888  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  3. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  4. c588bcd4  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
-  5. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  6. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  5. fa31f6b4  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
 
 samples / staff / filter place_kind=county / samplesCountQuery
   1. 0917f7ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -544,10 +528,9 @@ samples / staff / filter place_kind=county / countSamples by kind
 samples / staff / filter place_kind=locality / listSamples
   1. 00213650  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
   2. 4216ea24  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  3. 79bcedb0  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
-  4. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  5. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  6. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  3. c313cc01  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+  4. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / staff / filter place_kind=locality / samplesCountQuery
   1. 00213650  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -572,7 +555,7 @@ samples / staff / filter place_kind=locality / countSamples by kind
 samples / staff / filter place_kind=locality, found nowhere / listSamples
   1. 00213650  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
   2. 20c3dc3d  ["%corvallis%", "%nowhere%", "%or%"]
-  3. c7085d51  ["%corvallis%", "%nowhere%", "%or%", 50, 0, 11, 11, 11]
+  3. c0af4b12  ["%corvallis%", "%nowhere%", "%or%", 50, 0, 11, 11, 11]
 
 samples / staff / filter place_kind=locality, found nowhere / samplesCountQuery
   1. 00213650  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -596,8 +579,8 @@ samples / staff / filter place_kind=locality, found nowhere / countSamples by ki
 
 samples / staff / filter area / listSamples
   1. 2bd9097b  ["usfws", "13588"]
-  2. 911128b8  ["usfws", "13588"]
-  3. bbad68a7  ["usfws", "13588", 50, 0, 11, 11, 11]
+  2. 2fefcb78  ["usfws", "13588", 50, 0, 11, 11, 11]
+  3. 911128b8  ["usfws", "13588"]
 
 samples / staff / filter area / samplesCountQuery
   1. 911128b8  ["usfws", "13588"]
@@ -615,11 +598,10 @@ samples / staff / filter area / countSamples by kind
   1. 46b769ef  ["usfws", "13588"]
 
 samples / staff / filter sample / listSamples
-  1. 3a6b1bcc  []
-  2. 49b2f80e  [50, 0, 11, 11, 11]
-  3. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  4. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  1. 2d463294  [50, 0, 11, 11, 11]
+  2. 3a6b1bcc  []
+  3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / staff / filter sample / samplesCountQuery
   1. 3a6b1bcc  []
@@ -646,8 +628,7 @@ samples / staff / filter taxon_rank / listSamples
   7. bdba3dca  ["genus", "Bombus"]
   8. bdba3dca  ["genus", "Bombus"]
   9. c28c29a5  [15, 22, 29, 36]
-  10. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  11. faf562bf  [13, 14, 50, 0, 11, 11, 11]
+  10. fb258f9c  [13, 14, 50, 0, 11, 11, 11]
 
 samples / staff / filter taxon_rank / samplesCountQuery
   1. 2bac0e3f  [13, 14]
@@ -681,10 +662,9 @@ samples / staff / filter taxon_rank / countSamples by kind
 
 samples / staff / filter host / listSamples
   1. 1f6fa98a  ["%salvia%", "%salvia%", "%salvia%"]
-  2. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  3. a759b4ef  ["%salvia%", "%salvia%", "%salvia%", 50, 0, 11, 11, 11]
-  4. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  2. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. f5402948  ["%salvia%", "%salvia%", "%salvia%", 50, 0, 11, 11, 11]
 
 samples / staff / filter host / samplesCountQuery
   1. 1f6fa98a  ["%salvia%", "%salvia%", "%salvia%"]
@@ -702,8 +682,8 @@ samples / staff / filter host / countSamples by kind
   1. eac43c1f  ["%salvia%", "%salvia%", "%salvia%"]
 
 samples / staff / filter host_rank=none / listSamples
-  1. 173c6f2e  [50, 0, 11, 11, 11]
-  2. 7c505844  []
+  1. 7c505844  []
+  2. f17a96db  [50, 0, 11, 11, 11]
 
 samples / staff / filter host_rank=none / samplesCountQuery
   1. 7c505844  []
@@ -721,8 +701,8 @@ samples / staff / filter host_rank=none / countSamples by kind
   1. 0fe8f29b  []
 
 samples / staff / filter host_rank=species / listSamples
-  1. a42446c4  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
-  2. b1fe2e96  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 11, 11, 11]
+  1. 62999f8a  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 11, 11, 11]
+  2. a42446c4  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
 
 samples / staff / filter host_rank=species / samplesCountQuery
   1. a42446c4  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
@@ -740,7 +720,7 @@ samples / staff / filter host_rank=species / countSamples by kind
   1. 9b944d87  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
 
 samples / staff / filter host_rank=genus / listSamples
-  1. 43d64d88  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 11, 11, 11]
+  1. 0fdeafb2  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 11, 11, 11]
   2. a31021c4  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
 
 samples / staff / filter host_rank=genus / samplesCountQuery
@@ -760,7 +740,7 @@ samples / staff / filter host_rank=genus / countSamples by kind
 
 samples / staff / filter protected_plant / listSamples
   1. 0cd44fb1  []
-  2. c2d27429  [50, 0, 11, 11, 11]
+  2. c4d1733f  [50, 0, 11, 11, 11]
 
 samples / staff / filter protected_plant / samplesCountQuery
   1. 0cd44fb1  []
@@ -779,7 +759,7 @@ samples / staff / filter protected_plant / countSamples by kind
 
 samples / staff / filter year / listSamples
   1. 09125be8  [2024]
-  2. dff0257d  [2024, 50, 0, 11, 11, 11]
+  2. 2c5b1267  [2024, 50, 0, 11, 11, 11]
 
 samples / staff / filter year / samplesCountQuery
   1. 09125be8  [2024]
@@ -797,11 +777,10 @@ samples / staff / filter year / countSamples by kind
   1. 012b64af  [2024]
 
 samples / staff / filter kind=net / listSamples
-  1. 4dd22436  ["net", 50, 0, 11, 11, 11]
+  1. 0214991a  ["net", 50, 0, 11, 11, 11]
   2. a9696d2e  ["net"]
   3. c30aa57f  [22, 29, 19, 33, 40]
   4. e8e6b623  [22, 29, 19, 33, 40]
-  5. fb121ede  [22, 29, 19, 33, 40, 22, 29, 19, 33, 40]
 
 samples / staff / filter kind=net / samplesCountQuery
   1. a9696d2e  ["net"]
@@ -819,11 +798,10 @@ samples / staff / filter kind=net / countSamples by kind
   1. 74a18f91  ["net"]
 
 samples / staff / filter kind=trap / listSamples
-  1. 0a3a9db6  [15, 36, 26, 15, 36, 26]
-  2. 4dd22436  ["trap", 50, 0, 11, 11, 11]
-  3. 8c802f18  [15, 36, 26]
-  4. a9696d2e  ["trap"]
-  5. ded8fdfc  [15, 36, 26]
+  1. 0214991a  ["trap", 50, 0, 11, 11, 11]
+  2. 8c802f18  [15, 36, 26]
+  3. a9696d2e  ["trap"]
+  4. ded8fdfc  [15, 36, 26]
 
 samples / staff / filter kind=trap / samplesCountQuery
   1. a9696d2e  ["trap"]
@@ -841,11 +819,10 @@ samples / staff / filter kind=trap / countSamples by kind
   1. 74a18f91  ["trap"]
 
 samples / staff / filter det=determined / listSamples
-  1. 1f80b072  [50, 0, 11, 11, 11]
-  2. 99099fe2  [15, 22, 29, 36]
-  3. c28c29a5  [15, 22, 29, 36]
-  4. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  5. ebdef8a1  []
+  1. 99099fe2  [15, 22, 29, 36]
+  2. c28c29a5  [15, 22, 29, 36]
+  3. ebdef8a1  []
+  4. ed71c874  [50, 0, 11, 11, 11]
 
 samples / staff / filter det=determined / samplesCountQuery
   1. ebdef8a1  []
@@ -863,11 +840,10 @@ samples / staff / filter det=determined / countSamples by kind
   1. b0f30961  []
 
 samples / staff / filter det=undetermined / listSamples
-  1. 29de7733  [50, 0, 11, 11, 11]
+  1. 0abe0090  [50, 0, 11, 11, 11]
   2. 99099fe2  [19, 26, 33, 40]
   3. c28c29a5  [19, 26, 33, 40]
-  4. c428f8dc  [19, 26, 33, 40, 19, 26, 33, 40]
-  5. daaa01b8  []
+  4. daaa01b8  []
 
 samples / staff / filter det=undetermined / samplesCountQuery
   1. daaa01b8  []
@@ -885,7 +861,7 @@ samples / staff / filter det=undetermined / countSamples by kind
   1. 1c5d3f5b  []
 
 samples / staff / filter det=coarse / listSamples
-  1. c9df48e7  [50, 0, 11, 11, 11]
+  1. 8da6186a  [50, 0, 11, 11, 11]
   2. e397698c  []
 
 samples / staff / filter det=coarse / samplesCountQuery
@@ -904,8 +880,8 @@ samples / staff / filter det=coarse / countSamples by kind
   1. a0a54a6d  []
 
 samples / staff / filter det=genus / listSamples
-  1. 3492bddc  []
-  2. 91e046e5  [50, 0, 11, 11, 11]
+  1. 056f8eaa  [50, 0, 11, 11, 11]
+  2. 3492bddc  []
 
 samples / staff / filter det=genus / samplesCountQuery
   1. 3492bddc  []
@@ -923,11 +899,10 @@ samples / staff / filter det=genus / countSamples by kind
   1. eac7496d  []
 
 samples / staff / filter det=species / listSamples
-  1. 87c54ab3  [50, 0, 11, 11, 11]
-  2. 99099fe2  [15, 22, 29, 36]
-  3. aaa4a3be  []
+  1. 99099fe2  [15, 22, 29, 36]
+  2. aaa4a3be  []
+  3. bf3c3e3a  [50, 0, 11, 11, 11]
   4. c28c29a5  [15, 22, 29, 36]
-  5. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
 
 samples / staff / filter det=species / samplesCountQuery
   1. aaa4a3be  []
@@ -945,11 +920,10 @@ samples / staff / filter det=species / countSamples by kind
   1. 989647ee  []
 
 samples / staff / filter det=from_genus / listSamples
-  1. 158157a8  [50, 0, 11, 11, 11]
-  2. 359dc579  []
+  1. 359dc579  []
+  2. 794b216b  [50, 0, 11, 11, 11]
   3. 99099fe2  [15, 22, 29, 36]
   4. c28c29a5  [15, 22, 29, 36]
-  5. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
 
 samples / staff / filter det=from_genus / samplesCountQuery
   1. 359dc579  []
@@ -967,7 +941,7 @@ samples / staff / filter det=from_genus / countSamples by kind
   1. 0114deee  []
 
 samples / staff / filter genus_agreement=agreed / listSamples
-  1. 5f390f90  ["agreed", 50, 0, 11, 11, 11]
+  1. 95f531d0  ["agreed", 50, 0, 11, 11, 11]
   2. 96a6c4d2  ["agreed"]
 
 samples / staff / filter genus_agreement=agreed / samplesCountQuery
@@ -986,7 +960,7 @@ samples / staff / filter genus_agreement=agreed / countSamples by kind
   1. 0980a12e  ["agreed"]
 
 samples / staff / filter genus_agreement=disagreed / listSamples
-  1. 5f390f90  ["disagreed", 50, 0, 11, 11, 11]
+  1. 95f531d0  ["disagreed", 50, 0, 11, 11, 11]
   2. 96a6c4d2  ["disagreed"]
 
 samples / staff / filter genus_agreement=disagreed / samplesCountQuery
@@ -1006,10 +980,9 @@ samples / staff / filter genus_agreement=disagreed / countSamples by kind
 
 samples / staff / filter labels=waiting / listSamples
   1. 99099fe2  [15, 22, 29, 36]
-  2. c28c29a5  [15, 22, 29, 36]
-  3. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
+  2. ab501555  [50, 0, 11, 11, 11]
+  3. c28c29a5  [15, 22, 29, 36]
   4. f2ba8664  []
-  5. feb4539a  [50, 0, 11, 11, 11]
 
 samples / staff / filter labels=waiting / samplesCountQuery
   1. f2ba8664  []
@@ -1027,7 +1000,7 @@ samples / staff / filter labels=waiting / countSamples by kind
   1. bcc451ed  []
 
 samples / staff / filter labels=printed / listSamples
-  1. 2d801fa0  [50, 0, 11, 11, 11]
+  1. 1e370f85  [50, 0, 11, 11, 11]
   2. 883646a0  []
 
 samples / staff / filter labels=printed / samplesCountQuery
@@ -1047,7 +1020,7 @@ samples / staff / filter labels=printed / countSamples by kind
 
 samples / staff / filter ecdysis=in / listSamples
   1. 186acf2c  []
-  2. 49b42dba  [50, 0, 11, 11, 11]
+  2. bea50b62  [50, 0, 11, 11, 11]
 
 samples / staff / filter ecdysis=in / samplesCountQuery
   1. 186acf2c  []
@@ -1065,11 +1038,10 @@ samples / staff / filter ecdysis=in / countSamples by kind
   1. d015e418  []
 
 samples / staff / filter ecdysis=not / listSamples
-  1. 89c96864  []
-  2. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
+  1. 447637be  [50, 0, 11, 11, 11]
+  2. 89c96864  []
   3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  4. d00309b2  [50, 0, 11, 11, 11]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / staff / filter ecdysis=not / samplesCountQuery
   1. 89c96864  []
@@ -1088,7 +1060,7 @@ samples / staff / filter ecdysis=not / countSamples by kind
 
 samples / staff / filter ecdysis=expected / listSamples
   1. 333d82b9  ["WaBA", "BC", "WaBA", "BC"]
-  2. a0016771  ["WaBA", "BC", "WaBA", "BC", 50, 0, 11, 11, 11]
+  2. eda53548  ["WaBA", "BC", "WaBA", "BC", 50, 0, 11, 11, 11]
 
 samples / staff / filter ecdysis=expected / samplesCountQuery
   1. 333d82b9  ["WaBA", "BC", "WaBA", "BC"]
@@ -1106,7 +1078,7 @@ samples / staff / filter ecdysis=expected / countSamples by kind
   1. f956f259  ["WaBA", "BC", "WaBA", "BC"]
 
 samples / staff / filter qc=flagged / listSamples
-  1. 050249a7  [50, 0, 11, 11, 11]
+  1. 01fdb5f6  [50, 0, 11, 11, 11]
   2. 8587aa8e  []
 
 samples / staff / filter qc=flagged / samplesCountQuery
@@ -1125,8 +1097,8 @@ samples / staff / filter qc=flagged / countSamples by kind
   1. fa529aae  []
 
 samples / staff / filter qc=blocking / listSamples
-  1. 6a1eaa09  []
-  2. 919e1e97  [50, 0, 11, 11, 11]
+  1. 282fdc7c  [50, 0, 11, 11, 11]
+  2. 6a1eaa09  []
 
 samples / staff / filter qc=blocking / samplesCountQuery
   1. 6a1eaa09  []
@@ -1144,7 +1116,7 @@ samples / staff / filter qc=blocking / countSamples by kind
   1. 8a38f922  []
 
 samples / staff / filter qc=warning / listSamples
-  1. 4ed245f7  [50, 0, 11, 11, 11]
+  1. 6c5b17e6  [50, 0, 11, 11, 11]
   2. b42dd319  []
 
 samples / staff / filter qc=warning / samplesCountQuery
@@ -1164,10 +1136,9 @@ samples / staff / filter qc=warning / countSamples by kind
 
 samples / staff / filter qc=clean / listSamples
   1. 4c0a85d0  []
-  2. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. d595aed4  [50, 0, 11, 11, 11]
+  2. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. fcbb2acc  [50, 0, 11, 11, 11]
 
 samples / staff / filter qc=clean / samplesCountQuery
   1. 4c0a85d0  []
@@ -1185,8 +1156,8 @@ samples / staff / filter qc=clean / countSamples by kind
   1. 3143bc87  []
 
 samples / staff / filter qc=locality / listSamples
-  1. 04bf895c  [50, 0, 11, 11, 11]
-  2. bba40fd5  []
+  1. bba40fd5  []
+  2. ec8858ed  [50, 0, 11, 11, 11]
 
 samples / staff / filter qc=locality / samplesCountQuery
   1. bba40fd5  []
@@ -1205,7 +1176,7 @@ samples / staff / filter qc=locality / countSamples by kind
 
 samples / staff / filter flag=missing_required_field / listSamples
   1. 512b12a7  ["missing_required_field"]
-  2. ff98acbf  ["missing_required_field", 50, 0, 11, 11, 11]
+  2. 8bac887f  ["missing_required_field", 50, 0, 11, 11, 11]
 
 samples / staff / filter flag=missing_required_field / samplesCountQuery
   1. 512b12a7  ["missing_required_field"]
@@ -1224,7 +1195,7 @@ samples / staff / filter flag=missing_required_field / countSamples by kind
 
 samples / staff / filter flag=missing_recommended_field / listSamples
   1. 512b12a7  ["missing_recommended_field"]
-  2. ff98acbf  ["missing_recommended_field", 50, 0, 11, 11, 11]
+  2. 8bac887f  ["missing_recommended_field", 50, 0, 11, 11, 11]
 
 samples / staff / filter flag=missing_recommended_field / samplesCountQuery
   1. 512b12a7  ["missing_recommended_field"]
@@ -1243,7 +1214,7 @@ samples / staff / filter flag=missing_recommended_field / countSamples by kind
 
 samples / staff / filter flag=obscured_no_true_coordinates / listSamples
   1. 512b12a7  ["obscured_no_true_coordinates"]
-  2. ff98acbf  ["obscured_no_true_coordinates", 50, 0, 11, 11, 11]
+  2. 8bac887f  ["obscured_no_true_coordinates", 50, 0, 11, 11, 11]
 
 samples / staff / filter flag=obscured_no_true_coordinates / samplesCountQuery
   1. 512b12a7  ["obscured_no_true_coordinates"]
@@ -1262,7 +1233,7 @@ samples / staff / filter flag=obscured_no_true_coordinates / countSamples by kin
 
 samples / staff / filter flag=locality_format / listSamples
   1. 512b12a7  ["locality_format"]
-  2. ff98acbf  ["locality_format", 50, 0, 11, 11, 11]
+  2. 8bac887f  ["locality_format", 50, 0, 11, 11, 11]
 
 samples / staff / filter flag=locality_format / samplesCountQuery
   1. 512b12a7  ["locality_format"]
@@ -1281,7 +1252,7 @@ samples / staff / filter flag=locality_format / countSamples by kind
 
 samples / staff / filter flag=place_unabbreviated / listSamples
   1. 512b12a7  ["place_unabbreviated"]
-  2. ff98acbf  ["place_unabbreviated", 50, 0, 11, 11, 11]
+  2. 8bac887f  ["place_unabbreviated", 50, 0, 11, 11, 11]
 
 samples / staff / filter flag=place_unabbreviated / samplesCountQuery
   1. 512b12a7  ["place_unabbreviated"]
@@ -1300,7 +1271,7 @@ samples / staff / filter flag=place_unabbreviated / countSamples by kind
 
 samples / staff / filter flag=place_unrecognised / listSamples
   1. 512b12a7  ["place_unrecognised"]
-  2. ff98acbf  ["place_unrecognised", 50, 0, 11, 11, 11]
+  2. 8bac887f  ["place_unrecognised", 50, 0, 11, 11, 11]
 
 samples / staff / filter flag=place_unrecognised / samplesCountQuery
   1. 512b12a7  ["place_unrecognised"]
@@ -1319,7 +1290,7 @@ samples / staff / filter flag=place_unrecognised / countSamples by kind
 
 samples / staff / filter flag=coordinate_uncertainty / listSamples
   1. 512b12a7  ["coordinate_uncertainty"]
-  2. ff98acbf  ["coordinate_uncertainty", 50, 0, 11, 11, 11]
+  2. 8bac887f  ["coordinate_uncertainty", 50, 0, 11, 11, 11]
 
 samples / staff / filter flag=coordinate_uncertainty / samplesCountQuery
   1. 512b12a7  ["coordinate_uncertainty"]
@@ -1338,7 +1309,7 @@ samples / staff / filter flag=coordinate_uncertainty / countSamples by kind
 
 samples / staff / filter flag=coordinate_out_of_region / listSamples
   1. 512b12a7  ["coordinate_out_of_region"]
-  2. ff98acbf  ["coordinate_out_of_region", 50, 0, 11, 11, 11]
+  2. 8bac887f  ["coordinate_out_of_region", 50, 0, 11, 11, 11]
 
 samples / staff / filter flag=coordinate_out_of_region / samplesCountQuery
   1. 512b12a7  ["coordinate_out_of_region"]
@@ -1357,7 +1328,7 @@ samples / staff / filter flag=coordinate_out_of_region / countSamples by kind
 
 samples / staff / filter flag=non_tracheophyte_host / listSamples
   1. 512b12a7  ["non_tracheophyte_host"]
-  2. ff98acbf  ["non_tracheophyte_host", 50, 0, 11, 11, 11]
+  2. 8bac887f  ["non_tracheophyte_host", 50, 0, 11, 11, 11]
 
 samples / staff / filter flag=non_tracheophyte_host / samplesCountQuery
   1. 512b12a7  ["non_tracheophyte_host"]
@@ -1376,7 +1347,7 @@ samples / staff / filter flag=non_tracheophyte_host / countSamples by kind
 
 samples / staff / filter flag=duplicate_sample_number / listSamples
   1. 512b12a7  ["duplicate_sample_number"]
-  2. ff98acbf  ["duplicate_sample_number", 50, 0, 11, 11, 11]
+  2. 8bac887f  ["duplicate_sample_number", 50, 0, 11, 11, 11]
 
 samples / staff / filter flag=duplicate_sample_number / samplesCountQuery
   1. 512b12a7  ["duplicate_sample_number"]
@@ -1395,7 +1366,7 @@ samples / staff / filter flag=duplicate_sample_number / countSamples by kind
 
 samples / staff / filter flag=count_mismatch / listSamples
   1. 512b12a7  ["count_mismatch"]
-  2. ff98acbf  ["count_mismatch", 50, 0, 11, 11, 11]
+  2. 8bac887f  ["count_mismatch", 50, 0, 11, 11, 11]
 
 samples / staff / filter flag=count_mismatch / samplesCountQuery
   1. 512b12a7  ["count_mismatch"]
@@ -1414,7 +1385,7 @@ samples / staff / filter flag=count_mismatch / countSamples by kind
 
 samples / staff / filter flag=count_below_printed / listSamples
   1. 512b12a7  ["count_below_printed"]
-  2. ff98acbf  ["count_below_printed", 50, 0, 11, 11, 11]
+  2. 8bac887f  ["count_below_printed", 50, 0, 11, 11, 11]
 
 samples / staff / filter flag=count_below_printed / samplesCountQuery
   1. 512b12a7  ["count_below_printed"]
@@ -1433,7 +1404,7 @@ samples / staff / filter flag=count_below_printed / countSamples by kind
 
 samples / staff / filter flag=within_sample_disagreement / listSamples
   1. 512b12a7  ["within_sample_disagreement"]
-  2. ff98acbf  ["within_sample_disagreement", 50, 0, 11, 11, 11]
+  2. 8bac887f  ["within_sample_disagreement", 50, 0, 11, 11, 11]
 
 samples / staff / filter flag=within_sample_disagreement / samplesCountQuery
   1. 512b12a7  ["within_sample_disagreement"]
@@ -1452,7 +1423,7 @@ samples / staff / filter flag=within_sample_disagreement / countSamples by kind
 
 samples / staff / filter flag=observation_missing_upstream / listSamples
   1. 512b12a7  ["observation_missing_upstream"]
-  2. ff98acbf  ["observation_missing_upstream", 50, 0, 11, 11, 11]
+  2. 8bac887f  ["observation_missing_upstream", 50, 0, 11, 11, 11]
 
 samples / staff / filter flag=observation_missing_upstream / samplesCountQuery
   1. 512b12a7  ["observation_missing_upstream"]
@@ -1471,7 +1442,7 @@ samples / staff / filter flag=observation_missing_upstream / countSamples by kin
 
 samples / staff / filter flag=observation_date_differs / listSamples
   1. 512b12a7  ["observation_date_differs"]
-  2. ff98acbf  ["observation_date_differs", 50, 0, 11, 11, 11]
+  2. 8bac887f  ["observation_date_differs", 50, 0, 11, 11, 11]
 
 samples / staff / filter flag=observation_date_differs / samplesCountQuery
   1. 512b12a7  ["observation_date_differs"]
@@ -1490,7 +1461,7 @@ samples / staff / filter flag=observation_date_differs / countSamples by kind
 
 samples / staff / filter flag=staff_hold / listSamples
   1. 512b12a7  ["staff_hold"]
-  2. ff98acbf  ["staff_hold", 50, 0, 11, 11, 11]
+  2. 8bac887f  ["staff_hold", 50, 0, 11, 11, 11]
 
 samples / staff / filter flag=staff_hold / samplesCountQuery
   1. 512b12a7  ["staff_hold"]
@@ -1508,8 +1479,8 @@ samples / staff / filter flag=staff_hold / countSamples by kind
   1. 3fba98c0  ["staff_hold"]
 
 samples / staff / filter page=2 / listSamples
-  1. 3a6b1bcc  []
-  2. 49b2f80e  [50, 50, 11, 11, 11]
+  1. 2d463294  [50, 50, 11, 11, 11]
+  2. 3a6b1bcc  []
 
 samples / staff / filter page=2 / samplesCountQuery
   1. 3a6b1bcc  []
@@ -1527,11 +1498,10 @@ samples / staff / filter page=2 / countSamples by kind
   1. a6a1e660  []
 
 samples / staff / sort date asc / listSamples
-  1. 3a6b1bcc  []
-  2. a2db0924  [19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36]
+  1. 1395f7e7  [50, 0, 11, 11, 11]
+  2. 3a6b1bcc  []
   3. c8e32b6b  [19, 26, 33, 40, 15, 22, 29, 36]
-  4. cb3b9d00  [50, 0, 11, 11, 11]
-  5. d220cd35  [19, 26, 33, 40, 15, 22, 29, 36]
+  4. d220cd35  [19, 26, 33, 40, 15, 22, 29, 36]
 
 samples / staff / sort date asc / samplesCountQuery
   1. 3a6b1bcc  []
@@ -1549,11 +1519,10 @@ samples / staff / sort date asc / countSamples by kind
   1. a6a1e660  []
 
 samples / staff / sort date desc / listSamples
-  1. 3a6b1bcc  []
-  2. 49b2f80e  [50, 0, 11, 11, 11]
-  3. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  4. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  1. 2d463294  [50, 0, 11, 11, 11]
+  2. 3a6b1bcc  []
+  3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / staff / sort date desc / samplesCountQuery
   1. 3a6b1bcc  []
@@ -1572,10 +1541,9 @@ samples / staff / sort date desc / countSamples by kind
 
 samples / staff / sort number asc / listSamples
   1. 3a6b1bcc  []
-  2. 839a7322  [50, 0, 11, 11, 11]
-  3. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  4. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  2. 8faefa1a  [50, 0, 11, 11, 11]
+  3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / staff / sort number asc / samplesCountQuery
   1. 3a6b1bcc  []
@@ -1593,11 +1561,10 @@ samples / staff / sort number asc / countSamples by kind
   1. a6a1e660  []
 
 samples / staff / sort number desc / listSamples
-  1. 0f064192  [50, 0, 11, 11, 11]
-  2. 3a6b1bcc  []
-  3. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  4. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  1. 3a6b1bcc  []
+  2. ad2db42e  [50, 0, 11, 11, 11]
+  3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / staff / sort number desc / samplesCountQuery
   1. 3a6b1bcc  []
@@ -1616,10 +1583,9 @@ samples / staff / sort number desc / countSamples by kind
 
 samples / staff / sort collector asc / listSamples
   1. 3a6b1bcc  []
-  2. 7177d2b8  [50, 0, 11, 11, 11]
-  3. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  4. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  2. b7c01ae9  [50, 0, 11, 11, 11]
+  3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / staff / sort collector asc / samplesCountQuery
   1. 3a6b1bcc  []
@@ -1637,11 +1603,10 @@ samples / staff / sort collector asc / countSamples by kind
   1. a6a1e660  []
 
 samples / staff / sort collector desc / listSamples
-  1. 27c1b3bb  [50, 0, 11, 11, 11]
-  2. 3a6b1bcc  []
-  3. a2db0924  [19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36]
-  4. c8e32b6b  [19, 26, 33, 40, 15, 22, 29, 36]
-  5. d220cd35  [19, 26, 33, 40, 15, 22, 29, 36]
+  1. 3a6b1bcc  []
+  2. 5c1d6ad9  [50, 0, 11, 11, 11]
+  3. c8e32b6b  [19, 26, 33, 40, 15, 22, 29, 36]
+  4. d220cd35  [19, 26, 33, 40, 15, 22, 29, 36]
 
 samples / staff / sort collector desc / samplesCountQuery
   1. 3a6b1bcc  []
@@ -1660,10 +1625,9 @@ samples / staff / sort collector desc / countSamples by kind
 
 samples / staff / sort place asc / listSamples
   1. 3a6b1bcc  []
-  2. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  3. b2e1fa01  [50, 0, 11, 11, 11]
-  4. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  2. 9dc02242  [50, 0, 11, 11, 11]
+  3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / staff / sort place asc / samplesCountQuery
   1. 3a6b1bcc  []
@@ -1681,11 +1645,10 @@ samples / staff / sort place asc / countSamples by kind
   1. a6a1e660  []
 
 samples / staff / sort place desc / listSamples
-  1. 168668d5  [50, 0, 11, 11, 11]
-  2. 3a6b1bcc  []
-  3. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  4. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  1. 3a6b1bcc  []
+  2. 558ac2f6  [50, 0, 11, 11, 11]
+  3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / staff / sort place desc / samplesCountQuery
   1. 3a6b1bcc  []
@@ -1703,11 +1666,10 @@ samples / staff / sort place desc / countSamples by kind
   1. a6a1e660  []
 
 samples / staff / sort host asc / listSamples
-  1. 3a6b1bcc  []
-  2. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
+  1. 20fd5007  [50, 0, 11, 11, 11]
+  2. 3a6b1bcc  []
   3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  4. cfa1cd6a  [50, 0, 11, 11, 11]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / staff / sort host asc / samplesCountQuery
   1. 3a6b1bcc  []
@@ -1726,10 +1688,9 @@ samples / staff / sort host asc / countSamples by kind
 
 samples / staff / sort host desc / listSamples
   1. 3a6b1bcc  []
-  2. 401cfa87  [50, 0, 11, 11, 11]
-  3. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  4. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  2. 7f2cdcc4  [50, 0, 11, 11, 11]
+  3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / staff / sort host desc / samplesCountQuery
   1. 3a6b1bcc  []
@@ -1748,10 +1709,9 @@ samples / staff / sort host desc / countSamples by kind
 
 samples / staff / sort specimens asc / listSamples
   1. 3a6b1bcc  []
-  2. 47c360be  [50, 0, 11, 11, 11]
-  3. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  4. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  2. a446b121  [50, 0, 11, 11, 11]
+  3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / staff / sort specimens asc / samplesCountQuery
   1. 3a6b1bcc  []
@@ -1770,10 +1730,9 @@ samples / staff / sort specimens asc / countSamples by kind
 
 samples / staff / sort specimens desc / listSamples
   1. 3a6b1bcc  []
-  2. 6f4e010b  [50, 0, 11, 11, 11]
-  3. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  4. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  2. a0888896  [50, 0, 11, 11, 11]
+  3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / staff / sort specimens desc / samplesCountQuery
   1. 3a6b1bcc  []
@@ -1792,10 +1751,9 @@ samples / staff / sort specimens desc / countSamples by kind
 
 samples / staff / sort flags asc / listSamples
   1. 3a6b1bcc  []
-  2. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  3. aba4b934  [50, 0, 11, 11, 11]
-  4. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  2. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d88fce35  [50, 0, 11, 11, 11]
 
 samples / staff / sort flags asc / samplesCountQuery
   1. 3a6b1bcc  []
@@ -1813,11 +1771,10 @@ samples / staff / sort flags asc / countSamples by kind
   1. a6a1e660  []
 
 samples / staff / sort flags desc / listSamples
-  1. 3a6b1bcc  []
-  2. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
+  1. 1a566cd7  [50, 0, 11, 11, 11]
+  2. 3a6b1bcc  []
   3. c8e32b6b  [15, 22, 29, 36, 19, 26, 33, 40]
   4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. d55b9108  [50, 0, 11, 11, 11]
 
 samples / staff / sort flags desc / samplesCountQuery
   1. 3a6b1bcc  []
@@ -1835,11 +1792,10 @@ samples / staff / sort flags desc / countSamples by kind
   1. a6a1e660  []
 
 samples / staff / sort atlas asc / listSamples
-  1. 07d05c13  [50, 0, 11, 11, 11]
-  2. 3a6b1bcc  []
-  3. a2db0924  [22, 36, 15, 29, 19, 33, 26, 40, 22, 36, 15, 29, 19, 33, 26, 40]
-  4. c8e32b6b  [22, 36, 15, 29, 19, 33, 26, 40]
-  5. d220cd35  [22, 36, 15, 29, 19, 33, 26, 40]
+  1. 3a6b1bcc  []
+  2. a1d5f54b  [50, 0, 11, 11, 11]
+  3. c8e32b6b  [22, 36, 15, 29, 19, 33, 26, 40]
+  4. d220cd35  [22, 36, 15, 29, 19, 33, 26, 40]
 
 samples / staff / sort atlas asc / samplesCountQuery
   1. 3a6b1bcc  []
@@ -1857,11 +1813,10 @@ samples / staff / sort atlas asc / countSamples by kind
   1. a6a1e660  []
 
 samples / staff / sort atlas desc / listSamples
-  1. 3a6b1bcc  []
-  2. 8dbdfde9  [50, 0, 11, 11, 11]
-  3. a2db0924  [19, 33, 15, 29, 22, 36, 26, 40, 19, 33, 15, 29, 22, 36, 26, 40]
-  4. c8e32b6b  [19, 33, 15, 29, 22, 36, 26, 40]
-  5. d220cd35  [19, 33, 15, 29, 22, 36, 26, 40]
+  1. 28f124ff  [50, 0, 11, 11, 11]
+  2. 3a6b1bcc  []
+  3. c8e32b6b  [19, 33, 15, 29, 22, 36, 26, 40]
+  4. d220cd35  [19, 33, 15, 29, 22, 36, 26, 40]
 
 samples / staff / sort atlas desc / samplesCountQuery
   1. 3a6b1bcc  []
@@ -1879,8 +1834,8 @@ samples / staff / sort atlas desc / countSamples by kind
   1. a6a1e660  []
 
 samples / staff / combo q+place+year / listSamples
-  1. 7df97714  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024]
-  2. bfdcff8c  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024, 50, 0, 11, 11, 11]
+  1. 4c2cc690  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024, 50, 0, 11, 11, 11]
+  2. 7df97714  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024]
 
 samples / staff / combo q+place+year / samplesCountQuery
   1. 7df97714  ["%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024]
@@ -1899,7 +1854,7 @@ samples / staff / combo q+place+year / countSamples by kind
 
 samples / staff / combo host_rank=genus+protected_plant+kind / listSamples
   1. 0dcb8ecd  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net"]
-  2. 952b4059  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net", 50, 0, 11, 11, 11]
+  2. 91fb636a  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net", 50, 0, 11, 11, 11]
 
 samples / staff / combo host_rank=genus+protected_plant+kind / samplesCountQuery
   1. 0dcb8ecd  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net"]
@@ -1917,7 +1872,7 @@ samples / staff / combo host_rank=genus+protected_plant+kind / countSamples by k
   1. 125c3386  ["species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net"]
 
 samples / staff / combo collector+host+kind+labels / listSamples
-  1. b5c10702  ["%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap", 50, 0, 11, 11, 11]
+  1. 7eb6565c  ["%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap", 50, 0, 11, 11, 11]
   2. f97b7b55  ["%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap"]
 
 samples / staff / combo collector+host+kind+labels / samplesCountQuery
@@ -1936,8 +1891,8 @@ samples / staff / combo collector+host+kind+labels / countSamples by kind
   1. c8e41a9b  ["%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap"]
 
 samples / staff / combo scope=WaBA+ecdysis=expected+labels=printed / listSamples
-  1. b294db50  ["WaBA", "WaBA", "BC", "WaBA", "BC"]
-  2. fdc626b3  ["WaBA", "WaBA", "BC", "WaBA", "BC", 50, 0, 11, 11, 11]
+  1. a7b33253  ["WaBA", "WaBA", "BC", "WaBA", "BC", 50, 0, 11, 11, 11]
+  2. b294db50  ["WaBA", "WaBA", "BC", "WaBA", "BC"]
 
 samples / staff / combo scope=WaBA+ecdysis=expected+labels=printed / samplesCountQuery
   1. b294db50  ["WaBA", "WaBA", "BC", "WaBA", "BC"]
@@ -1956,7 +1911,7 @@ samples / staff / combo scope=WaBA+ecdysis=expected+labels=printed / countSample
 
 samples / staff / combo qc=flagged+flag+sort=flags / listSamples
   1. 1639f97e  ["missing_required_field"]
-  2. b162163d  ["missing_required_field", 50, 0, 11, 11, 11]
+  2. ad5ac790  ["missing_required_field", 50, 0, 11, 11, 11]
 
 samples / staff / combo qc=flagged+flag+sort=flags / samplesCountQuery
   1. 1639f97e  ["missing_required_field"]
@@ -1975,7 +1930,7 @@ samples / staff / combo qc=flagged+flag+sort=flags / countSamples by kind
 
 samples / staff / combo qc=blocking+sort=flags desc / listSamples
   1. 6a1eaa09  []
-  2. ea604400  [50, 0, 11, 11, 11]
+  2. 7575a515  [50, 0, 11, 11, 11]
 
 samples / staff / combo qc=blocking+sort=flags desc / samplesCountQuery
   1. 6a1eaa09  []
@@ -1996,7 +1951,7 @@ samples / staff / combo det=undetermined+taxon / listSamples
   1. 197f8a2d  ["bombus", "bombus%"]
   2. 197f8a2d  ["bombus", "bombus%"]
   3. 2b879c39  [13, 14]
-  4. 63c78eb0  [13, 14, 50, 0, 11, 11, 11]
+  4. 38865fca  [13, 14, 50, 0, 11, 11, 11]
 
 samples / staff / combo det=undetermined+taxon / samplesCountQuery
   1. 197f8a2d  ["bombus", "bombus%"]
@@ -2021,8 +1976,8 @@ samples / staff / combo det=undetermined+taxon / countSamples by kind
 samples / staff / combo genus_agreement=agreed+taxon+det=species / listSamples
   1. 197f8a2d  ["bombus", "bombus%"]
   2. 197f8a2d  ["bombus", "bombus%"]
-  3. 737399fe  [13, 14, "agreed"]
-  4. 7e023c01  [13, 14, "agreed", 50, 0, 11, 11, 11]
+  3. 43aa1a10  [13, 14, "agreed", 50, 0, 11, 11, 11]
+  4. 737399fe  [13, 14, "agreed"]
 
 samples / staff / combo genus_agreement=agreed+taxon+det=species / samplesCountQuery
   1. 197f8a2d  ["bombus", "bombus%"]
@@ -2047,7 +2002,7 @@ samples / staff / combo genus_agreement=agreed+taxon+det=species / countSamples 
 samples / staff / combo det=genus+taxon / listSamples
   1. 197f8a2d  ["bombus", "bombus%"]
   2. 197f8a2d  ["bombus", "bombus%"]
-  3. d1081591  [13, 14, 50, 0, 11, 11, 11]
+  3. 37763080  [13, 14, 50, 0, 11, 11, 11]
   4. e74e4792  [13, 14]
 
 samples / staff / combo det=genus+taxon / samplesCountQuery
@@ -2071,8 +2026,8 @@ samples / staff / combo det=genus+taxon / countSamples by kind
   2. 54291773  [13, 14]
 
 samples / staff / combo member+det+sort=collector / listSamples
-  1. 753607f5  ["WaBA"]
-  2. fee6853e  ["WaBA", 50, 0, 11, 11, 11]
+  1. 214fd75b  ["WaBA", 50, 0, 11, 11, 11]
+  2. 753607f5  ["WaBA"]
 
 samples / staff / combo member+det+sort=collector / samplesCountQuery
   1. 753607f5  ["WaBA"]
@@ -2090,8 +2045,8 @@ samples / staff / combo member+det+sort=collector / countSamples by kind
   1. 2eb767ee  ["WaBA"]
 
 samples / staff / combo from+to+sort=place+kind / listSamples
-  1. e1359e5c  ["2024-06-01", "2024-09-30", "net"]
-  2. fc5ed427  ["2024-06-01", "2024-09-30", "net", 50, 0, 11, 11, 11]
+  1. b9990c93  ["2024-06-01", "2024-09-30", "net", 50, 0, 11, 11, 11]
+  2. e1359e5c  ["2024-06-01", "2024-09-30", "net"]
 
 samples / staff / combo from+to+sort=place+kind / samplesCountQuery
   1. e1359e5c  ["2024-06-01", "2024-09-30", "net"]
@@ -2110,11 +2065,10 @@ samples / staff / combo from+to+sort=place+kind / countSamples by kind
 
 samples / staff / combo place_kind=county+det=determined / listSamples
   1. 0917f7ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. 477726d4  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  3. 99099fe2  [15, 22, 29, 36]
-  4. c28c29a5  [15, 22, 29, 36]
-  5. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  6. c48223a6  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+  2. 1c0e4242  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+  3. 477726d4  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  4. 99099fe2  [15, 22, 29, 36]
+  5. c28c29a5  [15, 22, 29, 36]
 
 samples / staff / combo place_kind=county+det=determined / samplesCountQuery
   1. 0917f7ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -2138,11 +2092,10 @@ samples / staff / combo place_kind=county+det=determined / countSamples by kind
 
 samples / staff / combo place_kind=county+det=undetermined / listSamples
   1. 0917f7ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. 886464c0  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  3. 99099fe2  [19, 26, 33, 40]
-  4. 9f2560ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+  2. 4b6dfe64  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+  3. 886464c0  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  4. 99099fe2  [19, 26, 33, 40]
   5. c28c29a5  [19, 26, 33, 40]
-  6. c428f8dc  [19, 26, 33, 40, 19, 26, 33, 40]
 
 samples / staff / combo place_kind=county+det=undetermined / samplesCountQuery
   1. 0917f7ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -2167,7 +2120,7 @@ samples / staff / combo place_kind=county+det=undetermined / countSamples by kin
 samples / staff / combo place_kind=county+det=coarse / listSamples
   1. 0917f7ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
   2. 16c19b7e  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  3. 313f9dbc  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+  3. 6544cbf3  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
 
 samples / staff / combo place_kind=county+det=coarse / samplesCountQuery
   1. 0917f7ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -2190,8 +2143,8 @@ samples / staff / combo place_kind=county+det=coarse / countSamples by kind
   2. 17e0040b  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=genus / listSamples
-  1. 0917f7ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. 85dcaa88  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+  1. 02a6fed2  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+  2. 0917f7ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
   3. e1b67a12  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / staff / combo place_kind=county+det=genus / samplesCountQuery
@@ -2216,11 +2169,10 @@ samples / staff / combo place_kind=county+det=genus / countSamples by kind
 
 samples / staff / combo place_kind=county+det=species / listSamples
   1. 0917f7ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. 1bf7b4c8  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+  2. 4971cfd5  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
   3. 6abcdc7f  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
   4. 99099fe2  [15, 22, 29, 36]
   5. c28c29a5  [15, 22, 29, 36]
-  6. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
 
 samples / staff / combo place_kind=county+det=species / samplesCountQuery
   1. 0917f7ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -2245,10 +2197,9 @@ samples / staff / combo place_kind=county+det=species / countSamples by kind
 samples / staff / combo place_kind=county+det=from_genus / listSamples
   1. 0126a519  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
   2. 0917f7ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  3. 254173dc  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+  3. 09631926  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
   4. 99099fe2  [15, 22, 29, 36]
   5. c28c29a5  [15, 22, 29, 36]
-  6. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
 
 samples / staff / combo place_kind=county+det=from_genus / samplesCountQuery
   1. 0126a519  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -2273,7 +2224,7 @@ samples / staff / combo place_kind=county+det=from_genus / countSamples by kind
 samples / staff / combo place_kind=county+genus_agreement=agreed / listSamples
   1. 0917f7ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
   2. 36147522  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
-  3. fab5914d  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed", 50, 0, 11, 11, 11]
+  3. 89c96bc5  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed", 50, 0, 11, 11, 11]
 
 samples / staff / combo place_kind=county+genus_agreement=agreed / samplesCountQuery
   1. 0917f7ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -2297,8 +2248,8 @@ samples / staff / combo place_kind=county+genus_agreement=agreed / countSamples 
 
 samples / staff / combo place_kind=county+genus_agreement=disagreed+det=species / listSamples
   1. 0917f7ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. 2e4756d5  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed", 50, 0, 11, 11, 11]
-  3. a3d2912f  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
+  2. a3d2912f  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
+  3. a654661a  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed", 50, 0, 11, 11, 11]
 
 samples / staff / combo place_kind=county+genus_agreement=disagreed+det=species / samplesCountQuery
   1. 0917f7ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -2322,7 +2273,7 @@ samples / staff / combo place_kind=county+genus_agreement=disagreed+det=species 
 
 samples / staff / combo place_kind=county+host_rank=species / listSamples
   1. 0917f7ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. 3ff92b77  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 11, 11, 11]
+  2. 325a4416  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 11, 11, 11]
   3. bdf06287  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
 
 samples / staff / combo place_kind=county+host_rank=species / samplesCountQuery
@@ -2348,7 +2299,7 @@ samples / staff / combo place_kind=county+host_rank=species / countSamples by ki
 samples / staff / combo place_kind=county+host_rank=none+det=undetermined / listSamples
   1. 0917f7ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
   2. 60f72a9d  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  3. fda12cc1  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
+  3. 8ab0b781  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 11, 11, 11]
 
 samples / staff / combo place_kind=county+host_rank=none+det=undetermined / samplesCountQuery
   1. 0917f7ff  ["[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -2372,16 +2323,15 @@ samples / staff / combo place_kind=county+host_rank=none+det=undetermined / coun
 
 samples / staff / combo taxon_rank+det=determined / listSamples
   1. 51b0810b  [13, 14]
-  2. 99099fe2  [15, 22, 29, 36]
-  3. a46f6465  [13]
+  2. 707e8a80  [13, 14, 50, 0, 11, 11, 11]
+  3. 99099fe2  [15, 22, 29, 36]
   4. a46f6465  [13]
-  5. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  5. a46f6465  [13]
   6. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
-  7. bdba3dca  ["genus", "Bombus"]
+  7. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
   8. bdba3dca  ["genus", "Bombus"]
-  9. c28c29a5  [15, 22, 29, 36]
-  10. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  11. dc4af2e0  [13, 14, 50, 0, 11, 11, 11]
+  9. bdba3dca  ["genus", "Bombus"]
+  10. c28c29a5  [15, 22, 29, 36]
 
 samples / staff / combo taxon_rank+det=determined / samplesCountQuery
   1. 51b0810b  [13, 14]
@@ -2415,7 +2365,7 @@ samples / staff / combo taxon_rank+det=determined / countSamples by kind
 
 samples / staff / combo taxon_rank+det=undetermined / listSamples
   1. 2b879c39  [13, 14]
-  2. 63c78eb0  [13, 14, 50, 0, 11, 11, 11]
+  2. 38865fca  [13, 14, 50, 0, 11, 11, 11]
   3. a46f6465  [13]
   4. a46f6465  [13]
   5. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
@@ -2461,7 +2411,7 @@ samples / staff / combo taxon_rank+det=coarse / listSamples
   5. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
   6. bdba3dca  ["genus", "Bombus"]
   7. bdba3dca  ["genus", "Bombus"]
-  8. cd2f547b  [13, 14, 50, 0, 11, 11, 11]
+  8. d3a753a1  [13, 14, 50, 0, 11, 11, 11]
 
 samples / staff / combo taxon_rank+det=coarse / samplesCountQuery
   1. 4bbdbc39  [13, 14]
@@ -2494,13 +2444,13 @@ samples / staff / combo taxon_rank+det=coarse / countSamples by kind
   4. f38d2442  [13, 14]
 
 samples / staff / combo taxon_rank+det=genus / listSamples
-  1. a46f6465  [13]
+  1. 37763080  [13, 14, 50, 0, 11, 11, 11]
   2. a46f6465  [13]
-  3. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. a46f6465  [13]
   4. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
-  5. bdba3dca  ["genus", "Bombus"]
+  5. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
   6. bdba3dca  ["genus", "Bombus"]
-  7. d1081591  [13, 14, 50, 0, 11, 11, 11]
+  7. bdba3dca  ["genus", "Bombus"]
   8. e74e4792  [13, 14]
 
 samples / staff / combo taxon_rank+det=genus / samplesCountQuery
@@ -2535,16 +2485,15 @@ samples / staff / combo taxon_rank+det=genus / countSamples by kind
 
 samples / staff / combo taxon_rank+det=species / listSamples
   1. 10afeadc  [13, 14]
-  2. 99099fe2  [15, 22, 29, 36]
-  3. a46f6465  [13]
+  2. 525a7232  [13, 14, 50, 0, 11, 11, 11]
+  3. 99099fe2  [15, 22, 29, 36]
   4. a46f6465  [13]
-  5. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  5. a46f6465  [13]
   6. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
-  7. bdba3dca  ["genus", "Bombus"]
+  7. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
   8. bdba3dca  ["genus", "Bombus"]
-  9. c28c29a5  [15, 22, 29, 36]
-  10. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  11. cc23d3fc  [13, 14, 50, 0, 11, 11, 11]
+  9. bdba3dca  ["genus", "Bombus"]
+  10. c28c29a5  [15, 22, 29, 36]
 
 samples / staff / combo taxon_rank+det=species / samplesCountQuery
   1. 10afeadc  [13, 14]
@@ -2577,17 +2526,16 @@ samples / staff / combo taxon_rank+det=species / countSamples by kind
   4. bdba3dca  ["genus", "Bombus"]
 
 samples / staff / combo taxon_rank+det=from_genus / listSamples
-  1. 1ba5e2bd  [13, 14, 50, 0, 11, 11, 11]
-  2. 6230d793  [13, 14]
-  3. 99099fe2  [15, 22, 29, 36]
+  1. 6230d793  [13, 14]
+  2. 99099fe2  [15, 22, 29, 36]
+  3. a46f6465  [13]
   4. a46f6465  [13]
-  5. a46f6465  [13]
+  5. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
   6. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
-  7. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  7. bdba3dca  ["genus", "Bombus"]
   8. bdba3dca  ["genus", "Bombus"]
-  9. bdba3dca  ["genus", "Bombus"]
-  10. c28c29a5  [15, 22, 29, 36]
-  11. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
+  9. c28c29a5  [15, 22, 29, 36]
+  10. f17b664d  [13, 14, 50, 0, 11, 11, 11]
 
 samples / staff / combo taxon_rank+det=from_genus / samplesCountQuery
   1. 6230d793  [13, 14]
@@ -2627,7 +2575,7 @@ samples / staff / combo taxon_rank+genus_agreement=agreed / listSamples
   5. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
   6. bdba3dca  ["genus", "Bombus"]
   7. bdba3dca  ["genus", "Bombus"]
-  8. c389b95d  [13, 14, "agreed", 50, 0, 11, 11, 11]
+  8. d3a28bb1  [13, 14, "agreed", 50, 0, 11, 11, 11]
 
 samples / staff / combo taxon_rank+genus_agreement=agreed / samplesCountQuery
   1. 2d0c4ccf  [13, 14, "agreed"]
@@ -2660,8 +2608,8 @@ samples / staff / combo taxon_rank+genus_agreement=agreed / countSamples by kind
   4. bdba3dca  ["genus", "Bombus"]
 
 samples / staff / combo taxon_rank+genus_agreement=disagreed+det=species / listSamples
-  1. 737399fe  [13, 14, "disagreed"]
-  2. 7e023c01  [13, 14, "disagreed", 50, 0, 11, 11, 11]
+  1. 43aa1a10  [13, 14, "disagreed", 50, 0, 11, 11, 11]
+  2. 737399fe  [13, 14, "disagreed"]
   3. a46f6465  [13]
   4. a46f6465  [13]
   5. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
@@ -2707,7 +2655,7 @@ samples / staff / combo taxon_rank+host_rank=species / listSamples
   5. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
   6. bdba3dca  ["genus", "Bombus"]
   7. bdba3dca  ["genus", "Bombus"]
-  8. d7da1f90  [13, 14, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 11, 11, 11]
+  8. d7517e98  [13, 14, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 11, 11, 11]
 
 samples / staff / combo taxon_rank+host_rank=species / samplesCountQuery
   1. 7ec4612b  [13, 14, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
@@ -2747,7 +2695,7 @@ samples / staff / combo taxon_rank+host_rank=none+det=undetermined / listSamples
   5. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
   6. bdba3dca  ["genus", "Bombus"]
   7. bdba3dca  ["genus", "Bombus"]
-  8. cec39b69  [13, 14, 50, 0, 11, 11, 11]
+  8. cec31bd6  [13, 14, 50, 0, 11, 11, 11]
 
 samples / staff / combo taxon_rank+host_rank=none+det=undetermined / samplesCountQuery
   1. 101908e9  [13, 14]
@@ -2780,8 +2728,8 @@ samples / staff / combo taxon_rank+host_rank=none+det=undetermined / countSample
   4. bdba3dca  ["genus", "Bombus"]
 
 samples / staff / combo scope=mine+year+sort=atlas asc / listSamples
-  1. 8cf02c6e  [11, 2024, 50, 0, 11, 11, 11]
-  2. 8dc6a43e  [11, 2024]
+  1. 8dc6a43e  [11, 2024]
+  2. d4d9bc2a  [11, 2024, 50, 0, 11, 11, 11]
 
 samples / staff / combo scope=mine+year+sort=atlas asc / samplesCountQuery
   1. 8dc6a43e  [11, 2024]
@@ -2824,7 +2772,7 @@ samples / staff / scope lookup MM / sampleIdsInScope
 
 samples / staff / extra: det=species + year / listSamples
   1. 1294ce4f  [2024]
-  2. 491dc531  [2024, 50, 0, 11, 11, 11]
+  2. 7014e098  [2024, 50, 0, 11, 11, 11]
 
 samples / staff / extra: det=species + year / samplesCountQuery
   1. 1294ce4f  [2024]
@@ -2834,7 +2782,7 @@ samples / staff / extra: det=species + year / countSamples
 
 samples / staff / extra: det=determined + year / listSamples
   1. 07ee002e  [2024]
-  2. 792b3bd9  [2024, 50, 0, 11, 11, 11]
+  2. 80977e0b  [2024, 50, 0, 11, 11, 11]
 
 samples / staff / extra: det=determined + year / samplesCountQuery
   1. 07ee002e  [2024]
@@ -2843,8 +2791,8 @@ samples / staff / extra: det=determined + year / countSamples
   1. 07ee002e  [2024]
 
 samples / staff / extra: det=undetermined + year / listSamples
-  1. 41dae43d  [2024, 50, 0, 11, 11, 11]
-  2. c9822681  [2024]
+  1. c9822681  [2024]
+  2. e1994699  [2024, 50, 0, 11, 11, 11]
 
 samples / staff / extra: det=undetermined + year / samplesCountQuery
   1. c9822681  [2024]
@@ -2853,7 +2801,7 @@ samples / staff / extra: det=undetermined + year / countSamples
   1. c9822681  [2024]
 
 samples / staff / extra: exact sample number + labels=printed / listSamples
-  1. cf379bb6  ["a-9", 50, 0, 11, 11, 11]
+  1. ab7db4b6  ["a-9", 50, 0, 11, 11, 11]
   2. f40befb5  ["a-9"]
 
 samples / staff / extra: exact sample number + labels=printed / samplesCountQuery
@@ -2864,7 +2812,7 @@ samples / staff / extra: exact sample number + labels=printed / countSamples
 
 samples / staff / extra: exact sample number + kind=trap / listSamples
   1. 3e897377  ["trap", "a-9"]
-  2. abdd8850  ["trap", "a-9", 50, 0, 11, 11, 11]
+  2. baf256d0  ["trap", "a-9", 50, 0, 11, 11, 11]
 
 samples / staff / extra: exact sample number + kind=trap / samplesCountQuery
   1. 3e897377  ["trap", "a-9"]
@@ -2874,7 +2822,7 @@ samples / staff / extra: exact sample number + kind=trap / countSamples
 
 samples / staff / extra: exact field number + labels=printed / listSamples
   1. 224392af  ["f9-1"]
-  2. d315e8d8  ["f9-1", 50, 0, 11, 11, 11]
+  2. 2cc3e39e  ["f9-1", 50, 0, 11, 11, 11]
 
 samples / staff / extra: exact field number + labels=printed / samplesCountQuery
   1. 224392af  ["f9-1"]
@@ -2883,7 +2831,7 @@ samples / staff / extra: exact field number + labels=printed / countSamples
   1. 224392af  ["f9-1"]
 
 samples / staff / extra: exact field number + kind=trap / listSamples
-  1. 35958b8f  ["trap", "f9-1", 50, 0, 11, 11, 11]
+  1. e23cd48f  ["trap", "f9-1", 50, 0, 11, 11, 11]
   2. f08856f8  ["trap", "f9-1"]
 
 samples / staff / extra: exact field number + kind=trap / samplesCountQuery
@@ -2893,7 +2841,7 @@ samples / staff / extra: exact field number + kind=trap / countSamples
   1. f08856f8  ["trap", "f9-1"]
 
 samples / staff / extra: exact catalogue number + labels=printed / listSamples
-  1. 7cc5ed03  ["wsda_1001", 50, 0, 11, 11, 11]
+  1. 138c79fa  ["wsda_1001", 50, 0, 11, 11, 11]
   2. 97508b0b  ["wsda_1001"]
 
 samples / staff / extra: exact catalogue number + labels=printed / samplesCountQuery
@@ -2903,8 +2851,8 @@ samples / staff / extra: exact catalogue number + labels=printed / countSamples
   1. 97508b0b  ["wsda_1001"]
 
 samples / staff / extra: exact catalogue number + kind=trap / listSamples
-  1. a0224e0a  ["trap", "wsda_1001", 50, 0, 11, 11, 11]
-  2. b899b5ea  ["trap", "wsda_1001"]
+  1. b899b5ea  ["trap", "wsda_1001"]
+  2. bbba4f2a  ["trap", "wsda_1001", 50, 0, 11, 11, 11]
 
 samples / staff / extra: exact catalogue number + kind=trap / samplesCountQuery
   1. b899b5ea  ["trap", "wsda_1001"]
@@ -2913,7 +2861,7 @@ samples / staff / extra: exact catalogue number + kind=trap / countSamples
   1. b899b5ea  ["trap", "wsda_1001"]
 
 samples / staff / extra: exact observation id + labels=printed / listSamples
-  1. 3979b959  [9000003n, 50, 0, 11, 11, 11]
+  1. 7f0f4823  [9000003n, 50, 0, 11, 11, 11]
   2. f2e5fd24  [9000003n]
 
 samples / staff / extra: exact observation id + labels=printed / samplesCountQuery
@@ -2924,7 +2872,7 @@ samples / staff / extra: exact observation id + labels=printed / countSamples
 
 samples / staff / extra: exact observation id + kind=trap / listSamples
   1. ac6a09dc  ["trap", 9000003n]
-  2. b3da4d8d  ["trap", 9000003n, 50, 0, 11, 11, 11]
+  2. fef9ac34  ["trap", 9000003n, 50, 0, 11, 11, 11]
 
 samples / staff / extra: exact observation id + kind=trap / samplesCountQuery
   1. ac6a09dc  ["trap", 9000003n]
@@ -2933,10 +2881,9 @@ samples / staff / extra: exact observation id + kind=trap / countSamples
   1. ac6a09dc  ["trap", 9000003n]
 
 samples / staff / extra: sort=determiner (not a samples sort) / listSamples
-  1. 3a6b1bcc  []
-  2. 49b2f80e  [50, 0, 11, 11, 11]
-  3. a2db0924  [15, 22, 29, 36, 19, 26, 33, 40, 15, 22, 29, 36, 19, 26, 33, 40]
-  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  1. 2d463294  [50, 0, 11, 11, 11]
+  2. 3a6b1bcc  []
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / staff / extra: sort=determiner (not a samples sort) / samplesCountQuery
   1. 3a6b1bcc  []
@@ -2946,7 +2893,7 @@ samples / staff / extra: sort=determiner (not a samples sort) / countSamples
 
 samples / staff / extra: page options ids + year / listSamples
   1. 81796fc7  [1, 2, 3]
-  2. e8ab43c7  [1, 2, 3, 50, 0, 11, 11, 11]
+  2. fd60d8b5  [1, 2, 3, 50, 0, 11, 11, 11]
 
 samples / staff / extra: page options ids + year / samplesCountQuery
   1. 81796fc7  [1, 2, 3]
@@ -2955,8 +2902,8 @@ samples / staff / extra: page options ids + year / countSamples
   1. 3a6b1bcc  []
 
 samples / staff / extra: page options ids + year, with filters / listSamples
-  1. 5c8587a6  [1, 2, 3]
-  2. f30e1300  [1, 2, 3, 50, 0, 11, 11, 11]
+  1. 0e4c170e  [1, 2, 3, 50, 0, 11, 11, 11]
+  2. 5c8587a6  [1, 2, 3]
 
 samples / staff / extra: page options ids + year, with filters / samplesCountQuery
   1. 5c8587a6  [1, 2, 3]
@@ -2966,10 +2913,9 @@ samples / staff / extra: page options ids + year, with filters / countSamples
 
 samples / volunteer / filter none (scope all) / listSamples
   1. 1207a63d  [9]
-  2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  4. 7a683d67  [9, 50, 0, 9, 9, 9, 9]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  2. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  3. bbaaa487  [9, 50, 0, 9, 9, 9, 9]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / volunteer / filter none (scope all) / samplesCountQuery
   1. 1207a63d  [9]
@@ -2987,11 +2933,10 @@ samples / volunteer / filter none (scope all) / countSamples by kind
   1. e0b7747a  [9]
 
 samples / volunteer / filter scope=mine / listSamples
-  1. 86d96cba  [9, 9, 50, 0, 9, 9, 9, 9]
+  1. 8eefdc0f  [9, 9, 50, 0, 9, 9, 9, 9]
   2. 99099fe2  [15, 22, 29, 36]
   3. c28c29a5  [15, 22, 29, 36]
-  4. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  5. f812f64c  [9, 9]
+  4. f812f64c  [9, 9]
 
 samples / volunteer / filter scope=mine / samplesCountQuery
   1. f812f64c  [9, 9]
@@ -3010,10 +2955,9 @@ samples / volunteer / filter scope=mine / countSamples by kind
 
 samples / volunteer / filter scope=OBA / listSamples
   1. 13afc8f4  [9, "OBA"]
-  2. 25f1d8f3  [15, 29, 15, 29]
-  3. 27caa39f  [9, "OBA", 50, 0, 9, 9, 9, 9]
-  4. 38ac7446  [15, 29]
-  5. bda2b40c  [15, 29]
+  2. 38ac7446  [15, 29]
+  3. 413c4953  [9, "OBA", 50, 0, 9, 9, 9, 9]
+  4. bda2b40c  [15, 29]
 
 samples / volunteer / filter scope=OBA / samplesCountQuery
   1. 13afc8f4  [9, "OBA"]
@@ -3032,7 +2976,7 @@ samples / volunteer / filter scope=OBA / countSamples by kind
 
 samples / volunteer / filter scope=WaBA / listSamples
   1. 13afc8f4  [9, "WaBA"]
-  2. 27caa39f  [9, "WaBA", 50, 0, 9, 9, 9, 9]
+  2. 413c4953  [9, "WaBA", 50, 0, 9, 9, 9, 9]
   3. bda2b40c  [19, 33]
 
 samples / volunteer / filter scope=WaBA / samplesCountQuery
@@ -3052,10 +2996,9 @@ samples / volunteer / filter scope=WaBA / countSamples by kind
 
 samples / volunteer / filter scope=BC / listSamples
   1. 13afc8f4  [9, "BC"]
-  2. 25f1d8f3  [22, 36, 22, 36]
-  3. 27caa39f  [9, "BC", 50, 0, 9, 9, 9, 9]
-  4. 38ac7446  [22, 36]
-  5. bda2b40c  [22, 36]
+  2. 38ac7446  [22, 36]
+  3. 413c4953  [9, "BC", 50, 0, 9, 9, 9, 9]
+  4. bda2b40c  [22, 36]
 
 samples / volunteer / filter scope=BC / samplesCountQuery
   1. 13afc8f4  [9, "BC"]
@@ -3073,11 +3016,10 @@ samples / volunteer / filter scope=BC / countSamples by kind
   1. 6e283fe8  [9, "BC"]
 
 samples / volunteer / filter scope=outside / listSamples
-  1. 25f1d8f3  [26, 40, 26, 40]
-  2. 38ac7446  [26, 40]
-  3. 461fb335  [9]
-  4. 7b5ebcda  [9, 50, 0, 9, 9, 9, 9]
-  5. bda2b40c  [26, 40]
+  1. 38ac7446  [26, 40]
+  2. 461fb335  [9]
+  3. bd9596b4  [9, 50, 0, 9, 9, 9, 9]
+  4. bda2b40c  [26, 40]
 
 samples / volunteer / filter scope=outside / samplesCountQuery
   1. 461fb335  [9]
@@ -3095,7 +3037,7 @@ samples / volunteer / filter scope=outside / countSamples by kind
   1. 92868f11  [9]
 
 samples / volunteer / filter scope=NWR / listSamples
-  1. 742366a3  [9, 50, 0, 9, 9, 9, 9]
+  1. 03132b79  [9, 50, 0, 9, 9, 9, 9]
   2. d59251f6  [9]
 
 samples / volunteer / filter scope=NWR / samplesCountQuery
@@ -3114,11 +3056,10 @@ samples / volunteer / filter scope=NWR / countSamples by kind
   1. b04bb578  [9]
 
 samples / volunteer / filter scope=MM / listSamples
-  1. 25f1d8f3  [26, 40, 26, 40]
-  2. 38ac7446  [26, 40]
-  3. 461fb335  [9]
-  4. 7b5ebcda  [9, 50, 0, 9, 9, 9, 9]
-  5. bda2b40c  [26, 40]
+  1. 38ac7446  [26, 40]
+  2. 461fb335  [9]
+  3. bd9596b4  [9, 50, 0, 9, 9, 9, 9]
+  4. bda2b40c  [26, 40]
 
 samples / volunteer / filter scope=MM / samplesCountQuery
   1. 461fb335  [9]
@@ -3136,8 +3077,8 @@ samples / volunteer / filter scope=MM / countSamples by kind
   1. 92868f11  [9]
 
 samples / volunteer / filter q=text (corvallis) / listSamples
-  1. 935589af  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%"]
-  2. 94513944  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 50, 0, 9, 9, 9, 9]
+  1. 6747857c  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 50, 0, 9, 9, 9, 9]
+  2. 935589af  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%"]
 
 samples / volunteer / filter q=text (corvallis) / samplesCountQuery
   1. 935589af  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%"]
@@ -3155,11 +3096,10 @@ samples / volunteer / filter q=text (corvallis) / countSamples by kind
   1. 9787a65c  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%"]
 
 samples / volunteer / filter q=field-style text (100) / listSamples
-  1. 24f23ac2  [15, 15]
-  2. b5963012  [9, 100, 100, "%100%", "%100%", "%100%", "%100%"]
+  1. b5963012  [9, 100, 100, "%100%", "%100%", "%100%", "%100%"]
+  2. c13d8c76  [9, 100, 100, "%100%", "%100%", "%100%", "%100%", 50, 0, 9, 9, 9, 9]
   3. d383f00f  [15]
-  4. e948da63  [9, 100, 100, "%100%", "%100%", "%100%", "%100%", 50, 0, 9, 9, 9, 9]
-  5. f255ab57  [15]
+  4. f255ab57  [15]
 
 samples / volunteer / filter q=field-style text (100) / samplesCountQuery
   1. b5963012  [9, 100, 100, "%100%", "%100%", "%100%", "%100%"]
@@ -3178,7 +3118,7 @@ samples / volunteer / filter q=field-style text (100) / countSamples by kind
 
 samples / volunteer / filter q=observation number / listSamples
   1. b5963012  [9, 9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%"]
-  2. e948da63  [9, 9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%", 50, 0, 9, 9, 9, 9]
+  2. c13d8c76  [9, 9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter q=observation number / samplesCountQuery
   1. b5963012  [9, 9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%"]
@@ -3196,7 +3136,7 @@ samples / volunteer / filter q=observation number / countSamples by kind
   1. 7e3f76d1  [9, 9000003, 9000003, "%9000003%", "%9000003%", "%9000003%", "%9000003%"]
 
 samples / volunteer / filter q=observation URL / listSamples
-  1. c11efc7b  [9, 9000003, 9000003, 50, 0, 9, 9, 9, 9]
+  1. 8121fa36  [9, 9000003, 9000003, 50, 0, 9, 9, 9, 9]
   2. d9eed67a  [9, 9000003, 9000003]
 
 samples / volunteer / filter q=observation URL / samplesCountQuery
@@ -3215,11 +3155,10 @@ samples / volunteer / filter q=observation URL / countSamples by kind
   1. 37470e79  [9, 9000003, 9000003]
 
 samples / volunteer / filter from / listSamples
-  1. 2989ce4b  [9, "2024-06-01", 50, 0, 9, 9, 9, 9]
-  2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  3. 497fe5fd  [9, "2024-06-01"]
-  4. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  1. 056a9f41  [9, "2024-06-01", 50, 0, 9, 9, 9, 9]
+  2. 497fe5fd  [9, "2024-06-01"]
+  3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / volunteer / filter from / samplesCountQuery
   1. 497fe5fd  [9, "2024-06-01"]
@@ -3237,7 +3176,7 @@ samples / volunteer / filter from / countSamples by kind
   1. 0ada8006  [9, "2024-06-01"]
 
 samples / volunteer / filter to / listSamples
-  1. 65dec673  [9, "2024-09-30", 50, 0, 9, 9, 9, 9]
+  1. b410b313  [9, "2024-09-30", 50, 0, 9, 9, 9, 9]
   2. eff1a0ad  [9, "2024-09-30"]
 
 samples / volunteer / filter to / samplesCountQuery
@@ -3256,7 +3195,7 @@ samples / volunteer / filter to / countSamples by kind
   1. 3f01f3f7  [9, "2024-09-30"]
 
 samples / volunteer / filter from+to / listSamples
-  1. 7aa56a26  [9, "2024-06-01", "2024-09-30", 50, 0, 9, 9, 9, 9]
+  1. a63e1b3d  [9, "2024-06-01", "2024-09-30", 50, 0, 9, 9, 9, 9]
   2. bc573fb6  [9, "2024-06-01", "2024-09-30"]
 
 samples / volunteer / filter from+to / samplesCountQuery
@@ -3275,11 +3214,10 @@ samples / volunteer / filter from+to / countSamples by kind
   1. a6b22cfa  [9, "2024-06-01", "2024-09-30"]
 
 samples / volunteer / filter place / listSamples
-  1. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  2. 408843e9  [9, "%corvallis%", 50, 0, 9, 9, 9, 9]
-  3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  4. a4dae83c  [9, "%corvallis%"]
-  5. c54e48cd  [15, 22, 29, 36, 26, 40]
+  1. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  2. 601cd67d  [9, "%corvallis%", 50, 0, 9, 9, 9, 9]
+  3. a4dae83c  [9, "%corvallis%"]
+  4. c54e48cd  [15, 22, 29, 36, 26, 40]
 
 samples / volunteer / filter place / samplesCountQuery
   1. a4dae83c  [9, "%corvallis%"]
@@ -3297,7 +3235,7 @@ samples / volunteer / filter place / countSamples by kind
   1. 497154e5  [9, "%corvallis%"]
 
 samples / volunteer / filter area / listSamples
-  1. 46a16305  [9, "usfws", "13588", 50, 0, 9, 9, 9, 9]
+  1. 504fa825  [9, "usfws", "13588", 50, 0, 9, 9, 9, 9]
   2. d01caa01  [9, "usfws", "13588"]
 
 samples / volunteer / filter area / samplesCountQuery
@@ -3317,10 +3255,9 @@ samples / volunteer / filter area / countSamples by kind
 
 samples / volunteer / filter sample / listSamples
   1. 1207a63d  [9]
-  2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  4. 7a683d67  [9, 50, 0, 9, 9, 9, 9]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  2. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  3. bbaaa487  [9, 50, 0, 9, 9, 9, 9]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / volunteer / filter sample / samplesCountQuery
   1. 1207a63d  [9]
@@ -3338,11 +3275,10 @@ samples / volunteer / filter sample / countSamples by kind
   1. e0b7747a  [9]
 
 samples / volunteer / filter collector / listSamples
-  1. 39e6ab88  [9, "%alice%", "%alice%", 50, 0, 9, 9, 9, 9]
+  1. 969612e8  [9, "%alice%", "%alice%", 50, 0, 9, 9, 9, 9]
   2. 99099fe2  [15, 22, 29, 36]
   3. c28c29a5  [15, 22, 29, 36]
-  4. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  5. c7fa9910  [9, "%alice%", "%alice%"]
+  4. c7fa9910  [9, "%alice%", "%alice%"]
 
 samples / volunteer / filter collector / samplesCountQuery
   1. c7fa9910  [9, "%alice%", "%alice%"]
@@ -3361,10 +3297,9 @@ samples / volunteer / filter collector / countSamples by kind
 
 samples / volunteer / filter member=WaBA / listSamples
   1. 2400cfd7  [9, "WaBA"]
-  2. 25f1d8f3  [26, 40, 26, 40]
-  3. 38ac7446  [26, 40]
-  4. 8e5bae74  [9, "WaBA", 50, 0, 9, 9, 9, 9]
-  5. 99099fe2  [19, 26, 33, 40]
+  2. 38ac7446  [26, 40]
+  3. 99099fe2  [19, 26, 33, 40]
+  4. d20f6c40  [9, "WaBA", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter member=WaBA / samplesCountQuery
   1. 2400cfd7  [9, "WaBA"]
@@ -3382,7 +3317,7 @@ samples / volunteer / filter member=WaBA / countSamples by kind
   1. 971be23f  [9, "WaBA"]
 
 samples / volunteer / filter member=program / listSamples
-  1. 5e6b62c4  [9, 50, 0, 9, 9, 9, 9]
+  1. 7d7e3075  [9, 50, 0, 9, 9, 9, 9]
   2. b7948a62  [9]
 
 samples / volunteer / filter member=program / samplesCountQuery
@@ -3402,10 +3337,9 @@ samples / volunteer / filter member=program / countSamples by kind
 
 samples / volunteer / filter member=unrecorded / listSamples
   1. 4be1d45d  [9]
-  2. 99099fe2  [15, 22, 29, 36]
-  3. c28c29a5  [15, 22, 29, 36]
-  4. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  5. da03dab7  [9, 50, 0, 9, 9, 9, 9]
+  2. 807b2b45  [9, 50, 0, 9, 9, 9, 9]
+  3. 99099fe2  [15, 22, 29, 36]
+  4. c28c29a5  [15, 22, 29, 36]
 
 samples / volunteer / filter member=unrecorded / samplesCountQuery
   1. 4be1d45d  [9]
@@ -3425,11 +3359,10 @@ samples / volunteer / filter member=unrecorded / countSamples by kind
 samples / volunteer / filter taxon / listSamples
   1. 197f8a2d  ["bombus", "bombus%"]
   2. 197f8a2d  ["bombus", "bombus%"]
-  3. 4ba4d881  [9, 13, 14, 50, 0, 9, 9, 9, 9]
+  3. 52c29c20  [9, 13, 14, 50, 0, 9, 9, 9, 9]
   4. 99099fe2  [15, 22, 29, 36]
   5. c28c29a5  [15, 22, 29, 36]
-  6. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  7. e5fcb687  [9, 13, 14]
+  6. e5fcb687  [9, 13, 14]
 
 samples / volunteer / filter taxon / samplesCountQuery
   1. 197f8a2d  ["bombus", "bombus%"]
@@ -3452,12 +3385,11 @@ samples / volunteer / filter taxon / countSamples by kind
   2. 4d77b32e  [9, 13, 14]
 
 samples / volunteer / filter place_kind=state / listSamples
-  1. 1afbecea  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "oregon", "or", 50, 0, 9, 9, 9, 9]
-  2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  3. 3bfda150  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "oregon", "or"]
-  4. 4035a2b4  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "oregon", "or"]
-  5. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  6. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  1. 3150d167  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "oregon", "or", 50, 0, 9, 9, 9, 9]
+  2. 3bfda150  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "oregon", "or"]
+  3. 4035a2b4  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "oregon", "or"]
+  4. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / volunteer / filter place_kind=state / samplesCountQuery
   1. 3bfda150  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "oregon", "or"]
@@ -3480,12 +3412,11 @@ samples / volunteer / filter place_kind=state / countSamples by kind
   2. 7fa074e1  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "oregon", "or"]
 
 samples / volunteer / filter place_kind=county / listSamples
-  1. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  2. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  3. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  4. 852a40c4  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  2. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  3. 852a40c4  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  4. 931978c9  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
   5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
-  6. edda29e8  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter place_kind=county / samplesCountQuery
   1. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -3509,11 +3440,10 @@ samples / volunteer / filter place_kind=county / countSamples by kind
 
 samples / volunteer / filter place_kind=locality / listSamples
   1. 0088dde3  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  4. 8208e931  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
-  5. bb781d69  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  6. c54e48cd  [15, 22, 29, 36, 26, 40]
+  2. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  3. ba8d15e8  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
+  4. bb781d69  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  5. c54e48cd  [15, 22, 29, 36, 26, 40]
 
 samples / volunteer / filter place_kind=locality / samplesCountQuery
   1. 0088dde3  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -3536,8 +3466,8 @@ samples / volunteer / filter place_kind=locality / countSamples by kind
   2. f5fb20e8  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,bentonco county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / filter place_kind=locality, found nowhere / listSamples
-  1. 4fffb92c  [9, "%corvallis%", "%nowhere%", "%or%"]
-  2. b43cc4ee  [9, "%corvallis%", "%nowhere%", "%or%", 50, 0, 9, 9, 9, 9]
+  1. 4f255049  [9, "%corvallis%", "%nowhere%", "%or%", 50, 0, 9, 9, 9, 9]
+  2. 4fffb92c  [9, "%corvallis%", "%nowhere%", "%or%"]
   3. bb781d69  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "nowhere county", "nowhere", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "corvallis,nowhere county", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / filter place_kind=locality, found nowhere / samplesCountQuery
@@ -3561,7 +3491,7 @@ samples / volunteer / filter place_kind=locality, found nowhere / countSamples b
   2. fb049da0  [9, "%corvallis%", "%nowhere%", "%or%"]
 
 samples / volunteer / filter area / listSamples
-  1. 46a16305  [9, "usfws", "13588", 50, 0, 9, 9, 9, 9]
+  1. 504fa825  [9, "usfws", "13588", 50, 0, 9, 9, 9, 9]
   2. d01caa01  [9, "usfws", "13588"]
 
 samples / volunteer / filter area / samplesCountQuery
@@ -3581,10 +3511,9 @@ samples / volunteer / filter area / countSamples by kind
 
 samples / volunteer / filter sample / listSamples
   1. 1207a63d  [9]
-  2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  4. 7a683d67  [9, 50, 0, 9, 9, 9, 9]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  2. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  3. bbaaa487  [9, 50, 0, 9, 9, 9, 9]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / volunteer / filter sample / samplesCountQuery
   1. 1207a63d  [9]
@@ -3602,7 +3531,7 @@ samples / volunteer / filter sample / countSamples by kind
   1. e0b7747a  [9]
 
 samples / volunteer / filter taxon_rank / listSamples
-  1. 4ba4d881  [9, 13, 14, 50, 0, 9, 9, 9, 9]
+  1. 52c29c20  [9, 13, 14, 50, 0, 9, 9, 9, 9]
   2. 99099fe2  [15, 22, 29, 36]
   3. a46f6465  [13]
   4. a46f6465  [13]
@@ -3611,8 +3540,7 @@ samples / volunteer / filter taxon_rank / listSamples
   7. bdba3dca  ["genus", "Bombus"]
   8. bdba3dca  ["genus", "Bombus"]
   9. c28c29a5  [15, 22, 29, 36]
-  10. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  11. e5fcb687  [9, 13, 14]
+  10. e5fcb687  [9, 13, 14]
 
 samples / volunteer / filter taxon_rank / samplesCountQuery
   1. a46f6465  [13]
@@ -3645,11 +3573,10 @@ samples / volunteer / filter taxon_rank / countSamples by kind
   4. bdba3dca  ["genus", "Bombus"]
 
 samples / volunteer / filter host / listSamples
-  1. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
+  1. 338329c4  [9, "%salvia%", "%salvia%", "%salvia%", 50, 0, 9, 9, 9, 9]
   2. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  3. 731d00ea  [9, "%salvia%", "%salvia%", "%salvia%", 50, 0, 9, 9, 9, 9]
-  4. 9e02a21d  [9, "%salvia%", "%salvia%", "%salvia%"]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  3. 9e02a21d  [9, "%salvia%", "%salvia%", "%salvia%"]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / volunteer / filter host / samplesCountQuery
   1. 9e02a21d  [9, "%salvia%", "%salvia%", "%salvia%"]
@@ -3667,7 +3594,7 @@ samples / volunteer / filter host / countSamples by kind
   1. f11e26b8  [9, "%salvia%", "%salvia%", "%salvia%"]
 
 samples / volunteer / filter host_rank=none / listSamples
-  1. 7b449a52  [9, 50, 0, 9, 9, 9, 9]
+  1. d0bc37cf  [9, 50, 0, 9, 9, 9, 9]
   2. d80f151c  [9]
 
 samples / volunteer / filter host_rank=none / samplesCountQuery
@@ -3686,7 +3613,7 @@ samples / volunteer / filter host_rank=none / countSamples by kind
   1. 6158cba5  [9]
 
 samples / volunteer / filter host_rank=species / listSamples
-  1. 5cc6353a  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 9, 9, 9, 9]
+  1. 886c63c3  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 9, 9, 9, 9]
   2. 9e960e4c  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
 
 samples / volunteer / filter host_rank=species / samplesCountQuery
@@ -3706,7 +3633,7 @@ samples / volunteer / filter host_rank=species / countSamples by kind
 
 samples / volunteer / filter host_rank=genus / listSamples
   1. 4bb62b16  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
-  2. cf844f0d  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 9, 9, 9, 9]
+  2. 9ded102b  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter host_rank=genus / samplesCountQuery
   1. 4bb62b16  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
@@ -3725,7 +3652,7 @@ samples / volunteer / filter host_rank=genus / countSamples by kind
 
 samples / volunteer / filter protected_plant / listSamples
   1. 21632625  [9]
-  2. 54b6b2f9  [9, 50, 0, 9, 9, 9, 9]
+  2. 24f0dc1f  [9, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter protected_plant / samplesCountQuery
   1. 21632625  [9]
@@ -3743,8 +3670,8 @@ samples / volunteer / filter protected_plant / countSamples by kind
   1. 24126d2a  [9]
 
 samples / volunteer / filter year / listSamples
-  1. 56c7f718  [9, 2024]
-  2. 88870096  [9, 2024, 50, 0, 9, 9, 9, 9]
+  1. 33584616  [9, 2024, 50, 0, 9, 9, 9, 9]
+  2. 56c7f718  [9, 2024]
 
 samples / volunteer / filter year / samplesCountQuery
   1. 56c7f718  [9, 2024]
@@ -3762,11 +3689,10 @@ samples / volunteer / filter year / countSamples by kind
   1. 7dc89b00  [9, 2024]
 
 samples / volunteer / filter kind=net / listSamples
-  1. 0a3a9db6  [22, 29, 40, 22, 29, 40]
-  2. 1c8486c3  [9, "net", 50, 0, 9, 9, 9, 9]
-  3. 4d7f3eb2  [9, "net"]
-  4. 8c802f18  [22, 29, 40]
-  5. e8e6b623  [22, 29, 19, 33, 40]
+  1. 4d7f3eb2  [9, "net"]
+  2. 8c802f18  [22, 29, 40]
+  3. a189c3ea  [9, "net", 50, 0, 9, 9, 9, 9]
+  4. e8e6b623  [22, 29, 19, 33, 40]
 
 samples / volunteer / filter kind=net / samplesCountQuery
   1. 4d7f3eb2  [9, "net"]
@@ -3784,11 +3710,10 @@ samples / volunteer / filter kind=net / countSamples by kind
   1. be9399e9  [9, "net"]
 
 samples / volunteer / filter kind=trap / listSamples
-  1. 0a3a9db6  [15, 36, 26, 15, 36, 26]
-  2. 1c8486c3  [9, "trap", 50, 0, 9, 9, 9, 9]
-  3. 4d7f3eb2  [9, "trap"]
-  4. 8c802f18  [15, 36, 26]
-  5. ded8fdfc  [15, 36, 26]
+  1. 4d7f3eb2  [9, "trap"]
+  2. 8c802f18  [15, 36, 26]
+  3. a189c3ea  [9, "trap", 50, 0, 9, 9, 9, 9]
+  4. ded8fdfc  [15, 36, 26]
 
 samples / volunteer / filter kind=trap / samplesCountQuery
   1. 4d7f3eb2  [9, "trap"]
@@ -3809,8 +3734,7 @@ samples / volunteer / filter det=determined / listSamples
   1. 54d7da6d  [9]
   2. 99099fe2  [15, 22, 29, 36]
   3. c28c29a5  [15, 22, 29, 36]
-  4. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  5. e44517ff  [9, 50, 0, 9, 9, 9, 9]
+  4. db2bd455  [9, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter det=determined / samplesCountQuery
   1. 54d7da6d  [9]
@@ -3828,11 +3752,10 @@ samples / volunteer / filter det=determined / countSamples by kind
   1. bca341ab  [9]
 
 samples / volunteer / filter det=undetermined / listSamples
-  1. 1161d970  [9, 50, 0, 9, 9, 9, 9]
-  2. 25f1d8f3  [26, 40, 26, 40]
-  3. 38ac7446  [26, 40]
-  4. 99099fe2  [19, 26, 33, 40]
-  5. a39c51ed  [9]
+  1. 38ac7446  [26, 40]
+  2. 99099fe2  [19, 26, 33, 40]
+  3. a39c51ed  [9]
+  4. f2fc4383  [9, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter det=undetermined / samplesCountQuery
   1. a39c51ed  [9]
@@ -3850,8 +3773,8 @@ samples / volunteer / filter det=undetermined / countSamples by kind
   1. 73b120a5  [9]
 
 samples / volunteer / filter det=coarse / listSamples
-  1. 7abd80e2  [9]
-  2. 973acd5f  [9, 50, 0, 9, 9, 9, 9]
+  1. 0e299934  [9, 50, 0, 9, 9, 9, 9]
+  2. 7abd80e2  [9]
 
 samples / volunteer / filter det=coarse / samplesCountQuery
   1. 7abd80e2  [9]
@@ -3870,7 +3793,7 @@ samples / volunteer / filter det=coarse / countSamples by kind
 
 samples / volunteer / filter det=genus / listSamples
   1. d26ac016  [9]
-  2. f0ca5f73  [9, 50, 0, 9, 9, 9, 9]
+  2. fe587513  [9, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter det=genus / samplesCountQuery
   1. d26ac016  [9]
@@ -3888,11 +3811,10 @@ samples / volunteer / filter det=genus / countSamples by kind
   1. dabe51e5  [9]
 
 samples / volunteer / filter det=species / listSamples
-  1. 7510043a  [9, 50, 0, 9, 9, 9, 9]
-  2. 99099fe2  [15, 22, 29, 36]
+  1. 99099fe2  [15, 22, 29, 36]
+  2. 9bd271a9  [9, 50, 0, 9, 9, 9, 9]
   3. b18573f0  [9]
   4. c28c29a5  [15, 22, 29, 36]
-  5. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
 
 samples / volunteer / filter det=species / samplesCountQuery
   1. b18573f0  [9]
@@ -3910,11 +3832,10 @@ samples / volunteer / filter det=species / countSamples by kind
   1. 0ce5c001  [9]
 
 samples / volunteer / filter det=from_genus / listSamples
-  1. 3e2f02d4  [9, 50, 0, 9, 9, 9, 9]
-  2. 55181415  [9]
-  3. 99099fe2  [15, 22, 29, 36]
+  1. 55181415  [9]
+  2. 99099fe2  [15, 22, 29, 36]
+  3. b3e58882  [9, 50, 0, 9, 9, 9, 9]
   4. c28c29a5  [15, 22, 29, 36]
-  5. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
 
 samples / volunteer / filter det=from_genus / samplesCountQuery
   1. 55181415  [9]
@@ -3932,7 +3853,7 @@ samples / volunteer / filter det=from_genus / countSamples by kind
   1. 5b8791d9  [9]
 
 samples / volunteer / filter genus_agreement=agreed / listSamples
-  1. 94d17f36  [9, "agreed", 50, 0, 9, 9, 9, 9]
+  1. 9692f3ca  [9, "agreed", 50, 0, 9, 9, 9, 9]
   2. e3fc1116  [9, "agreed"]
 
 samples / volunteer / filter genus_agreement=agreed / samplesCountQuery
@@ -3951,7 +3872,7 @@ samples / volunteer / filter genus_agreement=agreed / countSamples by kind
   1. 2ed5bbb8  [9, "agreed"]
 
 samples / volunteer / filter genus_agreement=disagreed / listSamples
-  1. 94d17f36  [9, "disagreed", 50, 0, 9, 9, 9, 9]
+  1. 9692f3ca  [9, "disagreed", 50, 0, 9, 9, 9, 9]
   2. e3fc1116  [9, "disagreed"]
 
 samples / volunteer / filter genus_agreement=disagreed / samplesCountQuery
@@ -3971,10 +3892,9 @@ samples / volunteer / filter genus_agreement=disagreed / countSamples by kind
 
 samples / volunteer / filter labels=waiting / listSamples
   1. 2e8b0c56  [9]
-  2. 367a7f3d  [9, 50, 0, 9, 9, 9, 9]
-  3. 99099fe2  [15, 22, 29, 36]
-  4. c28c29a5  [15, 22, 29, 36]
-  5. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
+  2. 99099fe2  [15, 22, 29, 36]
+  3. c28c29a5  [15, 22, 29, 36]
+  4. f64be55d  [9, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter labels=waiting / samplesCountQuery
   1. 2e8b0c56  [9]
@@ -3993,7 +3913,7 @@ samples / volunteer / filter labels=waiting / countSamples by kind
 
 samples / volunteer / filter labels=printed / listSamples
   1. 1641974d  [9]
-  2. 5e69de39  [9, 50, 0, 9, 9, 9, 9]
+  2. b5d3a166  [9, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter labels=printed / samplesCountQuery
   1. 1641974d  [9]
@@ -4011,7 +3931,7 @@ samples / volunteer / filter labels=printed / countSamples by kind
   1. d7933a7b  [9]
 
 samples / volunteer / filter ecdysis=in / listSamples
-  1. 8ec50a25  [9, 50, 0, 9, 9, 9, 9]
+  1. 78c7a25a  [9, 50, 0, 9, 9, 9, 9]
   2. bc1f5a19  [9]
 
 samples / volunteer / filter ecdysis=in / samplesCountQuery
@@ -4030,11 +3950,10 @@ samples / volunteer / filter ecdysis=in / countSamples by kind
   1. 74c256ce  [9]
 
 samples / volunteer / filter ecdysis=not / listSamples
-  1. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
+  1. 0f26b350  [9, 50, 0, 9, 9, 9, 9]
   2. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
   3. ad4ea8fa  [9]
-  4. c4238206  [9, 50, 0, 9, 9, 9, 9]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / volunteer / filter ecdysis=not / samplesCountQuery
   1. ad4ea8fa  [9]
@@ -4053,7 +3972,7 @@ samples / volunteer / filter ecdysis=not / countSamples by kind
 
 samples / volunteer / filter ecdysis=expected / listSamples
   1. 36969025  [9, "WaBA", "BC", "WaBA", "BC"]
-  2. 7d9ffd07  [9, "WaBA", "BC", "WaBA", "BC", 50, 0, 9, 9, 9, 9]
+  2. 9928c377  [9, "WaBA", "BC", "WaBA", "BC", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter ecdysis=expected / samplesCountQuery
   1. 36969025  [9, "WaBA", "BC", "WaBA", "BC"]
@@ -4071,8 +3990,8 @@ samples / volunteer / filter ecdysis=expected / countSamples by kind
   1. a2d9f86a  [9, "WaBA", "BC", "WaBA", "BC"]
 
 samples / volunteer / filter qc=flagged / listSamples
-  1. 78d9ac0f  [9]
-  2. c01521b1  [9, 50, 0, 9, 9, 9, 9]
+  1. 3a82030b  [9, 50, 0, 9, 9, 9, 9]
+  2. 78d9ac0f  [9]
 
 samples / volunteer / filter qc=flagged / samplesCountQuery
   1. 78d9ac0f  [9]
@@ -4091,7 +4010,7 @@ samples / volunteer / filter qc=flagged / countSamples by kind
 
 samples / volunteer / filter qc=blocking / listSamples
   1. 572ae10c  [9]
-  2. bcda232c  [9, 50, 0, 9, 9, 9, 9]
+  2. c683b188  [9, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter qc=blocking / samplesCountQuery
   1. 572ae10c  [9]
@@ -4109,8 +4028,8 @@ samples / volunteer / filter qc=blocking / countSamples by kind
   1. 90dba3f2  [9]
 
 samples / volunteer / filter qc=warning / listSamples
-  1. 04285e38  [9, 50, 0, 9, 9, 9, 9]
-  2. 3d895aa3  [9]
+  1. 3d895aa3  [9]
+  2. 8e700d8b  [9, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter qc=warning / samplesCountQuery
   1. 3d895aa3  [9]
@@ -4128,11 +4047,10 @@ samples / volunteer / filter qc=warning / countSamples by kind
   1. 2867e84c  [9]
 
 samples / volunteer / filter qc=clean / listSamples
-  1. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  2. 3d233aba  [9, 50, 0, 9, 9, 9, 9]
-  3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  4. bf1e3093  [9]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  1. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  2. 8bfe3bfb  [9, 50, 0, 9, 9, 9, 9]
+  3. bf1e3093  [9]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / volunteer / filter qc=clean / samplesCountQuery
   1. bf1e3093  [9]
@@ -4150,8 +4068,8 @@ samples / volunteer / filter qc=clean / countSamples by kind
   1. a03bd7e1  [9]
 
 samples / volunteer / filter qc=locality / listSamples
-  1. 38e9109a  [9, 50, 0, 9, 9, 9, 9]
-  2. c88374d3  [9]
+  1. c88374d3  [9]
+  2. e898a331  [9, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter qc=locality / samplesCountQuery
   1. c88374d3  [9]
@@ -4169,8 +4087,8 @@ samples / volunteer / filter qc=locality / countSamples by kind
   1. 189a0761  [9]
 
 samples / volunteer / filter flag=missing_required_field / listSamples
-  1. 1dcef387  [9, "missing_required_field", 50, 0, 9, 9, 9, 9]
-  2. 7755b794  [9, "missing_required_field"]
+  1. 7755b794  [9, "missing_required_field"]
+  2. d6356656  [9, "missing_required_field", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter flag=missing_required_field / samplesCountQuery
   1. 7755b794  [9, "missing_required_field"]
@@ -4188,8 +4106,8 @@ samples / volunteer / filter flag=missing_required_field / countSamples by kind
   1. bb592b88  [9, "missing_required_field"]
 
 samples / volunteer / filter flag=missing_recommended_field / listSamples
-  1. 1dcef387  [9, "missing_recommended_field", 50, 0, 9, 9, 9, 9]
-  2. 7755b794  [9, "missing_recommended_field"]
+  1. 7755b794  [9, "missing_recommended_field"]
+  2. d6356656  [9, "missing_recommended_field", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter flag=missing_recommended_field / samplesCountQuery
   1. 7755b794  [9, "missing_recommended_field"]
@@ -4207,8 +4125,8 @@ samples / volunteer / filter flag=missing_recommended_field / countSamples by ki
   1. bb592b88  [9, "missing_recommended_field"]
 
 samples / volunteer / filter flag=obscured_no_true_coordinates / listSamples
-  1. 1dcef387  [9, "obscured_no_true_coordinates", 50, 0, 9, 9, 9, 9]
-  2. 7755b794  [9, "obscured_no_true_coordinates"]
+  1. 7755b794  [9, "obscured_no_true_coordinates"]
+  2. d6356656  [9, "obscured_no_true_coordinates", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter flag=obscured_no_true_coordinates / samplesCountQuery
   1. 7755b794  [9, "obscured_no_true_coordinates"]
@@ -4226,8 +4144,8 @@ samples / volunteer / filter flag=obscured_no_true_coordinates / countSamples by
   1. bb592b88  [9, "obscured_no_true_coordinates"]
 
 samples / volunteer / filter flag=locality_format / listSamples
-  1. 1dcef387  [9, "locality_format", 50, 0, 9, 9, 9, 9]
-  2. 7755b794  [9, "locality_format"]
+  1. 7755b794  [9, "locality_format"]
+  2. d6356656  [9, "locality_format", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter flag=locality_format / samplesCountQuery
   1. 7755b794  [9, "locality_format"]
@@ -4245,8 +4163,8 @@ samples / volunteer / filter flag=locality_format / countSamples by kind
   1. bb592b88  [9, "locality_format"]
 
 samples / volunteer / filter flag=place_unabbreviated / listSamples
-  1. 1dcef387  [9, "place_unabbreviated", 50, 0, 9, 9, 9, 9]
-  2. 7755b794  [9, "place_unabbreviated"]
+  1. 7755b794  [9, "place_unabbreviated"]
+  2. d6356656  [9, "place_unabbreviated", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter flag=place_unabbreviated / samplesCountQuery
   1. 7755b794  [9, "place_unabbreviated"]
@@ -4264,8 +4182,8 @@ samples / volunteer / filter flag=place_unabbreviated / countSamples by kind
   1. bb592b88  [9, "place_unabbreviated"]
 
 samples / volunteer / filter flag=place_unrecognised / listSamples
-  1. 1dcef387  [9, "place_unrecognised", 50, 0, 9, 9, 9, 9]
-  2. 7755b794  [9, "place_unrecognised"]
+  1. 7755b794  [9, "place_unrecognised"]
+  2. d6356656  [9, "place_unrecognised", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter flag=place_unrecognised / samplesCountQuery
   1. 7755b794  [9, "place_unrecognised"]
@@ -4283,8 +4201,8 @@ samples / volunteer / filter flag=place_unrecognised / countSamples by kind
   1. bb592b88  [9, "place_unrecognised"]
 
 samples / volunteer / filter flag=coordinate_uncertainty / listSamples
-  1. 1dcef387  [9, "coordinate_uncertainty", 50, 0, 9, 9, 9, 9]
-  2. 7755b794  [9, "coordinate_uncertainty"]
+  1. 7755b794  [9, "coordinate_uncertainty"]
+  2. d6356656  [9, "coordinate_uncertainty", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter flag=coordinate_uncertainty / samplesCountQuery
   1. 7755b794  [9, "coordinate_uncertainty"]
@@ -4302,8 +4220,8 @@ samples / volunteer / filter flag=coordinate_uncertainty / countSamples by kind
   1. bb592b88  [9, "coordinate_uncertainty"]
 
 samples / volunteer / filter flag=coordinate_out_of_region / listSamples
-  1. 1dcef387  [9, "coordinate_out_of_region", 50, 0, 9, 9, 9, 9]
-  2. 7755b794  [9, "coordinate_out_of_region"]
+  1. 7755b794  [9, "coordinate_out_of_region"]
+  2. d6356656  [9, "coordinate_out_of_region", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter flag=coordinate_out_of_region / samplesCountQuery
   1. 7755b794  [9, "coordinate_out_of_region"]
@@ -4321,8 +4239,8 @@ samples / volunteer / filter flag=coordinate_out_of_region / countSamples by kin
   1. bb592b88  [9, "coordinate_out_of_region"]
 
 samples / volunteer / filter flag=non_tracheophyte_host / listSamples
-  1. 1dcef387  [9, "non_tracheophyte_host", 50, 0, 9, 9, 9, 9]
-  2. 7755b794  [9, "non_tracheophyte_host"]
+  1. 7755b794  [9, "non_tracheophyte_host"]
+  2. d6356656  [9, "non_tracheophyte_host", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter flag=non_tracheophyte_host / samplesCountQuery
   1. 7755b794  [9, "non_tracheophyte_host"]
@@ -4340,8 +4258,8 @@ samples / volunteer / filter flag=non_tracheophyte_host / countSamples by kind
   1. bb592b88  [9, "non_tracheophyte_host"]
 
 samples / volunteer / filter flag=duplicate_sample_number / listSamples
-  1. 1dcef387  [9, "duplicate_sample_number", 50, 0, 9, 9, 9, 9]
-  2. 7755b794  [9, "duplicate_sample_number"]
+  1. 7755b794  [9, "duplicate_sample_number"]
+  2. d6356656  [9, "duplicate_sample_number", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter flag=duplicate_sample_number / samplesCountQuery
   1. 7755b794  [9, "duplicate_sample_number"]
@@ -4359,8 +4277,8 @@ samples / volunteer / filter flag=duplicate_sample_number / countSamples by kind
   1. bb592b88  [9, "duplicate_sample_number"]
 
 samples / volunteer / filter flag=count_mismatch / listSamples
-  1. 1dcef387  [9, "count_mismatch", 50, 0, 9, 9, 9, 9]
-  2. 7755b794  [9, "count_mismatch"]
+  1. 7755b794  [9, "count_mismatch"]
+  2. d6356656  [9, "count_mismatch", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter flag=count_mismatch / samplesCountQuery
   1. 7755b794  [9, "count_mismatch"]
@@ -4378,8 +4296,8 @@ samples / volunteer / filter flag=count_mismatch / countSamples by kind
   1. bb592b88  [9, "count_mismatch"]
 
 samples / volunteer / filter flag=count_below_printed / listSamples
-  1. 1dcef387  [9, "count_below_printed", 50, 0, 9, 9, 9, 9]
-  2. 7755b794  [9, "count_below_printed"]
+  1. 7755b794  [9, "count_below_printed"]
+  2. d6356656  [9, "count_below_printed", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter flag=count_below_printed / samplesCountQuery
   1. 7755b794  [9, "count_below_printed"]
@@ -4397,8 +4315,8 @@ samples / volunteer / filter flag=count_below_printed / countSamples by kind
   1. bb592b88  [9, "count_below_printed"]
 
 samples / volunteer / filter flag=within_sample_disagreement / listSamples
-  1. 1dcef387  [9, "within_sample_disagreement", 50, 0, 9, 9, 9, 9]
-  2. 7755b794  [9, "within_sample_disagreement"]
+  1. 7755b794  [9, "within_sample_disagreement"]
+  2. d6356656  [9, "within_sample_disagreement", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter flag=within_sample_disagreement / samplesCountQuery
   1. 7755b794  [9, "within_sample_disagreement"]
@@ -4416,8 +4334,8 @@ samples / volunteer / filter flag=within_sample_disagreement / countSamples by k
   1. bb592b88  [9, "within_sample_disagreement"]
 
 samples / volunteer / filter flag=observation_missing_upstream / listSamples
-  1. 1dcef387  [9, "observation_missing_upstream", 50, 0, 9, 9, 9, 9]
-  2. 7755b794  [9, "observation_missing_upstream"]
+  1. 7755b794  [9, "observation_missing_upstream"]
+  2. d6356656  [9, "observation_missing_upstream", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter flag=observation_missing_upstream / samplesCountQuery
   1. 7755b794  [9, "observation_missing_upstream"]
@@ -4435,8 +4353,8 @@ samples / volunteer / filter flag=observation_missing_upstream / countSamples by
   1. bb592b88  [9, "observation_missing_upstream"]
 
 samples / volunteer / filter flag=observation_date_differs / listSamples
-  1. 1dcef387  [9, "observation_date_differs", 50, 0, 9, 9, 9, 9]
-  2. 7755b794  [9, "observation_date_differs"]
+  1. 7755b794  [9, "observation_date_differs"]
+  2. d6356656  [9, "observation_date_differs", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter flag=observation_date_differs / samplesCountQuery
   1. 7755b794  [9, "observation_date_differs"]
@@ -4454,8 +4372,8 @@ samples / volunteer / filter flag=observation_date_differs / countSamples by kin
   1. bb592b88  [9, "observation_date_differs"]
 
 samples / volunteer / filter flag=staff_hold / listSamples
-  1. 1dcef387  [9, "staff_hold", 50, 0, 9, 9, 9, 9]
-  2. 7755b794  [9, "staff_hold"]
+  1. 7755b794  [9, "staff_hold"]
+  2. d6356656  [9, "staff_hold", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / filter flag=staff_hold / samplesCountQuery
   1. 7755b794  [9, "staff_hold"]
@@ -4474,7 +4392,7 @@ samples / volunteer / filter flag=staff_hold / countSamples by kind
 
 samples / volunteer / filter page=2 / listSamples
   1. 1207a63d  [9]
-  2. 7a683d67  [9, 50, 50, 9, 9, 9, 9]
+  2. bbaaa487  [9, 50, 50, 9, 9, 9, 9]
 
 samples / volunteer / filter page=2 / samplesCountQuery
   1. 1207a63d  [9]
@@ -4493,10 +4411,9 @@ samples / volunteer / filter page=2 / countSamples by kind
 
 samples / volunteer / sort date asc / listSamples
   1. 1207a63d  [9]
-  2. 3614697c  [26, 40, 15, 22, 29, 36, 26, 40, 15, 22, 29, 36]
-  3. 4d4bb9a7  [26, 40, 15, 22, 29, 36]
-  4. a4b4eb49  [9, 50, 0, 9, 9, 9, 9]
-  5. d220cd35  [19, 26, 33, 40, 15, 22, 29, 36]
+  2. 4d4bb9a7  [26, 40, 15, 22, 29, 36]
+  3. d220cd35  [19, 26, 33, 40, 15, 22, 29, 36]
+  4. d35ccb58  [9, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / sort date asc / samplesCountQuery
   1. 1207a63d  [9]
@@ -4515,10 +4432,9 @@ samples / volunteer / sort date asc / countSamples by kind
 
 samples / volunteer / sort date desc / listSamples
   1. 1207a63d  [9]
-  2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  4. 7a683d67  [9, 50, 0, 9, 9, 9, 9]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  2. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  3. bbaaa487  [9, 50, 0, 9, 9, 9, 9]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / volunteer / sort date desc / samplesCountQuery
   1. 1207a63d  [9]
@@ -4537,10 +4453,9 @@ samples / volunteer / sort date desc / countSamples by kind
 
 samples / volunteer / sort number asc / listSamples
   1. 1207a63d  [9]
-  2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  4. 9e4a9ba9  [9, 50, 0, 9, 9, 9, 9]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  2. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d3895af3  [9, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / sort number asc / samplesCountQuery
   1. 1207a63d  [9]
@@ -4559,10 +4474,9 @@ samples / volunteer / sort number asc / countSamples by kind
 
 samples / volunteer / sort number desc / listSamples
   1. 1207a63d  [9]
-  2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  4. d03d3478  [9, 50, 0, 9, 9, 9, 9]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  2. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  3. 5cd2ed56  [9, 50, 0, 9, 9, 9, 9]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / volunteer / sort number desc / samplesCountQuery
   1. 1207a63d  [9]
@@ -4581,10 +4495,9 @@ samples / volunteer / sort number desc / countSamples by kind
 
 samples / volunteer / sort collector asc / listSamples
   1. 1207a63d  [9]
-  2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  2. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  3. c9bea266  [9, 50, 0, 9, 9, 9, 9]
   4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. d3b86a48  [9, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / sort collector asc / samplesCountQuery
   1. 1207a63d  [9]
@@ -4603,10 +4516,9 @@ samples / volunteer / sort collector asc / countSamples by kind
 
 samples / volunteer / sort collector desc / listSamples
   1. 1207a63d  [9]
-  2. 3614697c  [26, 40, 15, 22, 29, 36, 26, 40, 15, 22, 29, 36]
-  3. 4d4bb9a7  [26, 40, 15, 22, 29, 36]
-  4. 71ad96ea  [9, 50, 0, 9, 9, 9, 9]
-  5. d220cd35  [19, 26, 33, 40, 15, 22, 29, 36]
+  2. 4d4bb9a7  [26, 40, 15, 22, 29, 36]
+  3. 503299db  [9, 50, 0, 9, 9, 9, 9]
+  4. d220cd35  [19, 26, 33, 40, 15, 22, 29, 36]
 
 samples / volunteer / sort collector desc / samplesCountQuery
   1. 1207a63d  [9]
@@ -4625,10 +4537,9 @@ samples / volunteer / sort collector desc / countSamples by kind
 
 samples / volunteer / sort place asc / listSamples
   1. 1207a63d  [9]
-  2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
+  2. 15a297ee  [9, 50, 0, 9, 9, 9, 9]
   3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
   4. d220cd35  [15, 22, 29, 36, 26, 40, 19, 33]
-  5. eaa9cb1f  [9, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / sort place asc / samplesCountQuery
   1. 1207a63d  [9]
@@ -4647,10 +4558,9 @@ samples / volunteer / sort place asc / countSamples by kind
 
 samples / volunteer / sort place desc / listSamples
   1. 1207a63d  [9]
-  2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  4. 75c87952  [9, 50, 0, 9, 9, 9, 9]
-  5. d220cd35  [15, 22, 29, 36, 26, 40, 19, 33]
+  2. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  3. d220cd35  [15, 22, 29, 36, 26, 40, 19, 33]
+  4. e06b6922  [9, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / sort place desc / samplesCountQuery
   1. 1207a63d  [9]
@@ -4669,10 +4579,9 @@ samples / volunteer / sort place desc / countSamples by kind
 
 samples / volunteer / sort host asc / listSamples
   1. 1207a63d  [9]
-  2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  4. 8ed9c4e6  [9, 50, 0, 9, 9, 9, 9]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  2. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. e8f273a3  [9, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / sort host asc / samplesCountQuery
   1. 1207a63d  [9]
@@ -4690,11 +4599,10 @@ samples / volunteer / sort host asc / countSamples by kind
   1. e0b7747a  [9]
 
 samples / volunteer / sort host desc / listSamples
-  1. 0aef4309  [9, 50, 0, 9, 9, 9, 9]
-  2. 1207a63d  [9]
-  3. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  4. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  1. 1207a63d  [9]
+  2. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  3. 5e204725  [9, 50, 0, 9, 9, 9, 9]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / volunteer / sort host desc / samplesCountQuery
   1. 1207a63d  [9]
@@ -4713,10 +4621,9 @@ samples / volunteer / sort host desc / countSamples by kind
 
 samples / volunteer / sort specimens asc / listSamples
   1. 1207a63d  [9]
-  2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  4. 8b71411c  [9, 50, 0, 9, 9, 9, 9]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  2. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  3. 5ec2a96e  [9, 50, 0, 9, 9, 9, 9]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / volunteer / sort specimens asc / samplesCountQuery
   1. 1207a63d  [9]
@@ -4735,10 +4642,9 @@ samples / volunteer / sort specimens asc / countSamples by kind
 
 samples / volunteer / sort specimens desc / listSamples
   1. 1207a63d  [9]
-  2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. dbef38a5  [9, 50, 0, 9, 9, 9, 9]
+  2. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  4. d7fbc919  [9, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / sort specimens desc / samplesCountQuery
   1. 1207a63d  [9]
@@ -4757,10 +4663,9 @@ samples / volunteer / sort specimens desc / countSamples by kind
 
 samples / volunteer / sort flags asc / listSamples
   1. 1207a63d  [9]
-  2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
+  2. 26ae2839  [9, 50, 0, 9, 9, 9, 9]
   3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
   4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
-  5. f504cd94  [9, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / sort flags asc / samplesCountQuery
   1. 1207a63d  [9]
@@ -4778,11 +4683,10 @@ samples / volunteer / sort flags asc / countSamples by kind
   1. e0b7747a  [9]
 
 samples / volunteer / sort flags desc / listSamples
-  1. 0703874e  [9, 50, 0, 9, 9, 9, 9]
-  2. 1207a63d  [9]
-  3. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  4. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
-  5. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  1. 1207a63d  [9]
+  2. 26f23293  [9, 50, 0, 9, 9, 9, 9]
+  3. 4d4bb9a7  [15, 22, 29, 36, 26, 40]
+  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / volunteer / sort flags desc / samplesCountQuery
   1. 1207a63d  [9]
@@ -4801,10 +4705,9 @@ samples / volunteer / sort flags desc / countSamples by kind
 
 samples / volunteer / sort atlas asc / listSamples
   1. 1207a63d  [9]
-  2. 3614697c  [22, 36, 15, 29, 26, 40, 22, 36, 15, 29, 26, 40]
-  3. 467c5a01  [9, 50, 0, 9, 9, 9, 9]
-  4. 4d4bb9a7  [22, 36, 15, 29, 26, 40]
-  5. d220cd35  [22, 36, 15, 29, 19, 33, 26, 40]
+  2. 1ec2c714  [9, 50, 0, 9, 9, 9, 9]
+  3. 4d4bb9a7  [22, 36, 15, 29, 26, 40]
+  4. d220cd35  [22, 36, 15, 29, 19, 33, 26, 40]
 
 samples / volunteer / sort atlas asc / samplesCountQuery
   1. 1207a63d  [9]
@@ -4823,10 +4726,9 @@ samples / volunteer / sort atlas asc / countSamples by kind
 
 samples / volunteer / sort atlas desc / listSamples
   1. 1207a63d  [9]
-  2. 3614697c  [15, 29, 22, 36, 26, 40, 15, 29, 22, 36, 26, 40]
-  3. 47bd0638  [9, 50, 0, 9, 9, 9, 9]
-  4. 4d4bb9a7  [15, 29, 22, 36, 26, 40]
-  5. d220cd35  [19, 33, 15, 29, 22, 36, 26, 40]
+  2. 4d4bb9a7  [15, 29, 22, 36, 26, 40]
+  3. 6edf557c  [9, 50, 0, 9, 9, 9, 9]
+  4. d220cd35  [19, 33, 15, 29, 22, 36, 26, 40]
 
 samples / volunteer / sort atlas desc / samplesCountQuery
   1. 1207a63d  [9]
@@ -4844,7 +4746,7 @@ samples / volunteer / sort atlas desc / countSamples by kind
   1. e0b7747a  [9]
 
 samples / volunteer / combo q+place+year / listSamples
-  1. 91672b66  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024, 50, 0, 9, 9, 9, 9]
+  1. 39124b6d  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024, 50, 0, 9, 9, 9, 9]
   2. 99690b93  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024]
 
 samples / volunteer / combo q+place+year / samplesCountQuery
@@ -4863,8 +4765,8 @@ samples / volunteer / combo q+place+year / countSamples by kind
   1. a7ffe767  [9, "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", "%corvallis%", 2024]
 
 samples / volunteer / combo host_rank=genus+protected_plant+kind / listSamples
-  1. 92a3bdab  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net"]
-  2. b24ff3c5  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net", 50, 0, 9, 9, 9, 9]
+  1. 03e91f43  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net", 50, 0, 9, 9, 9, 9]
+  2. 92a3bdab  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net"]
 
 samples / volunteer / combo host_rank=genus+protected_plant+kind / samplesCountQuery
   1. 92a3bdab  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net"]
@@ -4882,7 +4784,7 @@ samples / volunteer / combo host_rank=genus+protected_plant+kind / countSamples 
   1. 00b4cae7  [9, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", "net"]
 
 samples / volunteer / combo collector+host+kind+labels / listSamples
-  1. 2e272a7d  [9, "%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap", 50, 0, 9, 9, 9, 9]
+  1. 64f80cea  [9, "%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap", 50, 0, 9, 9, 9, 9]
   2. f947422b  [9, "%alice%", "%alice%", "%salvia%", "%salvia%", "%salvia%", "trap"]
 
 samples / volunteer / combo collector+host+kind+labels / samplesCountQuery
@@ -4902,7 +4804,7 @@ samples / volunteer / combo collector+host+kind+labels / countSamples by kind
 
 samples / volunteer / combo scope=WaBA+ecdysis=expected+labels=printed / listSamples
   1. 3c63fc34  [9, "WaBA", "WaBA", "BC", "WaBA", "BC"]
-  2. b1ec8969  [9, "WaBA", "WaBA", "BC", "WaBA", "BC", 50, 0, 9, 9, 9, 9]
+  2. 6a9ffba0  [9, "WaBA", "WaBA", "BC", "WaBA", "BC", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / combo scope=WaBA+ecdysis=expected+labels=printed / samplesCountQuery
   1. 3c63fc34  [9, "WaBA", "WaBA", "BC", "WaBA", "BC"]
@@ -4920,7 +4822,7 @@ samples / volunteer / combo scope=WaBA+ecdysis=expected+labels=printed / countSa
   1. 6ff9d268  [9, "WaBA", "WaBA", "BC", "WaBA", "BC"]
 
 samples / volunteer / combo qc=flagged+flag+sort=flags / listSamples
-  1. bbd7ae8c  [9, "missing_required_field", 50, 0, 9, 9, 9, 9]
+  1. 150303d5  [9, "missing_required_field", 50, 0, 9, 9, 9, 9]
   2. bc2277c2  [9, "missing_required_field"]
 
 samples / volunteer / combo qc=flagged+flag+sort=flags / samplesCountQuery
@@ -4939,8 +4841,8 @@ samples / volunteer / combo qc=flagged+flag+sort=flags / countSamples by kind
   1. c1dd7748  [9, "missing_required_field"]
 
 samples / volunteer / combo qc=blocking+sort=flags desc / listSamples
-  1. 39ab8ec0  [9, 50, 0, 9, 9, 9, 9]
-  2. 572ae10c  [9]
+  1. 572ae10c  [9]
+  2. e906b46d  [9, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / combo qc=blocking+sort=flags desc / samplesCountQuery
   1. 572ae10c  [9]
@@ -4960,8 +4862,8 @@ samples / volunteer / combo qc=blocking+sort=flags desc / countSamples by kind
 samples / volunteer / combo det=undetermined+taxon / listSamples
   1. 197f8a2d  ["bombus", "bombus%"]
   2. 197f8a2d  ["bombus", "bombus%"]
-  3. 3a9da48a  [9, 13, 14, 50, 0, 9, 9, 9, 9]
-  4. 8eaa7af7  [9, 13, 14]
+  3. 8eaa7af7  [9, 13, 14]
+  4. ac564920  [9, 13, 14, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / combo det=undetermined+taxon / samplesCountQuery
   1. 197f8a2d  ["bombus", "bombus%"]
@@ -4987,7 +4889,7 @@ samples / volunteer / combo genus_agreement=agreed+taxon+det=species / listSampl
   1. 197f8a2d  ["bombus", "bombus%"]
   2. 197f8a2d  ["bombus", "bombus%"]
   3. 3a2fd422  [9, 13, 14, "agreed"]
-  4. b9ffb011  [9, 13, 14, "agreed", 50, 0, 9, 9, 9, 9]
+  4. bfe9cd1d  [9, 13, 14, "agreed", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / combo genus_agreement=agreed+taxon+det=species / samplesCountQuery
   1. 197f8a2d  ["bombus", "bombus%"]
@@ -5010,9 +4912,9 @@ samples / volunteer / combo genus_agreement=agreed+taxon+det=species / countSamp
   2. ffbbcb74  [9, 13, 14, "agreed"]
 
 samples / volunteer / combo det=genus+taxon / listSamples
-  1. 0fa77d54  [9, 13, 14, 50, 0, 9, 9, 9, 9]
+  1. 197f8a2d  ["bombus", "bombus%"]
   2. 197f8a2d  ["bombus", "bombus%"]
-  3. 197f8a2d  ["bombus", "bombus%"]
+  3. 266c3d9c  [9, 13, 14, 50, 0, 9, 9, 9, 9]
   4. c506b940  [9, 13, 14]
 
 samples / volunteer / combo det=genus+taxon / samplesCountQuery
@@ -5036,7 +4938,7 @@ samples / volunteer / combo det=genus+taxon / countSamples by kind
   2. d419c971  [9, 13, 14]
 
 samples / volunteer / combo member+det+sort=collector / listSamples
-  1. 7221841b  [9, "WaBA", 50, 0, 9, 9, 9, 9]
+  1. 9f4780c3  [9, "WaBA", 50, 0, 9, 9, 9, 9]
   2. e5f4b687  [9, "WaBA"]
 
 samples / volunteer / combo member+det+sort=collector / samplesCountQuery
@@ -5055,8 +4957,8 @@ samples / volunteer / combo member+det+sort=collector / countSamples by kind
   1. d574114f  [9, "WaBA"]
 
 samples / volunteer / combo from+to+sort=place+kind / listSamples
-  1. a898325e  [9, "2024-06-01", "2024-09-30", "net"]
-  2. f5c669b7  [9, "2024-06-01", "2024-09-30", "net", 50, 0, 9, 9, 9, 9]
+  1. 313af2c7  [9, "2024-06-01", "2024-09-30", "net", 50, 0, 9, 9, 9, 9]
+  2. a898325e  [9, "2024-06-01", "2024-09-30", "net"]
 
 samples / volunteer / combo from+to+sort=place+kind / samplesCountQuery
   1. a898325e  [9, "2024-06-01", "2024-09-30", "net"]
@@ -5075,11 +4977,10 @@ samples / volunteer / combo from+to+sort=place+kind / countSamples by kind
 
 samples / volunteer / combo place_kind=county+det=determined / listSamples
   1. 24e452c5  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  3. 99099fe2  [15, 22, 29, 36]
-  4. bc113dd2  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
+  2. 583d5d15  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
+  3. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  4. 99099fe2  [15, 22, 29, 36]
   5. c28c29a5  [15, 22, 29, 36]
-  6. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
 
 samples / volunteer / combo place_kind=county+det=determined / samplesCountQuery
   1. 24e452c5  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -5102,12 +5003,11 @@ samples / volunteer / combo place_kind=county+det=determined / countSamples by k
   2. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=undetermined / listSamples
-  1. 25f1d8f3  [26, 40, 26, 40]
-  2. 38ac7446  [26, 40]
-  3. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  4. 99099fe2  [19, 26, 33, 40]
+  1. 38ac7446  [26, 40]
+  2. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  3. 99099fe2  [19, 26, 33, 40]
+  4. b7f4cc37  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
   5. bdbe8515  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  6. e3c83704  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / combo place_kind=county+det=undetermined / samplesCountQuery
   1. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -5131,7 +5031,7 @@ samples / volunteer / combo place_kind=county+det=undetermined / countSamples by
 
 samples / volunteer / combo place_kind=county+det=coarse / listSamples
   1. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. c21acbb0  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
+  2. acaf223f  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
   3. cd5767b7  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=coarse / samplesCountQuery
@@ -5155,9 +5055,9 @@ samples / volunteer / combo place_kind=county+det=coarse / countSamples by kind
   2. ca6a76b3  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=genus / listSamples
-  1. 3a82da30  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
-  2. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  3. b805c410  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  1. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. b805c410  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  3. d3da8d38  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / combo place_kind=county+det=genus / samplesCountQuery
   1. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -5180,12 +5080,11 @@ samples / volunteer / combo place_kind=county+det=genus / countSamples by kind
   2. 76887663  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=species / listSamples
-  1. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. 982df5a2  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
+  1. 4b6cd85e  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
+  2. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
   3. 99099fe2  [15, 22, 29, 36]
   4. c28c29a5  [15, 22, 29, 36]
-  5. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  6. e1c6b7fb  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  5. e1c6b7fb  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=species / samplesCountQuery
   1. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -5208,12 +5107,11 @@ samples / volunteer / combo place_kind=county+det=species / countSamples by kind
   2. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo place_kind=county+det=from_genus / listSamples
-  1. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. 83ec9577  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  3. 99099fe2  [15, 22, 29, 36]
-  4. c28c29a5  [15, 22, 29, 36]
-  5. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
-  6. cedafd8e  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
+  1. 668af03c  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
+  2. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  3. 83ec9577  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  4. 99099fe2  [15, 22, 29, 36]
+  5. c28c29a5  [15, 22, 29, 36]
 
 samples / volunteer / combo place_kind=county+det=from_genus / samplesCountQuery
   1. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -5237,8 +5135,8 @@ samples / volunteer / combo place_kind=county+det=from_genus / countSamples by k
 
 samples / volunteer / combo place_kind=county+genus_agreement=agreed / listSamples
   1. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. 7b5ad0e9  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed", 50, 0, 9, 9, 9, 9]
-  3. 86e7602e  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
+  2. 86e7602e  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed"]
+  3. 9a9dac1f  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "agreed", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / combo place_kind=county+genus_agreement=agreed / samplesCountQuery
   1. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -5263,7 +5161,7 @@ samples / volunteer / combo place_kind=county+genus_agreement=agreed / countSamp
 samples / volunteer / combo place_kind=county+genus_agreement=disagreed+det=species / listSamples
   1. 189804be  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
   2. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  3. a84a4dee  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed", 50, 0, 9, 9, 9, 9]
+  3. 9da4bd95  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / combo place_kind=county+genus_agreement=disagreed+det=species / samplesCountQuery
   1. 189804be  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
@@ -5286,9 +5184,9 @@ samples / volunteer / combo place_kind=county+genus_agreement=disagreed+det=spec
   2. aaabb4b4  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "disagreed"]
 
 samples / volunteer / combo place_kind=county+host_rank=species / listSamples
-  1. 1426a716  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 9, 9, 9, 9]
-  2. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  3. 7d1ce214  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  1. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 7d1ce214  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
+  3. ed53e117  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / combo place_kind=county+host_rank=species / samplesCountQuery
   1. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -5312,8 +5210,8 @@ samples / volunteer / combo place_kind=county+host_rank=species / countSamples b
 
 samples / volunteer / combo place_kind=county+host_rank=none+det=undetermined / listSamples
   1. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
-  2. 8164a9d9  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
-  3. 95e7083c  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  2. 95e7083c  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
+  3. b77e5068  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / combo place_kind=county+host_rank=none+det=undetermined / samplesCountQuery
   1. 6e24e6bc  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
@@ -5336,9 +5234,9 @@ samples / volunteer / combo place_kind=county+host_rank=none+det=undetermined / 
   2. 89ad55c2  [9, "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county", "bentonco", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "or", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "[ \\t\\n\\r\\f\\v\\x{a0}]+", "bentonco county,or", "[ \\t\\n\\r\\f\\v\\x{a0}]+"]
 
 samples / volunteer / combo taxon_rank+det=determined / listSamples
-  1. 92eadcf1  [9, 13, 14]
-  2. 99099fe2  [15, 22, 29, 36]
-  3. 99cb0d99  [9, 13, 14, 50, 0, 9, 9, 9, 9]
+  1. 05586dcb  [9, 13, 14, 50, 0, 9, 9, 9, 9]
+  2. 92eadcf1  [9, 13, 14]
+  3. 99099fe2  [15, 22, 29, 36]
   4. a46f6465  [13]
   5. a46f6465  [13]
   6. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
@@ -5346,7 +5244,6 @@ samples / volunteer / combo taxon_rank+det=determined / listSamples
   8. bdba3dca  ["genus", "Bombus"]
   9. bdba3dca  ["genus", "Bombus"]
   10. c28c29a5  [15, 22, 29, 36]
-  11. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
 
 samples / volunteer / combo taxon_rank+det=determined / samplesCountQuery
   1. 92eadcf1  [9, 13, 14]
@@ -5379,10 +5276,10 @@ samples / volunteer / combo taxon_rank+det=determined / countSamples by kind
   4. ebc9177e  [9, 13, 14]
 
 samples / volunteer / combo taxon_rank+det=undetermined / listSamples
-  1. 3a9da48a  [9, 13, 14, 50, 0, 9, 9, 9, 9]
-  2. 8eaa7af7  [9, 13, 14]
+  1. 8eaa7af7  [9, 13, 14]
+  2. a46f6465  [13]
   3. a46f6465  [13]
-  4. a46f6465  [13]
+  4. ac564920  [9, 13, 14, 50, 0, 9, 9, 9, 9]
   5. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
   6. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
   7. bdba3dca  ["genus", "Bombus"]
@@ -5420,7 +5317,7 @@ samples / volunteer / combo taxon_rank+det=undetermined / countSamples by kind
 
 samples / volunteer / combo taxon_rank+det=coarse / listSamples
   1. 165302e1  [9, 13, 14]
-  2. 1caf021f  [9, 13, 14, 50, 0, 9, 9, 9, 9]
+  2. 74b6e1fb  [9, 13, 14, 50, 0, 9, 9, 9, 9]
   3. a46f6465  [13]
   4. a46f6465  [13]
   5. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
@@ -5459,7 +5356,7 @@ samples / volunteer / combo taxon_rank+det=coarse / countSamples by kind
   4. bdba3dca  ["genus", "Bombus"]
 
 samples / volunteer / combo taxon_rank+det=genus / listSamples
-  1. 0fa77d54  [9, 13, 14, 50, 0, 9, 9, 9, 9]
+  1. 266c3d9c  [9, 13, 14, 50, 0, 9, 9, 9, 9]
   2. a46f6465  [13]
   3. a46f6465  [13]
   4. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
@@ -5499,7 +5396,7 @@ samples / volunteer / combo taxon_rank+det=genus / countSamples by kind
   4. d419c971  [9, 13, 14]
 
 samples / volunteer / combo taxon_rank+det=species / listSamples
-  1. 08cafa4d  [9, 13, 14, 50, 0, 9, 9, 9, 9]
+  1. 3dac4acf  [9, 13, 14, 50, 0, 9, 9, 9, 9]
   2. 797db001  [9, 13, 14]
   3. 99099fe2  [15, 22, 29, 36]
   4. a46f6465  [13]
@@ -5509,7 +5406,6 @@ samples / volunteer / combo taxon_rank+det=species / listSamples
   8. bdba3dca  ["genus", "Bombus"]
   9. bdba3dca  ["genus", "Bombus"]
   10. c28c29a5  [15, 22, 29, 36]
-  11. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
 
 samples / volunteer / combo taxon_rank+det=species / samplesCountQuery
   1. 797db001  [9, 13, 14]
@@ -5542,7 +5438,7 @@ samples / volunteer / combo taxon_rank+det=species / countSamples by kind
   4. bdba3dca  ["genus", "Bombus"]
 
 samples / volunteer / combo taxon_rank+det=from_genus / listSamples
-  1. 6d6d6f09  [9, 13, 14, 50, 0, 9, 9, 9, 9]
+  1. 0a5b4e2b  [9, 13, 14, 50, 0, 9, 9, 9, 9]
   2. 99099fe2  [15, 22, 29, 36]
   3. a46f6465  [13]
   4. a46f6465  [13]
@@ -5552,7 +5448,6 @@ samples / volunteer / combo taxon_rank+det=from_genus / listSamples
   8. bdba3dca  ["genus", "Bombus"]
   9. bdba3dca  ["genus", "Bombus"]
   10. c28c29a5  [15, 22, 29, 36]
-  11. c428f8dc  [15, 22, 29, 36, 15, 22, 29, 36]
 
 samples / volunteer / combo taxon_rank+det=from_genus / samplesCountQuery
   1. a46f6465  [13]
@@ -5585,14 +5480,14 @@ samples / volunteer / combo taxon_rank+det=from_genus / countSamples by kind
   4. bdba3dca  ["genus", "Bombus"]
 
 samples / volunteer / combo taxon_rank+genus_agreement=agreed / listSamples
-  1. 04c1dbce  [9, 13, 14, "agreed", 50, 0, 9, 9, 9, 9]
+  1. a46f6465  [13]
   2. a46f6465  [13]
-  3. a46f6465  [13]
+  3. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
   4. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
-  5. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  5. bdba3dca  ["genus", "Bombus"]
   6. bdba3dca  ["genus", "Bombus"]
-  7. bdba3dca  ["genus", "Bombus"]
-  8. c0ba032b  [9, 13, 14, "agreed"]
+  7. c0ba032b  [9, 13, 14, "agreed"]
+  8. de2fdb8c  [9, 13, 14, "agreed", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / combo taxon_rank+genus_agreement=agreed / samplesCountQuery
   1. a46f6465  [13]
@@ -5630,9 +5525,9 @@ samples / volunteer / combo taxon_rank+genus_agreement=disagreed+det=species / l
   3. a46f6465  [13]
   4. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
   5. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
-  6. b9ffb011  [9, 13, 14, "disagreed", 50, 0, 9, 9, 9, 9]
+  6. bdba3dca  ["genus", "Bombus"]
   7. bdba3dca  ["genus", "Bombus"]
-  8. bdba3dca  ["genus", "Bombus"]
+  8. bfe9cd1d  [9, 13, 14, "disagreed", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / combo taxon_rank+genus_agreement=disagreed+det=species / samplesCountQuery
   1. 3a2fd422  [9, 13, 14, "disagreed"]
@@ -5668,9 +5563,9 @@ samples / volunteer / combo taxon_rank+host_rank=species / listSamples
   1. 5fb6c3fc  [9, 13, 14, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid"]
   2. a46f6465  [13]
   3. a46f6465  [13]
-  4. b30eb725  [9, 13, 14, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 9, 9, 9, 9]
+  4. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
   5. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
-  6. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  6. b7a1dc97  [9, 13, 14, "species", "hybrid", "subspecies", "variety", "form", "infrahybrid", 50, 0, 9, 9, 9, 9]
   7. bdba3dca  ["genus", "Bombus"]
   8. bdba3dca  ["genus", "Bombus"]
 
@@ -5705,14 +5600,14 @@ samples / volunteer / combo taxon_rank+host_rank=species / countSamples by kind
   4. bdba3dca  ["genus", "Bombus"]
 
 samples / volunteer / combo taxon_rank+host_rank=none+det=undetermined / listSamples
-  1. a46f6465  [13]
+  1. a35ad6a0  [9, 13, 14, 50, 0, 9, 9, 9, 9]
   2. a46f6465  [13]
-  3. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
+  3. a46f6465  [13]
   4. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
-  5. bdba3dca  ["genus", "Bombus"]
+  5. b5ff7787  ["Bombus", "Lasioglossum aspilurum", "Lasioglossum aspilurus", "Lasioglossum zonulus", "Lasioglossum zonulum", "Lasioglossum allonotus", "Lasioglossum allonotum", "Dufourea marginatus", "Dufourea marginata", "Melissodes semilupina", "Melissodes semilupinus", "Lasioglossum megastictus", "Lasioglossum megastictum", "Lasioglossum zephyrus", "Lasioglossum zephyrum", "Melissodes metenua", "Melissodes metenuus", "Calliopsis anthidius", "Calliopsis anthidia", "Coelioxys octodentata", "Coelioxys octodentatus", "Epimelissodes obliqua", "Epimelissodes obliquus", "Lasioglossum brunneiventris", "Lasioglossum brunneiventre"]
   6. bdba3dca  ["genus", "Bombus"]
-  7. f1e99fb0  [9, 13, 14]
-  8. f7238107  [9, 13, 14, 50, 0, 9, 9, 9, 9]
+  7. bdba3dca  ["genus", "Bombus"]
+  8. f1e99fb0  [9, 13, 14]
 
 samples / volunteer / combo taxon_rank+host_rank=none+det=undetermined / samplesCountQuery
   1. a46f6465  [13]
@@ -5745,8 +5640,8 @@ samples / volunteer / combo taxon_rank+host_rank=none+det=undetermined / countSa
   4. bdba3dca  ["genus", "Bombus"]
 
 samples / volunteer / combo scope=mine+year+sort=atlas asc / listSamples
-  1. 71387259  [9, 9, 2024]
-  2. a9cedc2b  [9, 9, 2024, 50, 0, 9, 9, 9, 9]
+  1. 5a75b27b  [9, 9, 2024, 50, 0, 9, 9, 9, 9]
+  2. 71387259  [9, 9, 2024]
 
 samples / volunteer / combo scope=mine+year+sort=atlas asc / samplesCountQuery
   1. 71387259  [9, 9, 2024]
@@ -5789,7 +5684,7 @@ samples / volunteer / scope lookup MM / sampleIdsInScope
 
 samples / volunteer / extra: det=species + year / listSamples
   1. 6fb0c3ac  [9, 2024]
-  2. 78bf6445  [9, 2024, 50, 0, 9, 9, 9, 9]
+  2. 87a6bfed  [9, 2024, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / extra: det=species + year / samplesCountQuery
   1. 6fb0c3ac  [9, 2024]
@@ -5798,8 +5693,8 @@ samples / volunteer / extra: det=species + year / countSamples
   1. 6fb0c3ac  [9, 2024]
 
 samples / volunteer / extra: det=determined + year / listSamples
-  1. 951cd44f  [9, 2024]
-  2. ef65df40  [9, 2024, 50, 0, 9, 9, 9, 9]
+  1. 5f624e74  [9, 2024, 50, 0, 9, 9, 9, 9]
+  2. 951cd44f  [9, 2024]
 
 samples / volunteer / extra: det=determined + year / samplesCountQuery
   1. 951cd44f  [9, 2024]
@@ -5808,8 +5703,8 @@ samples / volunteer / extra: det=determined + year / countSamples
   1. 951cd44f  [9, 2024]
 
 samples / volunteer / extra: det=undetermined + year / listSamples
-  1. 43514c48  [9, 2024, 50, 0, 9, 9, 9, 9]
-  2. b74de391  [9, 2024]
+  1. b74de391  [9, 2024]
+  2. ddc12403  [9, 2024, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / extra: det=undetermined + year / samplesCountQuery
   1. b74de391  [9, 2024]
@@ -5818,7 +5713,7 @@ samples / volunteer / extra: det=undetermined + year / countSamples
   1. b74de391  [9, 2024]
 
 samples / volunteer / extra: exact sample number + labels=printed / listSamples
-  1. 6a4c2e49  [9, "a-9", 50, 0, 9, 9, 9, 9]
+  1. 2dbdbce5  [9, "a-9", 50, 0, 9, 9, 9, 9]
   2. e7b5ab73  [9, "a-9"]
 
 samples / volunteer / extra: exact sample number + labels=printed / samplesCountQuery
@@ -5828,7 +5723,7 @@ samples / volunteer / extra: exact sample number + labels=printed / countSamples
   1. e7b5ab73  [9, "a-9"]
 
 samples / volunteer / extra: exact sample number + kind=trap / listSamples
-  1. 402677b9  [9, "trap", "a-9", 50, 0, 9, 9, 9, 9]
+  1. 837f9dd5  [9, "trap", "a-9", 50, 0, 9, 9, 9, 9]
   2. e081b091  [9, "trap", "a-9"]
 
 samples / volunteer / extra: exact sample number + kind=trap / samplesCountQuery
@@ -5838,7 +5733,7 @@ samples / volunteer / extra: exact sample number + kind=trap / countSamples
   1. e081b091  [9, "trap", "a-9"]
 
 samples / volunteer / extra: exact field number + labels=printed / listSamples
-  1. dd44f803  [9, "f9-1", 50, 0, 9, 9, 9, 9]
+  1. 0727d10c  [9, "f9-1", 50, 0, 9, 9, 9, 9]
   2. f2342962  [9, "f9-1"]
 
 samples / volunteer / extra: exact field number + labels=printed / samplesCountQuery
@@ -5849,7 +5744,7 @@ samples / volunteer / extra: exact field number + labels=printed / countSamples
 
 samples / volunteer / extra: exact field number + kind=trap / listSamples
   1. af9f800c  [9, "trap", "f9-1"]
-  2. fd80030f  [9, "trap", "f9-1", 50, 0, 9, 9, 9, 9]
+  2. c46a52c5  [9, "trap", "f9-1", 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / extra: exact field number + kind=trap / samplesCountQuery
   1. af9f800c  [9, "trap", "f9-1"]
@@ -5858,7 +5753,7 @@ samples / volunteer / extra: exact field number + kind=trap / countSamples
   1. af9f800c  [9, "trap", "f9-1"]
 
 samples / volunteer / extra: exact catalogue number + labels=printed / listSamples
-  1. 0423011b  [9, "wsda_1001", 50, 0, 9, 9, 9, 9]
+  1. 07c9842a  [9, "wsda_1001", 50, 0, 9, 9, 9, 9]
   2. 4a8057ab  [9, "wsda_1001"]
 
 samples / volunteer / extra: exact catalogue number + labels=printed / samplesCountQuery
@@ -5868,8 +5763,8 @@ samples / volunteer / extra: exact catalogue number + labels=printed / countSamp
   1. 4a8057ab  [9, "wsda_1001"]
 
 samples / volunteer / extra: exact catalogue number + kind=trap / listSamples
-  1. 91438979  [9, "trap", "wsda_1001"]
-  2. 9c951b86  [9, "trap", "wsda_1001", 50, 0, 9, 9, 9, 9]
+  1. 399c64f8  [9, "trap", "wsda_1001", 50, 0, 9, 9, 9, 9]
+  2. 91438979  [9, "trap", "wsda_1001"]
 
 samples / volunteer / extra: exact catalogue number + kind=trap / samplesCountQuery
   1. 91438979  [9, "trap", "wsda_1001"]
@@ -5879,7 +5774,7 @@ samples / volunteer / extra: exact catalogue number + kind=trap / countSamples
 
 samples / volunteer / extra: exact observation id + labels=printed / listSamples
   1. 1717a5d0  [9, 9000003n]
-  2. cf0bcbb2  [9, 9000003n, 50, 0, 9, 9, 9, 9]
+  2. f42748d8  [9, 9000003n, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / extra: exact observation id + labels=printed / samplesCountQuery
   1. 1717a5d0  [9, 9000003n]
@@ -5888,7 +5783,7 @@ samples / volunteer / extra: exact observation id + labels=printed / countSample
   1. 1717a5d0  [9, 9000003n]
 
 samples / volunteer / extra: exact observation id + kind=trap / listSamples
-  1. 19db5cdd  [9, "trap", 9000003n, 50, 0, 9, 9, 9, 9]
+  1. aa797265  [9, "trap", 9000003n, 50, 0, 9, 9, 9, 9]
   2. cca636e7  [9, "trap", 9000003n]
 
 samples / volunteer / extra: exact observation id + kind=trap / samplesCountQuery
@@ -5899,9 +5794,8 @@ samples / volunteer / extra: exact observation id + kind=trap / countSamples
 
 samples / volunteer / extra: sort=determiner (not a samples sort) / listSamples
   1. 1207a63d  [9]
-  2. 3614697c  [15, 22, 29, 36, 26, 40, 15, 22, 29, 36, 26, 40]
-  3. 7a683d67  [9, 50, 0, 9, 9, 9, 9]
-  4. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
+  2. bbaaa487  [9, 50, 0, 9, 9, 9, 9]
+  3. d220cd35  [15, 22, 29, 36, 19, 26, 33, 40]
 
 samples / volunteer / extra: sort=determiner (not a samples sort) / samplesCountQuery
   1. 1207a63d  [9]
@@ -5911,7 +5805,7 @@ samples / volunteer / extra: sort=determiner (not a samples sort) / countSamples
 
 samples / volunteer / extra: page options ids + year / listSamples
   1. 510b2c59  [9, 1, 2, 3]
-  2. 5c85071b  [9, 1, 2, 3, 50, 0, 9, 9, 9, 9]
+  2. d754a752  [9, 1, 2, 3, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / extra: page options ids + year / samplesCountQuery
   1. 510b2c59  [9, 1, 2, 3]
@@ -5920,8 +5814,8 @@ samples / volunteer / extra: page options ids + year / countSamples
   1. 1207a63d  [9]
 
 samples / volunteer / extra: page options ids + year, with filters / listSamples
-  1. 2e7f6709  [9, 1, 2, 3, 50, 0, 9, 9, 9, 9]
-  2. 8da1daf5  [9, 1, 2, 3]
+  1. 8da1daf5  [9, 1, 2, 3]
+  2. e8a830e6  [9, 1, 2, 3, 50, 0, 9, 9, 9, 9]
 
 samples / volunteer / extra: page options ids + year, with filters / samplesCountQuery
   1. 8da1daf5  [9, 1, 2, 3]

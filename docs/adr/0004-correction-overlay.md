@@ -1,6 +1,8 @@
 # ADR 0004: Corrections are a three-way-merge overlay anchored on loads
 
-**Status:** accepted (2026-08-21) · **Review:** before the self-service QC
+**Status:** accepted (2026-08-21) · **Amended** by
+[ADR 0009](0009-authored-changes-in-the-store.md) (2026-12-06): the merge base is
+the value stored on the decision, the load is provenance · **Review:** before the self-service QC
 phase builds the correction table ([roadmap](../roadmap.md) phase 4) ·
 **Reviewed** (2026-08-22, beeline-2c3.8): the frozen-upstream store now
 exists — in-app sample edits write correction events to `data/corrections.csv`

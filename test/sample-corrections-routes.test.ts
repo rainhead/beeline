@@ -88,7 +88,7 @@ async function household({ admin = false }: { admin?: boolean } = {}) {
     conn,
   });
   // The change log's first pass only takes a baseline; production's was taken long ago.
-  await recordSampleChanges(duckdbReader(conn), { log: base.sampleChangesPath, state: base.sampleStatePath }, { source: "observation_promotion" });
+  await recordSampleChanges(duckdbReader(conn), { log: base.sampleChangesPath, state: base.sampleStatePath, table: true }, { source: "observation_promotion" });
   const send = (path: string, init: RequestInit) => app.request(path, init);
   return { app, conn, send, linked, ...base };
 }
@@ -124,7 +124,7 @@ describe("acting for somebody under a delegation", () => {
       resolveSession: async () => ({ personId: gretchen, login: "pandg", iconUrl: null }),
       correctionsPath,
     });
-    await recordSampleChanges(duckdbReader(conn), { log: base.sampleChangesPath, state: base.sampleStatePath }, { source: "observation_promotion" });
+    await recordSampleChanges(duckdbReader(conn), { log: base.sampleChangesPath, state: base.sampleStatePath, table: true }, { source: "observation_promotion" });
 
     const { path, init } = form(`/samples/${sampleId}/edit`, { locality: "Walla Walla", note: "in town" }, cookieFor("Bea Trapper"));
     expect((await app.request(path, init)).status).toBe(302);

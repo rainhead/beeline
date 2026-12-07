@@ -135,7 +135,7 @@ describe("Use this locality", () => {
   it("lets the volunteer who adopted it go back by choosing iNaturalist's name, with the reason in the sample's history", async () => {
     const { appFor, conn, sampleId, sampleOverlayPath, sampleChangesPath, sampleStatePath } = await setup();
     // The history's baseline, as a running deployment has one: the first pass only writes it.
-    await recordSampleChanges(duckdbReader(conn), { log: sampleChangesPath, state: sampleStatePath }, { source: "observation_promotion" });
+    await recordSampleChanges(duckdbReader(conn), { log: sampleChangesPath, state: sampleStatePath, table: true }, { source: "observation_promotion" });
     const alice = appFor("alice");
     await post(alice, `/samples/${sampleId}/suggested-locality`, { locality: "Finley NWR" });
     expect(await readFile(sampleChangesPath, "utf8")).toContain(en.suggestedLocality.reason(en.suggestedLocality.basis.refuge));

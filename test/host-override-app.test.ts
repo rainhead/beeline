@@ -60,7 +60,7 @@ async function world(signedInAs: "alice" | "sam" = "sam") {
   await conn.run(`INSERT INTO observation_field (inat_id, user_id, host_taxon_id, host_taxon_name, host_taxon_rank, host_is_tracheophyte)
                   VALUES (998877, 1, 47604, 'Rubus', 'genus', true)`);
   const paths = await scratchPaths();
-  const samplePaths = { log: paths.sampleChangesPath, state: paths.sampleStatePath };
+  const samplePaths = { log: paths.sampleChangesPath, state: paths.sampleStatePath, table: true };
   await recordSampleChanges(duckdbReader(conn), samplePaths, { source: "observation_promotion" });
   const read = reader();
   const db = createKysely(instance);

@@ -231,7 +231,7 @@ describe("a sample Beeline printed whose observation has moved", () => {
   it("credits the staffer in the sample's history with the point, the county and the state together", async () => {
     const { app, conn, sampleId, sampleChangesPath, sampleStatePath } = await moved();
     // The log's first pass only takes a baseline; production's was taken long ago.
-    await recordSampleChanges(duckdbReader(conn), { log: sampleChangesPath, state: sampleStatePath }, { source: "observation_promotion" });
+    await recordSampleChanges(duckdbReader(conn), { log: sampleChangesPath, state: sampleStatePath, table: true }, { source: "observation_promotion" });
     expect((await post(app, `/samples/${sampleId}/take-observation-location`, { note: "Lori fixed the pin" })).status).toBe(302);
     const log = parseCsv(await readFile(sampleChangesPath, "utf8"));
     const header = log[0]!;

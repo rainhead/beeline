@@ -57,6 +57,7 @@
     "sample:apply": "tsx src/apply-sample-overlay.ts",
     "bench:pages": "tsx bench/pages.ts",
     "bench:contention": "tsx bench/contention.ts",
+    "bench:corrections": "tsx bench/corrections.ts",
     "received:store": "tsx src/received-files.ts store",
     "received:fetch": "tsx src/received-files.ts fetch",
     "newsletters:read": "tsx src/newsletter-reader.ts",

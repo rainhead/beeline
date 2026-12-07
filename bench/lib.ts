@@ -48,7 +48,7 @@ export interface Bench {
   volunteer: Subject;
   /** Somebody with a person_admin row — granted on the copy if the store has none. */
   staff: Subject;
-  paths: { corrections: string; sampleLog: string; sampleState: string; personChanges: string };
+  paths: { corrections: string; sampleLog: string; sampleState: string; personChanges: string; sampleOverlay: string };
   close(): Promise<void>;
 }
 
@@ -58,17 +58,73 @@ export async function rows<T = Record<string, unknown>>(conn: DuckDBConnection, 
   return (await (await conn.run(sql)).getRowObjectsJson()) as T[];
 }
 
-export async function openBench(sourcePath: string): Promise<Bench> {
+/** The authored files a backup carries under `authored/`, by the name each has there and the path key the bench gives it. */
+const AUTHORED_FILES = {
+  "corrections.csv": "corrections",
+  "sample-change.csv": "sampleLog",
+  "sample-state.csv": "sampleState",
+  "person-change.csv": "personChanges",
+  "sample-overlay.csv": "sampleOverlay",
+} as const;
+
+export interface OpenOptions {
+  /**
+   * A folder of authored files, as a backup holds them (`authored/`): the snapshot, the change log and the overlays
+   * are copied into the bench's scratch folder in place of the empty files the benches otherwise start from, so
+   * that the work done to record a change is the real size. The person overlay is copied too. Absent: no files.
+   */
+  authored?: string;
+}
+
+/** Every file `authored` must hold, checked before anything is copied so a missing one is reported first. */
+const AUTHORED_REQUIRED = [...Object.keys(AUTHORED_FILES), "person-overlay.csv"];
+
+export async function openBench(sourcePath: string, opts: OpenOptions = {}): Promise<Bench> {
+  if (opts.authored !== undefined) {
+    for (const name of AUTHORED_REQUIRED) {
+      try {
+        await stat(join(opts.authored, name));
+      } catch {
+        throw new Error(`${opts.authored} has no ${name}`);
+      }
+    }
+  }
   const base = process.env.BENCH_TMP ?? tmpdir();
   await mkdir(base, { recursive: true });
   const dir = await mkdtemp(join(base, "beeline-bench-"));
+  const opened: { instance?: DuckDBInstance; db?: Kysely<Database>; jobConn?: DuckDBConnection } = {};
+  try {
+    return await build(sourcePath, opts, dir, opened);
+  } catch (err) {
+    // The caller never got a Bench to close: release what was opened and remove the scratch folder.
+    try {
+      opened.jobConn?.closeSync();
+      await opened.db?.destroy();
+      opened.instance?.closeSync();
+    } catch {
+      // Closing is best effort; the original error is the one to report.
+    }
+    if (process.env.BENCH_KEEP !== "1") await rm(dir, { recursive: true, force: true });
+    throw err;
+  }
+}
+
+async function build(
+  sourcePath: string,
+  opts: OpenOptions,
+  dir: string,
+  opened: { instance?: DuckDBInstance; db?: Kysely<Database>; jobConn?: DuckDBConnection },
+): Promise<Bench> {
   const dbPath = join(dir, "beeline.duckdb");
   await copyFile(sourcePath, dbPath);
   await copyFile(`${sourcePath}.wal`, `${dbPath}.wal`).catch(() => undefined);
 
   const instance = await openDuckDb(dbPath);
+  opened.instance = instance;
   const db = createKysely(instance);
+  opened.db = db;
   const jobConn = await instance.connect();
+  opened.jobConn = jobConn;
   // A copy of an older store is brought forward the way a deploy would bring
   // the real one (ADR 0006), so a stale local file benchmarks today's code
   // rather than failing on a table it predates.
@@ -109,7 +165,14 @@ export async function openBench(sourcePath: string): Promise<Bench> {
     sampleLog: join(dir, "sample-change.csv"),
     sampleState: join(dir, "sample-state.csv"),
     personChanges: join(dir, "person-change.csv"),
+    sampleOverlay: join(dir, "sample-overlay.csv"),
   };
+  if (opts.authored !== undefined) {
+    for (const [name, key] of Object.entries(AUTHORED_FILES)) {
+      await copyFile(join(opts.authored, name), paths[key]);
+    }
+    await copyFile(join(opts.authored, "person-overlay.csv"), join(dir, "person-overlay.csv"));
+  }
   const app = createApp({
     db,
     config: { environment: "sandbox", origin: ORIGIN },
@@ -117,6 +180,7 @@ export async function openBench(sourcePath: string): Promise<Bench> {
     resolveSession: cookieSessionResolver(db, ORIGIN),
     correctionsPath: paths.corrections,
     personOverlayPath: join(dir, "person-overlay.csv"),
+    sampleOverlayPath: paths.sampleOverlay,
     personChangesPath: paths.personChanges,
     sampleChangesPath: paths.sampleLog,
     sampleStatePath: paths.sampleState,

@@ -458,6 +458,26 @@ export function storeFiles(
   };
 }
 
+/**
+ * The authored files the nightly backup carries. The sample snapshot is not
+ * among them as a live file: it is in the store and goes with it (ADR 0009,
+ * beeline-j5bd). The file it was imported from is kept if there is one.
+ */
+export function authoredFiles(
+  config: Pick<AppConfig, "personChangesPath" | "sampleChangesPath" | "sampleStatePath"> &
+    Partial<Pick<AppConfig, "correctionsPath" | "personOverlayPath" | "sampleOverlayPath" | "programContactsPath">>,
+): string[] {
+  return [
+    config.correctionsPath ?? deploymentPath("data/corrections.csv"),
+    config.personOverlayPath ?? deploymentPath("data/person-overlay.csv"),
+    config.sampleOverlayPath ?? deploymentPath("data/sample-overlay.csv"),
+    config.programContactsPath ?? deploymentPath("data/program-contacts.csv"),
+    config.personChangesPath,
+    config.sampleChangesPath,
+    `${config.sampleStatePath}.imported`,
+  ];
+}
+
 /** Fetch places, promote, elevation, areas and localities, shared by both sync jobs. Exported for its test. */
 export async function pipelineTail(
   ctx: JobContext,
@@ -779,16 +799,7 @@ export function buildJobs(
         const result = await backUp(ctx.conn, {
           workDir: config.backupsDir ?? deploymentPath("data/backups"),
           catalog: main,
-          authored: [
-            config.correctionsPath ?? deploymentPath("data/corrections.csv"),
-            config.personOverlayPath ?? deploymentPath("data/person-overlay.csv"),
-            config.sampleOverlayPath ?? deploymentPath("data/sample-overlay.csv"),
-            config.programContactsPath ?? deploymentPath("data/program-contacts.csv"),
-            config.personChangesPath,
-            config.sampleChangesPath,
-            // The snapshot is in the store and goes with it. The file it was imported from, if there is one, is kept.
-            `${config.sampleStatePath}.imported`,
-          ],
+          authored: authoredFiles(config),
           release: config.release ?? null,
           queryCopy: config.queryCopyPath ?? deploymentPath(DEFAULT_QUERY_COPY_PATH),
           drive: config.driveBackup,

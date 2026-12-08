@@ -35,7 +35,7 @@ import {
 import { sampleHref, specimenHref, type LocalitySuggestion } from "../record.js";
 import { ArrowDownTrayIcon, ArrowUpTrayIcon, ChevronDownIcon } from "./icons.js";
 import { MAX_ROWS as UPLOAD_MAX_ROWS } from "../upload-plan.js";
-import { inatObservationUrl } from "../inat-link.js";
+import { inatObservationEditUrl, inatObservationUrl } from "../inat-link.js";
 import type { Messages } from "../messages/index.js";
 import {
   Absent,
@@ -1011,14 +1011,14 @@ function Intro({ copy, href }: { copy: { before: string; link: string; after: st
  * (beeline-wcc6: a link would open a page that is not there). Only the source, upstream; where the sample's records
  * went downstream is another question (beeline-8jj2).
  */
-function SampleCell({ m, row }: { m: Messages; row: SampleRow }) {
+function SampleCell({ m, row, inatEdit = false }: { m: Messages; row: SampleRow; inatEdit?: boolean }) {
   const name = m.listings.samples.sourceInaturalist;
   return (
     <>
       {row.sample_number}
       {row.inat_observation_id !== null && (
         <p class="fn-label links-out">
-          {row.observation_gone ? <s>{name}</s> : <a href={inatObservationUrl(row.inat_observation_id)}>{name}</a>}
+          {row.observation_gone ? <s>{name}</s> : <a href={(inatEdit ? inatObservationEditUrl : inatObservationUrl)(row.inat_observation_id)}>{name}</a>}
         </p>
       )}
     </>
@@ -1121,6 +1121,8 @@ export function SampleTable(props: {
   path?: string;
   back?: string;
   plainHeaders?: boolean;
+  /** Link each observation to its edit page on iNaturalist, where the rows are there to be fixed. */
+  inatEdit?: boolean;
 }) {
   const { m, query, page, atlases, admin, back } = props;
   const copy = m.listings.samples;
@@ -1139,7 +1141,7 @@ export function SampleTable(props: {
           ...column({ ...col, label: copy.colSample, sort: "number" }),
           // Text such as OBAS-00657, not a number, whatever the sort menu calls it.
           align: "code",
-          cell: (row) => <SampleCell m={m} row={row} />,
+          cell: (row) => <SampleCell m={m} row={row} inatEdit={props.inatEdit} />,
         },
         {
           ...dateColumn({ ...col, label: copy.colDate }),

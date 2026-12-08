@@ -7,7 +7,7 @@ import { BatchList } from "./your-bees.js";
 import { determineHref } from "./determine.js";
 import type { Geoprivacy, QcSeverity } from "../../model.js";
 import type { LocalityBasis } from "../../locality-rule.js";
-import { inatObservationUrl } from "../inat-link.js";
+import { inatObservationEditUrl, inatObservationUrl } from "../inat-link.js";
 import type { Messages } from "../messages/index.js";
 import { dayHref, type IssueSummary, type Newsletter } from "../newsletters.js";
 import { dayText } from "./newsletters.js";
@@ -336,8 +336,10 @@ function IssueSections({ m, rows, sampleTable }: { m: Messages; rows: DashboardR
       (a.severity === b.severity ? 0 : a.severity === "blocking" ? -1 : 1) ||
       ruleOrder.indexOf(a.rule) - ruleOrder.indexOf(b.rule),
   );
-  const table = (ids: Set<number>) => (
-    <SampleTable m={m} query={EMPTY_QUERY} {...sampleTable} page={{ ...sampleTable.page, rows: sampleTable.page.rows.filter((r) => ids.has(r.sample_id)) }} back="/" plainHeaders />
+  // Each row is there to be fixed, so its observation opens on iNaturalist's edit page, except where the fix is
+  // identifying the host plant, which is done on the observation's own page.
+  const table = (ids: Set<number>, inatEdit = true) => (
+    <SampleTable m={m} query={EMPTY_QUERY} {...sampleTable} page={{ ...sampleTable.page, rows: sampleTable.page.rows.filter((r) => ids.has(r.sample_id)) }} back="/" plainHeaders inatEdit={inatEdit} />
   );
   return (
     <>
@@ -363,13 +365,14 @@ function IssueSections({ m, rows, sampleTable }: { m: Messages; rows: DashboardR
               </>
             )}
           </p>
-          {table(section.ids)}
+          {table(section.ids, section.rule !== "non_tracheophyte_host")}
         </>
       ))}
       {waiting.size > 0 && (
         <>
           <h3>{m.qc.waitingHeading}</h3>
-          {table(waiting)}
+          <p>{m.qc.waitingNote}</p>
+          {table(waiting, false)}
         </>
       )}
     </>
@@ -384,9 +387,12 @@ function Row({ m, row, others }: { m: Messages; row: DashboardRow; others: strin
     row.sample_number === null ? m.qc.unnumberedTitle(row.date_start) : m.qc.sampleTitle(row.sample_number, row.date_start);
   const observationHref =
     row.inat_observation_id === null ? null : inatObservationUrl(row.inat_observation_id);
-  const fixHref = row.observation_gone
-    ? null
-    : (observationHref ?? (row.sample_id === null ? null : `/samples/${row.sample_id}/edit`));
+  const editHref = row.inat_observation_id === null ? null : inatObservationEditUrl(row.inat_observation_id);
+  const fixHref = (f: Finding) =>
+    row.observation_gone
+      ? null
+      : ((f.rule_name === "non_tracheophyte_host" ? observationHref : editHref) ??
+        (row.sample_id === null ? null : `/samples/${row.sample_id}/edit`));
   const fixLabel = observationHref !== null ? m.qc.fixOnInat : m.qc.editSample;
   const findings = sortFindings(row.findings);
   return (
@@ -439,7 +445,7 @@ function Row({ m, row, others }: { m: Messages; row: DashboardRow; others: strin
               {observationHref !== null && (
                 <>
                   {" "}
-                  <a href={observationHref}>{m.qc.fixOnInat}</a>
+                  <a href={editHref ?? observationHref}>{m.qc.fixOnInat}</a>
                 </>
               )}
             </div>
@@ -455,7 +461,7 @@ function Row({ m, row, others }: { m: Messages; row: DashboardRow; others: strin
               {observationHref !== null && (
                 <>
                   {" "}
-                  <a href={observationHref}>{m.qc.fixOnInat}</a>
+                  <a href={editHref ?? observationHref}>{m.qc.fixOnInat}</a>
                 </>
               )}
             </div>
@@ -497,10 +503,10 @@ function Row({ m, row, others }: { m: Messages; row: DashboardRow; others: strin
                   />
                 </>
               )}
-              {fixHref !== null && (
+              {fixHref(f) !== null && (
                 <>
                   {" "}
-                  <a href={fixHref}>{fixLabel}</a>
+                  <a href={fixHref(f) ?? undefined}>{fixLabel}</a>
                 </>
               )}
             </div>

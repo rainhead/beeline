@@ -597,6 +597,7 @@ export const en = {
     editSample: "Edit this sample",
     /** The heading over the samples that have no issue and are only waiting on labels. */
     waitingHeading: "Waiting on labels",
+    waitingNote: "Labels usually print every one to two weeks.",
     /**
      * A sentence after a dashboard section's instruction, saying how to fix it from the table itself. `pencil` is the
      * pencil icon as the table draws it, with the word "pencil" for a screen reader.

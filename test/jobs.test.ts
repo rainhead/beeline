@@ -784,13 +784,14 @@ describe("the nightly and a refused sample snapshot (beeline-hrw)", () => {
     const { mkdtemp } = await import("node:fs/promises");
     const { tmpdir } = await import("node:os");
     const { join } = await import("node:path");
-    const { SAMPLE_FIELDS, writeSnapshot } = await import("../src/sample-change.js");
+    const { SAMPLE_FIELDS } = await import("../src/sample-change.js");
+    const { writeOldSnapshot } = await import("./helpers.js");
     const dir = await mkdtemp(join(tmpdir(), "nightly-refused-"));
     const samplePaths = { log: join(dir, "sample-change.csv"), state: join(dir, "sample-state.csv") };
     // A snapshot naming samples this store has never held: the store is
     // empty, so every row is unclaimed and the pass refuses it.
     const fields = Object.fromEntries(SAMPLE_FIELDS.map((f) => [f, ""])) as Record<(typeof SAMPLE_FIELDS)[number], string>;
-    await writeSnapshot(samplePaths.state, [
+    await writeOldSnapshot(samplePaths.state, [
       { id: "", collector: "name:Ada Adams", sample_number: "8", date_start: "2026-05-15", fields: { ...fields, collector: "name:Ada Adams", sample_number: "8", date_start: "2026-05-15" } },
       { id: "", collector: "name:Cleo Cortez", sample_number: "9", date_start: "2026-04-20", fields: { ...fields, collector: "name:Cleo Cortez", sample_number: "9", date_start: "2026-04-20" } },
     ]);

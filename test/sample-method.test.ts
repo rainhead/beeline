@@ -100,7 +100,7 @@ async function methodApp(signedInAs: "staff" | "collector", opts: { observation?
   await conn.run("INSERT INTO schema_migration (name) VALUES ('0001-a-store-that-was-built.sql')");
   // The store as it stood, so the edit is recorded as a change rather than
   // taken for the first snapshot.
-  await recordSampleChanges(duckdbReader(conn), { log: paths.sampleChangesPath, state: paths.sampleStatePath, table: true }, { source: "observation_promotion" });
+  await recordSampleChanges(duckdbReader(conn), { log: paths.sampleChangesPath, state: paths.sampleStatePath }, { source: "observation_promotion" });
   const db = opts.losesOnce ? losingOnce(createKysely(instance), opts.losesOnce, opts.during ? () => opts.during!(paths) : undefined, opts.error) : createKysely(instance);
   const app = createApp({
     ...(await scratchPaths()),
@@ -572,7 +572,7 @@ describe("the method is chosen from the list (beeline-ni5m.15)", { timeout: 120_
       const w = await methodApp("staff");
       await w.conn.run(`UPDATE sample SET protocol = '6 vane traps' WHERE entity_id = ${w.sampleId}`);
       await w.conn.run(`UPDATE sample_method SET method_code = 'vane trap', trap_count = 6 WHERE sample_id = ${w.sampleId}`);
-      await recordSampleChanges(duckdbReader(w.conn), { log: w.sampleChangesPath, state: w.sampleStatePath, table: true }, { source: "reconcile" });
+      await recordSampleChanges(duckdbReader(w.conn), { log: w.sampleChangesPath, state: w.sampleStatePath }, { source: "reconcile" });
       return w;
     };
     const effortOf = async (conn: DuckDBConnection, id: number) => (await rows(conn, `SELECT sampling_effort FROM sample WHERE entity_id = ${id}`))[0]![0];

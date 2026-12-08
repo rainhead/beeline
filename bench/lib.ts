@@ -199,7 +199,7 @@ async function build(
     uploadsDir: join(dir, "uploads"),
   });
 
-  const samplePaths: SampleLogPaths = { log: paths.sampleLog, journal: paths.sampleJournal, state: paths.sampleState, table: true };
+  const samplePaths: SampleLogPaths = { log: paths.sampleLog, journal: paths.sampleJournal, state: paths.sampleState };
   // Open it as boot does: the snapshot file is taken into the copy's table before anything is measured, or the
   // benches would measure an empty table and a first pass that baselines.
   if (opts.authored !== undefined) {

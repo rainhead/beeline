@@ -3,7 +3,8 @@ import { DuckDBInstance } from "@duckdb/node-api";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { appendSampleChanges, SAMPLE_STATE_SQL, STORE_IDENTITY_SQL, type SampleChange, type SampleChangeSource } from "../src/sample-change.js";
+import { writeFrozenLog } from "./helpers.js";
+import { SAMPLE_STATE_SQL, STORE_IDENTITY_SQL, type SampleChange, type SampleChangeSource } from "../src/sample-change.js";
 import { beforeAll, describe, expect, test } from "vitest";
 import { compareLegacyExport, DEFAULT_RULINGS, DIFFERENCE_KIND_SQL, namesSpecies, seasonDate, writeDifferences } from "../src/compare-legacy-export.js";
 import { parseRulings, readRulings, RULING_COLUMNS, rulingProblem, type Ruling } from "../src/legacy-export-rulings.js";
@@ -815,7 +816,7 @@ describe("a place edited in new Beeline (beeline-rj2t)", () => {
       };
     };
     const ids = async (n: string) => String((await conn.runAndReadAll(`SELECT sample_id FROM specimen WHERE field_number = '${n}'`)).getRows()[0]![0]);
-    await appendSampleChanges(logPath, [entry(await ids("25000001"), "app"), entry(await ids("25000005"), "observation_promotion")]);
+    await writeFrozenLog(logPath, [entry(await ids("25000001"), "app"), entry(await ids("25000005"), "observation_promotion")], { append: true });
   });
 
   const kindOf = async (log: string | null, fieldNumber: string) => {
@@ -854,7 +855,7 @@ describe("a place edited in new Beeline (beeline-rj2t)", () => {
       field: "locality", old_value: from, new_value: to, author: source === "app" ? "someone" : "", source, reason: "", store, sample_id: sampleId,
     });
     const path = join(dir, `two-${first}-${second}.csv`);
-    await appendSampleChanges(path, [
+    await writeFrozenLog(path, [
       entry("2026-11-10T20:00:00.000Z", first, "Steens Mtn. Wilderness", "Steens Mtn. (middle)"),
       entry("2026-11-18T20:00:00.000Z", second, "Steens Mtn. (middle)", String(st.locality)),
     ]);

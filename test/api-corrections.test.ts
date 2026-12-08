@@ -69,7 +69,7 @@ async function world() {
     );
   }
   // The change log's first pass only takes a baseline; production's was taken long ago.
-  const samplePaths = { log: paths.sampleChangesPath, state: paths.sampleStatePath, table: true };
+  const samplePaths = { log: paths.sampleChangesPath, state: paths.sampleStatePath };
   await recordSampleChanges(duckdbReader(conn), samplePaths, { source: "observation_promotion" });
 
   let running: string | null = null;
@@ -623,7 +623,7 @@ describe("what a refused correction is answered with", () => {
             conn: deps.conn ?? w.conn,
             correctionsPath: w.paths.correctionsPath,
             sampleOverlayPath: w.paths.sampleOverlayPath,
-            samplePaths: { log: w.paths.sampleChangesPath, state: w.paths.sampleStatePath, table: true },
+            samplePaths: { log: w.paths.sampleChangesPath, state: w.paths.sampleStatePath },
             syncJobRunning: () => false,
           },
           messages: en,
@@ -810,7 +810,7 @@ describe("which key made each change", () => {
           conn: w.conn,
           correctionsPath: w.paths.correctionsPath,
           sampleOverlayPath: w.paths.sampleOverlayPath,
-          samplePaths: { log: w.paths.sampleChangesPath, state: w.paths.sampleStatePath, table: true },
+          samplePaths: { log: w.paths.sampleChangesPath, state: w.paths.sampleStatePath },
           syncJobRunning: () => false,
         },
         messages: en,
@@ -1125,7 +1125,7 @@ describe("taking the observation's location", () => {
       derivePaths: { gazetteerPath },
       jobs: { list: [], start: async () => false, running: () => null },
     });
-    await recordSampleChanges(duckdbReader(conn), { log: paths.sampleChangesPath, state: paths.sampleStatePath, table: true }, { source: "observation_promotion" });
+    await recordSampleChanges(duckdbReader(conn), { log: paths.sampleChangesPath, state: paths.sampleStatePath }, { source: "observation_promotion" });
     const made = await createKey(db, { inatUserId: 2, name: "test", scope: "staff", lifetimeDays: 30, offered: KEY_SCOPES });
     if ("problem" in made) throw new Error(made.problem);
     return { app, db, conn, mintConn, sam, gazetteerPath, sampleId, paths, key: made.key };
@@ -1199,7 +1199,7 @@ describe("taking the observation's location", () => {
           mintConn: w.mintConn,
           correctionsPath: w.paths.correctionsPath,
           sampleOverlayPath: w.paths.sampleOverlayPath,
-          samplePaths: { log: w.paths.sampleChangesPath, state: w.paths.sampleStatePath, table: true },
+          samplePaths: { log: w.paths.sampleChangesPath, state: w.paths.sampleStatePath },
           derivePaths: { gazetteerPath: w.gazetteerPath },
           syncJobRunning: () => false,
         },
@@ -1294,7 +1294,7 @@ describe("taking the observation's location", () => {
           conn: w.conn,
           correctionsPath: w.paths.correctionsPath,
           sampleOverlayPath: w.paths.sampleOverlayPath,
-          samplePaths: { log: w.paths.sampleChangesPath, state: w.paths.sampleStatePath, table: true },
+          samplePaths: { log: w.paths.sampleChangesPath, state: w.paths.sampleStatePath },
           syncJobRunning: () => false,
         },
         messages: en,

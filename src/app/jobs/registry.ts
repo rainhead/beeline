@@ -700,7 +700,7 @@ export function buildJobs(
   /** What a job needs that is not configuration: the print runs' connection, which the app opens (src/app/main.ts). */
   extras: { printConn?: DuckDBConnection } = {},
 ): Job[] {
-  const samplePaths: SampleLogPaths = { log: config.sampleChangesPath, journal: config.sampleJournalPath, state: config.sampleStatePath, table: true };
+  const samplePaths: SampleLogPaths = { log: config.sampleChangesPath, journal: config.sampleJournalPath, state: config.sampleStatePath };
   return [
     {
       // Once a night, at midnight, ahead of the other night jobs (Peter,

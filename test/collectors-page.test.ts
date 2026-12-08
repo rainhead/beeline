@@ -44,7 +44,7 @@ async function setup() {
   const base = await scratchPaths();
   // A store that was built, as production was, with the change log's baseline taken.
   await conn.run("INSERT INTO schema_migration (name) VALUES ('0001-a-store-that-was-built.sql')");
-  await recordSampleChanges(duckdbReader(conn), { log: base.sampleChangesPath, state: base.sampleStatePath, table: true }, { source: "observation_promotion" });
+  await recordSampleChanges(duckdbReader(conn), { log: base.sampleChangesPath, state: base.sampleStatePath }, { source: "observation_promotion" });
   const as = (personId: number, login: string, running?: string) => {
     const app = createApp({
       ...base,

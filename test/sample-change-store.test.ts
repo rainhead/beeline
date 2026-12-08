@@ -3,7 +3,7 @@ import type { DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
 import { appendFile, copyFile, mkdtemp, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createMemoryDb, insertCleanSample, rows } from "./helpers.js";
+import { createMemoryDb, insertCleanSample, rows, writeFrozenLog, writeOldSnapshot } from "./helpers.js";
 import { duckdbReader, kyselyReader, type StateReader } from "../src/person-change.js";
 import { createKysely } from "../src/db.js";
 import { parseCsv } from "../src/corrections.js";
@@ -19,6 +19,7 @@ import {
   syncJournal,
   SAMPLE_STATE_SQL,
   type SampleChange,
+  STATE_COLUMNS,
   type SampleLogPaths,
 } from "../src/sample-change.js";
 
@@ -28,8 +29,8 @@ import {
 let conn: DuckDBConnection;
 let instance: DuckDBInstance;
 let dir: string;
-/** A pass over a snapshot file: appends to a log file. It stands for the release before this one, and for the matching tests. */
-let file: SampleLogPaths;
+/** The old snapshot file and the frozen log the release before this one left. The import reads them; nothing writes them. */
+let file: { log: string; state: string };
 /** A pass over the store: the table, the frozen file, the journal. */
 let table: SampleLogPaths;
 const AT = "2026-12-07T10:00:00.000Z";
@@ -41,7 +42,7 @@ beforeEach(async () => {
   await conn.run("INSERT INTO schema_migration (name) VALUES ('0001-a-store-that-was-built.sql')");
   dir = await mkdtemp(join(tmpdir(), "sample-change-store-"));
   file = { log: join(dir, "file-change.csv"), state: join(dir, "file-state.csv") };
-  table = { log: join(dir, "table-change.csv"), journal: join(dir, "table-journal.csv"), state: join(dir, "table-state.csv"), table: true };
+  table = { log: join(dir, "table-change.csv"), journal: join(dir, "table-journal.csv"), state: join(dir, "table-state.csv") };
 });
 
 const read = (): StateReader => duckdbReader(conn);
@@ -56,7 +57,35 @@ const deleteSample = async (id: number) => {
   }
   await conn.run(`DELETE FROM sample WHERE entity_id = ${id}`);
 };
-const fileEntries = async (path: string) => parseSampleChanges(await readFile(path, "utf8").catch(() => "")).changes;
+
+/**
+ * What the release before this one left behind, made from this store as it stands: a snapshot file and a log file
+ * (nothing in `src/` writes either any more, so the import has to be given them). It runs a pass on the table to find
+ * the rows, writes them out in the old form, and leaves the table as it is; `clearTable` then makes it empty, as it was
+ * when the file was the only record.
+ */
+const oldRelease = async (at: string, from: DuckDBConnection = conn, to: { log: string; state: string } = file) => {
+  const scratch = { log: join(dir, `scratch-${from === conn ? "a" : "b"}-change.csv`), journal: join(dir, `scratch-${from === conn ? "a" : "b"}-journal.csv`), state: join(dir, `scratch-${from === conn ? "a" : "b"}-state.csv`) };
+  await recordSampleChanges(duckdbReader(from), scratch, { source: "reconcile", at });
+  const origin = await readStoreOrigin(duckdbReader(from));
+  const states = (await rows(from, `SELECT CAST(sample_id AS VARCHAR), ${STATE_COLUMNS.join(", ")} FROM sample_state`)).map((r) => {
+    const fields = Object.fromEntries(STATE_COLUMNS.map((c, i) => [c, String(r[i + 1] ?? "")])) as Record<string, string>;
+    return { id: String(r[0]), collector: fields.collector!, sample_number: fields.sample_number!, date_start: fields.date_start!, fields } as never;
+  });
+  await writeOldSnapshot(to.state, states, origin);
+  const entries: SampleChange[] = [];
+  for (const list of (await readNewPart(duckdbReader(from))).byId.values()) entries.push(...list);
+  await writeFrozenLog(to.log, entries.sort((x, y) => x.change_id! - y.change_id! || x.seq! - y.seq!));
+};
+const clearTable = async () => {
+  await conn.run("DELETE FROM sample_state");
+  await conn.run("DELETE FROM sample_change");
+};
+/** The first boot over an old file: the table is empty, as it was before this release. */
+const bootOld = async (reader: StateReader, p: SampleLogPaths, opts: Parameters<typeof bootSampleHistory>[2]) => {
+  await clearTable();
+  return bootSampleHistory(reader, p, opts);
+};
 
 /** The table's entries in the shape of the file's, in the order written. */
 const stored = async () =>
@@ -79,39 +108,80 @@ const touches = (table: string) => (sql: string) => new RegExp(`(^|;\\n|\\n)\\s*
 
 const journalRecords = async (path: string) => parseCsv(await readFile(path, "utf8")).slice(1);
 
-describe("the table gives the same history as the file", () => {
-  it("the same changes and passes enter the same entries, and the journal says the same", async () => {
-    const a = await sample("1");
-    const b = await sample("2");
-    const pass = async (where: string | undefined, source: "reconcile" | "app", extra: { created?: boolean; author?: string } = {}) => {
-      await recordSampleChanges(read(), file, { source, at: AT, where, ...extra });
-      await recordSampleChanges(read(), table, { source, at: AT, where, ...extra });
+describe("the table's passes", () => {
+  /**
+   * The import has to match samples to the file's rows the way a pass over the table matches them to its own. So the
+   * same changes are made in two stores: one records in the table throughout, the other records its first half in the
+   * old file's form, imports that, and records its second half in the table. The entries must come out the same.
+   */
+  it("give the same entries to a store that took over from the old file as to one that always used the table", async () => {
+    const make = async () => {
+      const made = await createMemoryDb();
+      await made.conn.run("INSERT INTO person (display_name) VALUES ('Ada Collector')");
+      await made.conn.run("INSERT INTO schema_migration (name) VALUES ('0001-a-store-that-was-built.sql')");
+      return made.conn;
     };
-    await pass(undefined, "reconcile");
-    await setLocality(a, "Alsea");
-    await pass(`s.entity_id = ${a}`, "app", { author: "ada" });
-    await conn.run(`UPDATE sample SET sample_number = '9' WHERE entity_id = ${b}`);
-    await pass(undefined, "reconcile");
-    const c = await sample("3");
-    await pass(`s.entity_id = ${c}`, "app", { author: "ada", created: true });
-    // Two samples on one reference, then one of them leaves it.
-    const d = await sample("3");
-    await pass(undefined, "reconcile");
-    await conn.run(`UPDATE sample SET sample_number = '4', specimen_count = 7 WHERE entity_id = ${d}`);
-    await pass(`s.entity_id = ${d}`, "app", { author: "ada" });
-    await setLocality(c, "Adair");
-    await pass(undefined, "reconcile");
-    await pass(undefined, "reconcile");
-    const was = (await fileEntries(file.log)).map(withoutStore);
+    const script = async (c: DuckDBConnection, pass: (where: string | undefined, source: "reconcile" | "app", extra?: { created?: boolean; author?: string }) => Promise<unknown>, handover: () => Promise<void>) => {
+      const mk = (n: string) => insertCleanSample(c, { sample_number: `'${n}'` }, null);
+      const locality = (id: number, v: string) => c.run(`UPDATE sample SET locality = '${v}' WHERE entity_id = ${id}`);
+      const a = await mk("1");
+      const b = await mk("2");
+      await pass(undefined, "reconcile");
+      await locality(a, "Alsea");
+      await pass(`s.entity_id = ${a}`, "app", { author: "ada" });
+      await c.run(`UPDATE sample SET sample_number = '9' WHERE entity_id = ${b}`);
+      await pass(undefined, "reconcile");
+      await handover();
+      const d0 = await mk("3");
+      await pass(`s.entity_id = ${d0}`, "app", { author: "ada", created: true });
+      // Two samples on one reference, then one of them leaves it.
+      const d = await mk("3");
+      await pass(undefined, "reconcile");
+      await c.run(`UPDATE sample SET sample_number = '4', specimen_count = 7 WHERE entity_id = ${d}`);
+      await pass(`s.entity_id = ${d}`, "app", { author: "ada" });
+      await locality(d0, "Adair");
+      await pass(undefined, "reconcile");
+      await pass(undefined, "reconcile");
+    };
+    const shape = (e: SampleChange) => [e.at, e.collector, e.sample_number, e.date_start, e.field, e.old_value, e.new_value, e.author, e.source, e.reason, e.sample_id];
+    const entriesOf = async (c: DuckDBConnection) => {
+      const out: SampleChange[] = [];
+      for (const list of (await readNewPart(duckdbReader(c))).byId.values()) out.push(...list);
+      return out.sort((x, y) => x.change_id! - y.change_id! || x.seq! - y.seq!);
+    };
+
+    const always = await make();
+    const alwaysPaths = { log: join(dir, "always-change.csv"), journal: join(dir, "always-journal.csv"), state: join(dir, "always-state.csv") };
+    await script(always, (where, source, extra = {}) => recordSampleChanges(duckdbReader(always), alwaysPaths, { source, at: AT, where, ...extra }), async () => {});
+
+    const took = await make();
+    const tookPaths = { log: file.log, journal: join(dir, "took-journal.csv"), state: file.state };
+    const scratch = { log: join(dir, "took-scratch-change.csv"), journal: join(dir, "took-scratch-journal.csv"), state: join(dir, "took-scratch-state.csv") };
+    await script(
+      took,
+      (where, source, extra = {}) => recordSampleChanges(duckdbReader(took), scratch, { source, at: AT, where, ...extra }),
+      async () => {
+        // What the first half left as files, and then the first boot of this release over them.
+        await oldRelease(AT, took, file);
+        await took.run("DELETE FROM sample_state");
+        await took.run("DELETE FROM sample_change");
+        const imported = await bootSampleHistory(duckdbReader(took), tookPaths, { source: "reconcile", at: AT });
+        expect(imported.imported).toMatchObject({ imported: true, appended: 0, dropped: 0 });
+      },
+    );
+    const old = parseSampleChanges(await readFile(file.log, "utf8")).changes;
+    expect(old.length).toBeGreaterThanOrEqual(2);
+    const was = (await entriesOf(always)).map(shape);
     expect(was.length).toBeGreaterThan(20);
-    expect(await stored()).toEqual(was);
-    expect(await stateRows()).toBe(4n);
-    // The journal has one record for each row of the table and the header, and nothing else.
-    const records = await journalRecords(table.journal!);
-    expect(records).toHaveLength(Number(await changeRows()));
-    expect(records.map((r) => r[8])).toEqual((await rows(conn, "SELECT field FROM sample_change ORDER BY change_id, seq")).map((r) => r[0]));
-    // And the old file was never written by the table's passes.
-    expect(await exists(table.log)).toBe(false);
+    expect([...old.map(shape), ...(await entriesOf(took)).map(shape)]).toEqual(was);
+    expect(Number((await rows(always, "SELECT count(*) FROM sample_state"))[0]![0])).toBe(4);
+    expect(Number((await rows(took, "SELECT count(*) FROM sample_state"))[0]![0])).toBe(4);
+    // The journal of the store that always used the table has one record for each of its rows, and nothing else.
+    const records = await journalRecords(alwaysPaths.journal);
+    expect(records).toHaveLength(was.length);
+    expect(records.map((r) => r[8])).toEqual((await rows(always, "SELECT field FROM sample_change ORDER BY change_id, seq")).map((r) => r[0]));
+    // And no pass ever wrote the old file.
+    expect(await exists(alwaysPaths.log)).toBe(false);
   });
 
   it("round-trips an instant, an empty reason and a person, with the ids as integers", async () => {
@@ -290,14 +360,15 @@ describe("importing the snapshot file", () => {
   const believedFile = async () => {
     await sample("1");
     await sample("2");
-    await recordSampleChanges(read(), file, { source: "reconcile", at: AT });
+    await oldRelease(AT);
+    await clearTable();
   };
   const paths = () => ({ ...table, state: file.state, log: file.log });
 
   it("takes a believed file into the table, writes nothing for a store that has not moved, leaves the old log alone, and renames the file", async () => {
     await believedFile();
     const logBefore = await readFile(file.log, "utf8").catch(() => "");
-    const boot = await bootSampleHistory(read(), paths(), { source: "reconcile", at: AT });
+    const boot = await bootOld(read(), paths(), { source: "reconcile", at: AT });
     expect(boot.imported).toMatchObject({ imported: true, rows: 2, appended: 0, dropped: 0, tableWasFilled: false });
     expect(await stateRows()).toBe(2n);
     expect(await exists(file.state)).toBe(false);
@@ -313,7 +384,7 @@ describe("importing the snapshot file", () => {
     const [[id]] = (await rows(conn, "SELECT min(entity_id) FROM sample")) as [[number]];
     await setLocality(id, "Alsea");
     const { ran, reader } = spy();
-    const boot = await bootSampleHistory(reader, paths(), { source: "reconcile", at: AT });
+    const boot = await bootOld(reader, paths(), { source: "reconcile", at: AT });
     expect(boot.imported.appended).toBe(1);
     expect(await stored()).toEqual([expect.objectContaining({ field: "locality", new_value: "Alsea", sample_id: String(id) })]);
     expect((await rows(conn, `SELECT locality FROM sample_state WHERE sample_id = ${id}`))[0]![0]).toBe("Alsea");
@@ -326,7 +397,7 @@ describe("importing the snapshot file", () => {
   it("does not believe ids a file from another store holds, and still ends with a row for each sample", async () => {
     await believedFile();
     await conn.run("UPDATE schema_migration SET applied_at = applied_at + INTERVAL 1 DAY");
-    const boot = await bootSampleHistory(read(), paths(), { source: "reconcile", at: AT });
+    const boot = await bootOld(read(), paths(), { source: "reconcile", at: AT });
     expect(boot.imported).toMatchObject({ imported: true, rows: 2, dropped: 0 });
     expect(boot.imported.appended).toBe(0);
     expect(await stateRows()).toBe(2n);
@@ -337,13 +408,13 @@ describe("importing the snapshot file", () => {
     await other.conn.run("INSERT INTO person (display_name) VALUES ('Ada Collector')");
     await other.conn.run("INSERT INTO schema_migration (name) VALUES ('0001-a-store-that-was-built.sql')");
     for (const n of ["a", "b", "c"]) await insertCleanSample(other.conn, { sample_number: `'${n}'` }, null);
-    await recordSampleChanges(duckdbReader(other.conn), file, { source: "reconcile", at: AT });
+    await oldRelease(AT, other.conn);
     await sample("1");
   };
 
   it("refuses a file that names samples this store does not hold: nothing imported, nothing renamed, no baseline", async () => {
     await foreignFile();
-    const boot = await bootSampleHistory(read(), paths(), { source: "reconcile", at: AT });
+    const boot = await bootOld(read(), paths(), { source: "reconcile", at: AT });
     expect(boot.imported.refused).toMatch(/another store's snapshot/);
     expect(boot.pass.refused).toMatch(/another store's snapshot/);
     expect(await exists(file.state)).toBe(true);
@@ -360,7 +431,8 @@ describe("importing the snapshot file", () => {
     expect(ran).toEqual([]);
     // Replaced by the right one: the next pass imports it.
     const good = { log: join(dir, "good-change.csv"), state: join(dir, "good-state.csv") };
-    await recordSampleChanges(read(), good, { source: "reconcile", at: AT });
+    await oldRelease(AT, conn, good);
+    await clearTable();
     await copyFile(good.state, file.state);
     expect((await recordSampleChanges(read(), paths(), { source: "reconcile", at: AT })).refused).toBeNull();
     expect(await stateRows()).toBe(1n);
@@ -369,7 +441,7 @@ describe("importing the snapshot file", () => {
 
   it("sets a file aside that appears beside a filled table, and imports nothing", async () => {
     await believedFile();
-    await bootSampleHistory(read(), paths(), { source: "reconcile", at: AT });
+    await bootOld(read(), paths(), { source: "reconcile", at: AT });
     const before = await rows(conn, "SELECT * FROM sample_state ORDER BY sample_id");
     await copyFile(`${file.state}.imported`, file.state);
     const again = await bootSampleHistory(read(), paths(), { source: "reconcile", at: AT });
@@ -390,7 +462,8 @@ describe("importing the snapshot file", () => {
   it("is all or nothing: a failure leaves no entry, no snapshot row, the file where it was, and is not tried again until the file changes", async () => {
     await sample("1");
     const id = (await rows(conn, "SELECT min(entity_id) FROM sample"))[0]![0] as number;
-    await recordSampleChanges(read(), file, { source: "reconcile", at: AT });
+    await oldRelease(AT);
+    await clearTable();
     await setLocality(id, "Alsea");
     const logBefore = await readFile(file.log, "utf8").catch(() => "");
     const failing: StateReader = async (sql) => {
@@ -406,7 +479,7 @@ describe("importing the snapshot file", () => {
     // The next pass, with a reader that works, stops for the same reason and does not read the file again.
     expect((await recordSampleChanges(read(), paths(), { source: "reconcile", at: AT })).refused).toMatch(/could not be imported/);
     // A restart tries again, and the whole import goes in.
-    const boot = await bootSampleHistory(read(), paths(), { source: "reconcile", at: AT });
+    const boot = await bootOld(read(), paths(), { source: "reconcile", at: AT });
     expect(boot.imported).toMatchObject({ imported: true, appended: 1 });
     expect(await changeRows()).toBe(1n);
   });
@@ -419,10 +492,10 @@ describe("the import's staging table", () => {
   it("takes the rows in through an appender, leaves no staging table, and writes what the statement-only path writes", async () => {
     await sample("1");
     await sample("2");
-    await recordSampleChanges(read(), file, { source: "reconcile", at: AT });
+    await oldRelease(AT);
     const { ran, reader } = spy();
     const viaAppender = Object.assign(reader, { append: read().append });
-    const boot = await bootSampleHistory(viaAppender, paths(), { source: "reconcile", at: AT });
+    const boot = await bootOld(viaAppender, paths(), { source: "reconcile", at: AT });
     expect(boot.imported).toMatchObject({ imported: true, rows: 2 });
     expect(ran.some((s) => /INSERT INTO sample_state \(.*SELECT .* FROM sample_state_import/s.test(s))).toBe(true);
     expect(await tablesNamed()).toBe(0);
@@ -435,7 +508,7 @@ describe("the import's staging table", () => {
   it("a failure in the transaction leaves no rows, no entries and no staging table", async () => {
     await sample("1");
     const id = (await rows(conn, "SELECT min(entity_id) FROM sample"))[0]![0] as number;
-    await recordSampleChanges(read(), file, { source: "reconcile", at: AT });
+    await oldRelease(AT);
     await setLocality(id, "Alsea");
     const failing = Object.assign(
       async (sql: string) => {
@@ -444,7 +517,7 @@ describe("the import's staging table", () => {
       },
       { append: read().append },
     ) as StateReader;
-    const result = await bootSampleHistory(failing, paths(), { source: "reconcile", at: AT });
+    const result = await bootOld(failing, paths(), { source: "reconcile", at: AT });
     expect(result.imported.refused).toMatch(/could not be imported.*the disk is full/);
     expect(await tablesNamed()).toBe(0);
     expect(await stateRows()).toBe(0n);
@@ -476,7 +549,7 @@ describe("the observation a snapshot row with no id is given to its sample by", 
     const b = await sample("8", { inat_observation_id: "555", collector_id: String(nameless) });
     expect([a, b]).toHaveLength(2);
     await oldFile(file.state, [{ number: "1", observation: "", collector: "name:Ada Collector" }, { number: "9", observation: "555" }]);
-    const boot = await bootSampleHistory(read(), { ...table, state: file.state, log: file.log }, { source: "reconcile", at: AT });
+    const boot = await bootOld(read(), { ...table, state: file.state, log: file.log }, { source: "reconcile", at: AT });
     expect(boot.imported.refused).toMatch(/1 row\(s\)/);
     expect(boot.imported.refused).toMatch(/or more than one does/);
     expect(await stateRows()).toBe(0n);
@@ -487,7 +560,7 @@ describe("the observation a snapshot row with no id is given to its sample by", 
     await sample("1");
     const a = await sample("7", { inat_observation_id: "555", collector_id: String(await twinsWithoutReference()) });
     await oldFile(file.state, [{ number: "1", observation: "", collector: "name:Ada Collector" }, { number: "9", observation: "555" }]);
-    const boot = await bootSampleHistory(read(), { ...table, state: file.state, log: file.log }, { source: "reconcile", at: AT });
+    const boot = await bootOld(read(), { ...table, state: file.state, log: file.log }, { source: "reconcile", at: AT });
     expect(boot.imported.refused).toBeNull();
     expect(boot.imported.imported).toBe(true);
     expect(await rows(conn, `SELECT observation FROM sample_state WHERE sample_id = ${a}`)).toEqual([["555"]]);
@@ -552,7 +625,7 @@ describe("a store put back to an earlier copy draws sample ids again", () => {
 describe("the history across the old file and the table", () => {
   const ada = "name:Ada Collector";
   /** The old part: passes over a snapshot file, so that the log file holds entries. Then the table takes over by import. */
-  const boot = () => bootSampleHistory(read(), { ...table, state: file.state, log: file.log }, { source: "reconcile", at: AT });
+  const boot = () => bootOld(read(), { ...table, state: file.state, log: file.log }, { source: "reconcile", at: AT });
   const live = () => ({ ...table, state: file.state, log: file.log });
   const asked = async (id: number, shared = false) => {
     const [row] = await read()(`SELECT collector, sample_number, CAST(date_start AS VARCHAR) AS date_start FROM (${SAMPLE_STATE_SQL}) t WHERE t.sample_id = '${id}'`);
@@ -574,9 +647,9 @@ describe("the history across the old file and the table", () => {
 
   it("shows a sample's old entries and then its new ones, newest first", async () => {
     const a = await sample("1");
-    await recordSampleChanges(read(), file, { source: "reconcile", at: "2026-11-20T00:00:00.000Z" });
+    await oldRelease("2026-11-20T00:00:00.000Z");
     await setLocality(a, "Alsea");
-    await recordSampleChanges(read(), file, { source: "reconcile", at: "2026-11-21T00:00:00.000Z" });
+    await oldRelease("2026-11-21T00:00:00.000Z");
     await boot();
     await setLocality(a, "Adair");
     await recordSampleChanges(read(), live(), { source: "app", author: "ada", at: "2026-12-08T00:00:00.000Z", where: `s.entity_id = ${a}` });
@@ -588,9 +661,9 @@ describe("the history across the old file and the table", () => {
   it("applies an arrival in the table across both parts: what the file holds under the id before it is not shown", async () => {
     const a = await sample("1");
     await sample("2");
-    await recordSampleChanges(read(), file, { source: "reconcile", at: "2026-11-20T00:00:00.000Z" });
+    await oldRelease("2026-11-20T00:00:00.000Z");
     await setLocality(a, "Alsea");
-    await recordSampleChanges(read(), file, { source: "reconcile", at: "2026-11-21T00:00:00.000Z" });
+    await oldRelease("2026-11-21T00:00:00.000Z");
     await boot();
     // The sample is entered again as arriving: its row was lost from the table.
     await conn.run(`DELETE FROM sample_state WHERE sample_id = ${a}`);
@@ -604,7 +677,7 @@ describe("the history across the old file and the table", () => {
   it("counts a sample whose first entry is in the table as joining at its reference, so it is shown what was filed by reference", async () => {
     // Entries filed before ids, under Ada's reference for sample 1.
     const a = await sample("1");
-    await recordSampleChanges(read(), file, { source: "reconcile", at: "2026-11-20T00:00:00.000Z" });
+    await oldRelease("2026-11-20T00:00:00.000Z");
     await boot();
     await filedByReference();
     // Only after the freeze does the sample have an entry of its own.
@@ -617,7 +690,7 @@ describe("the history across the old file and the table", () => {
 
   it("shows nothing older to two samples that join at one reference, one of them with its first entry in the table", async () => {
     const a = await sample("1");
-    await recordSampleChanges(read(), file, { source: "reconcile", at: "2026-11-20T00:00:00.000Z" });
+    await oldRelease("2026-11-20T00:00:00.000Z");
     await boot();
     await filedByReference();
     await setLocality(a, "Adair");
@@ -635,7 +708,7 @@ describe("the history across the old file and the table", () => {
 
   it("a shared_reference row hides what was filed by reference from every sample on it", async () => {
     const a = await sample("1");
-    await recordSampleChanges(read(), file, { source: "reconcile", at: "2026-11-20T00:00:00.000Z" });
+    await oldRelease("2026-11-20T00:00:00.000Z");
     await boot();
     await filedByReference();
     await setLocality(a, "Adair");
@@ -658,9 +731,9 @@ describe("the history across the old file and the table", () => {
   it("an ids_restart row hides what the file holds under higher ids, and what the table held before it", async () => {
     const a = await sample("1");
     const b = await sample("2");
-    await recordSampleChanges(read(), file, { source: "reconcile", at: "2026-11-20T00:00:00.000Z" });
+    await oldRelease("2026-11-20T00:00:00.000Z");
     await setLocality(b, "Alsea");
-    await recordSampleChanges(read(), file, { source: "reconcile", at: "2026-11-21T00:00:00.000Z" });
+    await oldRelease("2026-11-21T00:00:00.000Z");
     await boot();
     await setLocality(b, "Adair");
     await recordSampleChanges(read(), live(), { source: "app", author: "ada", at: "2026-12-08T00:00:00.000Z", where: `s.entity_id = ${b}` });

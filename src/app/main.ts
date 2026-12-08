@@ -126,7 +126,7 @@ try {
 try {
   const boot = await bootSampleHistory(
     kyselyReader(db),
-    { log: config.sampleChangesPath, journal: config.sampleJournalPath, state: config.sampleStatePath, table: true },
+    { log: config.sampleChangesPath, journal: config.sampleJournalPath, state: config.sampleStatePath },
     { source: "reconcile" },
   );
   const samples = boot.pass;

@@ -7,7 +7,7 @@ import { loadSpatial, openDuckDb } from "../src/db.js";
 import { fillEffortFromStored } from "../src/sample-method-row.js";
 import type { PromotionInputs } from "../src/promote-legacy.js";
 import { duckdbReader } from "../src/person-change.js";
-import { formatSampleChanges, readNewPart, type SampleChange } from "../src/sample-change.js";
+import { formatSampleChanges, readNewPart, STATE_COLUMNS, type SampleChange, type SampleField, type SampleState } from "../src/sample-change.js";
 
 /**
  * A fresh in-memory store with the real schema applied, of the caller's own: a
@@ -328,4 +328,43 @@ const LOG_HEADER_FOR_TESTS = "at,collector,sample_number,date_start,field,old_va
 /** The same entries as the lines the old file held, for a test that looks for a value in the text. */
 export async function storedSampleChangesText(conn: DuckDBConnection): Promise<string> {
   return `${LOG_HEADER_FOR_TESTS}\n${formatSampleChanges(await storedSampleChanges(conn))}`;
+}
+
+/**
+ * The old file of entries, as the release before the one that moved them into the store left it: a header and the
+ * rows. Nothing in `src/` writes this file any more (ADR 0009), so a test that needs old history writes it here.
+ * The rows are appended where the file exists.
+ */
+export async function writeFrozenLog(path: string, rows: readonly SampleChange[], opts: { append?: boolean; withoutIds?: boolean } = {}): Promise<void> {
+  const { appendFile, mkdir, stat, writeFile } = await import("node:fs/promises");
+  const { dirname } = await import("node:path");
+  await mkdir(dirname(path), { recursive: true });
+  const exists = await stat(path).then(() => true, () => false);
+  const body = rows.length === 0 ? "" : `${formatSampleChanges(rows)}\n`;
+  if (opts.append === true && exists) await appendFile(path, body);
+  else await writeFile(path, `${LOG_HEADER_FOR_TESTS}\n${body}`);
+}
+
+const csvCell = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
+
+/**
+ * A snapshot file in the form the release before this one wrote, which the import reads once. Nothing in `src/`
+ * writes it any more. `origin` is the store's identity and last drawn id; leave it out for the form that came
+ * before snapshots carried ids.
+ */
+export async function writeOldSnapshot(
+  path: string,
+  states: Iterable<SampleState>,
+  origin: { identity: string; highestId: number } | null = null,
+): Promise<void> {
+  const { mkdir, writeFile } = await import("node:fs/promises");
+  const { dirname } = await import("node:path");
+  await mkdir(dirname(path), { recursive: true });
+  const header = STATE_COLUMNS.join(",");
+  const rows = [...states]
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .map((s) => `${[...(origin === null ? [] : [csvCell(s.id)]), ...STATE_COLUMNS.map((c) => csvCell(s.fields[c as SampleField] ?? ""))].join(",")}\n`)
+    .join("");
+  const head = origin === null ? header : `store,${csvCell(origin.identity)},${origin.highestId},colliding_by_id\n${`sample_id,${header}`}`;
+  await writeFile(path, `${head}\n${rows}`);
 }

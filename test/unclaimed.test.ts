@@ -326,7 +326,7 @@ describe("the unknown collectors screen", () => {
   });
 
   it("records the samples it made in the sample log, as the promotion that made them", async () => {
-    const paths = { log: join(ctx.dir, "sample-change.csv"), journal: join(ctx.dir, "sample-journal.csv"), state: join(ctx.dir, "sample-state.csv"), table: true as const };
+    const paths = { log: join(ctx.dir, "sample-change.csv"), journal: join(ctx.dir, "sample-journal.csv"), state: join(ctx.dir, "sample-state.csv") };
     const reader = kyselyReader(ctx.db);
     // A store that already has a baseline: a narrowed pass would skip new samples.
     await ctx.conn.run(`INSERT INTO sample (entity_id, kind, sample_number, date_start, date_end, specimen_count)

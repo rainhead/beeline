@@ -176,31 +176,11 @@ const SHARED_REFERENCE = "shared_reference";
 const sharedKey = (store: string, r: { collector: string; sample_number: string; date_start: string }) =>
   `${store}${SEP}${keyOf(r.collector, r.sample_number, r.date_start)}`;
 
-/**
- * A line in the log that is not about a sample: at boot, the snapshot in the
- * store (`sample_state`) was found behind the log, which means the store was
- * put back to an earlier copy (ADR 0009, "After a store is put back"). It says
- * how many samples had a cell overwritten with what the log last said, so that
- * the pass that follows can record the reversals as entries. The reader skips
- * it, as it skips the two kinds above; an older release skips it as an unknown field.
- */
-export interface RestoreFound {
-  /** How many entries precede it in the file. */
-  before: number;
-  store: string;
-  samples: number;
-}
-
-/** What the `field` cell of such a line says. Never a sample's field. */
-const RESTORE_FOUND = "restore_found";
-
 export interface SampleLog {
   changes: SampleChange[];
   restarts: IdsRestart[];
   /** The references some pass saw shared. An older release skips the lines as an unknown field. */
   shared?: SharedReference[];
-  /** The times a boot found the store put back. An older release skips the lines as an unknown field. */
-  restores?: RestoreFound[];
 }
 
 /**
@@ -269,12 +249,6 @@ export interface SampleLogPaths {
    * it is only the file the snapshot is imported from, once (importSampleSnapshot).
    */
   state: string;
-  /**
-   * Keep the snapshot in the store's `sample_state` table, which is what the app and its
-   * jobs do (ADR 0009, beeline-j5bd). Not set: the snapshot is the file, which is how
-   * the importer reads it and what the tests of the matching rules use.
-   */
-  table?: boolean;
 }
 
 /**
@@ -290,7 +264,6 @@ export function sampleLogFor(dbPath: string, env: Record<string, string | undefi
     log: env.BEELINE_SAMPLE_CHANGES ?? SAMPLE_CHANGE_LOG,
     journal: env.BEELINE_SAMPLE_JOURNAL ?? SAMPLE_JOURNAL,
     state: env.BEELINE_SAMPLE_STATE ?? SAMPLE_STATE_SNAPSHOT,
-    table: true,
   };
 }
 
@@ -754,33 +727,6 @@ function snapshotBody(states: Iterable<SampleState>): string {
     .join("");
 }
 
-/**
- * Restate the snapshot — whole file, temp-and-rename, so a crash leaves the
- * previous statement rather than half of one.
- */
-let tmpCounter = 0;
-
-export async function writeSnapshot(
-  path: string,
-  states: Iterable<SampleState>,
-  origin: SnapshotOrigin = NO_ORIGIN,
-): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  const head = `${ORIGIN_MARK},${cell(origin.identity)},${origin.highestId}${origin.collidingById ? `,${COLLIDING_MARK}` : ""}\n${STATE_HEADER}`;
-  // Unique per write: passes are serialized within this process, but a CLI
-  // and the app pointed at one store (against ADR 0005) can still race. The
-  // unique name means they can never splice two restatements into one file;
-  // what a lost restatement costs is honest duplicates — the winner's
-  // snapshot lags the loser's log entries, and the next pass re-derives and
-  // re-appends them, attributed to itself. Appending first and restating
-  // second errs the same way on a crash between the two, and deliberately:
-  // a duplicate in a log is legible where a lost row is not (the appender's
-  // own rule).
-  const tmp = `${path}.${process.pid}.${tmpCounter++}.tmp`;
-  await writeFile(tmp, `${head}\n${snapshotBody(states)}`);
-  await rename(tmp, path);
-}
-
 // ── The log ──────────────────────────────────────────────────────────────
 
 export function formatSampleChanges(rows: readonly SampleChange[]): string {
@@ -826,7 +772,6 @@ export function parseSampleChanges(text: string): SampleLog & { malformed: numbe
   const changes: SampleChange[] = [];
   const restarts: IdsRestart[] = [];
   const shared: SharedReference[] = [];
-  const restores: RestoreFound[] = [];
   let malformed = 0;
   for (const r of records.slice(1)) {
     if (r.length !== LOG_COLUMNS.length && r.length !== LOG_WIDTH_WITHOUT_IDS) {
@@ -836,10 +781,6 @@ export function parseSampleChanges(text: string): SampleLog & { malformed: numbe
     const row = Object.fromEntries(LOG_COLUMNS.map((c, j) => [c, r[j] ?? ""])) as unknown as SampleChange;
     if ((row.field as string) === IDS_RESTART && /^\d+$/.test(row.new_value)) {
       restarts.push({ before: changes.length, store: row.store, lastId: Number(row.new_value) });
-      continue;
-    }
-    if ((row.field as string) === RESTORE_FOUND && /^\d+$/.test(row.new_value)) {
-      restores.push({ before: changes.length, store: row.store, samples: Number(row.new_value) });
       continue;
     }
     if ((row.field as string) === SHARED_REFERENCE && row.collector !== "" && row.store !== "") {
@@ -852,33 +793,14 @@ export function parseSampleChanges(text: string): SampleLog & { malformed: numbe
     }
     changes.push(row);
   }
-  return { changes, restarts, shared, restores, malformed };
+  return { changes, restarts, shared, malformed };
 }
 
-// The record page folds the whole log per request, which the person page's
-// precedent licensed at 248 KB and this log will outgrow. Cache the parse and
-// fold on the file's identity; appends change both mtime and size. An append
-// made by this process extends the cache instead of invalidating it (below),
-// because the nightly appends every night and the log is 15 MB on the
-// sandbox: re-parsing it fell to whoever opened the first sample page of the
-// day, at about 1.5 s.
-const readCache = new Map<string, { mtimeMs: number; size: number; log: SampleLog; whole: boolean }>();
+// The record page folds the whole log per request, and the log is 17 MB: parse it once and cache the parse on the
+// file's identity. The file is frozen (nothing in this code writes it), so the entry lasts until the file changes.
+const readCache = new Map<string, { mtimeMs: number; size: number; log: SampleLog }>();
 
-/**
- * Whether the text ends between two records: on a newline, and outside any
- * quoted value. CSV escapes a quote inside a value by doubling it, so an even
- * count of quotes means every quoted value closed. A file that does not end
- * this way was cut off mid-record, and whatever is appended continues that
- * record in a full parse.
- */
-const endsWhole = (text: string): boolean => {
-  if (text !== "" && !text.endsWith("\n")) return false;
-  let quotes = 0;
-  for (let i = text.indexOf('"'); i !== -1; i = text.indexOf('"', i + 1)) quotes++;
-  return quotes % 2 === 0;
-};
-
-const NO_LOG: SampleLog = { changes: [], restarts: [], shared: [], restores: [] };
+const NO_LOG: SampleLog = { changes: [], restarts: [], shared: [] };
 
 /** The log's entries, in file order. */
 export async function readSampleChanges(path: string): Promise<SampleChange[]> {
@@ -891,15 +813,10 @@ export async function readSampleLog(path: string): Promise<SampleLog> {
     const s = await stat(path);
     const hit = readCache.get(path);
     if (hit !== undefined && hit.mtimeMs === s.mtimeMs && hit.size === s.size) return hit.log;
-    const { log, whole } = await readSampleLogUncached(path);
-    // Cached only if nothing wrote to the file while it was read: a read that
-    // straddled an append would otherwise file the appended rows under the
-    // size from before it, and the append would then extend them a second
-    // time (CodeRabbit).
+    const log = await readSampleLogUncached(path);
+    // Cached only if nothing changed the file while it was read.
     const after = await stat(path);
-    if (after.mtimeMs === s.mtimeMs && after.size === s.size) {
-      readCache.set(path, { mtimeMs: s.mtimeMs, size: s.size, log, whole });
-    }
+    if (after.mtimeMs === s.mtimeMs && after.size === s.size) readCache.set(path, { mtimeMs: s.mtimeMs, size: s.size, log });
     return log;
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return NO_LOG;
@@ -907,91 +824,11 @@ export async function readSampleLog(path: string): Promise<SampleLog> {
   }
 }
 
-async function readSampleLogUncached(path: string): Promise<{ log: SampleLog; whole: boolean }> {
-  let text: string;
-  try {
-    text = await readFile(path, "utf8");
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return { log: NO_LOG, whole: true };
-    throw err;
-  }
-  const { changes, restarts, shared, restores, malformed } = parseSampleChanges(text);
+async function readSampleLogUncached(path: string): Promise<SampleLog> {
+  const text = await readFile(path, "utf8");
+  const { changes, restarts, shared, malformed } = parseSampleChanges(text);
   if (malformed > 0) console.warn(`${path}: skipped ${malformed} unreadable row(s)`);
-  return { log: { changes, restarts, shared, restores }, whole: endsWhole(text) };
-}
-
-const writeQueues = new Map<string, Promise<unknown>>();
-
-/**
- * Carry a cached parse across this process's own append. Only when the cache
- * described the file exactly as it stood before the append, that file ended
- * between two records (endsWhole), and it grew by exactly what was appended:
- * anything else — another process writing, a file replaced, a last record
- * cut off, which the appended text would continue — drops the entry, and the
- * next read parses the file. The new rows go through the same parser a full
- * read would use, so the cache cannot differ from one.
- */
-async function extendReadCache(
-  path: string,
-  before: { mtimeMs: number; size: number },
-  appended: string,
-  lines: string,
-): Promise<void> {
-  const hit = readCache.get(path);
-  readCache.delete(path);
-  if (hit === undefined || !hit.whole || hit.mtimeMs !== before.mtimeMs || hit.size !== before.size) return;
-  try {
-    const after = await stat(path);
-    if (after.size !== before.size + Buffer.byteLength(appended)) return;
-    const more = parseSampleChanges(`${LOG_HEADER}\n${lines}\n`);
-    const held = hit.log.changes.length;
-    const log: SampleLog = {
-      changes: hit.log.changes.concat(more.changes),
-      restarts: hit.log.restarts.concat(more.restarts.map((r) => ({ ...r, before: r.before + held }))),
-      shared: (hit.log.shared ?? []).concat(more.shared ?? []),
-      restores: (hit.log.restores ?? []).concat((more.restores ?? []).map((r) => ({ ...r, before: r.before + held }))),
-    };
-    readCache.set(path, { mtimeMs: after.mtimeMs, size: after.size, log, whole: true });
-  } catch {
-    // The entry is already gone; the next read parses the file.
-  }
-}
-
-/** Append, never restate — repairing an unterminated last line first, as the
- * person log does and for its reason. */
-export async function appendSampleChanges(path: string, rows: readonly SampleChange[]): Promise<void> {
-  if (rows.length === 0) return;
-  await appendLines(path, formatSampleChanges(rows));
-}
-
-async function appendLines(path: string, lines: string): Promise<{ start: number; end: number }> {
-  const queued = (writeQueues.get(path) ?? Promise.resolve()).then(async () => {
-    await mkdir(dirname(path), { recursive: true });
-    try {
-      await writeFile(path, `${LOG_HEADER}\n`, { flag: "wx" });
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
-    }
-    const before = await stat(path);
-    const { size } = before;
-    let terminated = true;
-    if (size > 0) {
-      const handle = await open(path, "r");
-      try {
-        const tail = Buffer.alloc(1);
-        await handle.read(tail, 0, 1, size - 1);
-        terminated = tail[0] === 0x0a;
-      } finally {
-        await handle.close();
-      }
-    }
-    const appended = `${terminated ? "" : "\n"}${lines}\n`;
-    await appendFile(path, appended);
-    await extendReadCache(path, before, appended, lines);
-    return { start: size, end: size + Buffer.byteLength(appended) };
-  });
-  writeQueues.set(path, queued.catch(() => {}));
-  return queued;
+  return { changes, restarts, shared };
 }
 
 // ── Matching a store sample to a snapshot row ────────────────────────────
@@ -1297,6 +1134,10 @@ interface SnapshotBackend {
   patch(next: readonly SampleState[], touched: readonly SampleState[], origin: SnapshotOrigin, file: PassSnapshot): Promise<string[]>;
 }
 
+/**
+ * The old snapshot file, for the importer to read. It is never written: a pass over it is run only with its writes
+ * handed back (the importer overrides all three below), and `settle` refuses any other.
+ */
 const fileBackend = (path: string): SnapshotBackend => ({
   kind: "file",
   async read() {
@@ -1306,17 +1147,14 @@ const fileBackend = (path: string): SnapshotBackend => ({
   async wentBack(file, store) {
     return file !== null && store.identity !== "" && file.origin.identity === store.identity && store.highestId < file.origin.highestId;
   },
-  async baseline(all, origin) {
-    await writeSnapshot(path, all, origin);
-    return [];
+  async baseline() {
+    throw new Error("the snapshot file is read-only");
   },
-  async restateFull(next, origin, _file, rewrite) {
-    if (rewrite) await writeSnapshot(path, next, origin);
-    return [];
+  async restateFull() {
+    throw new Error("the snapshot file is read-only");
   },
-  async patch(next, _touched, origin) {
-    await writeSnapshot(path, next, origin);
-    return [];
+  async patch() {
+    throw new Error("the snapshot file is read-only");
   },
 });
 
@@ -1791,7 +1629,7 @@ async function appendMissing(read: StateReader, journal: string, store?: string)
 
 /** Before a process's first pass: make the journal match the store. A failure is reported and the pass goes on. */
 async function journalBeforePass(read: StateReader, paths: SampleLogPaths): Promise<void> {
-  if (paths.journal === undefined || paths.table !== true) return;
+  if (paths.journal === undefined) return;
   if (journals.get(paths.journal)?.verified === true) return;
   try {
     await syncJournal(read, paths.journal);
@@ -1803,7 +1641,7 @@ async function journalBeforePass(read: StateReader, paths: SampleLogPaths): Prom
 
 /** After a commit: the pass's rows to the journal. A failure leaves the journal behind, and the next pass checks it again. */
 async function journalCommitted(read: StateReader, paths: SampleLogPaths): Promise<void> {
-  if (paths.journal === undefined || paths.table !== true) return;
+  if (paths.journal === undefined) return;
   const state = journals.get(paths.journal);
   if (state === undefined || !state.verified) return;
   try {
@@ -1904,17 +1742,12 @@ export async function recordSampleChanges(
   return queuedPass(paths, async () => {
     // The first pass of a process over a store whose snapshot may still be a
     // file: the CLIs and the jobs come here without the boot having run.
-    if (paths.table === true) {
-      await journalBeforePass(read, paths);
-      const gate = await settleImport(read, paths, opts.source);
-      if (gate.refused !== null) return refusedResult(gate.refused);
-    }
-    return recordPass(read, paths, opts, backendFor(read, paths));
+    await journalBeforePass(read, paths);
+    const gate = await settleImport(read, paths, opts.source);
+    if (gate.refused !== null) return refusedResult(gate.refused);
+    return recordPass(read, paths, opts, tableBackend(read));
   });
 }
-
-const backendFor = (read: StateReader, paths: SampleLogPaths): SnapshotBackend =>
-  paths.table === true ? tableBackend(read) : fileBackend(paths.state);
 
 const recordQueues = new Map<string, Promise<unknown>>();
 
@@ -2006,15 +1839,9 @@ async function recordPass(
       await build();
       return;
     }
-    if (backend.kind === "file") {
-      const lines = [
-        ...markers.map((m) => (m.kind === "restart" ? formatRestart(at, store.identity, m.lastId, opts.source) : formatSharedReference(at, m.ref, opts.source))),
-        ...(rows.length > 0 ? [formatSampleChanges(rows)] : []),
-      ];
-      if (lines.length > 0) await appendLines(paths.log, lines.join("\n"));
-      await build();
-      return;
-    }
+    // Only the importer runs a pass over the snapshot file, and it passes `collect`: nothing here writes that file or
+    // the old log.
+    if (backend.kind === "file") throw new Error("a pass over the snapshot file may only hand its entries back to the importer");
     await commitPass(read, paths, { at, source: opts.source, authorPersonId: opts.authorPersonId, jobRunId: opts.jobRunId }, store.identity, markers, rows, await build());
   };
   // A store put back to an earlier copy draws again the ids of samples the old file has entries under; a restart row
@@ -2184,9 +2011,8 @@ async function recordPass(
           `${paths.state} is another store's snapshot: ${unclaimed} of its ${snapshot.length} rows name samples ` +
           `this store does not hold, against ${claimed.size} it does. Nothing was recorded and the snapshot ` +
           `was left as it was. ` +
-          (paths.table === true
-            ? `This file is being imported into the store: move it aside, and the next pass takes the store as its baseline, or replace it with the right one.`
-            : `If this store has replaced that one, delete the snapshot and the next pass re-baselines from it.`),
+          `This file is being imported into the store: replace it with the right one. Moving it aside makes the next pass take ` +
+          `the store as its baseline, which loses what was not yet recorded, so on production that is not done.`,
       };
     }
     if (await wentBack()) markers.push({ kind: "restart", lastId: store.highestId });
@@ -2573,7 +2399,6 @@ export interface BootSampleHistory {
  */
 export function bootSampleHistory(read: StateReader, paths: SampleLogPaths, opts: SampleRecordOptions): Promise<BootSampleHistory> {
   return queuedPass(paths, async () => {
-    if (paths.table !== true) return { imported: NOT_IMPORTED, pass: await recordPass(read, paths, opts, backendFor(read, paths)) };
     if (paths.journal !== undefined) journals.delete(paths.journal);
     await journalBeforePass(read, paths);
     const imported = await tryImport(read, paths, opts.source, opts.at);
@@ -2585,7 +2410,7 @@ export function bootSampleHistory(read: StateReader, paths: SampleLogPaths, opts
       const origin = await readStoreOrigin(read);
       if ((await restartRow(read, paths, origin, origin.highestId)) === null) return { imported, pass: { ...imported.pass, appended: 0, seeded: 0 } };
     }
-    return { imported, pass: await recordPass(read, paths, opts, backendFor(read, paths)) };
+    return { imported, pass: await recordPass(read, paths, opts, tableBackend(read)) };
   });
 }
 

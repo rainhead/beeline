@@ -189,7 +189,7 @@ async function world({ extras = false }: { extras?: boolean } = {}) {
   // The history: a baseline, then Bob's locality changed, so the log holds
   // an entry that says where B-2 was.
   const paths = await scratchPaths();
-  const logPaths = { log: paths.sampleChangesPath, state: paths.sampleStatePath, journal: paths.sampleJournalPath, table: true as const };
+  const logPaths = { log: paths.sampleChangesPath, state: paths.sampleStatePath, journal: paths.sampleJournalPath };
   await recordSampleChanges(duckdbReader(conn), logPaths, { source: "observation_promotion" });
   await conn.run(`UPDATE sample SET locality = '${SECRET.place} dock', county = 'Skagit', protocol = 'hand net' WHERE entity_id = ${b2}`);
   await recordSampleChanges(duckdbReader(conn), logPaths, { source: "app", author: "bbarnes", reason: SECRET.note });

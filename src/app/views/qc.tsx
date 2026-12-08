@@ -350,7 +350,7 @@ function IssueSections({ m, rows, sampleTable }: { m: Messages; rows: DashboardR
             </Chip>
           </h3>
           <p>
-            {m.qcInstructions[section.rule] ?? section.rule}
+            {m.qc.sectionInstruction[section.rule] ?? m.qcInstructions[section.rule] ?? section.rule}
             {fixOf(section.rule) !== undefined && (
               <>
                 {" "}

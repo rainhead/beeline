@@ -601,6 +601,14 @@ export const en = {
      * A sentence after a dashboard section's instruction, saying how to fix it from the table itself. `pencil` is the
      * pencil icon as the table draws it, with the word "pencil" for a screen reader.
      */
+    /**
+     * What a dashboard section says in place of the rule's instruction (m.qcInstructions), where the dashboard says it
+     * differently: it shows only the active seasons, so it leaves out what a settled season changes.
+     */
+    sectionInstruction: {
+      coordinate_uncertainty:
+        "Beeline prints a location only when the observation places it within 100 m. Edit the observation on iNaturalist and make the location area as small as you can.",
+    } as Record<string, string>,
     /** The pencil icon's name, read aloud where the icon sits in a sentence. */
     pencilName: "pencil",
     sectionFix: {

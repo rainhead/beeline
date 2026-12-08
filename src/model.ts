@@ -772,6 +772,29 @@ export interface EcdysisAdoptableTable {
   name_key: string;
 }
 
+// schema/026_discoverlife.sql
+
+/** A name in Discover Life's checklist of the world's bees (beeline-pcno). */
+export interface DiscoverlifeNameTable {
+  /** The line of the data in the file; the row's key. */
+  line_number: number;
+  name: string;
+  authorship: string | null;
+  rank: string | null;
+  relation: "accepted" | "synonym" | "homonym";
+  accepted_name: string | null;
+  accepted_authorship: string | null;
+  family: string | null;
+  subfamily: string | null;
+  tribe: string | null;
+  subtribe: string | null;
+  genus: string | null;
+  /** As Discover Life writes it: with its _sensu_lato suffix, or Uncertain. */
+  subgenus: string | null;
+  release: string;
+  fetched_on: ColumnType<Date, Date | string, Date | string>;
+}
+
 // schema/030_samples_specimens.sql
 
 export type SampleKind = "net" | "trap";
@@ -2373,6 +2396,22 @@ export interface AnimalEcdysisStaleView {
   matched_tid: bigint | null;
 }
 
+/** schema/119: where Discover Life would file each species among the subgenera (beeline-pcno). */
+export type DiscoverlifeOutcome = "placed" | "no_subgenus" | "ambiguous" | "other_genus" | "absent";
+export interface AnimalDiscoverlifeSubgenusView {
+  species_id: number;
+  species_name: string;
+  genus_id: number | null;
+  genus_name: string | null;
+  outcome: DiscoverlifeOutcome;
+  subgenus: string | null;
+  target_name: string | null;
+  target_animal_id: number | null;
+  target_ecdysis_standing: "accepted" | "synonym" | "absent" | null;
+  target_ecdysis_tid: bigint | null;
+  ecdysis_subgenus: string | null;
+}
+
 // schema/075_events.sql, schema/176_view_event_kind_unlisted.sql (src/event.ts is the only writer)
 
 /**
@@ -2526,6 +2565,7 @@ export interface Database {
   animal_filing: AnimalFilingTable;
   ecdysis_taxon: EcdysisTaxonTable;
   ecdysis_adoptable: EcdysisAdoptableTable;
+  discoverlife_name: DiscoverlifeNameTable;
   sample: SampleTable;
   elevation_source: ElevationSourceTable;
   sample_location: SampleLocationTable;
@@ -2727,6 +2767,7 @@ export interface Database {
   animal_ecdysis_match: AnimalEcdysisMatchView;
   animal_ecdysis_stale: AnimalEcdysisStaleView;
   animal_curation_stale: AnimalCurationStaleView;
+  animal_discoverlife_subgenus: AnimalDiscoverlifeSubgenusView;
   inat_sign_in: InatSignInTable;
   session: SessionTable;
   api_key: ApiKeyTable;

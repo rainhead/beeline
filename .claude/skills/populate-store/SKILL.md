@@ -24,6 +24,7 @@ pnpm locality:fetch && pnpm locality:gazetteer  # public place names and outline
 pnpm area:derive [db] [gazetteer]              # the areas (federal wildernesses, counties and BC districts, EPA ecoregions) each sample's coordinates lie inside (the nightly runs it)
 pnpm locality:derive [db] [gazetteer]          # a locality named from each sample's coordinates, offered beside its own (the nightly runs it)
 pnpm ecdysis:taxonomy [db] [--cached]        # Ecdysis's thesaurus, every insect (about 3 minutes) → data/ecdysis-taxonomy/ → ecdysis_taxon, every animal node matched
+pnpm discoverlife:load [db] [--cached]       # Discover Life's bee checklist (Zenodo, md5 pinned) → data/discoverlife/ → discoverlife_name; reports what filing species under its subgenera would do, moving nothing
 pnpm taxon:fetch-sheet <sheet-id> [dir]      # a taxonomist's worksheet, every tab as CSV, to data/taxon-decisions/<modified instant>/ — to be read, not parsed
 pnpm taxon:decide <kind> <rank> "<name>" --by … --reason …   # record one decision (or --batch file.csv): Ecdysis's facts filled from the store, the row validated, the file merged
 pnpm taxon:apply [db]                        # replay ingest/taxon-curation.csv onto a store: the program's departures from Ecdysis, and what a later fetch moved from under

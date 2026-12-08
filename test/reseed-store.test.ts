@@ -95,6 +95,11 @@ beforeAll(async () => {
        (265407, 'species', 'Brachymelecta californica', '(Cresson, 1878)', 'accepted', 265407, 173747, 173747, DATE '2026-10-24'),
        (1645055, 'species', 'Xeromelecta californica', '(Cresson, 1879)', 'synonym', 265407, 204170, NULL, DATE '2026-10-24')`,
   );
+  // Discover Life's checklist, on the same terms (beeline-pcno).
+  await seed.run(
+    `INSERT INTO discoverlife_name (line_number, name, authorship, rank, relation, accepted_name, accepted_authorship, family, genus, subgenus, release, fetched_on) VALUES
+       (1, 'Bombus bifarius', 'Cresson, 1878', 'species', 'accepted', 'Bombus bifarius', 'Cresson, 1878', 'Apidae', 'Bombus', 'Pyrobombus', 'v57.0', DATE '2026-12-08')`,
+  );
   // Who has signed in and been here (schema/012): synthetic, keyed by iNat
   // user id and by name, so they come across as they are (beeline-4tdh).
   await seed.run(`INSERT INTO inat_sign_in (inat_user_id, login) VALUES (501, 'memberbee')`);
@@ -169,6 +174,7 @@ describe("reseeding a store that cannot be blown away", () => {
       observation_absent: 1,
       inat_user_orcid: 1,
       ecdysis_taxon: 2,
+      discoverlife_name: 1,
       inat_sign_in: 1,
       session: 1,
       api_key: 1,
@@ -389,6 +395,7 @@ describe("reseeding a store that cannot be blown away", () => {
       observation_absent: 0,
       inat_user_orcid: 0,
       ecdysis_taxon: 0,
+      discoverlife_name: 0,
       inat_sign_in: 0,
       session: 0,
       api_key: 0,

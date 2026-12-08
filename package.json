@@ -42,6 +42,7 @@
     "locality:derive": "tsx src/derive-locality.ts",
     "area:derive": "tsx src/derive-area.ts",
     "ecdysis:taxonomy": "tsx src/load-ecdysis-taxonomy.ts",
+    "discoverlife:load": "tsx src/load-discoverlife.ts",
     "taxon:apply": "tsx src/taxon-curation.ts",
     "taxon:fetch-sheet": "tsx src/fetch-taxon-sheet.ts",
     "taxon:decide": "tsx src/taxon-decide.ts",

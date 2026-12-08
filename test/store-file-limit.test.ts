@@ -13,6 +13,8 @@ import { loadEcdysis } from "../src/load-ecdysis.js";
 import { catalogNumbersInArchive } from "../src/app/ecdysis-upload.js";
 import { createKysely } from "../src/db.js";
 import { strToU8, zipSync } from "fflate";
+import { md5Of } from "../src/fetch-discoverlife.js";
+import { loadDiscoverLife } from "../src/load-discoverlife.js";
 import { loadEcdysisTaxonomy } from "../src/load-ecdysis-taxonomy.js";
 import { snapshotCatalog, verifySnapshot } from "../src/store-snapshot.js";
 import { buildTestGazetteer, insertCleanSample, rows } from "./helpers.js";
@@ -142,6 +144,15 @@ describe("the app's store still reaches", () => {
     await cp(new URL("./fixtures/ecdysis-taxonomy/", import.meta.url).pathname, dir, { recursive: true });
     const result = await loadEcdysisTaxonomy(conn, dir);
     expect(result.taxa).toBeGreaterThan(0);
+  });
+
+  test("Discover Life's checklist, fetched into the folder the discoverlife job uses", async () => {
+    const dir = join(config.ecdysisDir, "discoverlife");
+    await mkdir(dir, { recursive: true });
+    await cp(new URL("./fixtures/discoverlife/", import.meta.url).pathname, dir, { recursive: true });
+    await writeFile(join(dir, "manifest.json"), JSON.stringify({ fetchedAt: "2026-12-08T10:00:00.000Z" }));
+    const result = await loadDiscoverLife(conn, dir, { expectedMd5: md5Of(await readFile(join(dir, "discoverlife-Anthophila.tsv"))) });
+    expect(result.rows).toBe(13);
   });
 
   test("the gazetteer, for areas and for localities", async () => {

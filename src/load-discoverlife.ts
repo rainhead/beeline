@@ -1,0 +1,264 @@
+import { DuckDBConnection } from "@duckdb/node-api";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { openDuckDb } from "./db.js";
+import {
+  DISCOVERLIFE_FILE,
+  DISCOVERLIFE_MANIFEST,
+  DISCOVERLIFE_MD5,
+  DISCOVERLIFE_RELEASE,
+  fetchDiscoverLife,
+  LIVE_DISCOVERLIFE_DIR,
+  md5OfFile,
+  type FetchDiscoverLifeResult,
+} from "./fetch-discoverlife.js";
+import { DEFAULT_DB } from "./person-change.js";
+
+/**
+ * Load Discover Life's checklist of bees into discoverlife_name
+ * (schema/026, beeline-pcno) and report what filing the tree's species under
+ * its subgenera would do. It moves nothing in the tree: the report reads the
+ * view animal_discoverlife_subgenus (schema/119).
+ *
+ * The file is read straight from disk by DuckDB. Each row's path (the
+ * ranks from kingdom down, joined by " | ") is taken apart by looking up
+ * where its list of rank names puts each rank, and the text None, which the
+ * file writes where a rank is empty, becomes NULL. The subgenus is kept as
+ * Discover Life writes it; the view cleans it.
+ *
+ * The table is replaced with MERGE, never DELETE and INSERT. A whole-table
+ * rewrite while another connection holds a read transaction leaves file space
+ * that no checkpoint frees (beeline-kh13, src/refresh-observation-fields.ts),
+ * and the app's pages read while a job runs. The merge keys on the line
+ * number and writes only the rows that differ, so loading the same fetch
+ * again writes nothing. It runs in one transaction, and a file whose md5 is
+ * not the pinned one, or that holds no accepted species, is refused before
+ * the table is touched.
+ */
+
+export interface LoadDiscoverLifeOptions {
+  /** The md5 the file must have; the pinned one unless a test supplies a fixture's. */
+  expectedMd5?: string;
+  release?: string;
+}
+
+export interface DiscoverLifeReport {
+  /** Tree species Discover Life would put under a subgenus. */
+  placed: number;
+  nodes: {
+    /** Subgenus nodes the tree already holds that placed species would use. */
+    existing: number;
+    /** Nodes to create, split by whether Ecdysis accepts the name. */
+    toCreateAcceptedInEcdysis: number;
+    toCreateNotAcceptedInEcdysis: number;
+  };
+  /** The tree's subgenus nodes, as 'Genus (Subgenus)', that no placed species would use. */
+  unusedNodes: string[];
+  /** Tree species Discover Life does not place, by reason. */
+  notPlaced: { absent: number; other_genus: number; ambiguous: number; no_subgenus: number };
+  /** Placed species whose Ecdysis parent is a subgenus other than Discover Life's: a count and the first few. */
+  ecdysisDiffers: { count: number; examples: string[] };
+}
+
+export interface LoadDiscoverLifeResult {
+  rows: number;
+  accepted: number;
+  release: string;
+  fetchedOn: string;
+  report: DiscoverLifeReport;
+}
+
+const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
+
+/** The day a fetch in `dir` was made, from its manifest. */
+async function fetchedOn(dir: string): Promise<string> {
+  const manifest = JSON.parse(await readFile(join(dir, DISCOVERLIFE_MANIFEST), "utf8")) as { fetchedAt?: unknown };
+  const day = typeof manifest.fetchedAt === "string" ? manifest.fetchedAt.slice(0, 10) : "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error(`${join(dir, DISCOVERLIFE_MANIFEST)} does not say when the fetch was made`);
+  return day;
+}
+
+async function scalar(conn: DuckDBConnection, sql: string): Promise<unknown> {
+  const [[value]] = (await (await conn.run(sql)).getRows()) as [[unknown]];
+  return value;
+}
+
+export async function loadDiscoverLife(
+  conn: DuckDBConnection,
+  dir: string = LIVE_DISCOVERLIFE_DIR,
+  options: LoadDiscoverLifeOptions = {},
+): Promise<LoadDiscoverLifeResult> {
+  const path = join(dir, DISCOVERLIFE_FILE);
+  for (const p of [path, join(dir, DISCOVERLIFE_MANIFEST)]) {
+    if (!existsSync(p)) throw new Error(`${p} is missing: run pnpm discoverlife:load to fetch the checklist`);
+  }
+  const expected = options.expectedMd5 ?? DISCOVERLIFE_MD5;
+  const md5 = await md5OfFile(path);
+  if (md5 !== expected) {
+    throw new Error(`${path} has md5 ${md5}, not the pinned ${expected}: refusing to load it (src/fetch-discoverlife.ts)`);
+  }
+  const day = await fetchedOn(dir);
+  const release = options.release ?? DISCOVERLIFE_RELEASE;
+
+  // One rank's name from the path, NULL where the file says None or has no such rank.
+  const at = (rank: string) => `nullif(nullif(path[list_position(ranks, '${rank}')], 'None'), '')`;
+  await conn.run("BEGIN TRANSACTION");
+  try {
+    await conn.run(
+      `CREATE OR REPLACE TEMP TABLE dl_fetched AS
+       WITH raw AS (
+         SELECT row_number() OVER () AS line_number, *,
+                string_split(coalesce(resolvedPath, ''), ' | ') AS path,
+                string_split(coalesce(resolvedPathNames, ''), ' | ') AS ranks
+         FROM read_csv(${literal(path)}, header = true, delim = '\t', quote = '', escape = '', all_varchar = true)
+       )
+       SELECT CAST(line_number AS INTEGER) AS line_number,
+              providedName AS name,
+              nullif(providedAuthorship, '') AS authorship,
+              CASE WHEN relationName = 'HOMONYM_OF' THEN NULL ELSE nullif(resolvedRank, '') END AS rank,
+              CASE relationName WHEN 'HAS_ACCEPTED_NAME' THEN 'accepted' WHEN 'SYNONYM_OF' THEN 'synonym' WHEN 'HOMONYM_OF' THEN 'homonym' END AS relation,
+              CASE WHEN relationName = 'HOMONYM_OF' THEN NULL ELSE nullif(resolvedName, '') END AS accepted_name,
+              CASE WHEN relationName = 'HOMONYM_OF' THEN NULL ELSE nullif(resolvedAuthorship, '') END AS accepted_authorship,
+              ${at("family")} AS family, ${at("subfamily")} AS subfamily, ${at("tribe")} AS tribe, ${at("subtribe")} AS subtribe,
+              ${at("genus")} AS genus, ${at("subgenus")} AS subgenus,
+              ${literal(release)} AS release,
+              CAST(${literal(day)} AS DATE) AS fetched_on
+       FROM raw`,
+    );
+    const unknown = Number(await scalar(conn, "SELECT count(*) FROM dl_fetched WHERE relation IS NULL OR name IS NULL"));
+    if (unknown > 0) throw new Error(`${path} has ${unknown} line(s) with no name or a relation this loader does not know`);
+    const accepted = Number(await scalar(conn, "SELECT count(*) FROM dl_fetched WHERE relation = 'accepted' AND rank = 'species'"));
+    if (accepted === 0) throw new Error(`${path} holds no accepted species: refusing to replace the loaded checklist with nothing`);
+    await conn.run(
+      `MERGE INTO discoverlife_name t USING dl_fetched s ON t.line_number = s.line_number
+       WHEN MATCHED AND t IS DISTINCT FROM s THEN UPDATE SET *
+       WHEN NOT MATCHED THEN INSERT *
+       WHEN NOT MATCHED BY SOURCE THEN DELETE`,
+    );
+    await conn.run("COMMIT");
+  } catch (err) {
+    await conn.run("ROLLBACK");
+    throw err;
+  }
+  const result = {
+    rows: Number(await scalar(conn, "SELECT count(*) FROM discoverlife_name")),
+    accepted: Number(await scalar(conn, "SELECT count(*) FROM discoverlife_name WHERE relation = 'accepted' AND rank = 'species'")),
+    release,
+    fetchedOn: day,
+    report: await discoverLifeReport(conn),
+  };
+  await conn.run("DROP TABLE IF EXISTS dl_fetched");
+  return result;
+}
+
+/** What filing the tree's species by Discover Life's subgenera would do. Reads the view; writes nothing. */
+export async function discoverLifeReport(conn: DuckDBConnection): Promise<DiscoverLifeReport> {
+  const num = async (sql: string) => Number(await scalar(conn, sql));
+  const placed = await num("SELECT count(*) FROM animal_discoverlife_subgenus WHERE outcome = 'placed'");
+  const existing = await num(
+    "SELECT count(DISTINCT target_animal_id) FROM animal_discoverlife_subgenus WHERE outcome = 'placed' AND target_animal_id IS NOT NULL",
+  );
+  const toCreate = async (accepted: boolean) =>
+    num(
+      `SELECT count(DISTINCT target_name) FROM animal_discoverlife_subgenus
+       WHERE outcome = 'placed' AND target_animal_id IS NULL AND (target_ecdysis_standing = 'accepted') = ${accepted}`,
+    );
+  const rowsOf = async (sql: string) => (await (await conn.run(sql)).getRows()) as unknown[][];
+  const unusedNodes = (
+    await rowsOf(
+      `SELECT scientific_name FROM animal a WHERE rank = 'subgenus'
+       AND NOT EXISTS (SELECT 1 FROM animal_discoverlife_subgenus v WHERE v.outcome = 'placed' AND v.target_animal_id = a.entity_id)
+       ORDER BY scientific_name`,
+    )
+  ).map((r) => String(r[0]));
+  const notPlaced = { absent: 0, other_genus: 0, ambiguous: 0, no_subgenus: 0 };
+  for (const [outcome, n] of await rowsOf(
+    "SELECT outcome, count(*) FROM animal_discoverlife_subgenus WHERE outcome <> 'placed' GROUP BY outcome",
+  )) {
+    notPlaced[outcome as keyof typeof notPlaced] = Number(n);
+  }
+  const differs = `outcome = 'placed' AND ecdysis_subgenus IS NOT NULL AND ecdysis_subgenus <> target_name`;
+  const examples = (
+    await rowsOf(
+      `SELECT concat(species_name, ': Ecdysis ', ecdysis_subgenus, ', Discover Life ', target_name)
+       FROM animal_discoverlife_subgenus WHERE ${differs} ORDER BY species_name LIMIT 10`,
+    )
+  ).map((r) => String(r[0]));
+  return {
+    placed,
+    nodes: { existing, toCreateAcceptedInEcdysis: await toCreate(true), toCreateNotAcceptedInEcdysis: await toCreate(false) },
+    unusedNodes,
+    notPlaced,
+    ecdysisDiffers: { count: await num(`SELECT count(*) FROM animal_discoverlife_subgenus WHERE ${differs}`), examples },
+  };
+}
+
+/** The report in one paragraph, for the job's detail on /jobs. */
+export function describeDiscoverLife(r: LoadDiscoverLifeResult): string {
+  const p = r.report;
+  const np = p.notPlaced;
+  const parts = [
+    `${r.rows} names from Discover Life ${r.release} (fetched ${r.fetchedOn}), ${r.accepted} accepted species`,
+    `filing would put ${p.placed} tree species under a subgenus, moving nothing`,
+    `it needs ${p.nodes.existing} subgenus nodes the tree has, and ${p.nodes.toCreateAcceptedInEcdysis + p.nodes.toCreateNotAcceptedInEcdysis} to create ` +
+      `(${p.nodes.toCreateAcceptedInEcdysis} accepted in Ecdysis, ${p.nodes.toCreateNotAcceptedInEcdysis} not)`,
+    p.unusedNodes.length === 0
+      ? "every subgenus node in the tree would be used"
+      : `${p.unusedNodes.length} subgenus nodes in the tree would be unused: ${p.unusedNodes.join(", ")}`,
+    `not placed: ${np.absent} absent from Discover Life, ${np.other_genus} in another genus there, ${np.ambiguous} ambiguous, ${np.no_subgenus} with no subgenus`,
+    `${p.ecdysisDiffers.count} placed species have a different subgenus in Ecdysis` +
+      (p.ecdysisDiffers.examples.length > 0 ? ` (${p.ecdysisDiffers.examples.slice(0, 5).join("; ")}${p.ecdysisDiffers.count > 5 ? "; ..." : ""})` : ""),
+  ];
+  return parts.join("; ");
+}
+
+/**
+ * Fetch the checklist afresh and load it: the `discoverlife` job on
+ * production, started by hand (POST /api/v1/jobs/discoverlife), since the
+ * checklist changes with a new draft and not on a clock. The fetch happens
+ * before the store is touched and keeps the previous file if it is refused.
+ */
+export async function refreshDiscoverLife(
+  conn: DuckDBConnection,
+  options: {
+    dir: string;
+    signal?: AbortSignal;
+    fetchChecklist?: typeof fetchDiscoverLife;
+    step?: <T>(label: string, fn: () => Promise<T>) => Promise<T>;
+  },
+): Promise<LoadDiscoverLifeResult> {
+  const step = options.step ?? (<T>(_: string, fn: () => Promise<T>) => fn());
+  await step("fetch from Zenodo", (): Promise<FetchDiscoverLifeResult> =>
+    (options.fetchChecklist ?? fetchDiscoverLife)({ dir: options.dir, signal: options.signal }),
+  );
+  return step("load into the store", () => loadDiscoverLife(conn, options.dir));
+}
+
+// CLI: pnpm discoverlife:load [db] [--cached]
+//   Fetch the checklist into data/discoverlife/, check its md5 and load it.
+//   --cached loads the last fetch without asking Zenodo again.
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const args = process.argv.slice(2);
+  const cached = args.includes("--cached");
+  const unknown = args.filter((a) => a.startsWith("--") && a !== "--cached");
+  if (unknown.length > 0) {
+    console.error("usage: pnpm discoverlife:load [db] [--cached]");
+    process.exit(2);
+  }
+  const dbPath = args.find((a) => !a.startsWith("--")) ?? process.env.BEELINE_DB ?? DEFAULT_DB;
+  if (!cached) {
+    const fetched = await fetchDiscoverLife();
+    console.error(`fetched ${fetched.bytes} bytes to ${fetched.path} (md5 ${fetched.md5})`);
+  }
+  const instance = await openDuckDb(dbPath);
+  const conn = await instance.connect();
+  try {
+    const result = await loadDiscoverLife(conn);
+    await conn.run("CHECKPOINT");
+    console.log(JSON.stringify(result, null, 2));
+  } finally {
+    conn.closeSync();
+  }
+}

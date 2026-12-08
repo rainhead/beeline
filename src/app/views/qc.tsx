@@ -1,4 +1,5 @@
-import { EMPTY_QUERY, listingHref, MINE } from "../listings.js";
+import { EMPTY_QUERY, listingHref, MINE, type AtlasOption, type Page, type SampleRow } from "../listings.js";
+import { SampleTable } from "./listings.js";
 import { sampleHref, suggestedLocalityHref } from "../record.js";
 import type { Batches } from "../your-bees.js";
 import { BatchList } from "./your-bees.js";
@@ -452,6 +453,11 @@ function checkNoticeText(m: Messages, notice: CheckNotice): string {
 export function QcHome(props: {
   m: Messages;
   rows: DashboardRow[];
+  /**
+   * The Samples listing's table, for the rows that are samples (mockup, 2026-12-08). Absent, the page draws every
+   * row in its own table as before.
+   */
+  sampleTable?: { page: Page<SampleRow>; atlases: readonly AtlasOption[]; programs: readonly AtlasOption[]; admin: boolean };
   /** Absent on proofing surfaces that render no shared samples. */
   withOthers?: CoCollectors;
   /** Whether this store has ever read from iNaturalist — a fresh instance says so instead of promising a schedule it has never kept. */
@@ -490,6 +496,8 @@ export function QcHome(props: {
   const waiting = rows.filter((r) => r.pending_count + r.printing_count + r.printed_count > 0).length;
   const placeholders = rows.filter(isPlaceholder).length;
   const unnumbered = rows.filter(isUnnumbered).length;
+  // With the listing's table, only the rows that are not samples keep the page's own.
+  const ownTableRows = props.sampleTable === undefined ? rows : rows.filter((r) => r.sample_id === null);
   const skipped = props.skipped ?? [];
   const settledFlagged = props.settledFlagged ?? 0;
 
@@ -551,11 +559,16 @@ export function QcHome(props: {
       ) : (
         <>
           <h2>{m.qc.summary(flagged, blocking, waiting, placeholders, unnumbered)}</h2>
-          <DataTable columns={[m.qc.col.sample, m.qc.col.place, m.qc.col.coordinates, m.qc.col.host, m.qc.col.specimens]}>
-            {rows.map((row) => (
-              <Row m={m} row={row} others={row.sample_id === null ? [] : (withOthers.get(row.sample_id) ?? [])} />
-            ))}
-          </DataTable>
+          {props.sampleTable !== undefined && props.sampleTable.page.rows.length > 0 && (
+            <SampleTable m={m} query={EMPTY_QUERY} {...props.sampleTable} back="/" plainHeaders />
+          )}
+          {ownTableRows.length > 0 && (
+            <DataTable columns={[m.qc.col.sample, m.qc.col.place, m.qc.col.coordinates, m.qc.col.host, m.qc.col.specimens]}>
+              {ownTableRows.map((row) => (
+                <Row m={m} row={row} others={row.sample_id === null ? [] : (withOthers.get(row.sample_id) ?? [])} />
+              ))}
+            </DataTable>
+          )}
         </>
       )}
       {skipped.length > 0 && <Skipped m={m} days={skipped} />}

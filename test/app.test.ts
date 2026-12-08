@@ -3,7 +3,7 @@ import { createKysely } from "../src/db.js";
 import type { InatClient } from "../src/app/auth.js";
 import { createApp } from "../src/app/server.js";
 import { noSession } from "../src/app/session.js";
-import { createMemoryDb, insertCleanSample, scratchPaths } from "./helpers.js";
+import { createMemoryDb, currentSeasonDate, insertCleanSample, scratchPaths } from "./helpers.js";
 import { DESIGN_SECTIONS } from "../src/app/views/design/shell.js";
 import { en } from "../src/app/messages/en.js";
 import { OLD_BEELINE_ORIGIN } from "../src/app/old-beeline.js";
@@ -253,7 +253,7 @@ describe("app scaffold", () => {
     const res = await app.request("/design/messages");
     expect(res.status).toBe(200);
     const body = await res.text();
-    expect(body).toContain("qc.summary");
+    expect(body).toContain("qc.waitingHeading");
     expect(body).toContain("qcInstructions.locality_format");
     expect(body).toContain("glossary.entries.sample.definition");
   });
@@ -264,13 +264,15 @@ describe("app scaffold", () => {
     expect(res.status).toBe(200);
     const body = await res.text();
     expect(body).toContain("All clear, nothing waiting");
-    expect(body).toContain("still 0");
+    expect(body).toContain("Still at 0 specimens");
+    expect(body).toContain("No sample number");
     expect(body).toContain("never synced");
     expect(body).toContain("OBAS-00657");
     expect(body).toContain("blocks printing");
     expect(body).toContain("https://www.inaturalist.org/observations/123456789");
-    // A locality flag carries the name the coordinates give, ready to copy (beeline-7i6).
-    expect(body).toContain(en.suggestedLocality.use);
+    // Samples are in sections of the Samples table, by issue, and those only waiting on labels last (beeline-kkzd).
+    expect(body).toContain("Labels on their way");
+    expect(body).toContain("Location not precise enough");
   });
 
   it("every design section is reachable, so none can be orphaned", async () => {
@@ -329,7 +331,7 @@ describe("app scaffold", () => {
 
   // gh-250: a host identified on iNaturalist to a taxon Beeline has no name
   // for was drawn as "none", beside a flag saying the host is not a plant.
-  it("shows a host Beeline has no name for as its iNaturalist taxon, not as absent", async () => {
+  it("shows a sample's host Beeline has no name for as its iNaturalist taxon, on the front page and on /samples", async () => {
     const { instance, conn } = await createMemoryDb();
     const [[person]] = (await (
       await conn.run(`INSERT INTO person (display_name) VALUES ('Test Person') RETURNING entity_id`)
@@ -345,11 +347,37 @@ describe("app scaffold", () => {
       inat: unusedInat,
       resolveSession: async () => ({ personId: person, login: "testuser", iconUrl: null }),
     });
+    for (const path of ["/", "/samples"]) {
+      const body = await (await app.request(path)).text();
+      expect(body, path).toContain(`<a href="https://www.inaturalist.org/taxa/47126">${en.qc.hostUnnamed(47126)}</a>`);
+      // The sample with no host at all is still drawn as absent.
+      expect(body, path).toContain(`<span class="visually-hidden">${en.absence.none}</span>`);
+    }
+  });
+
+  it("shows a host Beeline has no name for as its iNaturalist taxon, not as absent", async () => {
+    const { instance, conn } = await createMemoryDb();
+    const [[person]] = (await (
+      await conn.run(`INSERT INTO person (display_name) VALUES ('Test Person') RETURNING entity_id`)
+    ).getRows()) as [[number]];
+    await conn.run(`INSERT INTO inat_account (person_id, inat_user_id, login) VALUES (${person}, 501, 'testuser')`);
+    await conn.run(
+      `INSERT INTO observation_field (inat_id, observed_on, user_id, user_login, sample_number_raw, specimen_count_raw, host_taxon_id)
+       VALUES (777001, DATE '${currentSeasonDate(8, 30)}', 501, 'testuser', '1', '0', 47126),
+              (777002, DATE '${currentSeasonDate(8, 30)}', 501, 'testuser', '2', '0', NULL)`,
+    );
+    const app = createApp({
+      ...(await scratchPaths()),
+      db: createKysely(instance),
+      config: { environment: "development" as const, origin: "http://localhost:3054" },
+      inat: unusedInat,
+      resolveSession: async () => ({ personId: person, login: "testuser", iconUrl: null }),
+    });
     const body = await (await app.request("/")).text();
-    // Both samples are on the page, since both wait for labels.
+    // Both observations are on the page, as still at 0 specimens.
     expect(body).toContain(`href="https://www.inaturalist.org/taxa/47126"`);
     expect(body).toContain(en.qc.hostUnnamed(47126));
-    // The sample with no host at all is still drawn as absent.
+    // The observation with no host at all is still drawn as absent.
     expect(body).toContain(en.qc.hostNone);
   });
 

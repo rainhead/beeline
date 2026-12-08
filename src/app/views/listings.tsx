@@ -35,13 +35,14 @@ import {
 import { sampleHref, specimenHref, type LocalitySuggestion } from "../record.js";
 import { ArrowDownTrayIcon, ArrowUpTrayIcon, ChevronDownIcon } from "./icons.js";
 import { MAX_ROWS as UPLOAD_MAX_ROWS } from "../upload-plan.js";
-import { inatObservationUrl } from "../inat-link.js";
+import { inatObservationEditUrl, inatObservationUrl } from "../inat-link.js";
 import type { Messages } from "../messages/index.js";
 import {
   Absent,
   Button,
   Callout,
   DataTable,
+  type CellColumn,
   LinkButton,
   EmptyState,
   Field,
@@ -109,7 +110,18 @@ function PlaceCell({ m, row }: { m: Messages; row: SampleRow | SpecimenRow }) {
  * On a trap sample, a note says the plant is only the one nearest the trap.
  */
 function HostCell({ m, row }: { m: Messages; row: SampleRow | SpecimenRow }) {
-  if (row.host_name === null) return <Absent label={m.absence.none} />;
+  if (row.host_name === null) {
+    // iNaturalist gave the host an id Beeline has no name for (gh-250): say which taxon, linked, rather than "none".
+    if (row.host_inat_taxon_id === null) return <Absent label={m.absence.none} />;
+    return (
+      <>
+        <a href={`https://www.inaturalist.org/taxa/${row.host_inat_taxon_id}`}>
+          {row.host_current_name ?? m.qc.hostUnnamed(Number(row.host_inat_taxon_id))}
+        </a>
+        {row.near_trap && <Meta block>{m.listings.filters.nearTrap}</Meta>}
+      </>
+    );
+  }
   return (
     <>
       <TaxonName rank={row.host_rank ?? ""} scientificName={row.host_name} vernacular={row.host_common_name} vernacularShown />
@@ -478,12 +490,15 @@ function SpecimensCell({
   stages,
   flags,
   query,
+  leaveOut = [],
 }: {
   m: Messages;
   row: SampleRow;
   stages: SampleStages | undefined;
   flags: readonly ListedFlag[];
   query: ListingQuery;
+  /** Rules the held-back line leaves out, because the page already says them (the front page's section for that rule). */
+  leaveOut?: readonly string[];
 }) {
   const f = m.listings.filters;
   const lines: Child[] = [];
@@ -506,10 +521,10 @@ function SpecimensCell({
       lines.push(
         <>
           <span class="nowrap">{f.labelsHeldBackCount(stages.held_back)}</span>
-          {blocking.length > 0 && (
+          {blocking.some((x) => !leaveOut.includes(x.rule)) && (
             <>
               {" "}
-              <Quiet>({flagNames(blocking)})</Quiet>
+              <Quiet>({flagNames(blocking.filter((x) => !leaveOut.includes(x.rule)))})</Quiet>
             </>
           )}
         </>,
@@ -1010,16 +1025,37 @@ function Intro({ copy, href }: { copy: { before: string; link: string; after: st
  * (beeline-wcc6: a link would open a page that is not there). Only the source, upstream; where the sample's records
  * went downstream is another question (beeline-8jj2).
  */
-function SampleCell({ m, row }: { m: Messages; row: SampleRow }) {
+function SampleCell({
+  m,
+  row,
+  inatEdit = false,
+  collectedWith = [],
+  detail,
+  numberHref,
+}: {
+  m: Messages;
+  row: SampleRow;
+  /** Link to the observation's edit page on iNaturalist, where the row is there to be fixed. */
+  inatEdit?: boolean;
+  /** The other collectors, named under the number where the page has no Collectors column. */
+  collectedWith?: readonly string[];
+  /** What the finding the page's section is about says of this sample, where the section's heading does not. */
+  detail?: Child;
+  /** Where the number links to, the sample's own page, where the page has no other way to it. */
+  numberHref?: string;
+}) {
   const name = m.listings.samples.sourceInaturalist;
+  const observationUrl = inatEdit ? inatObservationEditUrl : inatObservationUrl;
   return (
     <>
-      {row.sample_number}
+      {numberHref === undefined ? row.sample_number : <a href={numberHref}>{row.sample_number}</a>}
       {row.inat_observation_id !== null && (
         <p class="fn-label links-out">
-          {row.observation_gone ? <s>{name}</s> : <a href={inatObservationUrl(row.inat_observation_id)}>{name}</a>}
+          {row.observation_gone ? <s>{name}</s> : <a href={observationUrl(row.inat_observation_id)}>{name}</a>}
         </p>
       )}
+      {detail != null && detail !== false && <Meta block>{detail}</Meta>}
+      {collectedWith.length > 0 && <p class="fn-label">{m.qc.collectedWith(m.format.list([...collectedWith]))}</p>}
     </>
   );
 }
@@ -1083,16 +1119,19 @@ function PlaceLine({ m, row, pencil }: { m: Messages; row: SampleRow; pencil: Ch
  * sample's collectors and its enterer (beeline-3vs.5), whatever an observation linked to it later says, and for an old
  * Beeline record with no observation to fix upstream, its collectors' own form (ADR 0004, beeline-2c3.8).
  */
+function editTarget(row: SampleRow, admin: boolean): string | null {
+  return row.entered && !row.printed && !row.labels_in_run && (admin || row.entered_by_me || (row.mine && !row.entered_settled))
+    ? `/samples/${row.sample_id}/trap`
+    : admin
+      ? sampleHref(row.sample_id)
+      : row.inat_observation_id === null && !row.entered && row.mine
+        ? `/samples/${row.sample_id}/edit`
+        : null;
+}
+
 function SampleAction({ m, row, admin }: { m: Messages; row: SampleRow; admin: boolean }) {
   const copy = m.listings.samples;
-  const edit =
-    row.entered && !row.printed && !row.labels_in_run && (admin || row.entered_by_me || (row.mine && !row.entered_settled))
-      ? `/samples/${row.sample_id}/trap`
-      : admin
-        ? sampleHref(row.sample_id)
-        : row.inat_observation_id === null && !row.entered && row.mine
-          ? `/samples/${row.sample_id}/edit`
-          : null;
+  const edit = editTarget(row, admin);
   return edit !== null ? (
     <LinkButton href={edit} variant="tonal" label={copy.editSample(row.sample_number)}>
       {copy.edit}
@@ -1101,6 +1140,209 @@ function SampleAction({ m, row, admin }: { m: Messages; row: SampleRow; admin: b
     <LinkButton href={sampleHref(row.sample_id)} variant="outlined" label={copy.viewSample(row.sample_number)}>
       {copy.view}
     </LinkButton>
+  );
+}
+
+/**
+ * The Samples table: the one set of columns and cells the Samples listing and the front page both draw
+ * (beeline-kkzd). `plainHeaders` draws the headings without their sort and filter menus, for a list that is fixed (a
+ * menu there would act on /samples); `back` is where saving a place edit returns.
+ */
+export function SampleTable(props: {
+  m: Messages;
+  query: ListingQuery;
+  page: Page<SampleRow>;
+  atlases: readonly AtlasOption[];
+  programs?: readonly AtlasOption[];
+  admin: boolean;
+  homeAtlas?: AtlasOption | null;
+  path?: string;
+  back?: string;
+  plainHeaders?: boolean;
+  /** Link an observation to its edit page on iNaturalist where this says so: the rows are there to be fixed, but only by the observer. */
+  inatEdit?: (row: SampleRow) => boolean;
+  /** The front page's: no Collectors column (the others are named under the number), the Edit button only where the collector may correct the sample, a finding's detail under the number, after "held back" not the reason the section is about. */
+  dashboard?: {
+    collectedWith: ReadonlyMap<number, readonly string[]>;
+    /** What the section's finding says of one sample, drawn under its number. */
+    detail: (sampleId: number) => Child;
+    /** The rules the section is about: the held-back line does not name them again. */
+    leaveOut: readonly string[];
+    /** Added to the place editor's element ids, so a sample in two sections has each id once. */
+    idSuffix: string;
+  };
+}) {
+  const { m, query, page, atlases, admin, back } = props;
+  const copy = m.listings.samples;
+  const f = m.listings.filters;
+  const path = props.path ?? "/samples";
+  const col = { m, path, query, homeAtlasCode: props.homeAtlas?.code, area: page.area };
+  const dashboard = props.dashboard;
+  // The front page names the other collectors under the number, and has the button only for a sample its collector
+  // may correct, by SampleAction's rule: where it would say View, the cell is empty instead.
+  const hasButton = (r: SampleRow) => editTarget(r, admin) !== null;
+  const shown = (c: CellColumn<SampleRow>) =>
+    dashboard === undefined ||
+    (c.label !== copy.colCollectors && (c.label !== copy.colActions || page.rows.some(hasButton)));
+  const withHeaders = (columns: CellColumn<SampleRow>[]): CellColumn<SampleRow>[] =>
+    (props.plainHeaders === true ? columns.map(({ menu: _menu, ...rest }) => rest) : columns).filter(shown);
+  return (
+    <DataTable
+      rows={page.rows}
+      columns={withHeaders([
+        // Read aloud, never drawn: the Edit or View button, first so a table wider than the window does not hide it.
+        {
+          label: copy.colActions,
+          hidden: true,
+          cellClass: "actions",
+          cell: (row) => (dashboard !== undefined && !hasButton(row) ? null : <SampleAction m={m} row={row} admin={admin} />),
+        },
+        {
+          ...column({ ...col, label: copy.colSample, sort: "number" }),
+          // Text such as OBAS-00657, not a number, whatever the sort menu calls it.
+          align: "code",
+          cell: (row) => (
+            <SampleCell m={m} row={row} inatEdit={props.inatEdit?.(row) ?? false} collectedWith={dashboard?.collectedWith.get(row.sample_id)} detail={dashboard?.detail(row.sample_id)} numberHref={dashboard === undefined ? undefined : sampleHref(row.sample_id)} />
+          ),
+        },
+        {
+          ...dateColumn({ ...col, label: copy.colDate }),
+          align: "date",
+          cell: (row) => m.format.dateRange(row.date_start, row.date_end),
+        },
+        {
+          ...collectorsColumn({ ...col, label: copy.colCollectors, atlases }),
+          cell: (row) => <CollectorNames m={m} collectors={page.collectors.get(row.sample_id) ?? []} link={admin} />,
+        },
+        {
+          ...placeAndProgramColumn({ ...col, label: copy.colPlaceAndProgram, programs: props.programs ?? atlases, withOrders: true }),
+          cell: (row) => {
+            // The route asks for the names (withTableCells); without them every program line would read "At large",
+            // a claim about the sample, so absence is a programming error, not a cell.
+            if (page.programNames === undefined) throw new Error("SampleListing needs page.programNames (listSamples withTableCells)");
+            const pencil = placeEditable(row, admin) ? (
+              <PlaceEdit
+                m={m}
+                sampleId={row.sample_id}
+                sampleNumber={row.sample_number}
+                locality={row.locality}
+                county={row.county}
+                stateProvince={row.state_province}
+                observed={row.inat_observation_id === null ? null : row.observed_locality}
+                suggestions={parseLocalityChoices(row.locality_choices)}
+                free={admin || row.entered}
+                printed={row.printed}
+                back={back ?? listingHref(path, query)}
+                popover
+                idSuffix={dashboard?.idSuffix}
+              />
+            ) : null;
+            return (
+              <>
+                <div>
+                  <PlaceLine m={m} row={row} pencil={pencil} />
+                </div>
+                <div>{page.programNames.get(row.sample_id) ?? m.listings.scope.outside}</div>
+              </>
+            );
+          },
+        },
+        { ...hostColumn({ ...col, label: copy.colHost }), cell: (row) => <HostCell m={m} row={row} /> },
+        // Two values, so a filter and no order: sorting would only
+        // put one kind first, which the filter does better.
+        {
+          ...column({
+            ...col,
+            label: copy.colMethod,
+            sort: null,
+            fields: ["kind"],
+            controls: (
+              <SegmentedField
+                name="kind"
+                label={f.method}
+                value={query.kind}
+                options={[
+                  ["any", f.methodAny],
+                  ["net", f.methodNet],
+                  ["trap", f.methodTrap],
+                ]}
+              />
+            ),
+          }),
+          cell: (row) => (row.kind === "trap" ? f.methodTrap : f.methodNet),
+        },
+        // A taxon name only ever matches something already determined,
+        // so the gap needs its own control rather than a magic word in
+        // the box. On samples both are about the sample's specimens.
+        {
+          ...column({
+            ...col,
+            label: copy.colSpecimens,
+            sort: "specimens",
+            fields: ["taxon", "taxonRank", "det", "labels", "ecdysis", "qc", "flag"],
+            controls: (
+              <>
+                <TaxonFilterField id="taxon" name="taxon" rankName="taxon_rank" label={f.taxon} text={query.taxon} pickedRank={query.taxonRank} hint={f.taxonHint} />
+                <DetSelect m={m} query={query} />
+                <SegmentedField
+                  name="labels"
+                  label={f.labels}
+                  value={query.labels}
+                  hint={f.labelsWaitingHint}
+                  options={[
+                    ["any", f.labelsAny],
+                    ["waiting", f.labelsWaiting],
+                    ["printed", f.labelsPrinted],
+                  ]}
+                />
+                <EcdysisSelect m={m} query={query} />
+                <SelectField
+                  id="qc"
+                  name="qc"
+                  label={f.qc}
+                  value={query.qc}
+                  options={[
+                    ["any", f.qcAny],
+                    ["flagged", f.qcFlagged],
+                    ["blocking", f.qcBlocking],
+                    ["warning", f.qcWarning],
+                    ["clean", f.qcClean],
+                    ["locality", f.qcLocality],
+                  ]}
+                />
+                {/* One kind of flag, named as the flag's short name is on the sample page (beeline-ik0d). */}
+                <SelectField
+                  id="flag"
+                  name="flag"
+                  label={f.flagKind}
+                  value={query.flag}
+                  options={[
+                    ["", f.flagKindAny],
+                    ...QC_RULE_NAMES.map((rule) => [rule, m.listings.status.flag[rule]] as const).sort(([, a], [, b]) =>
+                      a.localeCompare(b),
+                    ),
+                  ]}
+                />
+              </>
+            ),
+          }),
+          // "N specimens" first, against the right edge, linking to those specimens once one has a label on paper,
+          // then one line per stage (SpecimensCell). The flags' two filters are in this menu, since the cell
+          // says what holds labels back and the Flags column is gone (beeline-8jj2.4).
+          align: "number",
+          cell: (row) => (
+            <SpecimensCell
+              m={m}
+              row={row}
+              stages={page.stages?.get(row.sample_id)}
+              flags={page.findings?.get(row.sample_id) ?? []}
+              query={query}
+              leaveOut={dashboard?.leaveOut}
+            />
+          ),
+        },
+      ])}
+    />
   );
 }
 
@@ -1131,145 +1373,7 @@ export function SampleListing(props: ListingProps<SampleRow> & { mayEnterTrapSam
         <EmptyState heading={copy.emptyHeading}>{isFiltered(query) ? copy.emptyFiltered : copy.emptyMine}</EmptyState>
       ) : (
         <>
-          <DataTable
-            rows={page.rows}
-            columns={[
-              // Read aloud, never drawn: the Edit or View button, first so a table wider than the window does not hide it.
-              { label: copy.colActions, hidden: true, cellClass: "actions", cell: (row) => <SampleAction m={m} row={row} admin={admin} /> },
-              {
-                ...column({ ...col, label: copy.colSample, sort: "number" }),
-                // Text such as OBAS-00657, not a number, whatever the sort menu calls it.
-                align: "code",
-                cell: (row) => <SampleCell m={m} row={row} />,
-              },
-              {
-                ...dateColumn({ ...col, label: copy.colDate }),
-                align: "date",
-                cell: (row) => m.format.dateRange(row.date_start, row.date_end),
-              },
-              {
-                ...collectorsColumn({ ...col, label: copy.colCollectors, atlases }),
-                cell: (row) => <CollectorNames m={m} collectors={page.collectors.get(row.sample_id) ?? []} link={admin} />,
-              },
-              {
-                ...placeAndProgramColumn({ ...col, label: copy.colPlaceAndProgram, programs: props.programs ?? atlases, withOrders: true }),
-                cell: (row) => {
-                  // The route asks for the names (withTableCells); without them every program line would read "At large",
-                  // a claim about the sample, so absence is a programming error, not a cell.
-                  if (page.programNames === undefined) throw new Error("SampleListing needs page.programNames (listSamples withTableCells)");
-                  const pencil = placeEditable(row, admin) ? (
-                    <PlaceEdit
-                      m={m}
-                      sampleId={row.sample_id}
-                      sampleNumber={row.sample_number}
-                      locality={row.locality}
-                      county={row.county}
-                      stateProvince={row.state_province}
-                      observed={row.inat_observation_id === null ? null : row.observed_locality}
-                      suggestions={parseLocalityChoices(row.locality_choices)}
-                      free={admin || row.entered}
-                      printed={row.printed}
-                      back={listingHref(path, query)}
-                      popover
-                    />
-                  ) : null;
-                  return (
-                    <>
-                      <div>
-                        <PlaceLine m={m} row={row} pencil={pencil} />
-                      </div>
-                      <div>{page.programNames.get(row.sample_id) ?? m.listings.scope.outside}</div>
-                    </>
-                  );
-                },
-              },
-              { ...hostColumn({ ...col, label: copy.colHost }), cell: (row) => <HostCell m={m} row={row} /> },
-              // Two values, so a filter and no order: sorting would only
-              // put one kind first, which the filter does better.
-              {
-                ...column({
-                  ...col,
-                  label: copy.colMethod,
-                  sort: null,
-                  fields: ["kind"],
-                  controls: (
-                    <SegmentedField
-                      name="kind"
-                      label={f.method}
-                      value={query.kind}
-                      options={[
-                        ["any", f.methodAny],
-                        ["net", f.methodNet],
-                        ["trap", f.methodTrap],
-                      ]}
-                    />
-                  ),
-                }),
-                cell: (row) => (row.kind === "trap" ? f.methodTrap : f.methodNet),
-              },
-              // A taxon name only ever matches something already determined,
-              // so the gap needs its own control rather than a magic word in
-              // the box. On samples both are about the sample's specimens.
-              {
-                ...column({
-                  ...col,
-                  label: copy.colSpecimens,
-                  sort: "specimens",
-                  fields: ["taxon", "taxonRank", "det", "labels", "ecdysis", "qc", "flag"],
-                  controls: (
-                    <>
-                      <TaxonFilterField id="taxon" name="taxon" rankName="taxon_rank" label={f.taxon} text={query.taxon} pickedRank={query.taxonRank} hint={f.taxonHint} />
-                      <DetSelect m={m} query={query} />
-                      <SegmentedField
-                        name="labels"
-                        label={f.labels}
-                        value={query.labels}
-                        hint={f.labelsWaitingHint}
-                        options={[
-                          ["any", f.labelsAny],
-                          ["waiting", f.labelsWaiting],
-                          ["printed", f.labelsPrinted],
-                        ]}
-                      />
-                      <EcdysisSelect m={m} query={query} />
-                      <SelectField
-                        id="qc"
-                        name="qc"
-                        label={f.qc}
-                        value={query.qc}
-                        options={[
-                          ["any", f.qcAny],
-                          ["flagged", f.qcFlagged],
-                          ["blocking", f.qcBlocking],
-                          ["warning", f.qcWarning],
-                          ["clean", f.qcClean],
-                          ["locality", f.qcLocality],
-                        ]}
-                      />
-                      {/* One kind of flag, named as the flag's short name is on the sample page (beeline-ik0d). */}
-                      <SelectField
-                        id="flag"
-                        name="flag"
-                        label={f.flagKind}
-                        value={query.flag}
-                        options={[
-                          ["", f.flagKindAny],
-                          ...QC_RULE_NAMES.map((rule) => [rule, m.listings.status.flag[rule]] as const).sort(([, a], [, b]) =>
-                            a.localeCompare(b),
-                          ),
-                        ]}
-                      />
-                    </>
-                  ),
-                }),
-                // "N specimens" first, against the right edge, linking to those specimens once one has a label on paper,
-                // then one line per stage (SpecimensCell). The flags' two filters are in this menu, since the cell
-                // says what holds labels back and the Flags column is gone (beeline-8jj2.4).
-                align: "number",
-                cell: (row) => <SpecimensCell m={m} row={row} stages={page.stages?.get(row.sample_id)} flags={page.findings?.get(row.sample_id) ?? []} query={query} />,
-              },
-            ]}
-          />
+          <SampleTable m={m} query={query} page={page} atlases={atlases} programs={props.programs} admin={admin} homeAtlas={props.homeAtlas} />
           <ListingPager m={m} path={path} query={query} total={page.total} />
         </>
       )}

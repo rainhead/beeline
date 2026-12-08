@@ -67,11 +67,11 @@ const post = async (
 ) => app.request(path, { method: "POST", body: new URLSearchParams(body) });
 
 describe("in-app editing of non-iNat samples", () => {
-  it("offers the edit form from the QC home, prefilled with current values", async () => {
+  it("offers an Edit button on the front page, and the edit form, prefilled with current values, for a sample the front page lists", async () => {
     const { app, beaSample } = await editApp();
+    // The front page lists the sample, with the Samples table's Edit button: it has no observation to fix upstream.
     const home = await (await app.request("/")).text();
-    expect(home).toContain(`/samples/${beaSample}/edit`);
-    expect(home).toContain("Edit this sample");
+    expect(home).toContain('aria-label="Edit sample OBAS-00657"');
 
     const form = await (await app.request(`/samples/${beaSample}/edit`)).text();
     expect(form).toContain("Edit sample OBAS-00657");

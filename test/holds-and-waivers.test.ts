@@ -305,8 +305,10 @@ describe("the sample page's staff forms", () => {
       row({ field: "waiver:locality_format", value: "waived", base_value: finding, reason: "short enough to read" }),
     ]);
     const front = await (await a.request("/")).text();
+    expect(front).toContain("Held by staff");
     expect(front).toContain("Staff are holding this sample back from printing");
-    expect(front).toContain("check the county");
+    // The note staff typed is under the sample's number.
+    expect(front).toContain("<q>check the county</q>");
     const page = await (await a.request(`/samples/${sampleId}`)).text();
     expect(page).toContain("Waived by Sam Staff. Reason: short enough to read");
     expect(page).not.toContain("Remove the waiver");

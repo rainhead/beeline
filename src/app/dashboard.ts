@@ -1,9 +1,8 @@
 import { sql, type Kysely } from "kysely";
-import type { LocalityBasis } from "../locality-rule.js";
 import type { Database, Geoprivacy, QcSeverity } from "../model.js";
+import type { ListedFlag, QcRuleName } from "./listings.js";
 import { identificationBatches, type Batches } from "./your-bees.js";
 import { entrySeasons } from "./determine.js";
-import { observationGone } from "./listings.js";
 import { DASHBOARD_RULES, type CoCollectors, type DashboardRow, type Finding, type SkippedDay } from "./views/qc.js";
 
 /**
@@ -20,6 +19,8 @@ import { DASHBOARD_RULES, type CoCollectors, type DashboardRow, type Finding, ty
  */
 export interface Dashboard {
   rows: DashboardRow[];
+  /** Every flag on the person's samples, of any rule, in the Samples listing's terms, so the table need not read them again. */
+  flags: ReadonlyMap<number, ListedFlag[]>;
   withOthers: CoCollectors;
   /** This person's flagged samples from settled seasons that staff have not released for printing, kept off the table and counted (beeline-2c3.24). */
   settledFlagged: number;
@@ -53,31 +54,21 @@ export const BATCHES_ON_FRONT_PAGE = 3;
 
 const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 
+/**
+ * A sample on the page, as far as the page decides anything from it: which samples are listed, in what order, whether
+ * they wait on labels, and whether the person is the one who observed it. What the table shows of the sample the
+ * Samples listing reads, by id (beeline-kkzd).
+ */
 interface RawSampleRow {
   sample_id: number;
   inat_observation_id: bigint | null;
-  observation_gone: boolean;
+  observed_by_person: boolean;
   sample_number: string;
   date_start: Date;
-  locality: string | null;
-  county: string | null;
-  state_province: string | null;
-  latitude: unknown;
-  longitude: unknown;
-  coordinate_uncertainty_m: unknown;
-  geoprivacy: Geoprivacy | null;
-  taxon_geoprivacy: Geoprivacy | null;
-  host_name: string | null;
-  host_rank: string | null;
-  host_taxon_id: unknown;
-  specimen_count: unknown;
   pending_count: unknown;
   printing_count: unknown;
   printed_count: unknown;
-  printed_at: Date | null;
   settled: boolean;
-  suggested_locality: string | null;
-  suggested_basis: LocalityBasis | null;
 }
 
 /** An observation row on the page, before its locality and place are looked up. */
@@ -95,8 +86,6 @@ interface RawObservationRow {
 }
 
 export async function loadDashboard(db: Kysely<Database>, personId: number, determinerId: number = personId): Promise<Dashboard> {
-  const rules = [...DASHBOARD_RULES.keys()];
-  const ruleList = sql.join(rules.map((r) => sql`${r}`));
   // Each question is asked of the store once. The page took 2.9 s on the
   // sandbox (beeline-m8qa) because it asked the flag views three or four
   // times — sample_qc_finding is a union over every QC rule, computed whole
@@ -116,16 +105,14 @@ export async function loadDashboard(db: Kysely<Database>, personId: number, dete
     // below, against the findings. Labels are the one other question.
     // `settled` here is a settled season's sample that was not released.
     sql<RawSampleRow>`
-      SELECT s.entity_id AS sample_id, s.inat_observation_id, ${observationGone} AS observation_gone,
+      SELECT s.entity_id AS sample_id, s.inat_observation_id,
+             -- Whether the person is the one who made the observation: only then is its edit page theirs to open.
+             EXISTS (SELECT 1 FROM observation_field o JOIN inat_account ia ON ia.inat_user_id = o.user_id
+                     WHERE o.inat_id = s.inat_observation_id AND ia.person_id = ${personId}) AS observed_by_person,
              s.sample_number, s.date_start,
-             s.locality, s.county, s.state_province,
-             loc.latitude, loc.longitude, loc.coordinate_uncertainty_m,
-             s.geoprivacy, s.taxon_geoprivacy,
-             s.host_name_as_observed AS host_name, s.host_rank, s.host_inat_taxon_id AS host_taxon_id,
              -- A released settled sample waiting for the nightly to place it
              -- (sample_awaiting_place, schema/150) is not pending yet, but its
              -- labels are on their way, so the page counts them as waiting.
-             s.specimen_count,
              -- Counted as pending_print_sample counts (sample_awaiting_place_pending), an
              -- open request for additional specimens included, so a label in a run, a reprint
              -- included, is not taken off twice.
@@ -133,18 +120,9 @@ export async function loadDashboard(db: Kysely<Database>, personId: number, dete
              -- Only the labels going to the collector: a reprint going to someone
              -- else is no envelope on its way to them (sample_label_in_progress).
              coalesce(lp.collector_printing_count, 0) AS printing_count,
-             coalesce(lp.collector_printed_count, 0) AS printed_count, lp.collector_printed_at AS printed_at,
-             st.sample_id IS NOT NULL AS settled,
-             -- Offered to adopt (beeline-7i6) only where the locality can
-             -- still change and nobody set it: a printed sample's is what its
-             -- labels say, and one somebody set stands until they change it.
-             CASE WHEN ps.sample_id IS NULL AND lo.sample_id IS NULL THEN lsg.locality END AS suggested_locality,
-             CASE WHEN ps.sample_id IS NULL AND lo.sample_id IS NULL THEN lsg.basis END AS suggested_basis
+             coalesce(lp.collector_printed_count, 0) AS printed_count,
+             st.sample_id IS NOT NULL AS settled
       FROM sample s
-      LEFT JOIN sample_location loc ON loc.sample_id = s.entity_id
-      LEFT JOIN sample_locality_suggestion_current lsg ON lsg.sample_id = s.entity_id
-      LEFT JOIN printed_sample ps ON ps.sample_id = s.entity_id
-      LEFT JOIN sample_locality_override lo ON lo.sample_id = s.entity_id
       LEFT JOIN pending_print_sample p ON p.sample_id = s.entity_id
       LEFT JOIN sample_awaiting_place_pending aw ON aw.sample_id = s.entity_id
       LEFT JOIN sample_label_in_progress lp ON lp.sample_id = s.entity_id
@@ -164,8 +142,7 @@ export async function loadDashboard(db: Kysely<Database>, personId: number, dete
              EXISTS (SELECT 1 FROM settled_unreleased_sample st WHERE st.sample_id = f.sample_id) AS settled
       FROM sample_qc_finding f
       JOIN qc_rule r ON r.name = f.rule_name
-      WHERE f.rule_name IN (${ruleList})
-        AND ${mine("f.sample_id")}
+      WHERE ${mine("f.sample_id")}
       ORDER BY f.sample_id, f.rule_name`.execute(db),
     // The placeholders: numbered, dated in an active season, still at 0, and not a
     // sample — minting refuses them (observation_sample_candidate) precisely
@@ -283,8 +260,13 @@ export async function loadDashboard(db: Kysely<Database>, personId: number, dete
 
   const findingsBySample = new Map<number, Finding[]>();
   const settledFlaggedIds = new Set<number>();
+  // Every rule's findings are read, so that the Samples table's stages and held-back reasons need not read them
+  // again (`flags`); only the page's own rules are sections.
+  const flags = new Map<number, ListedFlag[]>();
   for (const f of findings.rows) {
     const id = Number(f.sample_id);
+    flags.set(id, [...(flags.get(id) ?? []), { rule: f.rule_name as QcRuleName, severity: f.severity as QcSeverity, details: [] }]);
+    if (!DASHBOARD_RULES.has(f.rule_name)) continue;
     // A settled sample staff have not released asks nothing: its flags are counted, not shown.
     if (f.settled) {
       settledFlaggedIds.add(id);
@@ -321,30 +303,28 @@ export async function loadDashboard(db: Kysely<Database>, personId: number, dete
     rows.push({
       sample_id: sampleId,
       inat_observation_id: s.inat_observation_id,
-      observation_gone: Boolean(s.observation_gone),
+      observed_by_person: Boolean(s.observed_by_person),
+      observation_gone: false,
       sample_number: s.sample_number,
       date_start: s.date_start,
-      locality: s.locality,
-      county: s.county,
-      state_province: s.state_province,
-      latitude: num(s.latitude),
-      longitude: num(s.longitude),
-      coordinate_uncertainty_m: num(s.coordinate_uncertainty_m),
-      geoprivacy: s.geoprivacy,
-      taxon_geoprivacy: s.taxon_geoprivacy,
-      host_name: s.host_name,
-      host_rank: s.host_rank,
-      host_taxon_id: num(s.host_taxon_id),
-      specimen_count: Number(s.specimen_count),
+      // The table draws the sample from the Samples listing's read of it, so none of these is read here.
+      locality: null,
+      county: null,
+      state_province: null,
+      latitude: null,
+      longitude: null,
+      coordinate_uncertainty_m: null,
+      geoprivacy: null,
+      taxon_geoprivacy: null,
+      host_name: null,
+      host_rank: null,
+      host_taxon_id: null,
+      specimen_count: null,
       pending_count: pending,
       printing_count: printing,
       printed_count: printed,
-      printed_at: s.printed_at === null ? null : new Date(s.printed_at),
+      printed_at: null,
       findings: findingsHere,
-      locality_suggestion:
-        s.suggested_locality === null || s.suggested_basis === null
-          ? null
-          : { locality: s.suggested_locality, basis: s.suggested_basis },
     });
   }
   for (const u of unnumbered.rows) {
@@ -353,6 +333,7 @@ export async function loadDashboard(db: Kysely<Database>, personId: number, dete
       inat_observation_id: u.inat_observation_id,
       // An observation iNaturalist just returned: not gone by construction.
       observation_gone: false,
+      observed_by_person: false,
       sample_number: null,
       date_start: u.date_start,
       ...placeOf(u.inat_observation_id),
@@ -379,6 +360,7 @@ export async function loadDashboard(db: Kysely<Database>, personId: number, dete
       inat_observation_id: p.inat_observation_id,
       // An observation iNaturalist just returned: not gone by construction.
       observation_gone: false,
+      observed_by_person: false,
       sample_number: p.sample_number,
       date_start: p.date_start,
       ...placeOf(p.inat_observation_id),
@@ -443,6 +425,7 @@ export async function loadDashboard(db: Kysely<Database>, personId: number, dete
 
   return {
     rows,
+    flags,
     withOthers,
     settledFlagged,
     settledThrough: season.rows[0]?.through ?? "",

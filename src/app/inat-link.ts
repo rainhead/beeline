@@ -5,3 +5,11 @@
 export function inatObservationUrl(observationId: number | bigint | string): string {
   return `https://www.inaturalist.org/observations/${observationId}`;
 }
+
+/**
+ * Where an observation is edited on iNaturalist: a link that asks someone to fix the observation opens here, saving
+ * them the step of finding the edit button. Not for a host plant to identify, which is done on the observation's page.
+ */
+export function inatObservationEditUrl(observationId: number | bigint | string): string {
+  return `${inatObservationUrl(observationId)}/edit`;
+}

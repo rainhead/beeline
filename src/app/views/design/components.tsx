@@ -93,8 +93,7 @@ export function DesignComponents({ m }: { m: Messages }) {
       <h2>Suggested locality</h2>
       <p>
         A locality named from the sample's coordinates, with why it was chosen and, for the sample's collector, a
-        button that makes it the sample's locality. It sits under the place on a sample page and on the front page's
-        locality flags. In order: offered, already in use, on a sample whose labels have printed, and shown to someone
+        button that makes it the sample's locality. It sits under the place on a sample page. In order: offered, already in use, on a sample whose labels have printed, and shown to someone
         who may not change the sample. Each sits in a <code>div</code>, since a paragraph cannot hold the button's
         form.
       </p>
@@ -104,7 +103,7 @@ export function DesignComponents({ m }: { m: Messages }) {
             m={m}
             locality="Finley NWR"
             basis="refuge"
-            action={{ kind: "use", action: "/design/components", returnTo: "sample" }}
+            action={{ kind: "use", action: "/design/components" }}
           />
         </div>
         <div class="suggested-locality-line">

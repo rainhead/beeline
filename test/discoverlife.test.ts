@@ -45,7 +45,7 @@ beforeEach(async () => {
   FIXTURE_MD5 = md5Of(await readFile(FIXTURE));
   ({ conn } = await createMemoryDb());
   dir = await folder();
-  for (const g of ["Bombus", "Andrena", "Anthophora", "Nomada", "Osmia", "Lasioglossum", "Halictus", "Triepeolus", "Hylaeus"]) await node("genus", g);
+  for (const g of ["Bombus", "Andrena", "Anthophora", "Nomada", "Osmia", "Lasioglossum", "Halictus", "Triepeolus", "Hylaeus", "Coelioxys", "Anthidium"]) await node("genus", g);
   await node("subgenus", "Bombus (Pyrobombus)", "Bombus");
   await node("subgenus", "Osmia (Diceratosmia)", "Osmia");
   const species: [string, string][] = [
@@ -59,6 +59,8 @@ beforeEach(async () => {
     ["Triepeolus rugosus", "Triepeolus"],
     ["Hylaeus mesillae", "Hylaeus"],
     ["Hylaeus nowhere", "Hylaeus"],
+    ["Coelioxys alternatus", "Coelioxys"],
+    ["Anthidium palliventre", "Anthidium"],
   ];
   for (const [name, genus] of species) await node("species", name, genus);
 });
@@ -66,7 +68,7 @@ beforeEach(async () => {
 describe("loading the checklist", () => {
   test("keeps each line, with the path taken apart and None made NULL", async () => {
     const result = await loadDiscoverLife(conn, dir, { expectedMd5: FIXTURE_MD5 });
-    expect(result.rows).toBe(13);
+    expect(result.rows).toBe(15);
     expect(result.fetchedOn).toBe("2026-12-08");
     expect(
       await rows(
@@ -89,11 +91,11 @@ describe("loading the checklist", () => {
     await conn.run("UPDATE discoverlife_name SET authorship = 'spoiled' WHERE line_number = 2");
     await writeFile(join(dir, "manifest.json"), JSON.stringify({ fetchedAt: "2026-12-09T10:00:00.000Z" }));
     const again = await loadDiscoverLife(conn, dir, { expectedMd5: FIXTURE_MD5 });
-    expect(again.rows).toBe(13);
+    expect(again.rows).toBe(15);
     expect(await rows(conn, "SELECT line_number, authorship, CAST(fetched_on AS TEXT) FROM discoverlife_name WHERE fetched_on <> DATE '2020-01-01'")).toEqual([
       [2, "Cockerell, 1896", "2026-12-09"],
     ]);
-    expect(await rows(conn, "SELECT count(*) FROM discoverlife_name WHERE fetched_on = DATE '2020-01-01'")).toEqual([[12n]]);
+    expect(await rows(conn, "SELECT count(*) FROM discoverlife_name WHERE fetched_on = DATE '2020-01-01'")).toEqual([[14n]]);
   });
 
   test("a shorter file takes lines away", async () => {
@@ -108,7 +110,7 @@ describe("loading the checklist", () => {
     await loadDiscoverLife(conn, dir, { expectedMd5: FIXTURE_MD5 });
     const snapshot = () => rows(conn, "SELECT * FROM discoverlife_name ORDER BY line_number");
     const loaded = await snapshot();
-    expect(loaded.length).toBe(13);
+    expect(loaded.length).toBe(15);
     await expect(loadDiscoverLife(conn, dir)).rejects.toThrow(/not the pinned 3b7af02a/);
     await expect(loadDiscoverLife(conn, dir, { expectedMd5: "0".repeat(32) })).rejects.toThrow(/refusing to load/);
     expect(await snapshot()).toEqual(loaded);
@@ -156,10 +158,14 @@ describe("where Discover Life would file each species", () => {
       // A suffix is dropped; the tree has no such node.
       ["Andrena prunorum", "placed", "Callandrena", "Andrena (Callandrena)", false],
       // Uncertain counts as no subgenus.
+      // The genus Discover Life writes as Anthidium_sensu_lato is the tree's Anthidium.
+      ["Anthidium palliventre", "placed", "Anthidium", "Anthidium (Anthidium)", false],
       ["Anthophora ornata", "no_subgenus", null, null, false],
       // Accepted in Discover Life, and the tree already has the node Bombus (Pyrobombus).
       ["Bombus bifarius", "placed", "Pyrobombus", "Bombus (Pyrobombus)", true],
       // The name is in Discover Life only under another genus.
+      // A subgenus written 'Coelioxys sl' loses the sl.
+      ["Coelioxys alternatus", "placed", "Coelioxys", "Coelioxys (Coelioxys)", false],
       ["Halictus confusus", "other_genus", null, null, false],
       ["Hylaeus mesillae", "placed", "Paraprosopis", "Hylaeus (Paraprosopis)", false],
       ["Hylaeus nowhere", "absent", null, null, false],
@@ -192,7 +198,9 @@ describe("where Discover Life would file each species", () => {
       ),
     ).toEqual([
       ["Andrena prunorum", false, "synonym", 3n],
+      ["Anthidium palliventre", false, "absent", null],
       ["Bombus bifarius", true, "accepted", 1n],
+      ["Coelioxys alternatus", false, "absent", null],
       ["Hylaeus mesillae", false, "accepted", 2n],
       ["Lasioglossum tenax", false, "absent", null],
       ["Osmia lignaria", false, "absent", null],
@@ -240,15 +248,15 @@ describe("where Discover Life would file each species", () => {
     );
     await conn.run("UPDATE animal SET ecdysis_tid = 20 WHERE scientific_name = 'Osmia lignaria'");
     const { report } = await loadDiscoverLife(conn, dir, { expectedMd5: FIXTURE_MD5 });
-    expect(report.placed).toBe(5);
-    expect(report.nodes).toEqual({ existing: 1, toCreateAcceptedInEcdysis: 1, toCreateNotAcceptedInEcdysis: 3 });
+    expect(report.placed).toBe(7);
+    expect(report.nodes).toEqual({ existing: 1, toCreateAcceptedInEcdysis: 1, toCreateNotAcceptedInEcdysis: 5 });
     expect(report.unusedNodes).toEqual(["Osmia (Diceratosmia)"]);
     expect(report.notPlaced).toEqual({ absent: 1, other_genus: 1, ambiguous: 1, no_subgenus: 2 });
     expect(report.ecdysisDiffers).toEqual({
       count: 1,
       examples: ["Osmia lignaria: Ecdysis Osmia (Diceratosmia), Discover Life Osmia (Osmia)"],
     });
-    expect(describeDiscoverLife({ rows: 13, accepted: 9, release: "v57.0", fetchedOn: "2026-12-08", report })).toContain("moving nothing");
+    expect(describeDiscoverLife({ rows: 15, accepted: 9, release: "v57.0", fetchedOn: "2026-12-08", report })).toContain("moving nothing");
   });
 });
 

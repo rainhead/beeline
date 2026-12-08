@@ -15,7 +15,8 @@
 -- never read as Discover Life having none of the names.
 --
 -- Discover Life's spelling of a subgenus is cleaned here and nowhere else: a
--- trailing _sensu_lato is dropped, and Uncertain means no subgenus. The
+-- trailing _sensu_lato (or ' sl') is dropped from the subgenus and from the
+-- genus the species is compared with, and Uncertain means no subgenus. The
 -- target is written 'Genus (Subgenus)', as animal.scientific_name and
 -- ecdysis_taxon.name write one. Whether the tree already has that node, and
 -- the Ecdysis id the store's own match would give it (animal_ecdysis_match,
@@ -40,8 +41,8 @@ preferred AS (
   GROUP BY name
 ),
 candidate AS (
-  SELECT sp.species_id, sp.genus_name, d.genus, p.relation,
-         nullif(regexp_replace(d.subgenus, '_sensu_lato$', ''), 'Uncertain') AS subgenus
+  SELECT sp.species_id, sp.genus_name, regexp_replace(d.genus, '(_sensu_lato| sl)$', '') AS genus, p.relation,
+         nullif(regexp_replace(d.subgenus, '(_sensu_lato| sl)$', ''), 'Uncertain') AS subgenus
   FROM species sp
   JOIN preferred p ON p.name = sp.species_name
   JOIN discoverlife_name d ON d.name = p.name AND d.relation = p.relation AND d.rank = 'species'
@@ -94,4 +95,4 @@ LEFT JOIN animal_ecdysis_match m ON m.entity_id = n.entity_id
 LEFT JOIN ecdysis_subgenus e ON e.name = o.target_name
 LEFT JOIN ecdysis_taxon et ON et.tid = o.ecdysis_tid
 LEFT JOIN ecdysis_taxon pp ON pp.tid = et.parent_tid AND pp.rank = 'subgenus';
-COMMENT ON VIEW animal_discoverlife_subgenus IS 'Where Discover Life would file each species of the tree among the subgenera, one row per species (beeline-pcno). outcome: not_loaded (the checklist is not loaded, so nothing is known), placed (one subgenus in the species'' own genus), no_subgenus (matched in its genus, but Discover Life gives none or Uncertain), ambiguous (the matching rows disagree), other_genus (Discover Life has the name only in another genus) or absent (the checklist is loaded and no row has the name). matched_by says whether the rows read were accepted ones or synonym rows (read through their accepted name). target_name is ''Genus (Subgenus)'' for a placed species, with the _sensu_lato suffix dropped; target_animal_id is the tree''s node of that name at rank subgenus where it has one; target_ecdysis_standing and target_ecdysis_tid say what Ecdysis makes of the name, by the same rule as animal_ecdysis_match; ecdysis_subgenus is the subgenus Ecdysis files the species under, for comparison. A report only: nothing files species by it yet.';
+COMMENT ON VIEW animal_discoverlife_subgenus IS 'Where Discover Life would file each species of the tree among the subgenera, one row per species (beeline-pcno). outcome: not_loaded (the checklist is not loaded, so nothing is known), placed (one subgenus in the species'' own genus), no_subgenus (matched in its genus, but Discover Life gives none or Uncertain), ambiguous (the matching rows disagree), other_genus (Discover Life has the name only in another genus) or absent (the checklist is loaded and no row has the name). matched_by says whether the rows read were accepted ones or synonym rows (read through their accepted name). target_name is ''Genus (Subgenus)'' for a placed species, with the _sensu_lato or sl marker dropped from the subgenus, and from Discover Life''s genus before it is compared with the tree''s; target_animal_id is the tree''s node of that name at rank subgenus where it has one; target_ecdysis_standing and target_ecdysis_tid say what Ecdysis makes of the name, by the same rule as animal_ecdysis_match; ecdysis_subgenus is the subgenus Ecdysis files the species under, for comparison. A report only: nothing files species by it yet.';

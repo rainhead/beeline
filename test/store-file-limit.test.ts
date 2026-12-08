@@ -152,7 +152,7 @@ describe("the app's store still reaches", () => {
     await cp(new URL("./fixtures/discoverlife/", import.meta.url).pathname, dir, { recursive: true });
     await writeFile(join(dir, "manifest.json"), JSON.stringify({ fetchedAt: "2026-12-08T10:00:00.000Z" }));
     const result = await loadDiscoverLife(conn, dir, { expectedMd5: md5Of(await readFile(join(dir, "discoverlife-Anthophila.tsv"))) });
-    expect(result.rows).toBe(13);
+    expect(result.rows).toBe(15);
   });
 
   test("the gazetteer, for areas and for localities", async () => {

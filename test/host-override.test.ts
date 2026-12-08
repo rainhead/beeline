@@ -8,7 +8,7 @@ import { applySampleOverlay } from "../src/apply-sample-overlay.js";
 import { readInatTaxon, type InatTaxonAnswer } from "../src/fetch-inat-taxa.js";
 import { promoteObservations } from "../src/promote-observations.js";
 import { canonicalJson } from "../src/sync-inat.js";
-import { readSampleChanges, recordSampleChanges } from "../src/sample-change.js";
+import { recordSampleChanges } from "../src/sample-change.js";
 import { duckdbReader } from "../src/person-change.js";
 import {
   formatHost,
@@ -24,7 +24,7 @@ import { parseTaxonRef, judgeHostTaxon, type HostTaxonReader } from "../src/app/
 import { hostProblemFor } from "../src/app/correction-reasons.js";
 import { setHost, type Actor, type CorrectionDeps, type StaffHostFormInput } from "../src/app/sample-corrections.js";
 import { en } from "../src/app/messages/en.js";
-import { createMemoryDb, currentSeasonDate, insertCleanSample, rows, scratchPaths } from "./helpers.js";
+import { createMemoryDb, currentSeasonDate, insertCleanSample, rows, scratchPaths, storedSampleChanges } from "./helpers.js";
 import { promotedStore } from "./promoted-store.js";
 
 /**
@@ -738,7 +738,7 @@ describe("the correction", () => {
     expect(await setHost(s.deps, s.sam, s.linked, s.form({ remove: true, taxon: "", note: "" }))).toMatchObject({ ok: true, outcome: "unchanged" });
 
     // Each set, change and removal is in the log with its author, door and explanation.
-    const entries = (await readSampleChanges(s.paths.sampleChangesPath)).filter((c) => c.field === "host" && c.source !== "observation_promotion");
+    const entries = (await storedSampleChanges(s.conn)).filter((c) => c.field === "host" && c.source !== "observation_promotion");
     expect(entries.map((c) => [c.new_value, c.author, c.source, c.reason])).toEqual([
       ["53439 Eriophyllum lanatum", "samstaff", "app", "the bees are on the woolly sunflower"],
       ["47604 Rubus", "samstaff", "app", "after all, the bramble"],

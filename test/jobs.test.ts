@@ -17,7 +17,7 @@ import { lastSyncStart, pipelineTail, refreshPlaces } from "../src/app/jobs/regi
 import { stepTrend } from "../src/app/job-steps.js";
 import { en } from "../src/app/messages/en.js";
 import { createApp } from "../src/app/server.js";
-import { buildTestGazetteer, createMemoryDb, insertCleanSample, scratchPaths } from "./helpers.js";
+import { buildTestGazetteer, createMemoryDb, insertCleanSample, scratchPaths, storedSampleChangesText } from "./helpers.js";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -884,7 +884,7 @@ describe("the nightly and a county from the coordinates (beeline-313x)", () => {
     expect(sample.county).toBe("Benton");
     // The first pass baselined the log; the county is the second pass's, and
     // says where it came from.
-    const log = await readFile(samplePaths.log, "utf8");
+    const log = (await storedSampleChangesText(deps.conn));
     expect(log).toMatch(/,county,BentonCo,Benton,,coordinates,/);
   });
 });

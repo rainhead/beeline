@@ -9,10 +9,10 @@ import { parseCsv } from "../src/corrections.js";
 import { writeLegacyExport } from "../src/legacy-export.js";
 import { duckdbReader } from "../src/person-change.js";
 import { promoteObservations } from "../src/promote-observations.js";
-import { readSampleChanges, recordSampleChanges } from "../src/sample-change.js";
+import { recordSampleChanges } from "../src/sample-change.js";
 import { loadSample } from "../src/app/record.js";
 import { setCollectors, type Actor, type CorrectionDeps } from "../src/app/sample-corrections.js";
-import { insertCleanSample, rows, scratchPaths, SETTLED_SEASON } from "./helpers.js";
+import { insertCleanSample, rows, scratchPaths, SETTLED_SEASON, storedSampleChanges } from "./helpers.js";
 import { promotedStore } from "./promoted-store.js";
 
 /**
@@ -121,7 +121,7 @@ describe("staff correcting a sample's collectors", { timeout: 120_000 }, () => {
     ]);
     await invariantHolds(s.conn);
     // The history follows the sample by its id although the first collector, part of its reference, moved.
-    const history = (await readSampleChanges(s.paths.sampleChangesPath)).filter((c) => c.source === "api");
+    const history = (await storedSampleChanges(s.conn)).filter((c) => c.source === "api");
     expect(history.map((c) => [c.field, c.old_value, c.new_value, c.author, c.reason]).sort()).toEqual([
       ["co_collectors", "name:Ada Collector", "name:Bea Trapper", "samstaff", "Ada set the traps"],
       ["collector", "name:Bea Trapper", "name:Ada Collector", "samstaff", "Ada set the traps"],
@@ -172,7 +172,7 @@ describe("staff correcting a sample's collectors", { timeout: 120_000 }, () => {
     expect(dry).toMatchObject({ ok: true, outcome: "would_save", dry_run: true, first_changed: true, reprint_needed: 1 });
     expect(await listOf(s.conn, s.pair)).toEqual(["Bea Trapper", "Ada Collector"]);
     expect(await correctionsIn(s.paths.correctionsPath)).toEqual([]);
-    expect((await readSampleChanges(s.paths.sampleChangesPath)).filter((c) => c.source === "api")).toEqual([]);
+    expect((await storedSampleChanges(s.conn)).filter((c) => c.source === "api")).toEqual([]);
   });
 
   describe("naming the collectors", () => {

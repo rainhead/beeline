@@ -5,8 +5,9 @@
 -- replaced it. It was first created on its own, read and written by nothing, so
 -- that its migration, which costs a deployed store about two minutes of
 -- downtime, was deployed apart from the code that uses it; the passes now read
--- and write it (src/sample-change.ts), and schema/178 records how far into the
--- log it reflects. Described in docs/architecture/and-to-a-sample.md.
+-- and write it (src/sample-change.ts). The entries a pass finds are the rows of
+-- sample_change (schema/178), written in the same transaction as these rows.
+-- Described in docs/architecture/and-to-a-sample.md.
 --
 -- Production is migrated and never rebuilt (ADR 0006), so two choices are made
 -- on the first day:

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import type { DuckDBConnection } from "@duckdb/node-api";
-import { createMemoryDb, insertCleanSample, currentSeasonDate, rows } from "./helpers.js";
+import { createMemoryDb, insertCleanSample, currentSeasonDate, rows, storedSampleChanges } from "./helpers.js";
 import { canonicalJson } from "../src/sync-inat.js";
 import { promoteObservations } from "../src/promote-observations.js";
 import { refreshObservationFields } from "../src/refresh-observation-fields.js";
@@ -705,7 +705,7 @@ describe("descriptive fields are a fill-only refresh", () => {
   test("a printed sample whose count rises prints only the new places; the freeze numbers them and the count is in its history", async () => {
     // GitHub #464: a volunteer raised the count after the labels printed.
     const { prepareRun, approveRun, markPrinted } = await import("../src/print-run.js");
-    const { readSampleChanges, recordSampleChanges } = await import("../src/sample-change.js");
+    const { recordSampleChanges } = await import("../src/sample-change.js");
     const { duckdbReader } = await import("../src/person-change.js");
     const { scratchPaths } = await import("./helpers.js");
     const sampleId = await insertCleanSample(conn, { inat_observation_id: "7", sample_number: "'7'", specimen_count: "3" });
@@ -728,7 +728,7 @@ describe("descriptive fields are a fill-only refresh", () => {
     expect(await one(`SELECT specimen_count FROM sample WHERE entity_id = ${sampleId}`)).toEqual([5]);
     expect(await rows(conn, `SELECT 1 FROM qc_finding WHERE rule_name IN ('count_mismatch', 'count_below_printed')`)).toEqual([]);
     expect(await one(`SELECT pending_count FROM pending_print_sample WHERE sample_id = ${sampleId}`)).toEqual([2]);
-    const changes = (await readSampleChanges(paths.sampleChangesPath)).filter((c) => c.field === "specimen_count");
+    const changes = (await storedSampleChanges(conn)).filter((c) => c.field === "specimen_count");
     expect(changes.map((c) => [c.new_value, c.source])).toEqual([["5", "observation_promotion"]]);
 
     const second = (await prepareRun(conn, { atlasId: null, personId: person, now: new Date("2026-09-22T16:00:00Z") }))!;

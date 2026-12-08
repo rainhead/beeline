@@ -232,6 +232,20 @@ the app no longer reads such a file.
 `fly deploy -c fly.production.toml`. The machine is replaced in place: migrations run, then the app
 starts. Downtime is one boot.
 
+**Deploy the code only when the CPU burst balance is full.** The first boot of the release that moved the sample
+entries into the store imports a 13 MB snapshot file, which at the baseline speed (12% of a core) took about 90
+seconds in the measurement of 2026-12-07; with the balance empty the machine is held to that speed for the whole
+boot, and a boot that runs long makes the health check fail. Read the balance in Fly's metrics (Grafana at
+`fly-metrics.net`, or `fly_instance_cpu_balance` for the app, the same series the `resource-budget` job reads in
+[`src/fly-usage.ts`](../../src/fly-usage.ts)), and deploy once it has recovered. The balance bottoms out near 1
+when it is spent. `grace_period` in `fly.production.toml` is left as it is.
+
+**After deploying code that imports the snapshot, confirm the boot line `sample snapshot imported from <path> into the store: N row(s)`** before
+calling the deploy done. A refused or failed import stops the app from starting: it exits with the reason in
+`fly logs` (and in Sentry), and the deploy fails its health check. Roll back to the previous release in that
+case. **Never move `sample-state.csv` aside on production to get the app up**: the app would then take the store
+as a fresh baseline and swallow, unrecorded, every edit made since the snapshot was last written.
+
 **Rolling back past migration 0123, then forward again** (beeline-ni5m.15). The old code writes a sample's method as written without its `sample_method` row, so after the release goes forward again the nightly's last check ("check stored sample methods") fails until the rows are repaired. Repair them with the app stopped, with these two statements in this order, which are also in the header of `migrations/0123-a-controlled-list-of-methods.sql`. The first repairs the methods and counts from `method_text` and the count the old code wrote into the effort; the second writes the old effort column from the stored count (a sample with no method has no count, so its effort is emptied):
 
 ```sql
@@ -943,6 +957,20 @@ at that path by hand. A backup made before the import holds `sample-state.csv`
 in `authored/`: put it where step 3 says, and the next boot imports it into the
 restored store, which is then one from before the import as well.
 
+**On a new or lost volume, put the archive's journal back.** If the machine has no
+`sample-journal.csv` at all (a new volume, or the volume was lost), restore the archive's
+into `data/` before the first boot: the journal is the one record outside the store, and with
+none the next boot writes a new one from the store alone, which is complete for the rows the store
+has but has lost what a restore took out of it. The archive's is older than the machine's would
+have been, and the boot's check (below) adds the rows the store has after it.
+
+**Restoring a backup from before this release leaves the frozen log out of step with the store.**
+The backup's store has no `sample_change` rows, but the machine's `data/sample-change.csv`
+(frozen) is whatever it was when the release went on, and it may hold entries for changes the
+restored store no longer has, filed under ids the restored store draws again. The first pass after
+such a restore writes the `ids_restart` row below, which hides them from the History panel; the file
+itself is not edited. Expect the panel to be missing the changes made since the backup, and nothing else.
+
 **Never put an archive's `sample-journal.csv` over the machine's.** The journal
 is the one record that is outside the store: it keeps the entries a restore
 takes out of the store. The machine's journal is newer than any archive's, so
@@ -996,8 +1024,9 @@ Its first boot imports `data/sample-state.csv` (about 13 MB) into the
 `sample_state` table, which production has not had filled before, writing any
 entries that pass finds to `sample_change` in the same transaction (the backup of
 2026-12-07 held none), renames the file to `sample-state.csv.imported`, checks the
-journal, makes the full pass, and writes `data/sample-journal.csv` from the first
-row on. The
+journal, and writes `data/sample-journal.csv` from the first
+row on. The import's own pass is the full pass, so the boot makes no second one
+unless the store needs an `ids_restart` row. The
 journal starts empty: nothing before this release is in it, and the frozen
 `sample-change.csv` is the history until then.
 

@@ -5,9 +5,9 @@ import { describe, expect, it } from "vitest";
 import { checkSampleMethods } from "../src/check-sample-methods.js";
 import { migrate, MIGRATIONS_DIR, schemaDrift } from "../src/migrate.js";
 import { duckdbReader } from "../src/person-change.js";
-import { readSampleLog, recordSampleChanges } from "../src/sample-change.js";
+import { recordSampleChanges } from "../src/sample-change.js";
 import { setSampleMethodRow } from "../src/sample-method-row.js";
-import { createMemoryDb, insertCleanSample, rows } from "./helpers.js";
+import { createMemoryDb, insertCleanSample, rows, storedSampleChanges } from "./helpers.js";
 import { promotedStore } from "./promoted-store.js";
 
 /**
@@ -95,7 +95,7 @@ describe("the sample change log does not log a change of kind", () => {
     await conn.run(`UPDATE sample SET kind = 'trap', locality = 'Philomath' WHERE entity_id = ${id}`);
     const pass = await recordSampleChanges(reader, paths, { source: "reconcile" });
     expect(pass.baselined).toBe(false);
-    const logged = (await readSampleLog(paths.log)).changes;
+    const logged = (await storedSampleChanges(conn));
     expect(logged.map((c) => c.field)).toEqual(["locality"]);
     // A second pass finds the snapshot already says trap.
     expect((await recordSampleChanges(reader, paths, { source: "reconcile" })).appended).toBe(0);

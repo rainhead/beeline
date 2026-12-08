@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import type { DuckDBConnection } from "@duckdb/node-api";
 import { createKysely } from "../src/db.js";
-import { createMemoryDb, insertCleanSample, currentSeasonDate, scratchPaths, SETTLED_SEASON, rows } from "./helpers.js";
+import { createMemoryDb, insertCleanSample, currentSeasonDate, scratchPaths, SETTLED_SEASON, rows, storedSampleChanges } from "./helpers.js";
 import { canonicalJson } from "../src/sync-inat.js";
 import { promoteObservations } from "../src/promote-observations.js";
 import { approveRun, markPrinted, prepareRun, requestReprint } from "../src/print-run.js";
-import { readSampleChanges, recordSampleChanges } from "../src/sample-change.js";
+import { recordSampleChanges } from "../src/sample-change.js";
 import { duckdbReader } from "../src/person-change.js";
 import { setSampleMethod } from "../src/app/sample-method.js";
 
@@ -233,7 +233,7 @@ describe("before printing, the date follows the observation", () => {
     await stage(obs(7, "7", NEXT));
     await promoteObservations(conn);
     await recordSampleChanges(duckdbReader(conn), log, { source: "observation_promotion" });
-    const changes = (await readSampleChanges(paths.sampleChangesPath)).filter((c) => c.field === "date_start");
+    const changes = (await storedSampleChanges(conn)).filter((c) => c.field === "date_start");
     expect(changes.map((c) => [c.new_value, c.source])).toEqual([[NEXT, "observation_promotion"]]);
   });
 
@@ -356,7 +356,7 @@ describe("after printing, staff may correct the start date of a sample with an o
 
     // The history names the change, and a reprint is composed with the corrected date and says it differs from the label.
     await recordSampleChanges(duckdbReader(conn), log, { source: "app" });
-    expect((await readSampleChanges(paths.sampleChangesPath)).some((c) => c.field === "date_start" && c.new_value === THIRD)).toBe(true);
+    expect((await storedSampleChanges(conn)).some((c) => c.field === "date_start" && c.new_value === THIRD)).toBe(true);
     const specimenId = Number((await one(`SELECT min(entity_id) FROM specimen WHERE sample_id = ${sampleId}`))?.[0]);
     await requestReprint(conn, { specimenId }, { personId: ada, now: at(9, 22, 16), reason: "data_corrected" });
     const second = (await prepareRun(conn, { atlasId: null, personId: ada, now: at(9, 22, 17) }))!;

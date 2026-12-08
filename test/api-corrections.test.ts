@@ -907,6 +907,14 @@ describe("a reference to the request behind a change", () => {
     ]);
   });
 
+  it("writes the sample journal at the configured path (createApp is given it, not left to the deployment's data folder)", async () => {
+    const w = await world();
+    await w.send(w.keys.sam, `/samples/${w.linked}/hold`, { note: "journal check" });
+    const journal = await readFile(w.paths.sampleJournalPath, "utf8");
+    expect(journal.split("\n")[0]).toMatch(/^store,change_id,seq,at,/);
+    expect(journal).toContain("journal check");
+  });
+
   it("is not passed to the correction: not in the overlay, the history or the corrections file", async () => {
     const w = await world();
     await w.send(w.keys.sam, `/samples/${w.linked}/hold`, { note: "date looks a year off", reference: "gmail:msg-18c2f" });

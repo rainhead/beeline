@@ -681,13 +681,14 @@ export async function readSnapshotFile(path: string): Promise<SnapshotFile | nul
   const records = parseCsv(text);
   const first = records[0] ?? [];
   // Three cells, or four where the fourth is the mark; any other fourth cell
-  // is a header from a release this code does not know, and re-baselines.
+  // is a header from a release this code does not know. The import decides
+  // what follows: it refuses beside entries in the frozen log, and otherwise
+  // sets the file aside and takes a new baseline.
   const withIds = first[0] === ORIGIN_MARK && (first.length === 3 || (first.length === 4 && first[3] === COLLIDING_MARK));
   const header = (withIds ? records[1] ?? [] : first).join(",");
   if (header !== (withIds ? STATE_HEADER : STATE_HEADER_WITHOUT_IDS)) {
     console.warn(
-      `${path}: snapshot header does not match this code's columns — re-baselining ` +
-        `(changes since the last pass will not be recorded)`,
+      `${path}: snapshot header does not match this code's columns, so the file cannot be read`,
     );
     return null;
   }

@@ -189,7 +189,7 @@ async function world({ extras = false }: { extras?: boolean } = {}) {
   // The history: a baseline, then Bob's locality changed, so the log holds
   // an entry that says where B-2 was.
   const paths = await scratchPaths();
-  const logPaths = { log: paths.sampleChangesPath, state: paths.sampleStatePath };
+  const logPaths = { log: paths.sampleChangesPath, state: paths.sampleStatePath, journal: paths.sampleJournalPath, table: true as const };
   await recordSampleChanges(duckdbReader(conn), logPaths, { source: "observation_promotion" });
   await conn.run(`UPDATE sample SET locality = '${SECRET.place} dock', county = 'Skagit', protocol = 'hand net' WHERE entity_id = ${b2}`);
   await recordSampleChanges(duckdbReader(conn), logPaths, { source: "app", author: "bbarnes", reason: SECRET.note });
@@ -853,22 +853,15 @@ describe("what a reason, a hold and a name may say", () => {
   it("drops it where staff made the change as a coordinate correction", async () => {
     // The change log as setCoordinates writes it: the note on the point's entries and on the county and elevation it moved.
     const w = await world();
-    const { appendSampleChanges } = await import("../src/sample-change.js");
     const { storedSampleChanges } = await import("./helpers.js");
     const base = (await storedSampleChanges(w.conn)).find((c) => c.field === "county")!;
-    await appendSampleChanges(
-      w.paths.sampleChangesPath,
-      ["location", "county", "elevation_m"].map((field, i) => ({
-        ...base,
-        at: new Date(Date.now() + 1000 + i).toISOString(),
-        field: field as never,
-        old_value: "a",
-        new_value: "b",
-        author: "samstaff",
-        source: "app" as const,
-        reason: "it was at the ferry",
-      })),
-    );
+    const next = Number((await w.conn.runAndReadAll("SELECT coalesce(max(change_id), 0) + 1 FROM sample_change")).getRows()[0]![0]);
+    for (const [i, field] of ["location", "county", "elevation_m"].entries()) {
+      await w.conn.run(
+        `INSERT INTO sample_change (change_id, seq, changed_at, sample_id, collector, sample_number, date_start, field, old_value, new_value, author, source, reason)
+         VALUES (${next}, ${i + 1}, current_timestamp + INTERVAL 1 SECOND, ${base.sample_id}, '${base.collector}', '${base.sample_number}', '${base.date_start}', '${field}', 'a', 'b', 'samstaff', 'app', 'it was at the ferry')`,
+      );
+    }
     const alice = await w.json(w.keys.alice, `/samples/${w.ids.b2}`);
     expect(JSON.stringify(alice)).not.toContain("the ferry");
     expect(alice.history.every((h: any) => h.reason === "")).toBe(true);

@@ -9,9 +9,9 @@ import { canonicalJson } from "../src/sync-inat.js";
 import { refreshObservationDerivations } from "../src/refresh-observation-fields.js";
 import { readOverlay } from "../src/person-overlay.js";
 import { kyselyReader } from "../src/person-change.js";
-import { readSampleChanges, recordSampleChanges } from "../src/sample-change.js";
+import { recordSampleChanges } from "../src/sample-change.js";
 import type { InatClient } from "../src/app/auth.js";
-import { createMemoryDb, rows, scratchPaths } from "./helpers.js";
+import { createMemoryDb, rows, scratchPaths, storedSampleChanges } from "./helpers.js";
 
 /**
  * Collectors Beeline does not know (beeline-e85): observations from an
@@ -101,6 +101,7 @@ async function unclaimedApp(opts: { admin?: boolean } = {}) {
     personChangesPath: join(dir, "person-change.csv"),
     sampleOverlayPath: join(dir, "sample-overlay.csv"),
     sampleChangesPath: join(dir, "sample-change.csv"),
+    sampleJournalPath: join(dir, "sample-journal.csv"),
     sampleStatePath: join(dir, "sample-state.csv"),
     conn,
     mintConn,
@@ -325,7 +326,7 @@ describe("the unknown collectors screen", () => {
   });
 
   it("records the samples it made in the sample log, as the promotion that made them", async () => {
-    const paths = { log: join(ctx.dir, "sample-change.csv"), state: join(ctx.dir, "sample-state.csv") };
+    const paths = { log: join(ctx.dir, "sample-change.csv"), journal: join(ctx.dir, "sample-journal.csv"), state: join(ctx.dir, "sample-state.csv"), table: true as const };
     const reader = kyselyReader(ctx.db);
     // A store that already has a baseline: a narrowed pass would skip new samples.
     await ctx.conn.run(`INSERT INTO sample (entity_id, kind, sample_number, date_start, date_end, specimen_count)
@@ -337,7 +338,7 @@ describe("the unknown collectors screen", () => {
     // Queued behind the app's own pass, so this returns after it.
     await recordSampleChanges(reader, paths, { source: "reconcile" });
     // Filed by the app's own pass, as the promotion: the reconcile after it finds nothing left.
-    const log = await readSampleChanges(paths.log);
+    const log = await storedSampleChanges(ctx.conn);
     expect(log.length).toBeGreaterThan(0);
     expect(new Set(log.map((e) => e.source))).toEqual(new Set(["observation_promotion"]));
     expect(new Set(log.map((e) => e.sample_number))).toEqual(new Set(["1", "2"]));

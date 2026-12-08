@@ -72,12 +72,12 @@ describe("sample_state", () => {
          WHERE c.table_name = 'sample_state_position' ORDER BY c.ordinal_position`,
       );
     const built = await position();
-    expect(built.map((c) => [c[0], c[1], c[2]])).toEqual([["id", "INTEGER", "NO"], ["log_bytes", "BIGINT", "NO"]]);
+    expect(built.map((c) => [c[0], c[1], c[2]])).toEqual([["id", "INTEGER", "NO"], ["log_bytes", "BIGINT", "NO"], ["log_fingerprint", "VARCHAR", "NO"]]);
     for (const c of built) expect(typeof c[3]).toBe("string");
     expect(await rows(conn, "SELECT comment FROM duckdb_tables() WHERE table_name = 'sample_state_position'")).toEqual([[expect.any(String)]]);
     // One row at most, and no negative position.
-    await conn.run("INSERT INTO sample_state_position (id, log_bytes) VALUES (1, 10)");
-    await expect(conn.run("INSERT INTO sample_state_position (id, log_bytes) VALUES (2, 10)")).rejects.toThrow();
+    await conn.run("INSERT INTO sample_state_position (id, log_bytes, log_fingerprint) VALUES (1, 10, 'x')");
+    await expect(conn.run("INSERT INTO sample_state_position (id, log_bytes, log_fingerprint) VALUES (2, 10, 'x')")).rejects.toThrow();
     await expect(conn.run("UPDATE sample_state_position SET log_bytes = -1")).rejects.toThrow();
     await conn.run("DROP TABLE sample_state_position");
 

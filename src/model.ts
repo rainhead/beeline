@@ -1618,6 +1618,7 @@ export interface SampleHoldTable {
 export interface SampleStatePositionTable {
   id: number;
   log_bytes: BigIntCol;
+  log_fingerprint: string;
 }
 
 export interface SampleStateTable {

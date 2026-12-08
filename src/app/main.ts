@@ -143,9 +143,7 @@ try {
         `from the snapshot file, from their state as it stands; nothing was recorded for them`,
     );
   }
-  if (boot.restore.held) {
-    console.warn(`sample history is held back: ${samples.refused}`);
-  } else if (boot.restore.behind > 0) {
+  if (boot.restore.behind > 0 && !boot.restore.held) {
     console.warn(
       `the store looks put back to an earlier copy: ${boot.restore.behind} sample(s) were behind the sample change log, ` +
         `so their snapshot rows were set to what the log last said and the pass that follows records the reversals`,

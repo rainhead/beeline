@@ -950,30 +950,39 @@ than passing it. What it leaves in `dir` is what a restore puts back.
    migration newer than the copy, as it does for every deploy.
 
 **The sample snapshot comes back with the store.** The restored store holds
-`sample_state` as it was. Before step 3, with the app stopped, **move any live
-`/app/data/sample-state.csv` aside** when the backup is one made after the
-import: a file beside a filled table wins, and boot would import it over the
-restored rows and record every change made since the file as if it were new.
-Do not put `sample-state.csv.imported` at that path by hand either, unless the
-store is also put back to before the import. A backup made before the import
-holds `sample-state.csv` in `authored/`: put it where step 3 says, and the next
-boot imports it into the restored store, which is then one from before the
-import as well.
+`sample_state` and `sample_state_position` as they were. A live
+`/app/data/sample-state.csv` beside the restored table no longer wins: boot
+warns, renames it to `sample-state.csv.ignored-<date>` and imports nothing, so
+there is no need to move it aside first. Do not put `sample-state.csv.imported`
+at that path by hand. A backup made before the import holds `sample-state.csv`
+in `authored/`: put it where step 3 says, and the next boot imports it into the
+restored store, which is then one from before the import as well.
 
 Two different recoveries need telling apart.
 
 - **Putting the store back on its own**, keeping the log. Leave the newer live
   `/app/data/sample-change.csv` where it is and do not restore the archive's.
-  At boot, before its full pass, the app compares the log with `sample_state`
-  (ADR 0009, "After a store is put back"): where the log is ahead it sets those
-  rows to what the log last said, files one `restore_found` line naming how many
-  samples, and then records the reversals as entries, so the history does not
-  describe changes the store no longer has. Read the boot log for `the store
-  looks put back to an earlier copy`; the count is the number of samples whose
-  changes were undone.
+  `sample_state_position` says how many bytes of the log the table reflected.
+  At boot, before its full pass, the app reads only the log after that position
+  (ADR 0009, "After a store is put back"). Where the store already says what
+  the log says, a table write had been lost after its log append: the row is
+  repaired and nothing is recorded. Where the store is behind the log, it is a
+  restore: the app sets those rows to what the log last said, files one
+  `restore_found` line naming how many samples, and the full pass records the
+  reversals as entries, so the history does not describe changes the store no
+  longer has. Read the boot log for `the store looks put back to an earlier
+  copy`; the count is the number of samples whose changes were undone. A
+  `restore_found` line in the log therefore means a store was put back.
+  **If more than 50 samples look restored**, the app applies nothing, warns
+  `sample history is held back` with the count, and records no sample history
+  until it is restarted. Check that the log belongs to the store; if the count
+  is right, set `BEELINE_ACCEPT_RESTORE=1` for that boot
+  (`fly machine update --env BEELINE_ACCEPT_RESTORE=1 <id>`), and remove it
+  afterwards.
 - **Recovering a whole archive**, log included. The log is then as old as the
-  store, and boot can only reconcile entries in the restored log; whatever was
-  logged after the archive was taken is gone with it, and nothing says it was.
+  store. If the log is shorter than the recorded position, boot warns, sets the
+  position to the log's end and files nothing. Whatever was logged after the
+  archive was taken is gone with it, and nothing says it was.
 
 **Going back to a release older than the import.** The older release finds no
 `sample-state.csv`, takes the store as its baseline, records nothing for the

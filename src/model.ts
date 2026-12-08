@@ -2397,13 +2397,14 @@ export interface AnimalEcdysisStaleView {
 }
 
 /** schema/119: where Discover Life would file each species among the subgenera (beeline-pcno). */
-export type DiscoverlifeOutcome = "placed" | "no_subgenus" | "ambiguous" | "other_genus" | "absent";
+export type DiscoverlifeOutcome = "placed" | "no_subgenus" | "ambiguous" | "other_genus" | "absent" | "not_loaded";
 export interface AnimalDiscoverlifeSubgenusView {
   species_id: number;
   species_name: string;
   genus_id: number | null;
   genus_name: string | null;
   outcome: DiscoverlifeOutcome;
+  matched_by: "accepted" | "synonym" | null;
   subgenus: string | null;
   target_name: string | null;
   target_animal_id: number | null;

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -44,6 +45,8 @@ export interface FetchDiscoverLifeResult {
   fetchedAt: string;
   bytes: number;
   md5: string;
+  /** True when the file on disk already had the pinned md5, so nothing was downloaded and the manifest is as it was. */
+  skipped: boolean;
 }
 
 /**
@@ -54,6 +57,14 @@ export interface FetchDiscoverLifeResult {
 export async function fetchDiscoverLife(options: FetchDiscoverLifeOptions = {}): Promise<FetchDiscoverLifeResult> {
   const dir = options.dir ?? LIVE_DISCOVERLIFE_DIR;
   const expected = options.expectedMd5 ?? DISCOVERLIFE_MD5;
+  // A file already on disk with the pinned md5 is the file: asking Zenodo again
+  // would only move the manifest's date, which the table carries on every row.
+  const onDisk = join(dir, DISCOVERLIFE_FILE);
+  const manifestPath = join(dir, DISCOVERLIFE_MANIFEST);
+  if (existsSync(onDisk) && existsSync(manifestPath) && (await md5OfFile(onDisk)) === expected) {
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as { fetchedAt?: string };
+    return { path: onDisk, fetchedAt: manifest.fetchedAt ?? "", bytes: (await readFile(onDisk)).length, md5: expected, skipped: true };
+  }
   const response = await (options.fetch ?? fetch)(options.url ?? DISCOVERLIFE_URL, {
     headers: { "user-agent": USER_AGENT },
     signal: options.signal,
@@ -78,7 +89,7 @@ export async function fetchDiscoverLife(options: FetchDiscoverLifeOptions = {}):
     join(dir, DISCOVERLIFE_MANIFEST),
     JSON.stringify({ fetchedAt, url: options.url ?? DISCOVERLIFE_URL, md5, release: DISCOVERLIFE_RELEASE, citation: DISCOVERLIFE_CITATION }, null, 2) + "\n",
   );
-  return { path, fetchedAt, bytes: bytes.length, md5 };
+  return { path, fetchedAt, bytes: bytes.length, md5, skipped: false };
 }
 
 /** The md5 of a file already on disk. */

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { createMemoryDb, rows } from "./helpers.js";
 import { migrate, MIGRATIONS_DIR, schemaDrift } from "../src/migrate.js";
 import { fetchDiscoverLife, md5Of } from "../src/fetch-discoverlife.js";
-import { describeDiscoverLife, loadDiscoverLife } from "../src/load-discoverlife.js";
+import { describeDiscoverLife, discoverLifeReport, loadDiscoverLife } from "../src/load-discoverlife.js";
 
 /**
  * Discover Life's checklist, loaded and read against the tree (beeline-pcno).
@@ -23,6 +23,13 @@ async function folder(): Promise<string> {
   const d = await mkdtemp(join(tmpdir(), "beeline-discoverlife-"));
   await copyFile(FIXTURE, join(d, "discoverlife-Anthophila.tsv"));
   await writeFile(join(d, "manifest.json"), JSON.stringify({ fetchedAt: "2026-12-08T10:00:00.000Z" }));
+  return d;
+}
+
+async function folderWith(text: string, fetchedAt: string): Promise<string> {
+  const d = await mkdtemp(join(tmpdir(), "beeline-discoverlife-"));
+  await writeFile(join(d, "discoverlife-Anthophila.tsv"), text);
+  await writeFile(join(d, "manifest.json"), JSON.stringify({ fetchedAt }));
   return d;
 }
 
@@ -75,24 +82,56 @@ describe("loading the checklist", () => {
     ]);
   });
 
-  test("loading again writes nothing, and a shorter file takes lines away", async () => {
+  test("loading the same file again writes no row, whatever day it is, and rewrites only a row that differs", async () => {
     await loadDiscoverLife(conn, dir, { expectedMd5: FIXTURE_MD5 });
+    // Mark every row with an old day and spoil one: a row the merge rewrites takes the manifest's day back.
+    await conn.run("UPDATE discoverlife_name SET fetched_on = DATE '2020-01-01'");
+    await conn.run("UPDATE discoverlife_name SET authorship = 'spoiled' WHERE line_number = 2");
+    await writeFile(join(dir, "manifest.json"), JSON.stringify({ fetchedAt: "2026-12-09T10:00:00.000Z" }));
     const again = await loadDiscoverLife(conn, dir, { expectedMd5: FIXTURE_MD5 });
     expect(again.rows).toBe(13);
-    const shorter = await mkdtemp(join(tmpdir(), "beeline-discoverlife-"));
-    const lines = (await readFile(FIXTURE, "utf8")).split("\n");
-    const text = lines.slice(0, 8).join("\n") + "\n";
-    await writeFile(join(shorter, "discoverlife-Anthophila.tsv"), text);
-    await writeFile(join(shorter, "manifest.json"), JSON.stringify({ fetchedAt: "2026-12-09T10:00:00.000Z" }));
-    const result = await loadDiscoverLife(conn, shorter, { expectedMd5: md5Of(Buffer.from(text)) });
-    expect(result.rows).toBe(7);
-    expect(await rows(conn, "SELECT DISTINCT CAST(fetched_on AS TEXT) FROM discoverlife_name")).toEqual([["2026-12-09"]]);
+    expect(await rows(conn, "SELECT line_number, authorship, CAST(fetched_on AS TEXT) FROM discoverlife_name WHERE fetched_on <> DATE '2020-01-01'")).toEqual([
+      [2, "Cockerell, 1896", "2026-12-09"],
+    ]);
+    expect(await rows(conn, "SELECT count(*) FROM discoverlife_name WHERE fetched_on = DATE '2020-01-01'")).toEqual([[12n]]);
   });
 
-  test("refuses a file whose md5 is not the pinned one, and leaves the table as it was", async () => {
+  test("a shorter file takes lines away", async () => {
+    await loadDiscoverLife(conn, dir, { expectedMd5: FIXTURE_MD5 });
+    const text = (await readFile(FIXTURE, "utf8")).split("\n").slice(0, 8).join("\n") + "\n";
+    const shorter = await folderWith(text, "2026-12-09T10:00:00.000Z");
+    const result = await loadDiscoverLife(conn, shorter, { expectedMd5: md5Of(Buffer.from(text)) });
+    expect(result.rows).toBe(7);
+  });
+
+  test("refuses a file whose md5 is not the pinned one, and leaves a loaded table as it was", async () => {
+    await loadDiscoverLife(conn, dir, { expectedMd5: FIXTURE_MD5 });
+    const snapshot = () => rows(conn, "SELECT * FROM discoverlife_name ORDER BY line_number");
+    const loaded = await snapshot();
+    expect(loaded.length).toBe(13);
     await expect(loadDiscoverLife(conn, dir)).rejects.toThrow(/not the pinned 3b7af02a/);
-    expect(await rows(conn, "SELECT count(*) FROM discoverlife_name")).toEqual([[0n]]);
     await expect(loadDiscoverLife(conn, dir, { expectedMd5: "0".repeat(32) })).rejects.toThrow(/refusing to load/);
+    expect(await snapshot()).toEqual(loaded);
+  });
+
+  test("refuses, inside the transaction, a file with no accepted species or an unknown relation, leaving the table as it was", async () => {
+    await loadDiscoverLife(conn, dir, { expectedMd5: FIXTURE_MD5 });
+    const snapshot = () => rows(conn, "SELECT * FROM discoverlife_name ORDER BY line_number");
+    const loaded = await snapshot();
+    const lines = (await readFile(FIXTURE, "utf8")).split("\n");
+    const header = lines[0]!;
+    const refused = async (text: string, message: RegExp) => {
+      const d = await folderWith(text, "2026-12-09T10:00:00.000Z");
+      await expect(loadDiscoverLife(conn, d, { expectedMd5: md5Of(Buffer.from(text)) })).rejects.toThrow(message);
+      expect(await snapshot()).toEqual(loaded);
+      // The transaction was rolled back, so the next load can begin one.
+      await conn.run("BEGIN TRANSACTION");
+      await conn.run("ROLLBACK");
+    };
+    // Only a homonym line: no accepted species.
+    await refused([header, lines.find((l) => l.includes("HOMONYM_OF"))!].join("\n") + "\n", /no accepted species/);
+    // A relation the loader does not know.
+    await refused(lines.slice(0, 3).join("\n").replace("HAS_ACCEPTED_NAME", "SOMETHING_NEW") + "\n", /relation this loader does not know/);
   });
 
   test("a fetch refuses a download whose md5 differs, and keeps the file it had", async () => {
@@ -101,7 +140,7 @@ describe("loading the checklist", () => {
     const serve = (bytes: Uint8Array) => (async () => new Response(bytes as BodyInit)) as unknown as typeof fetch;
     await fetchDiscoverLife({ dir: out, fetch: serve(body), expectedMd5: FIXTURE_MD5 });
     expect(await readFile(join(out, "discoverlife-Anthophila.tsv"))).toEqual(body);
-    await expect(fetchDiscoverLife({ dir: out, fetch: serve(Buffer.from("damaged")), expectedMd5: FIXTURE_MD5 })).rejects.toThrow(/not kept/);
+    await expect(fetchDiscoverLife({ dir: out, fetch: serve(Buffer.from("damaged")), expectedMd5: "0".repeat(32) })).rejects.toThrow(/not kept/);
     expect(await readFile(join(out, "discoverlife-Anthophila.tsv"))).toEqual(body);
   });
 });
@@ -118,7 +157,7 @@ describe("where Discover Life would file each species", () => {
       ["Andrena prunorum", "placed", "Callandrena", "Andrena (Callandrena)", false],
       // Uncertain counts as no subgenus.
       ["Anthophora ornata", "no_subgenus", null, null, false],
-      // Accepted preferred over a synonym row naming another subgenus; the node exists.
+      // Accepted in Discover Life, and the tree already has the node Bombus (Pyrobombus).
       ["Bombus bifarius", "placed", "Pyrobombus", "Bombus (Pyrobombus)", true],
       // The name is in Discover Life only under another genus.
       ["Halictus confusus", "other_genus", null, null, false],
@@ -160,6 +199,35 @@ describe("where Discover Life would file each species", () => {
     ]);
   });
 
+  test("says which kind of row was read", async () => {
+    expect(await rows(conn, "SELECT species_name, matched_by FROM animal_discoverlife_subgenus WHERE species_name IN ('Osmia lignaria', 'Lasioglossum tenax', 'Hylaeus nowhere') ORDER BY 1")).toEqual([
+      ["Hylaeus nowhere", null],
+      ["Lasioglossum tenax", "synonym"],
+      ["Osmia lignaria", "accepted"],
+    ]);
+  });
+
+  test("a species already filed under a subgenus node is read under that node's genus", async () => {
+    await conn.run(
+      `INSERT INTO animal_filing (animal_id, parent_id)
+       SELECT s.entity_id, g.entity_id FROM animal s, animal g WHERE s.scientific_name = 'Bombus bifarius' AND g.scientific_name = 'Bombus (Pyrobombus)'`,
+    );
+    expect(await rows(conn, "SELECT genus_name, outcome, target_name FROM animal_discoverlife_subgenus WHERE species_name = 'Bombus bifarius'")).toEqual([
+      ["Bombus", "placed", "Bombus (Pyrobombus)"],
+    ]);
+  });
+
+  test("two accepted Ecdysis names at one subgenus spelling are accepted but give no id", async () => {
+    await conn.run(
+      `INSERT INTO ecdysis_taxon (tid, rank, name, status, accepted_tid, fetched_on) VALUES
+         (2, 'subgenus', 'Hylaeus (Paraprosopis)', 'accepted', 2, DATE '2026-12-01'),
+         (3, 'subgenus', 'Hylaeus (Paraprosopis)', 'accepted', 3, DATE '2026-12-01')`,
+    );
+    expect(await rows(conn, "SELECT target_ecdysis_standing, target_ecdysis_tid FROM animal_discoverlife_subgenus WHERE species_name = 'Hylaeus mesillae'")).toEqual([
+      ["accepted", null],
+    ]);
+  });
+
   test("the report counts nodes and the reasons, and says what Ecdysis files differently", async () => {
     await conn.run(
       `INSERT INTO ecdysis_taxon (tid, rank, name, status, accepted_tid, fetched_on) VALUES
@@ -181,6 +249,27 @@ describe("where Discover Life would file each species", () => {
       examples: ["Osmia lignaria: Ecdysis Osmia (Diceratosmia), Discover Life Osmia (Osmia)"],
     });
     expect(describeDiscoverLife({ rows: 13, accepted: 9, release: "v57.0", fetchedOn: "2026-12-08", report })).toContain("moving nothing");
+  });
+});
+
+describe("an empty checklist", () => {
+  test("is not loaded, never absent, and the report says so", async () => {
+    expect(await rows(conn, "SELECT DISTINCT outcome FROM animal_discoverlife_subgenus")).toEqual([["not_loaded"]]);
+    const result = { rows: 0, accepted: 0, release: "v57.0", fetchedOn: "2026-12-08", report: await discoverLifeReport(conn) };
+    expect(result.report.loaded).toBe(false);
+    expect(describeDiscoverLife(result)).toMatch(/not loaded/);
+  });
+});
+
+describe("fetching", () => {
+  test("is skipped when the file on disk already has the pinned md5, and the manifest stays as it was", async () => {
+    const before = await readFile(join(dir, "manifest.json"), "utf8");
+    const never = (async () => {
+      throw new Error("asked Zenodo");
+    }) as unknown as typeof fetch;
+    const result = await fetchDiscoverLife({ dir, fetch: never, expectedMd5: FIXTURE_MD5, now: new Date("2027-01-01") });
+    expect(result.skipped).toBe(true);
+    expect(await readFile(join(dir, "manifest.json"), "utf8")).toBe(before);
   });
 });
 

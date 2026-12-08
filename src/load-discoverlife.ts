@@ -32,8 +32,9 @@ import { DEFAULT_DB } from "./person-change.js";
  * rewrite while another connection holds a read transaction leaves file space
  * that no checkpoint frees (beeline-kh13, src/refresh-observation-fields.ts),
  * and the app's pages read while a job runs. The merge keys on the line
- * number and writes only the rows that differ, so loading the same fetch
- * again writes nothing. It runs in one transaction, and a file whose md5 is
+ * number and writes only the rows whose data differ (every column but
+ * fetched_on, so the day of a fetch never rewrites a row), so loading the same
+ * file again writes nothing. It runs in one transaction, and a file whose md5 is
  * not the pinned one, or that holds no accepted species, is refused before
  * the table is touched.
  */
@@ -45,6 +46,8 @@ export interface LoadDiscoverLifeOptions {
 }
 
 export interface DiscoverLifeReport {
+  /** False while discoverlife_name is empty: every figure below is then zero because nothing is known, not because Discover Life has none. */
+  loaded: boolean;
   /** Tree species Discover Life would put under a subgenus. */
   placed: number;
   nodes: {
@@ -69,6 +72,12 @@ export interface LoadDiscoverLifeResult {
   fetchedOn: string;
   report: DiscoverLifeReport;
 }
+
+/** Every column of discoverlife_name that says something about a name: all but the key and the day of the fetch. */
+const DATA_COLUMNS = [
+  "name", "authorship", "rank", "relation", "accepted_name", "accepted_authorship",
+  "family", "subfamily", "tribe", "subtribe", "genus", "subgenus", "release",
+];
 
 const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
 
@@ -133,7 +142,8 @@ export async function loadDiscoverLife(
     if (accepted === 0) throw new Error(`${path} holds no accepted species: refusing to replace the loaded checklist with nothing`);
     await conn.run(
       `MERGE INTO discoverlife_name t USING dl_fetched s ON t.line_number = s.line_number
-       WHEN MATCHED AND t IS DISTINCT FROM s THEN UPDATE SET *
+       WHEN MATCHED AND (${DATA_COLUMNS.map((c) => `t.${c}`).join(", ")}) IS DISTINCT FROM (${DATA_COLUMNS.map((c) => `s.${c}`).join(", ")})
+         THEN UPDATE SET *
        WHEN NOT MATCHED THEN INSERT *
        WHEN NOT MATCHED BY SOURCE THEN DELETE`,
     );
@@ -156,6 +166,17 @@ export async function loadDiscoverLife(
 /** What filing the tree's species by Discover Life's subgenera would do. Reads the view; writes nothing. */
 export async function discoverLifeReport(conn: DuckDBConnection): Promise<DiscoverLifeReport> {
   const num = async (sql: string) => Number(await scalar(conn, sql));
+  const loaded = (await num("SELECT count(*) FROM discoverlife_name")) > 0;
+  if (!loaded) {
+    return {
+      loaded,
+      placed: 0,
+      nodes: { existing: 0, toCreateAcceptedInEcdysis: 0, toCreateNotAcceptedInEcdysis: 0 },
+      unusedNodes: [],
+      notPlaced: { absent: 0, other_genus: 0, ambiguous: 0, no_subgenus: 0 },
+      ecdysisDiffers: { count: 0, examples: [] },
+    };
+  }
   const placed = await num("SELECT count(*) FROM animal_discoverlife_subgenus WHERE outcome = 'placed'");
   const existing = await num(
     "SELECT count(DISTINCT target_animal_id) FROM animal_discoverlife_subgenus WHERE outcome = 'placed' AND target_animal_id IS NOT NULL",
@@ -187,6 +208,7 @@ export async function discoverLifeReport(conn: DuckDBConnection): Promise<Discov
     )
   ).map((r) => String(r[0]));
   return {
+    loaded,
     placed,
     nodes: { existing, toCreateAcceptedInEcdysis: await toCreate(true), toCreateNotAcceptedInEcdysis: await toCreate(false) },
     unusedNodes,
@@ -198,6 +220,7 @@ export async function discoverLifeReport(conn: DuckDBConnection): Promise<Discov
 /** The report in one paragraph, for the job's detail on /jobs. */
 export function describeDiscoverLife(r: LoadDiscoverLifeResult): string {
   const p = r.report;
+  if (!p.loaded) return "Discover Life's checklist is not loaded in this store: nothing is known about where species would be filed";
   const np = p.notPlaced;
   const parts = [
     `${r.rows} names from Discover Life ${r.release} (fetched ${r.fetchedOn}), ${r.accepted} accepted species`,

@@ -143,11 +143,16 @@ try {
         `from the snapshot file, from their state as it stands; nothing was recorded for them`,
     );
   }
-  if (boot.restore.behind > 0) {
+  if (boot.restore.held) {
+    console.warn(`sample history is held back: ${samples.refused}`);
+  } else if (boot.restore.behind > 0) {
     console.warn(
       `the store looks put back to an earlier copy: ${boot.restore.behind} sample(s) were behind the sample change log, ` +
         `so their snapshot rows were set to what the log last said and the pass that follows records the reversals`,
     );
+  }
+  if (boot.restore.repaired > 0) {
+    console.log(`${boot.restore.repaired} sample snapshot row(s) were behind the log and the store agreed with it: repaired, nothing recorded`);
   }
   if (samples.baselined) {
     console.log("sample change log baselined: the snapshot was written to the store");

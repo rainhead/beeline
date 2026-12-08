@@ -1116,7 +1116,7 @@ export async function sampleChangeHistory(
     if (row === undefined) return [];
     const origin = await sql<{ identity: string }>`${sql.raw(STORE_IDENTITY_SQL)}`.execute(db);
     const siblings = found !== undefined && found.collector !== null ? Number(found.n) : 1;
-    return readSampleHistory(
+    return await readSampleHistory(
       kyselyReader(db),
       changesPath,
       {

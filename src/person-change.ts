@@ -326,7 +326,15 @@ export type StateReader = {
   /**
    * Where the reader can do it: put rows into a table of the store with an appender, which takes tens of thousands
    * of rows in well under a second where the same rows as SQL text take half a minute to parse. Whole numbers go in
-   * as INTEGER and strings as VARCHAR, in the table's column order. Not part of any transaction the caller has open.
+   * as INTEGER and strings as VARCHAR, in the table's column order.
+   *
+   * Transactions: the rows are written on a connection of their own and committed when the call returns, whatever
+   * transaction the caller has open on another. `duckdbReader` uses the caller's one connection, so the rows are in
+   * the caller's transaction there if one is open on it (the tests' case, none is); `kyselyReader` opens a second
+   * connection to the same instance for the call, so its rows are committed at once and a later ROLLBACK of the
+   * caller's transaction does not take them back. A caller that needs the rows to disappear on failure appends to a
+   * staging table it drops in a `finally`, as the snapshot import does, and moves the rows with a statement inside
+   * its own transaction.
    * A reader without it (a wrapper that only forwards statements) has the caller write the rows as SQL.
    */
   append?: (table: string, rows: readonly (readonly (string | number)[])[]) => Promise<void>;

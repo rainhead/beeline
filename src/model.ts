@@ -10,6 +10,8 @@ import type { LocalityBasis } from "./locality-rule.js";
 type BigIntCol = ColumnType<bigint, bigint | number, bigint | number>;
 /** TIMESTAMPTZ with DEFAULT now(). */
 type Timestamped = ColumnType<Date, Date | string | undefined, Date | string>;
+/** A timestamp the writer must give: the column has no default (schema/178's `changed_at`). */
+type RequiredTimestamp = ColumnType<Date, Date | string, Date | string>;
 
 // schema/010_people_atlases.sql
 
@@ -1617,7 +1619,7 @@ export interface SampleHoldTable {
 export interface SampleChangeTable {
   change_id: number;
   seq: number;
-  changed_at: Timestamped;
+  changed_at: RequiredTimestamp;
   sample_id: number | null;
   collector: string;
   sample_number: string;

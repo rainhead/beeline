@@ -330,9 +330,31 @@ describe("app scaffold", () => {
   });
 
   // gh-250: a host identified on iNaturalist to a taxon Beeline has no name
-  // for was drawn as "none", beside a flag saying the host is not a plant. The
-  // Samples table's own host cell draws a sample's host by name only, so the
-  // front page keeps this for the observations that are not samples yet.
+  // for was drawn as "none", beside a flag saying the host is not a plant.
+  it("shows a sample's host Beeline has no name for as its iNaturalist taxon, on the front page and on /samples", async () => {
+    const { instance, conn } = await createMemoryDb();
+    const [[person]] = (await (
+      await conn.run(`INSERT INTO person (display_name) VALUES ('Test Person') RETURNING entity_id`)
+    ).getRows()) as [[number]];
+    const unnamed = await insertCleanSample(conn, { collector_id: String(person), sample_number: "'1'" });
+    const none = await insertCleanSample(conn, { collector_id: String(person), sample_number: "'2'" });
+    await conn.run(`UPDATE sample SET host_inat_taxon_id = 47126, host_name_as_observed = NULL, host_rank = NULL WHERE entity_id = ${unnamed}`);
+    await conn.run(`UPDATE sample SET host_inat_taxon_id = NULL, host_name_as_observed = NULL, host_rank = NULL WHERE entity_id = ${none}`);
+    const app = createApp({
+      ...(await scratchPaths()),
+      db: createKysely(instance),
+      config: { environment: "development" as const, origin: "http://localhost:3054" },
+      inat: unusedInat,
+      resolveSession: async () => ({ personId: person, login: "testuser", iconUrl: null }),
+    });
+    for (const path of ["/", "/samples"]) {
+      const body = await (await app.request(path)).text();
+      expect(body, path).toContain(`<a href="https://www.inaturalist.org/taxa/47126">${en.qc.hostUnnamed(47126)}</a>`);
+      // The sample with no host at all is still drawn as absent.
+      expect(body, path).toContain(`<span class="visually-hidden">${en.absence.none}</span>`);
+    }
+  });
+
   it("shows a host Beeline has no name for as its iNaturalist taxon, not as absent", async () => {
     const { instance, conn } = await createMemoryDb();
     const [[person]] = (await (

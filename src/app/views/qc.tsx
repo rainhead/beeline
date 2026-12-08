@@ -19,6 +19,7 @@ import {
   DataTable,
   type CellColumn,
   EmptyState,
+  FindingDetail,
   Meta,
   OrAbsent,
   PageHeader,
@@ -240,6 +241,8 @@ interface Section {
   heading: string;
   severity: QcSeverity;
   ids: Set<number>;
+  /** What each sample's finding says of it, where that is more than the heading does. */
+  findings: Map<number, Finding>;
 }
 
 /** The rule's words in the Flags filter, or the rule's own name where the catalog has none. */
@@ -263,8 +266,9 @@ function groupByIssue(m: Messages, rows: DashboardRow[]): { sections: Section[];
       for (const field of missing.length === 0 ? [null] : missing) {
         const key = field === null ? f.rule_name : `${f.rule_name}:${field}`;
         const heading = field === null ? ruleName(m, f.rule_name) : (m.listings.status.flagMissing[field] ?? field);
-        const section = sections.get(key) ?? { key, rule: f.rule_name, heading, severity: f.severity, ids: new Set<number>() };
+        const section = sections.get(key) ?? { key, rule: f.rule_name, heading, severity: f.severity, ids: new Set<number>(), findings: new Map<number, Finding>() };
         section.ids.add(row.sample_id);
+        section.findings.set(row.sample_id, f);
         sections.set(key, section);
       }
     }
@@ -298,7 +302,7 @@ function IssueSections({
   const { sections, waiting } = groupByIssue(m, rows);
   // Each row is there to be fixed, so its observation opens on iNaturalist's edit page, except where the fix is
   // identifying the host plant, which is done on the observation's own page.
-  const table = (ids: Set<number>, inatEdit: boolean) => (
+  const table = (ids: Set<number>, inatEdit: boolean, detail: (sampleId: number) => Child = () => null) => (
     <SampleTable
       m={m}
       query={EMPTY_QUERY}
@@ -307,9 +311,24 @@ function IssueSections({
       back="/"
       plainHeaders
       inatEdit={inatEdit}
-      dashboard={{ collectedWith: withOthers }}
+      dashboard={{ collectedWith: withOthers, detail }}
     />
   );
+  // A required field's heading names the field already, so nothing is added; any other finding's own words go under the number.
+  const detailOf = (section: Section) => (sampleId: number) => {
+    const f = section.findings.get(sampleId);
+    if (f === undefined || section.rule === "missing_required_field") return null;
+    if (f.details === null && f.detail_taxon_name === null) return null;
+    return (
+      <FindingDetail
+        details={f.details}
+        taxonName={f.detail_taxon_name}
+        taxonRank={f.detail_taxon_rank}
+        taxonLead={m.qc.identifiedAs}
+        ruleName={f.rule_name}
+      />
+    );
+  };
   const pencil = (
     <>
       <PencilIcon />
@@ -335,7 +354,7 @@ function IssueSections({
                 section.rule}
               {fix !== undefined && <> {fix(pencil)}</>}
             </p>
-            {table(section.ids, section.rule !== "non_tracheophyte_host")}
+            {table(section.ids, section.rule !== "non_tracheophyte_host", detailOf(section))}
           </>
         );
       })}

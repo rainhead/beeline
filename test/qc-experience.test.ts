@@ -248,11 +248,18 @@ describe("the front page", () => {
     expect(body).not.toContain("https://www.inaturalist.org/observations/123456");
   });
 
-  it("shows the Edit button only on a sample entered in Beeline", async () => {
+  it("shows the Edit button on samples entered in Beeline and on old records the collector may correct, not on the rest", async () => {
     const { app, conn, alice } = await qcApp();
     const before = await (await app.request("/")).text();
-    // Nothing here was entered in Beeline: no column of buttons at all.
-    expect(before).not.toContain('class="actions"');
+    // A-7 is backed by an observation and B-12 is Bob's with no observation: B-12 is Alice's to correct too.
+    const rowOf = (html: string, n: string) => {
+      const at = html.indexOf(`>${n}<`);
+      return html.slice(html.lastIndexOf("<tr>", at), html.indexOf("</tr>", at));
+    };
+    const missing = section(before, "No locality");
+    // (The test app is in development, where everyone is staff, so the button goes to the sample page.)
+    expect(rowOf(missing, "B-12")).toContain('aria-label="Edit sample B-12"');
+    expect(rowOf(missing, "A-7")).toContain('<td class="actions"></td>');
     // A trap sample Alice entered herself, with no observation behind it, and a flaw in it.
     const entered = await insertCleanSample(conn, {
       collector_id: String(alice),
@@ -261,14 +268,30 @@ describe("the front page", () => {
       locality: "NULL",
     });
     await conn.run(`INSERT INTO sample_entry (sample_id, entered_by) VALUES (${entered}, ${alice})`);
-    const missing = section(await (await app.request("/")).text(), "No locality");
-    const rowOf = (n: string) => {
-      const at = missing.indexOf(`>${n}<`);
-      return missing.slice(missing.lastIndexOf("<tr>", at), missing.indexOf("</tr>", at));
-    };
-    expect(rowOf("T-1")).toContain(`<a class="button tonal" href="/samples/${entered}/trap" aria-label="Edit sample T-1">Edit</a>`);
-    // A-7 sits in the same table, with an empty cell where the button would be.
-    expect(rowOf("A-7")).toContain('<td class="actions"></td>');
+    const after = section(await (await app.request("/")).text(), "No locality");
+    expect(rowOf(after, "T-1")).toContain(`<a class="button tonal" href="/samples/${entered}/trap" aria-label="Edit sample T-1">Edit</a>`);
+    expect(rowOf(after, "A-7")).toContain('<td class="actions"></td>');
+  });
+
+  it("says under the number what a finding says of that sample: the accuracy, the host taxon, a staff note", async () => {
+    const { app, conn, alice } = await qcApp();
+    await conn.run(`INSERT INTO inat_account (person_id, inat_user_id, login) VALUES (${alice}, 501, 'alice')`);
+    await conn.run(`UPDATE sample_location SET coordinate_uncertainty_m = 3200 WHERE sample_id = (SELECT entity_id FROM sample WHERE sample_number = 'A-8')`);
+    await insertCleanSample(conn, { collector_id: String(alice), sample_number: "'A-30'", inat_observation_id: "123999" });
+    await conn.run(
+      `INSERT INTO observation_field (inat_id, observed_on, user_id, user_login, sample_number_raw, specimen_count_raw,
+                                      host_taxon_id, host_taxon_name, host_taxon_rank, host_is_tracheophyte)
+       VALUES (123999, DATE '${currentSeasonDate(7, 14)}', 501, 'alice', '30', '3', 47219, 'Apis mellifera', 'species', false)`,
+    );
+    const body = await (await app.request("/")).text();
+    expect(section(body, "Host isn't a vascular plant")).toMatch(/A-30<[^]*<p class="meta">It is currently identified as <span class="taxon"><i>Apis<\/i> <i>mellifera<\/i><\/span>\.<\/p>/);
+    // A missing field's heading names it already, so no detail repeats it.
+    expect(section(body, "No locality")).not.toContain("<code>");
+    expect(section(body, "No locality")).not.toContain("<p class=\"meta\"");
+    // The accuracy is the section's own detail, not its heading.
+    const accuracy = headings(body).find((h) => h.startsWith("Location not precise enough"));
+    expect(accuracy, "a section for the accuracy").toBeDefined();
+    expect(section(body, "Location not precise enough")).toContain("3200");
   });
 
   it("names the other collectors under the number, in place of the Collectors column", async () => {
@@ -299,7 +322,8 @@ describe("the front page", () => {
     const { app, conn } = await qcApp();
     await conn.run(`UPDATE sample SET locality = NULL, county = NULL, state_province = NULL`);
     const body = await (await app.request("/")).text();
-    expect(body).not.toMatch(/<td( class="[^"]*")?><\/td>/);
+    // The Edit column is read aloud, never drawn, and is empty where there is no button.
+    expect(body).not.toMatch(/<td( class="(?!actions)[^"]*")?><\/td>/);
     expect(body).toContain(`<span class="visually-hidden">none</span>`);
   });
 

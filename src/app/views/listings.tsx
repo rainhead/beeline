@@ -110,7 +110,14 @@ function PlaceCell({ m, row }: { m: Messages; row: SampleRow | SpecimenRow }) {
  * On a trap sample, a note says the plant is only the one nearest the trap.
  */
 function HostCell({ m, row }: { m: Messages; row: SampleRow | SpecimenRow }) {
-  if (row.host_name === null) return <Absent label={m.absence.none} />;
+  if (row.host_name === null) {
+    // iNaturalist gave the host an id Beeline has no name for (gh-250): say which taxon, linked, rather than "none".
+    return row.host_inat_taxon_id === null ? (
+      <Absent label={m.absence.none} />
+    ) : (
+      <a href={`https://www.inaturalist.org/taxa/${row.host_inat_taxon_id}`}>{m.qc.hostUnnamed(Number(row.host_inat_taxon_id))}</a>
+    );
+  }
   return (
     <>
       <TaxonName rank={row.host_rank ?? ""} scientificName={row.host_name} vernacular={row.host_common_name} vernacularShown />
@@ -1019,6 +1026,7 @@ function SampleCell({
   row,
   inatEdit = false,
   collectedWith = [],
+  detail,
 }: {
   m: Messages;
   row: SampleRow;
@@ -1026,6 +1034,8 @@ function SampleCell({
   inatEdit?: boolean;
   /** The other collectors, named under the number where the page has no Collectors column. */
   collectedWith?: readonly string[];
+  /** What the finding the page's section is about says of this sample, where the section's heading does not. */
+  detail?: Child;
 }) {
   const name = m.listings.samples.sourceInaturalist;
   const observationUrl = inatEdit ? inatObservationEditUrl : inatObservationUrl;
@@ -1037,6 +1047,7 @@ function SampleCell({
           {row.observation_gone ? <s>{name}</s> : <a href={observationUrl(row.inat_observation_id)}>{name}</a>}
         </p>
       )}
+      {detail != null && detail !== false && <Meta block>{detail}</Meta>}
       {collectedWith.length > 0 && <p class="fn-label">{m.qc.collectedWith(m.format.list([...collectedWith]))}</p>}
     </>
   );
@@ -1140,8 +1151,12 @@ export function SampleTable(props: {
   plainHeaders?: boolean;
   /** Link each observation to its edit page on iNaturalist, where the rows are there to be fixed. */
   inatEdit?: boolean;
-  /** The front page's: no Collectors column (the others are named under the number), the Edit button only on samples entered here, no reasons after "held back". */
-  dashboard?: { collectedWith: ReadonlyMap<number, readonly string[]> };
+  /** The front page's: no Collectors column (the others are named under the number), the Edit button only where the collector may correct the sample, a finding's detail under the number, no reasons after "held back". */
+  dashboard?: {
+    collectedWith: ReadonlyMap<number, readonly string[]>;
+    /** What the section's finding says of one sample, drawn under its number. */
+    detail: (sampleId: number) => Child;
+  };
 }) {
   const { m, query, page, atlases, admin, back } = props;
   const copy = m.listings.samples;
@@ -1149,10 +1164,12 @@ export function SampleTable(props: {
   const path = props.path ?? "/samples";
   const col = { m, path, query, homeAtlasCode: props.homeAtlas?.code, area: page.area };
   const dashboard = props.dashboard;
-  // The front page names the other collectors under the number and has an Edit button only for a sample entered here.
+  // The front page names the other collectors under the number, and has the button only for a sample its collector
+  // may correct: one entered in Beeline, or an old record with no observation (SampleAction, ADR 0004).
+  const hasButton = (r: SampleRow) => r.entered || (r.inat_observation_id === null && r.mine);
   const shown = (c: CellColumn<SampleRow>) =>
     dashboard === undefined ||
-    (c.label !== copy.colCollectors && (c.label !== copy.colActions || page.rows.some((r) => r.entered)));
+    (c.label !== copy.colCollectors && (c.label !== copy.colActions || page.rows.some(hasButton)));
   const withHeaders = (columns: CellColumn<SampleRow>[]): CellColumn<SampleRow>[] =>
     (props.plainHeaders === true ? columns.map(({ menu: _menu, ...rest }) => rest) : columns).filter(shown);
   return (
@@ -1164,14 +1181,14 @@ export function SampleTable(props: {
           label: copy.colActions,
           hidden: true,
           cellClass: "actions",
-          cell: (row) => (dashboard !== undefined && !row.entered ? null : <SampleAction m={m} row={row} admin={admin} />),
+          cell: (row) => (dashboard !== undefined && !hasButton(row) ? null : <SampleAction m={m} row={row} admin={admin} />),
         },
         {
           ...column({ ...col, label: copy.colSample, sort: "number" }),
           // Text such as OBAS-00657, not a number, whatever the sort menu calls it.
           align: "code",
           cell: (row) => (
-            <SampleCell m={m} row={row} inatEdit={props.inatEdit} collectedWith={dashboard?.collectedWith.get(row.sample_id)} />
+            <SampleCell m={m} row={row} inatEdit={props.inatEdit} collectedWith={dashboard?.collectedWith.get(row.sample_id)} detail={dashboard?.detail(row.sample_id)} />
           ),
         },
         {

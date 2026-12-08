@@ -38,7 +38,7 @@ import { purgeIdleSessions } from "../session.js";
 import { revokeOrphanedKeys } from "../api-keys.js";
 import { forgetEntryTaxa } from "../determine.js";
 import { describeRefresh, refreshEcdysisTaxonomy } from "../../load-ecdysis-taxonomy.js";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fetchEcdysisTaxonomyInChild } from "../../fetch-ecdysis-taxonomy-child.js";
 import type { Job, JobContext } from "./framework.js";
 import type { DuckDBConnection } from "@duckdb/node-api";
@@ -469,7 +469,7 @@ export function authoredFiles(
   config: Pick<AppConfig, "personChangesPath" | "sampleChangesPath" | "sampleStatePath"> &
     Partial<Pick<AppConfig, "sampleJournalPath" | "correctionsPath" | "personOverlayPath" | "sampleOverlayPath" | "programContactsPath">>,
 ): string[] {
-  return [
+  const files = [
     config.correctionsPath ?? deploymentPath("data/corrections.csv"),
     config.personOverlayPath ?? deploymentPath("data/person-overlay.csv"),
     config.sampleOverlayPath ?? deploymentPath("data/sample-overlay.csv"),
@@ -480,6 +480,14 @@ export function authoredFiles(
     config.sampleStatePath,
     `${config.sampleStatePath}.imported`,
   ];
+  // Each file is a member of the archive under its own name, so two with one name would be one member written twice.
+  const seen = new Map<string, string>();
+  for (const f of files) {
+    const earlier = seen.get(basename(f));
+    if (earlier !== undefined) throw new Error(`${f} and ${earlier} would both be authored/${basename(f)} in the backup`);
+    seen.set(basename(f), f);
+  }
+  return files;
 }
 
 /** Fetch places, promote, elevation, areas and localities, shared by both sync jobs. Exported for its test. */

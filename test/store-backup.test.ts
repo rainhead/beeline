@@ -470,6 +470,20 @@ describe("a night's backup", () => {
   });
 });
 
+describe("the authored files of a backup", () => {
+  const base = { personChangesPath: "/v/person-change.csv", sampleChangesPath: "/v/sample-change.csv", sampleStatePath: "/v/sample-state.csv", correctionsPath: "/v/c.csv", personOverlayPath: "/v/po.csv", sampleOverlayPath: "/v/so.csv", programContactsPath: "/v/pc.csv" };
+
+  it("lists the frozen log, the journal and the snapshot file as it was renamed", () => {
+    const files = authoredFiles({ ...base, sampleJournalPath: "/v/sample-journal.csv" });
+    expect(files).toEqual(expect.arrayContaining(["/v/sample-change.csv", "/v/sample-journal.csv", "/v/sample-state.csv", "/v/sample-state.csv.imported"]));
+  });
+
+  it("refuses two files that would be one member of the archive, the renamed snapshot file included", () => {
+    expect(() => authoredFiles({ ...base, sampleJournalPath: "/other/sample-change.csv" })).toThrow(/authored\/sample-change\.csv/);
+    expect(() => authoredFiles({ ...base, sampleJournalPath: "/other/sample-state.csv.imported" })).toThrow(/sample-state\.csv\.imported/);
+  });
+});
+
 describe("the job", () => {
   const ctx = { conn: {} as JobContext["conn"], step: (_: string, fn: () => Promise<unknown>) => fn() } as unknown as JobContext;
   const job = (

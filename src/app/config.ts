@@ -1,4 +1,4 @@
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { queryCopyConflict, queryCopyFolderConflict } from "../query-copy.js";
 import { parseServiceAccountKey, type ServiceAccountKey } from "../drive-service-account.js";
 import type { EcdysisCredentials } from "../fetch-ecdysis.js";
@@ -318,6 +318,13 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): AppConfig {
     env.BEELINE_SAMPLE_JOURNAL ?? SAMPLE_JOURNAL,
     env.BEELINE_SAMPLE_STATE ?? SAMPLE_STATE_SNAPSHOT,
   ];
+  // The journal is a file of its own: pointed at the frozen log or the snapshot file, it would be written into them.
+  const journalPath = env.BEELINE_SAMPLE_JOURNAL ?? SAMPLE_JOURNAL;
+  for (const [name, other] of [["BEELINE_SAMPLE_CHANGES", env.BEELINE_SAMPLE_CHANGES ?? SAMPLE_CHANGE_LOG], ["BEELINE_SAMPLE_STATE", env.BEELINE_SAMPLE_STATE ?? SAMPLE_STATE_SNAPSHOT]] as const) {
+    if (resolve(journalPath) === resolve(other)) {
+      throw new Error(`BEELINE_SAMPLE_JOURNAL (${journalPath}) is the same file as ${name}: the journal needs a file of its own`);
+    }
+  }
   const shared = queryCopyFolderConflict(queryCopyPath, appWrites);
   if (shared !== null) {
     throw new Error(

@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
-import { appendFile, copyFile, mkdtemp, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { appendFile, chmod, copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createMemoryDb, insertCleanSample, rows, writeFrozenLog, writeOldSnapshot } from "./helpers.js";
+import { createMemoryDb, currentSeasonDate, insertCleanSample, rows, writeFrozenLog, writeOldSnapshot } from "./helpers.js";
 import { duckdbReader, kyselyReader, type StateReader } from "../src/person-change.js";
 import { createKysely } from "../src/db.js";
 import { parseCsv } from "../src/corrections.js";
 import {
   bootSampleHistory,
+  bootStopReason,
   parseSampleChanges,
   readNewPart,
   readSampleHistory,
@@ -448,7 +449,8 @@ describe("importing the snapshot file", () => {
     expect(again.imported).toMatchObject({ imported: false, tableWasFilled: true, appended: 0 });
     expect(await rows(conn, "SELECT * FROM sample_state ORDER BY sample_id")).toEqual(before);
     expect(await exists(file.state)).toBe(false);
-    expect(await exists(`${file.state}.ignored-${new Date().toISOString().slice(0, 10)}`)).toBe(true);
+    // The date in the name is the UTC day the boot ran on, which a run across midnight may not share with this test.
+    expect((await readdir(dir)).some((f) => f.startsWith("file-state.csv.ignored-"))).toBe(true);
   });
 
   it("is also made by the first pass of a process that did not boot (a command-line run)", async () => {
@@ -482,6 +484,101 @@ describe("importing the snapshot file", () => {
     const boot = await bootOld(read(), paths(), { source: "reconcile", at: AT });
     expect(boot.imported).toMatchObject({ imported: true, appended: 1 });
     expect(await changeRows()).toBe(1n);
+  });
+});
+
+describe("the import's edges", () => {
+  const paths = () => ({ ...table, state: file.state, log: file.log });
+  const believed = async () => {
+    await sample("1");
+    await sample("2");
+    await oldRelease(AT);
+    await clearTable();
+  };
+
+  it("renames the file under a name no earlier one has, so a file already named .imported is not overwritten", async () => {
+    await believed();
+    await writeFile(`${file.state}.imported`, "an earlier file\n");
+    const boot = await bootSampleHistory(read(), paths(), { source: "reconcile", at: AT });
+    expect(boot.imported.imported).toBe(true);
+    expect(await readFile(`${file.state}.imported`, "utf8")).toBe("an earlier file\n");
+    expect(await exists(`${file.state}.imported-1`)).toBe(true);
+    expect(await exists(file.state)).toBe(false);
+  });
+
+  it("is not refused, and not tried again, when only the rename fails after the commit", async () => {
+    await believed();
+    const locked = join(dir, "locked");
+    await mkdir(locked);
+    const inside = { log: file.log, state: join(locked, "sample-state.csv") };
+    await copyFile(file.state, inside.state);
+    await chmod(locked, 0o555);
+    try {
+      const first = await recordSampleChanges(read(), { ...table, ...inside }, { source: "reconcile", at: AT });
+      expect(first.refused).toBeNull();
+      expect(await stateRows()).toBe(2n);
+      expect(await exists(inside.state)).toBe(true);
+      // The next pass does not read the file again, or call the import a refusal.
+      const { ran, reader } = spy();
+      const second = await recordSampleChanges(reader, { ...table, ...inside }, { source: "reconcile", at: AT });
+      expect(second.refused).toBeNull();
+      expect(ran.some((q) => /sample_state_import/.test(q))).toBe(false);
+    } finally {
+      await chmod(locked, 0o755);
+    }
+  });
+
+  it("refuses, rather than throws, for a file that cannot be examined (permissions), on every pass", async () => {
+    await believed();
+    const locked = join(dir, "locked-away");
+    await mkdir(locked);
+    const inside = { log: file.log, state: join(locked, "sample-state.csv") };
+    await copyFile(file.state, inside.state);
+    await chmod(locked, 0o000);
+    try {
+      if (await exists(inside.state)) return; // running with privileges that ignore the permission: nothing to test
+      for (let i = 0; i < 2; i++) {
+        const result = await recordSampleChanges(read(), { ...table, ...inside }, { source: "reconcile", at: AT });
+        expect(result.refused).toMatch(/could not be imported/);
+      }
+      expect(await stateRows()).toBe(0n);
+    } finally {
+      await chmod(locked, 0o755);
+    }
+    // Once it can be read, the next pass imports it.
+    expect((await recordSampleChanges(read(), { ...table, ...inside }, { source: "reconcile", at: AT })).refused).toBeNull();
+    expect(await stateRows()).toBe(2n);
+  });
+
+  it("says the app must not start after a refused or failed import, and not otherwise", async () => {
+    await believed();
+    expect(bootStopReason(await bootSampleHistory(read(), paths(), { source: "reconcile", at: AT }))).toBeNull();
+    // No file at all.
+    expect(bootStopReason(await bootSampleHistory(read(), paths(), { source: "reconcile", at: AT }))).toBeNull();
+    // A file this store cannot take.
+    await conn.run("DELETE FROM sample_state");
+    await conn.run("DELETE FROM sample_change");
+    const other = await createMemoryDb();
+    await other.conn.run("INSERT INTO person (display_name) VALUES ('Ada Collector')");
+    await other.conn.run("INSERT INTO schema_migration (name) VALUES ('0001-a-store-that-was-built.sql')");
+    for (const n of ["a", "b", "c"]) await insertCleanSample(other.conn, { sample_number: `'${n}'` }, null);
+    await oldRelease(AT, other.conn);
+    expect(bootStopReason(await bootSampleHistory(read(), paths(), { source: "reconcile", at: AT }))).toMatch(/another store's snapshot/);
+    // A failure in the transaction.
+    const failing: StateReader = async (sql) => {
+      if (/(MERGE|INSERT) INTO sample_state\b/.test(sql)) throw new Error("the disk is full");
+      return read()(sql);
+    };
+    await rm(file.state, { force: true });
+    await oldRelease(AT);
+    await clearTable();
+    expect(bootStopReason(await bootSampleHistory(failing, paths(), { source: "reconcile", at: AT }))).toMatch(/the disk is full/);
+  });
+
+  it("is given the journal path by main.ts, as every other path the app writes is", async () => {
+    const main = await readFile(join(import.meta.dirname, "../src/app/main.ts"), "utf8");
+    expect(main).toMatch(/createApp\(\{[\s\S]*sampleJournalPath: config\.sampleJournalPath/);
+    expect(main).toMatch(/bootStopReason\(boot\)/);
   });
 });
 
@@ -531,7 +628,7 @@ describe("the observation a snapshot row with no id is given to its sample by", 
   const oldFile = async (path: string, states: { number: string; observation: string; collector?: string }[]) => {
     const { STATE_COLUMNS } = await import("../src/sample-change.js");
     const line = (s: { number: string; observation: string; collector?: string }) =>
-      STATE_COLUMNS.map((c) => (c === "collector" ? (s.collector ?? "name:Gone Collector") : c === "sample_number" ? s.number : c === "date_start" ? "2026-07-14" : c === "observation" ? s.observation : "")).join(",");
+      STATE_COLUMNS.map((c) => (c === "collector" ? (s.collector ?? "name:Gone Collector") : c === "sample_number" ? s.number : c === "date_start" ? currentSeasonDate(7, 14) : c === "observation" ? s.observation : "")).join(",");
     await writeFile(path, `${STATE_COLUMNS.join(",")}\n${states.map(line).join("\n")}\n`);
   };
 
@@ -599,6 +696,30 @@ describe("a store put back to an earlier copy draws sample ids again", () => {
     await setLocality((await rows(conn, "SELECT min(entity_id) FROM sample"))[0]![0] as number, "Alsea");
     await recordSampleChanges(read(), table, { source: "reconcile", at: AT });
     expect(await restartRows()).toEqual([]);
+  });
+
+  it("deleting the newest sample may write one, and it hides only that sample's own entries, not another sample's", async () => {
+    const kept = await sample("1");
+    const newest = await sample("2");
+    await recordSampleChanges(read(), table, { source: "reconcile", at: AT });
+    const store = await readStoreOrigin(read());
+    await writeFile(
+      table.log,
+      `${header}\n${[entry(kept, store.identity, "kept"), entry(newest, store.identity, "gone")].map((e) => Object.values(e).join(",")).join("\n")}\n`,
+    );
+    await deleteSample(newest);
+    // The first pass takes the deleted sample's row out of `sample_state`; the next sees the highest id it holds below the file's.
+    await recordSampleChanges(read(), table, { source: "reconcile", at: AT });
+    await recordSampleChanges(read(), table, { source: "reconcile", at: AT });
+    // The row names the id of the sample that was kept.
+    expect(await restartRows()).toEqual([[String(kept), "reconcile"]]);
+    const asked = (id: number, number: string) =>
+      readSampleHistory(read(), table.log, { store: store.identity, id: String(id), collector: "name:Ada Collector", sample_number: number, date_start: "2026-07-14" });
+    expect((await asked(kept, "1")).map((c) => c.new_value)).toEqual(["kept"]);
+    expect(await asked(newest, "2")).toEqual([]);
+    // Said once.
+    await recordSampleChanges(read(), table, { source: "reconcile", at: AT });
+    expect(await restartRows()).toHaveLength(1);
   });
 
   it("names an id below the samples made since: a pass run after new samples drew ids does not leave their ids unprotected", async () => {
@@ -728,6 +849,42 @@ describe("the history across the old file and the table", () => {
     }
   });
 
+  it("reads the same for the panel (a few queries) as for the whole table, for a history with joining, a shared reference and a restart", async () => {
+    const a = await sample("1");
+    const c = await sample("3");
+    await oldRelease("2026-11-20T00:00:00.000Z");
+    await boot();
+    await filedByReference();
+    await setLocality(a, "Adair");
+    await setLocality(c, "Linn");
+    await recordSampleChanges(read(), live(), { source: "reconcile", at: "2026-12-08T00:00:00.000Z" });
+    // A second sample arrives on a's reference, and a third joins it by being renumbered onto it: the reference is shared.
+    const b = await sample("1");
+    await recordSampleChanges(read(), live(), { source: "reconcile", at: "2026-12-09T00:00:00.000Z" });
+    const d = await sample("4");
+    await recordSampleChanges(read(), live(), { source: "reconcile", at: "2026-12-10T00:00:00.000Z" });
+    await conn.run(`UPDATE sample SET sample_number = '1', locality = 'Lane' WHERE entity_id = ${d}`);
+    await recordSampleChanges(read(), live(), { source: "reconcile", at: "2026-12-11T00:00:00.000Z" });
+    await conn.run(`UPDATE sample SET sample_number = '3' WHERE entity_id = ${d}`);
+    await recordSampleChanges(read(), live(), { source: "reconcile", at: "2026-12-12T00:00:00.000Z" });
+    expect(Number((await rows(conn, "SELECT count(*) FROM sample_change WHERE field = 'shared_reference'"))[0]![0])).toBeGreaterThanOrEqual(1);
+    let nonEmpty = 0;
+    for (const id of [a, b, c, d]) {
+      for (const shared of [false, true]) {
+        const narrow = await asked(id, shared);
+        expect(await bulk(id, shared), `sample ${id}, shared ${shared}`).toEqual(narrow);
+        if (narrow.length > 0) nonEmpty++;
+      }
+    }
+    expect(nonEmpty).toBeGreaterThan(3);
+    // A restart row over what the file holds above the first sample, and the same must hold again.
+    await conn.run(`INSERT INTO sample_change (change_id, seq, changed_at, sample_id, collector, sample_number, date_start, field, old_value, new_value, source)
+                    VALUES (nextval('entity_id_seq'), 1, TIMESTAMP '2026-12-13 00:00:00', NULL, '', '', '', 'ids_restart', '', '${c}', 'reconcile')`);
+    for (const id of [a, b, c, d]) {
+      for (const shared of [false, true]) expect(await bulk(id, shared), `after a restart, sample ${id}, shared ${shared}`).toEqual(await asked(id, shared));
+    }
+  });
+
   it("an ids_restart row hides what the file holds under higher ids, and what the table held before it", async () => {
     const a = await sample("1");
     const b = await sample("2");
@@ -846,6 +1003,82 @@ describe("the journal", () => {
     // From here the journal follows the store: the next pass is appended, and a second check finds nothing wrong.
     await pass({ where: `s.entity_id = ${a}`, author: "ada" });
     expect((await journalRecords(table.journal!)).map((r) => r[8])).toEqual(["locality", "locality", "store_restored", "locality"]);
+    expect(await syncJournal(read(), table.journal!)).toEqual({ cutOff: 0, appended: 0, restored: false, setAside: null });
+  });
+
+  it("two checks after a restore record, with the store unchanged between them, add nothing more", async () => {
+    const a = await sample("1");
+    await pass();
+    await setLocality(a, "Alsea");
+    await pass({ where: `s.entity_id = ${a}`, author: "ada" });
+    await setLocality(a, "Adair");
+    await pass({ where: `s.entity_id = ${a}`, author: "ada" });
+    await conn.run("DELETE FROM sample_change WHERE new_value = 'Adair'");
+    expect(await syncJournal(read(), table.journal!)).toMatchObject({ restored: true });
+    const after = await readFile(table.journal!, "utf8");
+    // The last record is now the restore record. It names a row the store holds, so the journal is level with it.
+    for (let i = 0; i < 2; i++) {
+      expect(await syncJournal(read(), table.journal!)).toEqual({ cutOff: 0, appended: 0, restored: false, setAside: null });
+    }
+    expect(await readFile(table.journal!, "utf8")).toBe(after);
+  });
+
+  it("resumes after a restore from the last row the journal and the store share, so the store's later rows are written behind the record", async () => {
+    const a = await sample("1");
+    await pass();
+    await setLocality(a, "Alsea");
+    await pass({ where: `s.entity_id = ${a}`, author: "ada" });
+    await setLocality(a, "Adair");
+    await pass({ where: `s.entity_id = ${a}`, author: "ada" });
+    // The store goes back to after the first change, and makes two more that the journal never hears of.
+    await conn.run("DELETE FROM sample_change WHERE new_value = 'Adair'");
+    for (const place of ["Linn", "Lane"]) {
+      await setLocality(a, place);
+      await recordSampleChanges(read(), { ...table, journal: undefined }, { source: "app", author: "ada", at: AT, where: `s.entity_id = ${a}` });
+    }
+    const sync = await syncJournal(read(), table.journal!);
+    expect(sync).toMatchObject({ restored: true, appended: 2 });
+    const records = await journalRecords(table.journal!);
+    expect(records.map((r) => [r[8], r[10]])).toEqual([
+      ["locality", "Alsea"],
+      ["locality", "Adair"],
+      ["store_restored", String(records[0]![1])],
+      ["locality", "Linn"],
+      ["locality", "Lane"],
+    ]);
+    expect(await syncJournal(read(), table.journal!)).toEqual({ cutOff: 0, appended: 0, restored: false, setAside: null });
+  });
+
+  it("cuts a half-written record back by bytes, with multibyte letters before it, and leaves everything before it as it was", async () => {
+    const ids = [await sample("1"), await sample("2")];
+    await pass();
+    for (const id of ids) await setLocality(id, `Café ☕ ${id}`);
+    await pass();
+    const whole = await readFile(table.journal!);
+    await writeFile(table.journal!, Buffer.concat([whole, Buffer.from('store-x,9,9,"half a rec')]));
+    const sync = await syncJournal(read(), table.journal!);
+    expect(sync.cutOff).toBe(Buffer.byteLength('store-x,9,9,"half a rec'));
+    expect(Buffer.compare(await readFile(table.journal!), whole)).toBe(0);
+  });
+
+  it("reads the cells by the names in its own header, so a journal with its columns in another order is read as what it says", async () => {
+    const a = await sample("1");
+    await pass();
+    await setLocality(a, "Alsea");
+    await pass({ where: `s.entity_id = ${a}`, author: "ada" });
+    const records = parseCsv(await readFile(table.journal!, "utf8"));
+    const order = [...records[0]!.keys()].reverse();
+    const q = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
+    await writeFile(table.journal!, `${records.map((r) => order.map((i) => q(r[i]!)).join(",")).join("\n")}\n`);
+    expect(await syncJournal(read(), table.journal!)).toEqual({ cutOff: 0, appended: 0, restored: false, setAside: null });
+    // What it appends next follows its own order too.
+    await setLocality(a, "Adair");
+    await pass({ where: `s.entity_id = ${a}`, author: "ada" });
+    const lines = (await readFile(table.journal!, "utf8")).trimEnd().split("\n");
+    expect(lines[0]).toBe(order.map((i) => records[0]![i]).join(","));
+    expect(lines).toHaveLength(3);
+    const named = parseCsv(`${lines[0]}\n${lines[2]}`);
+    expect(named[1]![named[0]!.indexOf("new_value")]).toBe("Adair");
     expect(await syncJournal(read(), table.journal!)).toEqual({ cutOff: 0, appended: 0, restored: false, setAside: null });
   });
 

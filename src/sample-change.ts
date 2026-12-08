@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, stat, writeFile, appendFile, open } from "node:fs/promises";
+import { mkdir, readFile, rename, stat, writeFile, appendFile, open, truncate } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { parseCsv } from "./corrections.js";
 import type { StateReader } from "./person-change.js";
@@ -237,7 +237,7 @@ export const SAMPLE_STATE_SNAPSHOT = "data/sample-state.csv";
 export const SAMPLE_JOURNAL = "data/sample-journal.csv";
 
 export interface SampleLogPaths {
-  /** The old, frozen file of entries (SAMPLE_CHANGE_LOG). Never written where `table` is set. */
+  /** The old, frozen file of entries (SAMPLE_CHANGE_LOG). It is read, and nothing writes it. */
   log: string;
   /**
    * The journal file the table's entries are copied to after each commit (SAMPLE_JOURNAL). Not set: no journal is
@@ -245,8 +245,8 @@ export interface SampleLogPaths {
    */
   journal?: string;
   /**
-   * The snapshot file. Where `table` is not set it is the snapshot itself. Where it is,
-   * it is only the file the snapshot is imported from, once (importSampleSnapshot).
+   * The snapshot file the release before this one wrote. The snapshot is the table `sample_state`; this is only the
+   * file it is imported from, once (`importFile`), and nothing writes it.
    */
   state: string;
 }
@@ -1377,7 +1377,7 @@ async function commitPass(
 
 /**
  * The references the log already says were shared: the old file's lines and, in the table, its `shared_reference`
- * rows, as `sharedKey`s. Only the file's own for a pass over a snapshot file.
+ * rows, as `sharedKey`s.
  */
 async function knownSharedReferences(read: StateReader, paths: SampleLogPaths, backend: SnapshotBackend): Promise<Set<string>> {
   const known = new Set(((await readSampleLog(paths.log)).shared ?? []).map((r) => sharedKey(r.store, r)));
@@ -1399,6 +1399,13 @@ async function knownSharedReferences(read: StateReader, paths: SampleLogPaths, b
  * The id named is the lowest of: the store's last drawn id, `cap` (a pass for a sample just made names the id before
  * it), and the highest sample id `sample_state` holds. A pass run after the store drew ids for new samples would
  * otherwise name an id above theirs, and leave the old entries under those ids to be shown.
+ *
+ * Deleting the newest sample lowers the highest id in `sample_state`, and if the old file files entries under the
+ * deleted sample's id, a row is written that names the id below it. That is harmless: a row that names too low an id
+ * hides more, never less, and what it hides is what the file and the table hold under ids above it. Every sample the
+ * store has is either in `sample_state` (so at or below the id named) or made since (so above every id the file
+ * holds), so the only entries hidden are the deleted sample's own, which no page or export reads. It is written
+ * once, and the next pass finds nothing above it.
  */
 async function restartRow(read: StateReader, paths: SampleLogPaths, store: SnapshotOrigin, cap: number): Promise<number | null> {
   if (store.identity === "") return null;
@@ -1411,12 +1418,12 @@ async function restartRow(read: StateReader, paths: SampleLogPaths, store: Snaps
   for (const r of await read(`SELECT new_value FROM sample_change WHERE field = '${IDS_RESTART}'`)) {
     if (/^\d+$/.test(String(r.new_value))) limit = Math.min(limit, Number(r.new_value));
   }
-  let top = 0;
+  let highest = 0;
   for (const id of filed) {
     if (id > limit) break;
-    top = id;
+    highest = id;
   }
-  return top > bound ? bound : null;
+  return highest > bound ? bound : null;
 }
 
 // ── The journal ──────────────────────────────────────────────────────────
@@ -1466,27 +1473,28 @@ interface JournalRecord {
 const ENTRY_COLUMNS = `change_id, seq, ${AT_TEXT_SQL} AS at, CAST(sample_id AS BIGINT) AS sample_id, collector, sample_number, date_start, field, old_value, new_value,
          coalesce(author, '') AS author, CAST(author_person_id AS BIGINT) AS author_person_id, source, coalesce(reason, '') AS reason, CAST(job_run_id AS BIGINT) AS job_run_id`;
 
-const journalLine = (store: string, r: Record<string, unknown>): string =>
-  [
+/** One record, with its cells in the order of `columns` (the journal's own header, which is read, not assumed). */
+const journalLine = (store: string, r: Record<string, unknown>, columns: readonly string[] = JOURNAL_COLUMNS): string => {
+  const values: Record<string, unknown> = {
     store,
-    r.change_id,
-    r.seq,
-    r.at,
-    r.sample_id ?? "",
-    r.collector,
-    r.sample_number,
-    r.date_start,
-    r.field,
-    r.old_value,
-    r.new_value,
-    r.author,
-    r.author_person_id ?? "",
-    r.source,
-    r.reason,
-    r.job_run_id ?? "",
-  ]
-    .map((v) => cell(String(v)))
-    .join(",");
+    change_id: r.change_id,
+    seq: r.seq,
+    at: r.at,
+    sample_id: r.sample_id ?? "",
+    collector: r.collector,
+    sample_number: r.sample_number,
+    date_start: r.date_start,
+    field: r.field,
+    old_value: r.old_value,
+    new_value: r.new_value,
+    author: r.author,
+    author_person_id: r.author_person_id ?? "",
+    source: r.source,
+    reason: r.reason,
+    job_run_id: r.job_run_id ?? "",
+  };
+  return columns.map((c) => cell(String(values[c] ?? ""))).join(",");
+};
 
 /**
  * The end of the last whole record of `text`: after a newline that is outside any quoted value. A record cut off
@@ -1506,6 +1514,8 @@ function wholeLength(text: string): number {
 interface JournalState {
   /** This process has checked the journal against the store. */
   verified: boolean;
+  /** The cells of each record, in the order of the journal's header. */
+  columns: readonly string[];
   /** The last (change_id, seq) the journal holds, or null where it holds none. */
   last: [number, number] | null;
 }
@@ -1525,6 +1535,35 @@ export interface JournalSync {
 }
 
 /**
+ * The last record of the journal that the store also holds, with the same instant. `end` says it is the journal's
+ * last record, which is the ordinary case (the journal is level with the store or behind it). Otherwise the store was
+ * put back, and the place is the last row they share, looked for backwards from the end in steps of a few hundred
+ * records so that a store put back by one pass costs one query. A restore record stands for the row it names. Null
+ * where they share none.
+ */
+async function lastShared(read: StateReader, records: readonly JournalRecord[]): Promise<{ place: [number, number]; end: boolean } | null> {
+  const STEP = 400;
+  const newest = records[records.length - 1];
+  for (let hi = records.length; hi > 0; hi -= STEP) {
+    const chunk = records.slice(Math.max(0, hi - STEP), hi);
+    const wanted = chunk.filter((r) => r.change_id > 0);
+    const found =
+      wanted.length === 0
+        ? []
+        : await read(`SELECT change_id, seq, ${AT_TEXT_SQL} AS at FROM sample_change WHERE (change_id, seq) IN (${wanted.map((r) => `(${r.change_id}, ${r.seq})`).join(", ")})`);
+    const instants = new Map(found.map((f) => [`${f.change_id}:${f.seq}`, String(f.at)]));
+    for (const r of [...chunk].reverse()) {
+      // A restore record that names no row stands for the empty store.
+      if (r.field === STORE_RESTORED && r.change_id === 0) return { place: [0, 0], end: r === newest };
+      // A restore record carries the instant of the row it names in its old_value cell.
+      const instant = r.field === STORE_RESTORED ? r.old_value : r.at;
+      if (instants.get(`${r.change_id}:${r.seq}`) === instant) return { place: [r.change_id, r.seq], end: r === newest };
+    }
+  }
+  return null;
+}
+
+/**
  * Check the journal against the store, then make it say everything the store says. Run before the first pass of
  * each process (the app's boot and every command-line run), and again after a failed append.
  *
@@ -1538,7 +1577,7 @@ export interface JournalSync {
  */
 export async function syncJournal(read: StateReader, journal: string): Promise<JournalSync> {
   const result: JournalSync = { cutOff: 0, appended: 0, restored: false, setAside: null };
-  const state: JournalState = { verified: false, last: null };
+  const state: JournalState = { verified: false, columns: JOURNAL_COLUMNS, last: null };
   journals.set(journal, state);
   const store = String((await read(STORE_IDENTITY_SQL))[0]?.identity ?? "");
   await mkdir(dirname(journal), { recursive: true });
@@ -1550,15 +1589,28 @@ export async function syncJournal(read: StateReader, journal: string): Promise<J
   }
   const whole = wholeLength(text);
   if (whole < text.length) {
-    result.cutOff = Buffer.byteLength(text) - Buffer.byteLength(text.slice(0, whole));
-    await writeFile(journal, text.slice(0, whole));
+    // Cut the file back to the end of the last whole record, by its length in bytes: nothing before it is rewritten.
+    const keep = Buffer.byteLength(text.slice(0, whole));
+    result.cutOff = Buffer.byteLength(text) - keep;
+    await truncate(journal, keep);
     text = text.slice(0, whole);
   }
-  const records = text === "" ? [] : parseCsv(text).slice(1);
+  const table = text === "" ? [] : parseCsv(text);
+  // The cells are found by the names in the file's own header, so a journal with its columns in another order, or
+  // with one more, is still read as what it says.
+  const header = table[0] ?? [];
+  const at = (name: string) => header.indexOf(name);
+  const needed = ["store", "change_id", "seq", "at", "field", "old_value"];
+  if (text !== "" && needed.some((n) => at(n) === -1)) {
+    result.setAside = await asideName(journal, "unreadable");
+    await rename(journal, result.setAside);
+    console.warn(`${journal} has a header this code cannot read: set aside as ${result.setAside}, and written again from this store`);
+    text = "";
+  } else if (text !== "") state.columns = header;
   const parsed: JournalRecord[] = [];
-  for (const r of records) {
-    if (r.length !== JOURNAL_COLUMNS.length) continue;
-    parsed.push({ store: r[0]!, change_id: Number(r[1]), seq: Number(r[2]), at: r[3]!, field: r[8]!, old_value: r[9]! });
+  for (const r of text === "" ? [] : table.slice(1)) {
+    if (r.length !== header.length) continue;
+    parsed.push({ store: r[at("store")]!, change_id: Number(r[at("change_id")]), seq: Number(r[at("seq")]), at: r[at("at")]!, field: r[at("field")]!, old_value: r[at("old_value")]! });
   }
   const last = parsed[parsed.length - 1];
   let from: [number, number] = [0, 0];
@@ -1569,17 +1621,17 @@ export async function syncJournal(read: StateReader, journal: string): Promise<J
     console.warn(`${journal} is another store's journal: set aside as ${result.setAside}, and written again from this store`);
     text = "";
   } else if (last !== undefined) {
-    const position: [number, number] = [last.change_id, last.seq];
-    // A restore record carries the instant of the store's row at its position in its old_value cell.
-    const instant = last.field === STORE_RESTORED ? last.old_value : last.at;
-    if (position[0] > 0) {
-      const found = await read(`SELECT ${AT_TEXT_SQL} AS at FROM sample_change WHERE change_id = ${position[0]} AND seq = ${position[1]}`);
-      if (found.length === 1 && String(found[0]!.at) === instant) from = position;
-      else {
-        const [top] = await read(`SELECT change_id, seq, ${AT_TEXT_SQL} AS at FROM sample_change ORDER BY change_id DESC, seq DESC LIMIT 1`);
-        const c = top === undefined ? 0 : Number(top.change_id);
-        const sq = top === undefined ? 0 : Number(top.seq);
-        const lines = journalLine(store, {
+    const sharedPlace = await lastShared(read, parsed);
+    if (sharedPlace !== null && sharedPlace.end) from = sharedPlace.place;
+    else {
+      // The journal's last record is not in the store as it says (or no longer is): the store was put back. The record
+      // names the last row the journal and the store still share, and the store's rows after it are written behind it.
+      const shared = sharedPlace === null ? null : sharedPlace.place;
+      const [c, sq] = shared ?? [0, 0];
+      const [row] = c > 0 ? await read(`SELECT ${AT_TEXT_SQL} AS at FROM sample_change WHERE change_id = ${c} AND seq = ${sq}`) : [];
+      const lines = journalLine(
+        store,
+        {
           change_id: c,
           seq: sq,
           at: new Date().toISOString(),
@@ -1588,23 +1640,24 @@ export async function syncJournal(read: StateReader, journal: string): Promise<J
           sample_number: "",
           date_start: "",
           field: STORE_RESTORED,
-          old_value: top === undefined ? "" : top.at,
+          old_value: row === undefined ? "" : row.at,
           new_value: String(c),
           author: "",
           author_person_id: "",
           source: "reconcile",
           reason: "",
           job_run_id: "",
-        });
-        await appendFile(journal, `${lines}\n`);
-        console.warn(
-          `${journal} ends at change ${position[0]}, seq ${position[1]}, which this store does not have as the journal says: the store was ` +
-            `put back to an earlier copy. A restore record was appended, and the journal follows the store from change ${c}.`,
-        );
-        result.restored = true;
-        from = [c, sq];
-      }
-    } else from = position;
+        },
+        state.columns,
+      );
+      await appendFile(journal, `${lines}\n`);
+      console.warn(
+        `${journal} ends at change ${last.change_id}, seq ${last.seq}, which this store does not have as the journal says: the store was ` +
+          `put back to an earlier copy. A restore record was appended, and the journal follows the store from change ${c}, seq ${sq}, the last row they share.`,
+      );
+      result.restored = true;
+      from = [c, sq];
+    }
   }
   // No journal at all, an empty one, or another store's that was just set aside: it begins with the header.
   if (text === "") await writeFile(journal, `${JOURNAL_HEADER}\n`);
@@ -1621,7 +1674,7 @@ async function appendMissing(read: StateReader, journal: string, store?: string)
   const [c, s] = state.last ?? [0, 0];
   const missing = await read(`SELECT ${ENTRY_COLUMNS} FROM sample_change WHERE ${sqlRowAfter(c, s)} ORDER BY change_id, seq`);
   if (missing.length === 0) return 0;
-  await appendFile(journal, `${missing.map((r) => journalLine(identity, r)).join("\n")}\n`);
+  await appendFile(journal, `${missing.map((r) => journalLine(identity, r, state.columns)).join("\n")}\n`);
   const end = missing[missing.length - 1]!;
   state.last = [Number(end.change_id), Number(end.seq)];
   return missing.length;
@@ -2212,7 +2265,9 @@ async function fileSignature(path: string): Promise<string> {
     return `${s.size}:${s.mtimeMs}`;
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return "none";
-    throw err;
+    // A file that cannot be examined (permissions) has no size to compare. The import itself meets the same error and
+    // refuses with it, so the cause is reported once and the file is tried again when it can be examined.
+    return `unreadable:${(err as NodeJS.ErrnoException).code ?? "unknown"}`;
   }
 }
 
@@ -2241,6 +2296,15 @@ async function settleImport(read: StateReader, paths: SampleLogPaths, source: Sa
     if (held.signature === (await fileSignature(paths.state))) return { refused: held.refused };
   }
   return { refused: (await tryImport(read, paths, source)).refused };
+}
+
+/** Rename a file whose contents are already in the store. A failure is reported and does not undo or refuse anything. */
+async function renameOrWarn(from: string, to: string): Promise<void> {
+  try {
+    await rename(from, to);
+  } catch (err) {
+    console.warn(`${from} could not be renamed to ${to} (${(err as Error).message}); its contents are in the store already`);
+  }
 }
 
 /** A name beside `path` for a file being set aside, that no earlier file already has: a counter is added where it does. */
@@ -2292,7 +2356,7 @@ async function importFile(read: StateReader, paths: SampleLogPaths, source: Samp
       `${paths.state} is a snapshot file beside a sample_state table that already has rows: an older release wrote it, ` +
         `or someone put it back. It is ignored and moved to ${aside}`,
     );
-    await rename(paths.state, aside);
+    await renameOrWarn(paths.state, aside);
     return { ...NOT_IMPORTED, tableWasFilled };
   }
   let held: PassSnapshot | null = null;
@@ -2383,7 +2447,9 @@ async function importFile(read: StateReader, paths: SampleLogPaths, source: Samp
   } finally {
     if (staged) await read(`DROP TABLE IF EXISTS ${staging}`).catch(() => {});
   }
-  await rename(paths.state, `${paths.state}.imported`);
+  // The rows are in the store. A rename that fails now is a warning, not a refusal: the import is done, and the file
+  // beside a filled table is set aside at the next boot.
+  await renameOrWarn(paths.state, await asideName(paths.state, "imported"));
   return { imported: true, pass, rows: byId.size, appended: out.rows.length, seeded: pass.seeded, dropped: 0, tableWasFilled, refused: null };
 }
 
@@ -2393,9 +2459,16 @@ export interface BootSampleHistory {
 }
 
 /**
+ * Why the app must not start after `bootSampleHistory`, or null when it may. A snapshot file that was refused or could
+ * not be imported leaves the store with no recorded history behind it, and an app that went on would record the next
+ * edits against nothing. The reason is what the app prints and reports before it exits (ADR 0009).
+ */
+export const bootStopReason = (boot: BootSampleHistory): string | null => boot.imported.refused ?? boot.pass.refused;
+
+/**
  * What the app does at boot for a store whose snapshot is the table: bring the journal up to the store (which finds a
- * store that was put back), import the snapshot file if there is one, then make the full pass. A store whose paths do
- * not say `table` has only the pass.
+ * store that was put back), import the snapshot file if there is one, then make the full pass (skipped after an
+ * import that has just made it, unless the store needs a restart row).
  */
 export function bootSampleHistory(read: StateReader, paths: SampleLogPaths, opts: SampleRecordOptions): Promise<BootSampleHistory> {
   return queuedPass(paths, async () => {
@@ -2561,7 +2634,10 @@ const emptyNewPart = (): NewPart => ({ byId: new Map(), byKey: new Map(), restar
 /** Whether `part` holds no entry and no marker. */
 export const newPartIsEmpty = (part: NewPart): boolean => part.byId.size === 0 && part.restarts.length === 0 && part.shared.size === 0;
 
-const placeOf = (e: { change_id?: number; seq?: number }): number => (e.change_id ?? 0) * 4_294_967_296 + (e.seq ?? 0);
+/** Where a row stands in the order written: its change id and then its sequence number, compared as a pair. */
+type Place = readonly [number, number];
+const placeOf = (e: { change_id?: number; seq?: number }): Place => [e.change_id ?? 0, e.seq ?? 0];
+const placeAfter = (a: Place, b: Place): boolean => (a[0] !== b[0] ? a[0] > b[0] : a[1] > b[1]);
 
 function addToNewPart(part: NewPart, store: string, r: Record<string, unknown>): void {
   const field = String(r.field);
@@ -2662,10 +2738,11 @@ function entriesOf(index: HistoryIndex, fresh: NewPart, store: string, id: strin
   const added = fresh.byId.get(id) ?? [];
   if (fresh.restarts.length === 0) return added.length === 0 ? old : [...old, ...added];
   const number = Number(id);
-  let after = -1;
-  for (const r of fresh.restarts) if (number > r.lastId) after = Math.max(after, placeOf(r));
-  if (after === -1) return added.length === 0 ? old : [...old, ...added];
-  return added.filter((e) => placeOf(e) > after);
+  let after: Place | null = null;
+  for (const r of fresh.restarts) if (number > r.lastId && (after === null || placeAfter(placeOf(r), after))) after = placeOf(r);
+  if (after === null) return added.length === 0 ? old : [...old, ...added];
+  const from = after;
+  return added.filter((e) => placeAfter(placeOf(e), from));
 }
 
 /** How many samples join at `key` (HistoryIndex.joining), across both parts. */

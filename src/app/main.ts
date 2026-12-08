@@ -5,7 +5,7 @@ import { openAppDb, seedAdmins } from "./db.js";
 import { CURATED_OVERLAY, mergeOverlays, readOverlay } from "../person-overlay.js";
 import { cachedPipelineJwt } from "../inat-jwt.js";
 import { kyselyReader, recordPersonChanges } from "../person-change.js";
-import { bootSampleHistory, readSampleChanges } from "../sample-change.js";
+import { bootSampleHistory, bootStopReason, readSampleChanges } from "../sample-change.js";
 import { loadPlantListAtBoot } from "../load-plant-list.js";
 import { ensureSampleOverlayFile } from "../sample-overlay.js";
 import { ensureProgramContactsFile } from "../program-contacts.js";
@@ -130,6 +130,16 @@ try {
     { source: "reconcile" },
   );
   const samples = boot.pass;
+  const stop = bootStopReason(boot);
+  if (stop !== null) {
+    // Going on would leave the store with no history behind it and record the next edits against nothing. Exit with
+    // the reason, without listening, so the deploy fails its health check and is rolled back.
+    console.error(`sample history cannot start: ${stop}`);
+    reportError(new Error(`sample history cannot start: ${stop}`), { step: "boot" });
+    await flushErrorReporting().catch(() => undefined);
+    await close().catch(() => undefined);
+    process.exit(1);
+  }
   if (boot.imported.imported) {
     console.log(
       `sample snapshot imported from ${config.sampleStatePath} into the store: ${boot.imported.rows} row(s), ` +
@@ -236,6 +246,7 @@ const app = createApp({
   personChangesPath: config.personChangesPath,
   sampleChangesPath: config.sampleChangesPath,
   sampleStatePath: config.sampleStatePath,
+  sampleJournalPath: config.sampleJournalPath,
   conn: appConn,
   printConn,
   mintConn,

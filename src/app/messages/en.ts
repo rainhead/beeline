@@ -596,8 +596,18 @@ export const en = {
     fixOnInat: "Fix on iNaturalist",
     editSample: "Edit this sample",
     /** The heading over the samples that have no issue and are only waiting on labels. */
-    waitingHeading: "Waiting on labels",
-    waitingNote: "Labels usually print every one to two weeks.",
+    // Until the labels are mailed, so a sample whose labels have printed is still here.
+    waitingHeading: "Labels on their way",
+    waitingNote: "Labels usually print every one to two weeks, and are then mailed to you.",
+    /** The notes over a dashboard section of observations that are not samples yet, said of them all at once. */
+    observationsNote: {
+      stillZero:
+        "These observations still say 0 specimens, so they are not samples yet and have nothing to print. " +
+        "Once you have checked the place, coordinates, and count, enter how many you collected.",
+      noNumber:
+        "These observations are in your atlas's iNaturalist project with their sample numbers left blank, so they are not samples yet. " +
+        "If you collected bees from the plant, enter the sample number on the observation.",
+    },
     /**
      * A sentence after a dashboard section's instruction, saying how to fix it from the table itself. `pencil` is the
      * pencil icon as the table draws it, with the word "pencil" for a screen reader.

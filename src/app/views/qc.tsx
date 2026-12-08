@@ -449,7 +449,7 @@ function ObservationSection({ m, rows, kind, copy }: { m: Messages; rows: Dashbo
       <h2>
         {m.qc.sectionHeading[kind]} · {m.format.number(rows.length)} <Chip tone="warning">{m.qc.headsUp}</Chip>
       </h2>
-      <p>{copy.note}</p>
+      <p>{m.qc.observationsNote[kind]}</p>
       <DataTable rows={rows} columns={columns} />
     </>
   );

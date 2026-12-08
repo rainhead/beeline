@@ -1383,39 +1383,6 @@ const chunks = <T>(list: readonly T[], size: number): T[][] => {
 
 const numericIds = (ids: Iterable<string>): string[] => [...ids].filter((id) => /^\d+$/.test(id));
 
-/**
- * The highest sample id the log has filed under `identity` that no
- * `ids_restart` line hides: each such line drops the ids above its last one,
- * as the history reader does, and what was filed under ids at or below it still counts. A store whose last
- * drawn id is below this has been put back to an earlier copy and will draw
- * ids the log already has entries under (ADR 0009, replacing the comparison
- * with the snapshot file's first line).
- *
- * The comparison is with `entity_id_seq`'s last value, which every entity
- * draws from and which only rises, so it is above any sample's id. Ids a
- * rolled-back transaction drew raise the last value and never appear in the
- * log, so they cannot make this false (ADR 0007's addendum of 2026-11-14).
- */
-export async function highestFiledId(logPath: string, identity: string): Promise<number> {
-  const log = await readSampleLog(logPath);
-  // The ids filed so far that a restart has not hidden: each restart drops the ids above its last one, as the
-  // history reader does (historyIndex), so what was filed under ids at or below it still counts.
-  const ids = new Set<number>();
-  const mine = log.restarts.filter((r) => r.store === identity);
-  let next = 0;
-  const restart = (lastId: number) => {
-    for (const id of [...ids]) if (id > lastId) ids.delete(id);
-  };
-  log.changes.forEach((c, i) => {
-    while (next < mine.length && mine[next]!.before <= i) restart(mine[next++]!.lastId);
-    if (c.store === identity && c.sample_id !== "") ids.add(Number(c.sample_id));
-  });
-  while (next < mine.length) restart(mine[next++]!.lastId);
-  let top = 0;
-  for (const id of ids) if (id > top) top = id;
-  return top;
-}
-
 const READ_COLUMNS = `CAST(sample_id AS VARCHAR) AS sample_id, ${STATE_COLUMNS.join(", ")}`;
 
 /** The snapshot as the `sample_state` table, read and written through the store's own reader. */
@@ -1591,7 +1558,10 @@ async function knownSharedReferences(read: StateReader, paths: SampleLogPaths, b
 async function restartRow(read: StateReader, paths: SampleLogPaths, store: SnapshotOrigin, cap: number): Promise<number | null> {
   if (store.identity === "") return null;
   const filed = filedIds(await readSampleLog(paths.log), store.identity);
-  if (filed.length === 0 || filed[filed.length - 1]! <= store.highestId) return null;
+  if (filed.length === 0) return null;
+  // The id the row would name: below any sample the store has drawn an id for since the table last recorded one.
+  const [state] = await read("SELECT CAST(max(sample_id) AS BIGINT) AS top FROM sample_state");
+  const bound = Math.min(store.highestId, cap, state?.top == null ? Infinity : Number(state.top));
   let limit = Infinity;
   for (const r of await read(`SELECT new_value FROM sample_change WHERE field = '${IDS_RESTART}'`)) {
     if (/^\d+$/.test(String(r.new_value))) limit = Math.min(limit, Number(r.new_value));
@@ -1601,10 +1571,7 @@ async function restartRow(read: StateReader, paths: SampleLogPaths, store: Snaps
     if (id > limit) break;
     top = id;
   }
-  if (top <= store.highestId) return null;
-  const [state] = await read("SELECT CAST(max(sample_id) AS BIGINT) AS top FROM sample_state");
-  const held = state?.top == null ? Infinity : Number(state.top);
-  return Math.min(store.highestId, cap, held);
+  return top > bound ? bound : null;
 }
 
 // ── The journal ──────────────────────────────────────────────────────────

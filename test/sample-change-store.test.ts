@@ -33,6 +33,7 @@ let file: SampleLogPaths;
 /** A pass over the store: the table, the frozen file, the journal. */
 let table: SampleLogPaths;
 const AT = "2026-12-07T10:00:00.000Z";
+const header = "at,collector,sample_number,date_start,field,old_value,new_value,author,source,reason,store,sample_id";
 
 beforeEach(async () => {
   ({ conn, instance } = await createMemoryDb());
@@ -316,7 +317,7 @@ describe("importing the snapshot file", () => {
     expect(boot.imported.appended).toBe(1);
     expect(await stored()).toEqual([expect.objectContaining({ field: "locality", new_value: "Alsea", sample_id: String(id) })]);
     expect((await rows(conn, `SELECT locality FROM sample_state WHERE sample_id = ${id}`))[0]![0]).toBe("Alsea");
-    expect(await readFile(file.log, "utf8")).toBe(logBefore);
+    expect(await readFile(file.log, "utf8").catch(() => "")).toBe(logBefore);
     const writes = ran.filter((s) => touches("sample_state")(s) || touches("sample_change")(s));
     expect(writes).toHaveLength(1);
     expect(writes[0]).toMatch(/INSERT INTO sample_change[\s\S]*MERGE INTO sample_state/);
@@ -420,12 +421,19 @@ describe("the observation a snapshot row with no id is given to its sample by", 
     await writeFile(path, `${STATE_COLUMNS.join(",")}\n${states.map(line).join("\n")}\n`);
   };
 
+  /** A person whose display name another person shares and who has no iNat account: no collector reference names them. */
+  const twinsWithoutReference = async (): Promise<number> => {
+    await conn.run("INSERT INTO person (display_name) VALUES ('Twin Name'), ('Twin Name')");
+    return Number((await rows(conn, "SELECT min(entity_id) FROM person WHERE display_name = 'Twin Name'"))[0]![0]);
+  };
+
   it("counts every holder, the samples the pass cannot speak for included: a shared observation is not given to either", async () => {
     // Two samples with no collector reference hold observation 555, and a third with a reference holds none.
     await sample("1");
-    const a = await sample("7", { inat_observation_id: "555" });
-    const b = await sample("8", { inat_observation_id: "555" });
-    await conn.run(`DELETE FROM sample_collector WHERE sample_id IN (${a}, ${b})`);
+    const nameless = await twinsWithoutReference();
+    const a = await sample("7", { inat_observation_id: "555", collector_id: String(nameless) });
+    const b = await sample("8", { inat_observation_id: "555", collector_id: String(nameless) });
+    expect([a, b]).toHaveLength(2);
     await oldFile(file.state, [{ number: "1", observation: "", collector: "name:Ada Collector" }, { number: "9", observation: "555" }]);
     const boot = await bootSampleHistory(read(), { ...table, state: file.state, log: file.log }, { source: "reconcile", at: AT });
     expect(boot.imported.refused).toMatch(/1 row\(s\)/);
@@ -436,8 +444,7 @@ describe("the observation a snapshot row with no id is given to its sample by", 
 
   it("gives the row to the one sample that holds the observation, though the pass has no state for it", async () => {
     await sample("1");
-    const a = await sample("7", { inat_observation_id: "555" });
-    await conn.run(`DELETE FROM sample_collector WHERE sample_id = ${a}`);
+    const a = await sample("7", { inat_observation_id: "555", collector_id: String(await twinsWithoutReference()) });
     await oldFile(file.state, [{ number: "1", observation: "", collector: "name:Ada Collector" }, { number: "9", observation: "555" }]);
     const boot = await bootSampleHistory(read(), { ...table, state: file.state, log: file.log }, { source: "reconcile", at: AT });
     expect(boot.imported.refused).toBeNull();
@@ -451,7 +458,6 @@ describe("a store put back to an earlier copy draws sample ids again", () => {
     at: AT, collector: "name:Ada Collector", sample_number: "1", date_start: "2026-07-14", field: "locality", old_value: "", new_value: value,
     author: "", source: "reconcile", reason: "", store, sample_id: String(id),
   });
-  const header = "at,collector,sample_number,date_start,field,old_value,new_value,author,source,reason,store,sample_id";
   const restartRows = async () => rows(conn, "SELECT new_value, source FROM sample_change WHERE field = 'ids_restart' ORDER BY change_id");
 
   it("writes an ids_restart row when the old file holds ids the store has not drawn, once", async () => {
@@ -518,6 +524,13 @@ describe("the history across the old file and the table", () => {
     return sampleHistory(await readSampleLog(file.log), { store, id: String(id), collector: row ? String(row.collector) : null, sample_number: String(row?.sample_number), date_start: String(row?.date_start) }, shared, await readNewPart(read()));
   };
 
+  /** One entry filed before entries carried ids, under Ada's reference for sample 1, in the old file (which has a header only once something was written to it). */
+  const filedByReference = async () => {
+    const line = `2026-09-01T00:00:00.000Z,${ada},1,2026-07-14,locality,Alsea,Older,,reconcile,\n`;
+    if (await exists(file.log)) await appendFile(file.log, line);
+    else await writeFile(file.log, `${header}\n${line}`);
+  };
+
   it("shows a sample's old entries and then its new ones, newest first", async () => {
     const a = await sample("1");
     await recordSampleChanges(read(), file, { source: "reconcile", at: "2026-11-20T00:00:00.000Z" });
@@ -533,13 +546,13 @@ describe("the history across the old file and the table", () => {
 
   it("applies an arrival in the table across both parts: what the file holds under the id before it is not shown", async () => {
     const a = await sample("1");
+    await sample("2");
     await recordSampleChanges(read(), file, { source: "reconcile", at: "2026-11-20T00:00:00.000Z" });
     await setLocality(a, "Alsea");
     await recordSampleChanges(read(), file, { source: "reconcile", at: "2026-11-21T00:00:00.000Z" });
     await boot();
     // The sample is entered again as arriving: its row was lost from the table.
     await conn.run(`DELETE FROM sample_state WHERE sample_id = ${a}`);
-    await sample("2");
     await recordSampleChanges(read(), live(), { source: "reconcile", at: "2026-12-08T00:00:00.000Z" });
     const history = await asked(a);
     expect(history.length).toBeGreaterThan(0);
@@ -552,12 +565,12 @@ describe("the history across the old file and the table", () => {
     const a = await sample("1");
     await recordSampleChanges(read(), file, { source: "reconcile", at: "2026-11-20T00:00:00.000Z" });
     await boot();
-    await appendFile(file.log, `2026-09-01T00:00:00.000Z,${ada},1,2026-07-14,locality,Alsea,Corvallis,,reconcile,\n`);
+    await filedByReference();
     // Only after the freeze does the sample have an entry of its own.
     await setLocality(a, "Adair");
     await recordSampleChanges(read(), live(), { source: "app", author: "ada", at: "2026-12-08T00:00:00.000Z", where: `s.entity_id = ${a}` });
     const history = await asked(a);
-    expect(history.map((c) => c.new_value)).toEqual(["Adair", "Corvallis"]);
+    expect(history.map((c) => c.new_value)).toEqual(["Adair", "Older"]);
     expect(await bulk(a)).toEqual(history);
   });
 
@@ -565,7 +578,7 @@ describe("the history across the old file and the table", () => {
     const a = await sample("1");
     await recordSampleChanges(read(), file, { source: "reconcile", at: "2026-11-20T00:00:00.000Z" });
     await boot();
-    await appendFile(file.log, `2026-09-01T00:00:00.000Z,${ada},1,2026-07-14,locality,Alsea,Corvallis,,reconcile,\n`);
+    await filedByReference();
     await setLocality(a, "Adair");
     // A second sample enters on the same reference after the freeze, as arriving: it is not joining. Make it join instead by an edit.
     const b = await sample("2");
@@ -574,7 +587,7 @@ describe("the history across the old file and the table", () => {
     await recordSampleChanges(read(), live(), { source: "reconcile", at: "2026-12-09T00:00:00.000Z" });
     for (const id of [a, b]) {
       const h = await asked(id, true);
-      expect(h.every((c) => c.new_value !== "Corvallis"), String(id)).toBe(true);
+      expect(h.every((c) => c.new_value !== "Older"), String(id)).toBe(true);
       expect(await bulk(id, true)).toEqual(h);
     }
   });
@@ -583,10 +596,10 @@ describe("the history across the old file and the table", () => {
     const a = await sample("1");
     await recordSampleChanges(read(), file, { source: "reconcile", at: "2026-11-20T00:00:00.000Z" });
     await boot();
-    await appendFile(file.log, `2026-09-01T00:00:00.000Z,${ada},1,2026-07-14,locality,Alsea,Corvallis,,reconcile,\n`);
+    await filedByReference();
     await setLocality(a, "Adair");
     await recordSampleChanges(read(), live(), { source: "app", author: "ada", at: "2026-12-08T00:00:00.000Z", where: `s.entity_id = ${a}` });
-    expect((await asked(a)).map((c) => c.new_value)).toEqual(["Adair", "Corvallis"]);
+    expect((await asked(a)).map((c) => c.new_value)).toEqual(["Adair", "Older"]);
     // Another sample stands on the reference: the pass says it was shared.
     const b = await sample("1");
     await recordSampleChanges(read(), live(), { source: "reconcile", at: "2026-12-09T00:00:00.000Z" });
@@ -596,7 +609,7 @@ describe("the history across the old file and the table", () => {
     expect(await rows(conn, "SELECT count(*) FROM sample_change WHERE field = 'shared_reference'")).toEqual([[1n]]);
     for (const id of [a, b]) {
       const h = await asked(id);
-      expect(h.every((c) => c.new_value !== "Corvallis")).toBe(true);
+      expect(h.every((c) => c.new_value !== "Older")).toBe(true);
       expect(await bulk(id)).toEqual(h);
     }
   });
@@ -678,7 +691,7 @@ describe("the journal", () => {
     await pass();
     const whole = await readFile(table.journal!, "utf8");
     // The append stopped inside the second record's quoted reason: a newline in a value is not the end of a record.
-    const cut = whole.indexOf('"quoted"', whole.indexOf('"quoted"', whole.indexOf('"quoted"') + 1) + 1) + 4;
+    const cut = whole.indexOf('"quoted"', whole.indexOf('"quoted"') + 1) + 4;
     await writeFile(table.journal!, whole.slice(0, cut));
     const sync = await syncJournal(read(), table.journal!);
     expect(sync.cutOff).toBeGreaterThan(0);

@@ -340,7 +340,7 @@ function IssueSections({ m, rows, sampleTable }: { m: Messages; rows: DashboardR
   return (
     <>
       {ordered.map((section) => (
-        <section>
+        <>
           <h3>
             {section.heading}{" "}
             <Chip tone={section.severity === "blocking" ? "blocking" : "warning"}>
@@ -349,13 +349,13 @@ function IssueSections({ m, rows, sampleTable }: { m: Messages; rows: DashboardR
           </h3>
           <p>{m.qcInstructions[section.rule] ?? section.rule}</p>
           {table(section.ids)}
-        </section>
+        </>
       ))}
       {waiting.size > 0 && (
-        <section>
+        <>
           <h3>{m.qc.waitingHeading}</h3>
           {table(waiting)}
-        </section>
+        </>
       )}
     </>
   );

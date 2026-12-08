@@ -79,6 +79,30 @@ async function qcApp() {
   return { app, conn, alice, bob };
 }
 
+
+/** The page's section headings, as text, each with its count and level: "No locality · 2 blocks printing". */
+function headings(body: string): string[] {
+  return [...body.matchAll(/<h2>(.*?)<\/h2>/g)]
+    .map((h) => h[1]!.replace(/<[^>]*>/g, "").replaceAll("&#39;", "'"))
+    .filter((h) => h.includes(" · "));
+}
+
+/** The part of the page under the heading that begins `heading`, up to the next heading. */
+function section(body: string, heading: string): string {
+  const start = body.indexOf(`<h2>${heading.replaceAll("'", "&#39;")} · `);
+  expect(start, `a section headed "${heading}"`).toBeGreaterThanOrEqual(0);
+  const next = body.indexOf("<h2>", start + 1);
+  return body.slice(start, next === -1 ? undefined : next);
+}
+
+/** The sample numbers a part of the page lists, in order: the first cell of each row. */
+function listed(html: string): string[] {
+  return [...html.matchAll(/<td class="align-code">([^<]+)/g)].map((m) => m[1]!);
+}
+
+/** Every sample number on the page, whatever its section. */
+const allListed = (body: string): string[] => listed(body);
+
 describe("the front page", () => {
   it("opens with the brand and what the site is, not a worklist title", async () => {
     const { app } = await qcApp();
@@ -108,31 +132,157 @@ describe("the front page", () => {
     expect(await (await app.request("/")).text()).not.toContain('class="atlas-mark"');
   });
 
-  it("lists the signed-in collector's flagged samples in one table, blocking first", async () => {
+  it("groups the signed-in collector's samples by issue, blocking first, each with its count", async () => {
     const { app } = await qcApp();
     const body = await (await app.request("/")).text();
-    expect(body).toContain("Sample A-7");
-    // The summary is a heading: it is what the volunteer came for.
-    expect(body).toContain("<h2>2 samples need attention (2 cannot print until fixed)");
-    expect(body).toContain("blocks printing");
-    expect(body).toContain("A field the label needs is empty");
-    // The flag is a full-width line under its row, and the missing locality
-    // marks the place cell.
-    expect(body).toContain('<tr class="flag"><td colspan="5">');
-    expect(body).toContain('<td class="flagged blocking">BentonCo, OR</td>');
+    // One heading says what is wrong, how many samples, and that it blocks printing; the instruction follows once.
+    expect(headings(body)).toEqual(["No locality · 2 blocks printing", "Labels on their way · 2"]);
+    // The summary line is gone: the headings are the counts.
+    expect(body).not.toMatch(/\d samples? needs? attention/);
+    const missing = section(body, "No locality");
+    expect(missing).toContain("The label needs a locality.");
+    // A-7 and Alice's share of Bob's trap line (B-12), listed once each.
+    expect(listed(missing).sort()).toEqual(["A-7", "B-12"]);
+    // The same table as /samples draws, so with its columns and the held-back count.
+    expect(missing).toContain("<th>Place and program</th>");
+    expect(missing).toContain("3 held back");
+    // The reasons after "held back" are the section's heading now, not repeated in every row.
+    expect(missing).not.toContain("quiet");
   });
 
-  it("marks the cell a flag is about", async () => {
-    const { app, conn, alice } = await qcApp();
+  it("puts a sample with two issues in both sections, and splits a missing field for each field", async () => {
+    const { app, conn } = await qcApp();
+    // A-7 is missing its locality; it also has no state and no country. A-8 has a locality that will not fit a label
+    // and no country either.
+    await conn.run(`UPDATE sample SET state_province = NULL, country = NULL WHERE sample_number = 'A-7'`);
+    await conn.run(`UPDATE sample SET locality = '5th St, Corvallis', country = NULL WHERE sample_number = 'A-8'`);
+    const body = await (await app.request("/")).text();
+    expect(listed(section(body, "No locality")).sort()).toEqual(["A-7", "B-12"]);
+    expect(listed(section(body, "No state"))).toEqual(["A-7"]);
+    expect(listed(section(body, "No country")).sort()).toEqual(["A-7", "A-8"]);
+    expect(listed(section(body, "Locality won't fit on the label"))).toEqual(["A-8"]);
+    // Each count in a heading is the number of samples in that table.
+    expect(headings(body).filter((h) => /^No (country|locality|state) /.test(h)).sort()).toEqual([
+      "No country · 2 blocks printing",
+      "No locality · 2 blocks printing",
+      "No state · 1 blocks printing",
+    ]);
+    // A-8 has an issue now, so it no longer only waits on labels.
+    expect(headings(body).some((h) => h.startsWith("Labels on their way"))).toBe(true);
+    expect(listed(section(body, "Labels on their way"))).not.toContain("A-8");
+  });
+
+  it("says each issue's instruction once, from the rule, and the way to fix it from the table", async () => {
+    const { app, conn } = await qcApp();
     // A-8 is clean; give it a locality the label cannot carry.
     await conn.run(`UPDATE sample SET locality = '5th St, Corvallis' WHERE sample_number = 'A-8'`);
-    void alice;
     const body = await (await app.request("/")).text();
-    expect(body).toContain('<td class="flagged blocking">5th St, Corvallis, BentonCo, OR</td>');
-    expect(body).toContain("The locality must be short (18 characters or fewer)");
+    const wontFit = section(body, "Locality won't fit on the label");
+    expect(listed(wontFit)).toEqual(["A-8"]);
+    expect(wontFit).toContain("The locality must be short (18 characters or fewer)");
+    // The Place column's pencil is how to fix it, said in a sentence with the icon in it.
+    expect(wontFit).toContain("in the Place column to choose a suggested locality.");
+    expect(wontFit).toContain("5th St, Corvallis");
+    expect(body.match(/The locality must be short/g)?.length).toBe(1);
   });
 
-  it("offers the locality named from the coordinates on a locality flag, until labels print (beeline-7i6)", async () => {
+  it("orders sections: blocking, then heads-up, then labels on their way, then observations that are not samples yet", async () => {
+    const { app, conn, alice } = await qcApp();
+    await conn.run(`INSERT INTO inat_account (person_id, inat_user_id, login) VALUES (${alice}, 501, 'alice')`);
+    // A heads-up: a state code that is no state.
+    await insertCleanSample(conn, { collector_id: String(alice), sample_number: "'A-20'", state_province: "'ZZ'" });
+    // An observation still at 0, and one with its sample number left blank.
+    await conn.run(
+      `INSERT INTO observation_field (inat_id, observed_on, user_id, user_login, sample_number_raw, specimen_count_raw)
+       VALUES (777001, DATE '${currentSeasonDate(8, 30)}', 501, 'alice', '12', '0')`,
+    );
+    await conn.run(
+      `INSERT INTO observation_field (inat_id, observed_on, user_id, user_login, sample_number_field_attached)
+       VALUES (778001, DATE '${currentSeasonDate(5, 23)}', 501, 'alice', true)`,
+    );
+    // A second blocking issue, which sorts after the first.
+    await conn.run(`UPDATE sample SET state_province = NULL WHERE sample_number = 'A-8'`);
+    const body = await (await app.request("/")).text();
+    expect(headings(body).map((h) => h.replace(/ · \d+/, ""))).toEqual([
+      "No locality blocks printing",
+      "No state blocks printing",
+      "Unknown state heads-up",
+      "Labels on their way",
+      "Still at 0 specimens heads-up",
+      "No sample number heads-up",
+    ]);
+  });
+
+  it("links to the observation's edit page on iNaturalist, except to identify a host plant", async () => {
+    const { app, conn, alice } = await qcApp();
+    await conn.run(`INSERT INTO inat_account (person_id, inat_user_id, login) VALUES (${alice}, 501, 'alice')`);
+    await insertCleanSample(conn, { collector_id: String(alice), sample_number: "'A-30'", inat_observation_id: "123999" });
+    await conn.run(
+      `INSERT INTO observation_field (inat_id, observed_on, user_id, user_login, sample_number_raw, specimen_count_raw,
+                                      host_taxon_id, host_taxon_name, host_taxon_rank, host_is_tracheophyte)
+       VALUES (123999, DATE '${currentSeasonDate(7, 14)}', 501, 'alice', '30', '3', 47219, 'Apis mellifera', 'species', false)`,
+    );
+    await conn.run(`UPDATE sample SET inat_observation_id = 123400 WHERE sample_number = 'A-8'`);
+    const body = await (await app.request("/")).text();
+    // To fix the sample's place, the edit page.
+    expect(section(body, "No locality")).toContain('<a href="https://www.inaturalist.org/observations/123456/edit">iNaturalist</a>');
+    expect(body).not.toContain("Fix on iNaturalist");
+    // To name the host, the observation's own page, which is where the plant is identified.
+    const host = section(body, "Host isn't a vascular plant");
+    expect(listed(host)).toEqual(["A-30"]);
+    expect(host).toContain('<a href="https://www.inaturalist.org/observations/123999">iNaturalist</a>');
+    expect(host).not.toContain("/edit");
+    // Samples that only wait on labels are not there to be fixed: the plain link.
+    expect(section(body, "Labels on their way")).toContain('<a href="https://www.inaturalist.org/observations/123400">iNaturalist</a>');
+  });
+
+  it("offers no link to an observation iNaturalist no longer has, only the section that says so (beeline-wcc6)", async () => {
+    const { app, conn } = await qcApp();
+    await conn.run(`INSERT INTO observation_absent (inat_id) VALUES (123456)`);
+    const body = await (await app.request("/")).text();
+    const gone = section(body, "Observation gone from iNaturalist");
+    expect(gone).toContain(en.qcInstructions.observation_missing_upstream);
+    expect(listed(gone)).toEqual(["A-7"]);
+    // The source is struck through rather than linked: a link would open a page that is not there.
+    expect(gone).toContain("<s>iNaturalist</s>");
+    expect(body).not.toContain("https://www.inaturalist.org/observations/123456");
+  });
+
+  it("shows the Edit button only on a sample entered in Beeline", async () => {
+    const { app, conn, alice } = await qcApp();
+    const before = await (await app.request("/")).text();
+    // Nothing here was entered in Beeline: no column of buttons at all.
+    expect(before).not.toContain('class="actions"');
+    // A trap sample Alice entered herself, with no observation behind it, and a flaw in it.
+    const entered = await insertCleanSample(conn, {
+      collector_id: String(alice),
+      sample_number: "'T-1'",
+      kind: "'trap'",
+      locality: "NULL",
+    });
+    await conn.run(`INSERT INTO sample_entry (sample_id, entered_by) VALUES (${entered}, ${alice})`);
+    const missing = section(await (await app.request("/")).text(), "No locality");
+    const rowOf = (n: string) => {
+      const at = missing.indexOf(`>${n}<`);
+      return missing.slice(missing.lastIndexOf("<tr>", at), missing.indexOf("</tr>", at));
+    };
+    expect(rowOf("T-1")).toContain(`<a class="button tonal" href="/samples/${entered}/trap" aria-label="Edit sample T-1">Edit</a>`);
+    // A-7 sits in the same table, with an empty cell where the button would be.
+    expect(rowOf("A-7")).toContain('<td class="actions"></td>');
+  });
+
+  it("names the other collectors under the number, in place of the Collectors column", async () => {
+    const { app } = await qcApp();
+    const body = await (await app.request("/")).text();
+    expect(body).not.toContain("Collectors</th>");
+    // Bob's trap line, which Alice ran with him: one sample needs fixing, one only waits on labels.
+    expect(section(body, "No locality")).toContain('B-12<p class="fn-label">collected with Bob</p>');
+    expect(section(body, "Labels on their way")).toContain('B-11<p class="fn-label">collected with Bob</p>');
+    // Her own samples say nothing of the kind.
+    expect(body.match(/collected with/g)?.length).toBe(2);
+  });
+
+  it("offers the locality named from the coordinates on the Place column's pencil, until labels print (beeline-7i6)", async () => {
     const { app, conn } = await qcApp();
     await conn.run(`UPDATE sample SET locality = '5th St, Corvallis' WHERE sample_number = 'A-8'`);
     await conn.run(
@@ -140,21 +290,21 @@ describe("the front page", () => {
        SELECT l.sample_id, 1, 'Corvallis', 'town_limits', l.latitude, l.longitude, 'test', 1, current_timestamp
        FROM sample_location l JOIN sample s ON s.entity_id = l.sample_id WHERE s.sample_number = 'A-8'`,
     );
-    expect(await (await app.request("/")).text()).toContain("/suggested-locality");
-    // Once a label is on paper the locality stops following iNaturalist, so
-    // the page no longer offers to change it.
+    const offered = section(await (await app.request("/")).text(), "Locality won't fit on the label");
+    expect(offered).toMatch(/<datalist id="place-\d+-choices">.*<option value="Corvallis" label="town"/);
+    // Once a label is on paper the locality stops following iNaturalist, so the page no longer offers to change it.
     await conn.run(
       `INSERT INTO specimen (sample_id, specimen_number) SELECT entity_id, 1 FROM sample WHERE sample_number = 'A-8'`,
     );
-    expect(await (await app.request("/")).text()).not.toContain("/suggested-locality");
+    expect(await (await app.request("/")).text()).not.toContain('<option value="Corvallis" label="town"');
   });
 
   it("never leaves a value cell empty", async () => {
     const { app, conn } = await qcApp();
     await conn.run(`UPDATE sample SET locality = NULL, county = NULL, state_province = NULL`);
     const body = await (await app.request("/")).text();
-    expect(body).not.toMatch(/<td><\/td>|<td class="flagged [a-z]+"><\/td>/);
-    expect(body).toContain(`<span class="visually-hidden">not recorded</span>`);
+    expect(body).not.toMatch(/<td( class="[^"]*")?><\/td>/);
+    expect(body).toContain(`<span class="visually-hidden">none</span>`);
   });
 
   it("never says sync, and states the schedule instead of a timestamp", async () => {
@@ -169,7 +319,7 @@ describe("the front page", () => {
     const { app, conn } = await qcApp();
     const body = await (await app.request("/")).text();
     // A-2 is Alice's, flagged, and from two seasons ago: settled (beeline-2c3.24).
-    expect(body).not.toContain("Sample A-2");
+    expect(allListed(body)).not.toContain("A-2");
     // Settled is not silent — the count is on the page, with a way to them.
     expect(body).toContain("1 older sample of yours still carries a flag");
     // Exactly what settling removed: this person's own, earlier seasons,
@@ -185,7 +335,7 @@ describe("the front page", () => {
     expect(through).toBe(`${SETTLED_SEASON}-12-31`);
     expect(body).toContain(`href="/samples?scope=mine&amp;to=${through}&amp;qc=flagged"`);
     // And the current season is untouched.
-    expect(body).toContain("Sample A-7");
+    expect(allListed(body)).toContain("A-7");
   });
 
   it("does not ask for labels from a settled season", async () => {
@@ -201,9 +351,9 @@ describe("the front page", () => {
       date_end: `DATE '${CURRENT_SEASON - 2}-07-14'`,
     });
     const body = await (await app.request("/")).text();
-    expect(body).not.toContain("Sample A-3");
+    expect(allListed(body)).not.toContain("A-3");
     // This season's sample waiting on labels is still there.
-    expect(body).toContain("Sample A-8");
+    expect(allListed(body)).toContain("A-8");
   });
 
   it("never shows another collector's findings", async () => {
@@ -212,31 +362,17 @@ describe("the front page", () => {
     expect(body).not.toContain("B-9");
   });
 
-  it("links to the observation where one exists", async () => {
+  it("lists the collector's clean samples under Labels on their way, until the labels are mailed", async () => {
     const { app } = await qcApp();
     const body = await (await app.request("/")).text();
-    expect(body).toContain("https://www.inaturalist.org/observations/123456");
-    expect(body).toContain("Fix on iNaturalist");
-  });
-
-  it("offers no fix where iNaturalist no longer has the observation, only the flag that says so (beeline-wcc6)", async () => {
-    const { app, conn } = await qcApp();
-    await conn.run(`INSERT INTO observation_absent (inat_id) VALUES (123456)`);
-    const body = await (await app.request("/")).text();
-    expect(body).toContain(en.qcInstructions.observation_missing_upstream);
-    expect(body).not.toContain("https://www.inaturalist.org/observations/123456");
-    expect(body).not.toContain("Fix on iNaturalist");
-  });
-
-  it("lists the collector's clean samples as waiting on labels, in the same table", async () => {
-    const { app } = await qcApp();
-    const body = await (await app.request("/")).text();
-    expect(body).toContain("Sample A-8");
-    expect(body).toContain("Finley NWR");
-    expect(body).toContain("4 labels to print");
-    // A-7 is blocked (no locality); B-10 is Bob's.
-    expect(body).not.toContain("B-10");
-    expect(body).toContain("2 are waiting on labels");
+    const waiting = section(body, "Labels on their way");
+    expect(waiting).toContain("Labels usually print every one to two weeks, and are then mailed to you.");
+    expect(listed(waiting).sort()).toEqual(["A-8", "B-11"]);
+    expect(waiting).toContain("Finley NWR");
+    expect(waiting).toContain("4 ready to print");
+    // A-7 is blocked (no locality), so it is in the section for that; B-10 is Bob's.
+    expect(allListed(body)).not.toContain("B-10");
+    expect(allListed(waiting)).not.toContain("A-7");
   });
 
   it("counts a printed sample out of the table", async () => {
@@ -251,7 +387,7 @@ describe("the front page", () => {
       `INSERT INTO specimen (sample_id, specimen_number) VALUES (${id}, 1), (${id}, 2), (${id}, 3), (${id}, 4)`,
     );
     const body = await (await app.request("/")).text();
-    expect(body).not.toContain("Sample A-8");
+    expect(allListed(body)).not.toContain("A-8");
   });
 
   it("keeps a count that fell below the printed labels off the page", async () => {
@@ -267,20 +403,18 @@ describe("the front page", () => {
     expect(await rows(conn, `SELECT 1 FROM qc_finding WHERE sample_id = ${id} AND rule_name = 'count_below_printed'`)).toHaveLength(1);
     const body = await (await app.request("/")).text();
     // The volunteer gets two labels to discard, which is not a job (Peter, 2026-09-16).
-    expect(body).not.toContain("Sample A-8");
+    expect(allListed(body)).not.toContain("A-8");
   });
 
   it("shows samples someone else numbered but you also collected", async () => {
     const { app } = await qcApp();
     const body = await (await app.request("/")).text();
     // The clean one is waiting on labels; the broken one needs attention.
-    expect(body).toContain("Sample B-11");
-    expect(body).toContain("Sample B-12");
-    // And says whose series the number belongs to, in both places.
-    expect(body.match(/collected with Bob/g)?.length).toBe(2);
+    expect(listed(section(body, "Labels on their way"))).toContain("B-11");
+    expect(listed(section(body, "No locality"))).toContain("B-12");
     // Bob's solo samples stay his.
-    expect(body).not.toContain("B-9");
-    expect(body).not.toContain("B-10");
+    expect(allListed(body)).not.toContain("B-9");
+    expect(allListed(body)).not.toContain("B-10");
   });
 
   it("shows an observation numbered and left at zero as a placeholder", async () => {
@@ -303,15 +437,19 @@ describe("the front page", () => {
        VALUES (777003, DATE '${SETTLED_SEASON}-08-30', 501, 'alice', '4', '0')`,
     );
     const body = await (await app.request("/")).text();
-    expect(body).toContain("Sample 12");
-    expect(body).toContain("https://www.inaturalist.org/observations/777001");
-    expect(body).toContain("still says 0 specimens");
-    expect(body).toContain("1 observation still says 0 specimens");
-    expect(body).toContain('<td class="flagged warning">0</td>');
+    const zero = section(body, "Still at 0 specimens");
+    expect(headings(body)).toContain("Still at 0 specimens · 1 heads-up");
+    expect(listed(zero)).toEqual(["12"]);
+    // The note is said once, over the table, of them all.
+    expect(zero).toContain("These observations still say 0 specimens");
+    // Opens on the observation's edit page, where the count is entered.
+    expect(zero).toContain("https://www.inaturalist.org/observations/777001/edit");
     // Its coordinates are true (nothing obscures them), so they show.
-    expect(body).toContain("44.5646, -123.2620");
-    expect(body).not.toContain("Sample 99");
-    expect(body).not.toContain("Sample 4 ");
+    expect(zero).toContain("44.5646, -123.2620");
+    // Always 0, so the section has no Specimens column to say so.
+    expect(zero).not.toContain("Specimens</th>");
+    expect(allListed(body)).not.toContain("99");
+    expect(allListed(body)).not.toContain("4");
   });
 
   it("shows no host for an observation identified as Homo sapiens, as the sample it becomes will have none", async () => {
@@ -325,7 +463,7 @@ describe("the front page", () => {
               (777004, DATE '${currentSeasonDate(8, 31)}', 501, 'alice', '13', '0', 47604, 'Rubus', 'genus', true)`,
     );
     const body = await (await app.request("/")).text();
-    expect(body).toContain("Sample 12");
+    expect(listed(section(body, "Still at 0 specimens")).sort()).toEqual(["12", "13"]);
     expect(body).not.toContain("Homo sapiens");
     expect(body).toContain("Rubus");
   });
@@ -350,13 +488,14 @@ describe("the front page", () => {
        VALUES (778003, DATE '${SETTLED_SEASON}-05-23', 501, 'alice', true)`,
     );
     const body = await (await app.request("/")).text();
-    expect(body).toContain(`No number · May 23, ${CURRENT_SEASON}`);
-    expect(body).toContain("https://www.inaturalist.org/observations/778001");
-    expect(body).toContain("its sample number left blank");
-    expect(body).toContain("Your notes say: “1C red cuckoo”.");
-    expect(body).toContain("1 observation has no sample number");
-    // The sample cell carries the flag, and a blank count is not a zero.
-    expect(body).toMatch(/<td class="flagged warning"><a href="https:\/\/www\.inaturalist\.org\/observations\/778001">/);
+    const blank = section(body, "No sample number");
+    expect(headings(body)).toContain("No sample number · 1 heads-up");
+    expect(blank).toContain(`No number · May 23, ${CURRENT_SEASON}`);
+    expect(blank).toContain("https://www.inaturalist.org/observations/778001/edit");
+    expect(blank).toContain("with their sample numbers left blank");
+    expect(blank).toContain("Your notes say: “1C red cuckoo”.");
+    // A blank count is not a zero: the cell says it is not recorded.
+    expect(blank).toContain(`<span class="visually-hidden">not recorded</span>`);
     expect(body).not.toContain("observations/778002");
     expect(body).not.toContain("observations/778003");
     // Never parsed: "1C" is not a sample number anybody recorded.
@@ -402,9 +541,9 @@ describe("the front page", () => {
                              WHERE pc.person_id = ${alice}`)).toHaveLength(0);
     void bob;
     const body = await (await app.request("/")).text();
-    // Nothing flagged — but the repaired sample is now waiting, so the table stays.
-    expect(body).toContain("Sample A-7");
-    expect(body).toContain("waiting on labels");
+    // Nothing flagged — but the repaired sample is now waiting, so its section stays.
+    expect(headings(body)).toEqual(["Labels on their way · 4"]);
+    expect(allListed(body)).toContain("A-7");
     // Print everything and the table goes, with thanks.
     await conn.run(`INSERT INTO specimen (sample_id, specimen_number)
                     SELECT s.entity_id, 1 FROM sample s JOIN sample_collector c ON c.sample_id = s.entity_id WHERE c.person_id = ${alice}`);

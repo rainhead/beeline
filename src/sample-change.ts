@@ -1541,16 +1541,18 @@ const journalLine = (store: string, r: Record<string, unknown>, columns: readonl
 };
 
 /**
- * The end of the last whole record of `text`: after a newline that is outside any quoted value. A record cut off
+ * The end, in bytes, of the last whole record of `bytes`: after a newline that is outside any quoted value. A record cut off
  * mid-way, or in a quoted value that holds a newline, ends before it.
  */
-function wholeLength(text: string): number {
+function wholeLength(bytes: Uint8Array): number {
+  // Counted in bytes: a quote and a newline are single bytes that no longer UTF-8 sequence contains, and a file that
+  // stops inside a multibyte letter must not have that letter decoded (it would grow to three bytes) before it is measured.
   let inQuotes = false;
   let end = 0;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (c === '"') inQuotes = !inQuotes;
-    else if (c === "\n" && !inQuotes) end = i + 1;
+  for (let i = 0; i < bytes.length; i++) {
+    const c = bytes[i];
+    if (c === 0x22) inQuotes = !inQuotes;
+    else if (c === 0x0a && !inQuotes) end = i + 1;
   }
   return end;
 }
@@ -1666,12 +1668,12 @@ async function readJournalTail(
       const buf = await read(start, size);
       let nl = buf.indexOf(10);
       for (let tries = 0; nl !== -1 && tries < 50; tries++, nl = buf.indexOf(10, nl + 1)) {
-        const text = buf.subarray(nl + 1).toString("utf8");
-        const whole = wholeLength(text);
+        const rest = buf.subarray(nl + 1);
+        const whole = wholeLength(rest);
         if (whole === 0) continue;
-        const rows = parseCsv(text.slice(0, whole));
+        const rows = parseCsv(rest.subarray(0, whole).toString("utf8"));
         if (rows.length < 2 || !rows.every((r) => r.length === header.length && ids.every((i) => /^\d+$/.test(r[i]!)))) continue;
-        return { header, rows, cutOffBytes: Buffer.byteLength(text.slice(whole)), size };
+        return { header, rows, cutOffBytes: rest.length - whole, size };
       }
     }
   } finally {
@@ -1735,40 +1737,38 @@ export async function syncJournal(read: StateReader, journal: string, options: J
   let keepBytes = -1;
   if (options.whole !== true) {
     const tail = await readJournalTail(journal, options.tailBytes ?? JOURNAL_TAIL_BYTES, stats);
-    if (tail !== null) {
+    // The end settles the check by itself in one case only: its last record is whole and the store holds that record,
+    // with the same content. The store's word is what makes the proved start safe to rely on. A journal of another
+    // store, an end that looks cut off and anything that looks like a restore are all read from the start of the file,
+    // since a wrong start must never set a journal aside or cut a record off.
+    if (tail !== null && tail.cutOffBytes === 0) {
       const tailRecords = journalRecordsOf(tail.rows, tail.header);
       const newest = tailRecords[tailRecords.length - 1];
-      // Another store's journal needs no look-up (it is set aside); otherwise the newest record must be in the store.
-      const other = newest !== undefined && newest.store !== store && store !== "";
-      const found = newest === undefined || other ? undefined : await lastShared(read, tailRecords);
-      if (newest !== undefined && (other || (found !== null && found !== undefined && found.end))) {
+      const found = newest === undefined || newest.store !== store ? null : await lastShared(read, tailRecords);
+      if (found !== null && found.end) {
         present = true;
         header = tail.header;
         parsed = tailRecords;
-        settled = found ?? undefined;
-        cutOffBytes = tail.cutOffBytes;
-        keepBytes = tail.size - tail.cutOffBytes;
+        settled = found;
       }
     }
   }
   if (!present) {
     stats.wholeFile = true;
-    let text = "";
+    let bytes: Buffer = Buffer.alloc(0);
     try {
-      const bytes = await readFile(journal);
+      bytes = await readFile(journal);
       stats.bytesRead += bytes.length;
-      text = bytes.toString("utf8");
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
     }
-    const whole = wholeLength(text);
-    if (whole < text.length) {
+    const whole = wholeLength(bytes);
+    if (whole < bytes.length) {
       // Cut the file back to the end of the last whole record, by its length in bytes: nothing before it is rewritten.
-      const keep = Buffer.byteLength(text.slice(0, whole));
-      cutOffBytes = Buffer.byteLength(text) - keep;
-      keepBytes = keep;
-      text = text.slice(0, whole);
+      cutOffBytes = bytes.length - whole;
+      keepBytes = whole;
     }
+    const text = bytes.subarray(0, whole).toString("utf8");
     present = text !== "";
     const table = text === "" ? [] : parseCsv(text);
     header = table[0] ?? [];

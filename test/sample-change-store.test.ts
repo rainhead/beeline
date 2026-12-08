@@ -1393,7 +1393,8 @@ describe("the journal check reads the end of the file", () => {
     await writeFile(table.journal!, Buffer.concat([whole, Buffer.from('store-x,9,9,"half a Café rec\nord')]));
     const { viaTail, fast } = await bothWays();
     expect(viaTail.cutOff).toBe(Buffer.byteLength('store-x,9,9,"half a Café rec\nord'));
-    expect(fast.wholeFile).toBe(false);
+    // A cut-off end is never acted on from the tail alone.
+    expect(fast.wholeFile).toBe(true);
   });
 
   it("reaches the same end where the last whole record is itself followed by a cut-off quoted value with a newline", async () => {
@@ -1425,7 +1426,7 @@ describe("the journal check reads the end of the file", () => {
     expect(fast.wholeFile).toBe(true);
   });
 
-  it("reaches the same end for another store's journal, with a set-aside, from the end alone", async () => {
+  it("reaches the same end for another store's journal, with a set-aside, by reading the whole file", async () => {
     await longJournal();
     const text = await readFile(table.journal!, "utf8");
     const q = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
@@ -1434,7 +1435,7 @@ describe("the journal check reads the end of the file", () => {
     await writeFile(table.journal!, `${records.map((r) => r.map(q).join(",")).join("\n")}\n`);
     const { viaTail, fast } = await bothWays();
     expect(viaTail.setAside).not.toBeNull();
-    expect(fast.wholeFile).toBe(false);
+    expect(fast.wholeFile).toBe(true);
   });
 
   it("reads the whole file for a header it cannot read, and for a journal no longer than the end block", async () => {
@@ -1458,5 +1459,49 @@ describe("the journal check reads the end of the file", () => {
     await writeFile(table.journal!, `${first}\n`);
     const headerOnly = await bothWays();
     expect(headerOnly.viaTail.appended).toBeGreaterThan(0);
+  });
+
+  it("is not fooled by lines shaped like records inside a quoted value, wherever the end block is cut", async () => {
+    const ids: number[] = [];
+    for (let n = 1; n <= 10; n++) ids.push(await sample(String(n)));
+    await pass();
+    const fake = "999,1,0,t,1,c,1,d,locality,,x,,,app,,";
+    // One value holds two lines shaped like records, with text before and after them.
+    await setLocality(ids[3]!, `before\n${fake}\n${fake}\nafter "quoted"`);
+    for (const id of ids) if (id !== ids[3]) await setLocality(id, `Place ${id}`);
+    await pass();
+    for (const id of ids) await setLocality(id, `Again ${id}`);
+    await pass();
+    const original = await readFile(table.journal!, "utf8");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      let fooled = 0;
+      for (let tail = 150; tail < 2000; tail += 7) {
+        await writeFile(table.journal!, original);
+        const { viaTail } = await bothWays(tail);
+        // Nothing is set aside or cut, and the journal is as it was.
+        expect(viaTail).toEqual({ cutOff: 0, appended: 0, restored: false, setAside: null });
+        expect(await readFile(`${table.journal}.tail`, "utf8")).toBe(original);
+        fooled++;
+      }
+      expect(fooled).toBeGreaterThan(200);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("measures a cut-off end in bytes: a file that stops inside a multibyte letter loses nothing of its last whole record", async () => {
+    await longJournal();
+    const whole = await readFile(table.journal!);
+    // The first two bytes of a three-byte letter: decoded and encoded again they would count as three.
+    const torn = Buffer.concat([whole, Buffer.from('store-x,9,9,"half a ', "utf8"), Buffer.from([0xe2, 0x98])]);
+    for (const tailBytes of [300, 1_000_000]) {
+      await writeFile(table.journal!, torn);
+      const { viaTail } = await bothWays(tailBytes);
+      expect(viaTail.cutOff).toBe(torn.length - whole.length);
+    }
+    const sync = await syncJournal(read(), table.journal!, { whole: true });
+    expect(sync.cutOff).toBe(torn.length - whole.length);
+    expect(Buffer.compare(await readFile(table.journal!), whole)).toBe(0);
   });
 });

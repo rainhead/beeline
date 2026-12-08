@@ -919,3 +919,25 @@ describe("the legacy-export job", () => {
     expect((await readFile(join(dir, "occurrences.csv"))).subarray(0, 3)).toEqual(Buffer.from([0xef, 0xbb, 0xbf]));
   });
 });
+
+describe("an export with no old sample change file", () => {
+  test("still counts the entries the store holds, so a stored correction moves a row's time", async () => {
+    await freshStore();
+    const { recordSampleChanges } = await import("../src/sample-change.js");
+    const { duckdbReader } = await import("../src/person-change.js");
+    const dir = await mkdtemp(join(tmpdir(), "legacy-export-nolog-"));
+    const [[sampleId]] = (await rows(conn, "SELECT min(entity_id) FROM sample")) as [[number]];
+    const paths = { log: join(dir, "none.csv"), state: join(dir, "none-state.csv") };
+    await recordSampleChanges(duckdbReader(conn), paths, { source: "reconcile" });
+    await conn.run(`UPDATE sample SET locality = 'Changed for the export' WHERE entity_id = ${sampleId}`);
+    await recordSampleChanges(duckdbReader(conn), paths, { source: "app", author: "ada", where: `s.entity_id = ${sampleId}` });
+    const latest = async (file: string) =>
+      String((await rows(conn, `SELECT max("beelineModified") FROM read_csv('${file}', header = true, all_varchar = true, quote = '"', escape = '"')`))[0]![0]);
+    await writeLegacyExport(conn, join(dir, "out.csv"));
+    const after = await latest(join(dir, "out.csv"));
+    await writeLegacyExport(conn, join(dir, "before.csv"), { sampleChangesPath: join(dir, "absent.csv") });
+    // An old file that is not there gives the same answer as no path at all, and the correction's time is in it.
+    expect(await latest(join(dir, "before.csv"))).toBe(after);
+    expect(after >= new Date(Date.now() - 60_000).toISOString()).toBe(true);
+  });
+});

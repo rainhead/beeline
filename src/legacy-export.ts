@@ -840,9 +840,9 @@ export async function writeLegacyExport(
   // store begins, so a correction committed in the gap shows in the row a night before its entry does, never the
   // reverse; the download's inclusive day covers either order.
   const readLog = async (): Promise<SampleHistoryParts | null> => {
-    if (!options.sampleChangesPath) return null;
     try {
-      return await readSampleHistoryParts(duckdbReader(conn), options.sampleChangesPath);
+      // Without the old file's path the history is the store's own rows alone, so recent corrections still count.
+      return await readSampleHistoryParts(duckdbReader(conn), options.sampleChangesPath || null);
     } catch (err) {
       failure = because("the sample change log could not be read", err);
       return null;

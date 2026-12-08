@@ -980,15 +980,22 @@ sample's history, and it never changes).
 
 **What a restore shows.** At boot, and at the first pass of every command-line
 run, the journal is checked against the store by content: is the journal's last
-`(change_id, seq)` in the store, with the same instant? If not, the store was
-put back. The boot appends a `store_restored` record to the journal (naming the
-store's highest change id) and warns
+record in the store, with the same change id, sequence number, instant and
+content (sample, reference, field, old and new value, source)? A restored store
+draws the change ids it had not reached again, so the pair and the instant alone
+do not say it is the same edit. If the last record is not there, the store was
+put back. The check looks back through the journal for the last record the store
+does hold, the last shared record, and the boot appends a `store_restored`
+record naming that row (its `(change_id, seq)`, its instant in `old_value`, and
+its content in `reason`), then appends the store's rows after it. It warns
 `<path> ends at change N, seq M, which this store does not have as the journal says`.
-From that record on the journal follows the restored store. The entries between
-the restored store's highest change id and the restore record are the acts the
-restore lost: a person goes through them and repeats each act that a person made,
-through the API, and the acts of a job (the nightly) are not repeated, since the
-next run derives them again. **The History panel does not show the restore**:
+The acts the restore lost are the journal records **between the row the
+`store_restored` record names and the record itself**, found by that row's pair
+and instant, and not by comparing with the store's highest change id (a second
+restore can put back a different branch that reuses ids below it). A person goes
+through those records and repeats each act that a person made, through the API;
+the acts of a job (the nightly) are not repeated, since the next run derives
+them again. **The History panel does not show the restore**:
 after it, the edits made since the backup are simply missing from the panel,
 along with the changes they describe (Peter's decision; showing restores comes
 with ADR 0009's person log). A `store_restored` record in the journal is how to

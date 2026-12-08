@@ -119,6 +119,14 @@ try {
   console.warn(`could not reconcile the person change log: ${(err as Error).message}`);
 }
 
+async function stopSampleHistory(err: unknown): Promise<never> {
+  console.error(`sample history cannot start: ${(err as Error).message}`);
+  reportError(err, { step: "boot" });
+  await flushErrorReporting().catch(() => undefined);
+  await close().catch(() => undefined);
+  process.exit(1);
+}
+
 // And the samples (beeline-ewl): the same coverage argument, over the log's
 // second instance. The first boot against a store writes the snapshot — the
 // whole corpus as it stands, recorded as zero events — and every later one
@@ -134,11 +142,7 @@ try {
   if (stop !== null) {
     // Going on would leave the store with no history behind it and record the next edits against nothing. Exit with
     // the reason, without listening, so the deploy fails its health check and is rolled back.
-    console.error(`sample history cannot start: ${stop}`);
-    reportError(new Error(`sample history cannot start: ${stop}`), { step: "boot" });
-    await flushErrorReporting().catch(() => undefined);
-    await close().catch(() => undefined);
-    process.exit(1);
+    await stopSampleHistory(new Error(stop));
   }
   if (boot.imported.imported) {
     console.log(
@@ -182,7 +186,9 @@ try {
     );
   }
 } catch (err) {
-  console.warn(`could not reconcile the sample change log: ${(err as Error).message}`);
+  // An exception from the boot of the sample history stops the app the same way as a refusal: the history is not
+  // being kept, and going on would record the next edits against nothing.
+  await stopSampleHistory(err);
 }
 // Parse the old, frozen file now rather than on the first sample page after a deploy, which paid for it (~1.5 s on
 // the sandbox). It never changes, so the parse and its index are kept for good (readSampleLog).

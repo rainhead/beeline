@@ -95,6 +95,16 @@ function rowOf(html: string, number: string): string {
   return html.slice(html.lastIndexOf("<tr>", at), html.indexOf("</tr>", at));
 }
 
+/** Tags removed until none is left: one pass could join "<scr<b>ipt>" into a tag (CodeQL). */
+function stripTags(html: string): string {
+  let text = html;
+  for (let prev = ""; prev !== text; ) {
+    prev = text;
+    text = text.replace(/<[^>]*>/g, "");
+  }
+  return text;
+}
+
 describe("the front page for a volunteer", () => {
   it("links each sample number to the sample's own page", async () => {
     const { volunteer, text, ids } = await setup();
@@ -150,7 +160,7 @@ describe("the front page for a volunteer", () => {
   it("leaves out of the held-back reasons the one the section is about, and keeps the others", async () => {
     const { volunteer, text } = await setup();
     const body = await text(volunteer);
-    const heldBack = (html: string) => html.replace(/ title="[^"]*"/g, "").replace(/<[^>]+>/g, "").match(/held back \(([^)]*)\)/)?.[1] ?? "";
+    const heldBack = (html: string) => stripTags(html.replace(/ title="[^"]*"/g, "")).match(/held back \(([^)]*)\)/)?.[1] ?? "";
     // TWO-1 is in two sections, and each names the other's reason only.
     const noLocality = rowOf(section(body, "No locality"), "TWO-1");
     expect(heldBack(noLocality)).toContain("place abbreviation");

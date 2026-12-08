@@ -80,10 +80,20 @@ async function qcApp() {
 }
 
 
+/** Tags removed until none is left: one pass could join "<scr<b>ipt>" into a tag (CodeQL). */
+function stripTags(html: string): string {
+  let text = html;
+  for (let prev = ""; prev !== text; ) {
+    prev = text;
+    text = text.replace(/<[^>]*>/g, "");
+  }
+  return text;
+}
+
 /** The page's section headings, as text, each with its count and level: "No locality · 2 blocks printing". */
 function headings(body: string): string[] {
   return [...body.matchAll(/<h2>(.*?)<\/h2>/g)]
-    .map((h) => h[1]!.replace(/<[^>]*>/g, "").replaceAll("&#39;", "'"))
+    .map((h) => stripTags(h[1]!).replaceAll("&#39;", "'"))
     .filter((h) => h.includes(" · "));
 }
 

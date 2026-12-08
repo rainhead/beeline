@@ -479,12 +479,15 @@ function SpecimensCell({
   stages,
   flags,
   query,
+  reasons = true,
 }: {
   m: Messages;
   row: SampleRow;
   stages: SampleStages | undefined;
   flags: readonly ListedFlag[];
   query: ListingQuery;
+  /** False where the page already says why the specimens are held back (a section of the front page). */
+  reasons?: boolean;
 }) {
   const f = m.listings.filters;
   const lines: Child[] = [];
@@ -507,7 +510,7 @@ function SpecimensCell({
       lines.push(
         <>
           <span class="nowrap">{f.labelsHeldBackCount(stages.held_back)}</span>
-          {blocking.length > 0 && (
+          {reasons && blocking.length > 0 && (
             <>
               {" "}
               <Quiet>({flagNames(blocking)})</Quiet>
@@ -1011,7 +1014,7 @@ function Intro({ copy, href }: { copy: { before: string; link: string; after: st
  * (beeline-wcc6: a link would open a page that is not there). Only the source, upstream; where the sample's records
  * went downstream is another question (beeline-8jj2).
  */
-function SampleCell({ m, row, inatEdit = false }: { m: Messages; row: SampleRow; inatEdit?: boolean }) {
+function SampleCell({ m, row, inatEdit = false, collectedWith = [] }: { m: Messages; row: SampleRow; inatEdit?: boolean; collectedWith?: readonly string[] }) {
   const name = m.listings.samples.sourceInaturalist;
   return (
     <>
@@ -1021,6 +1024,7 @@ function SampleCell({ m, row, inatEdit = false }: { m: Messages; row: SampleRow;
           {row.observation_gone ? <s>{name}</s> : <a href={(inatEdit ? inatObservationEditUrl : inatObservationUrl)(row.inat_observation_id)}>{name}</a>}
         </p>
       )}
+      {collectedWith.length > 0 && <p class="fn-label">{m.qc.collectedWith(m.format.list([...collectedWith]))}</p>}
     </>
   );
 }
@@ -1123,25 +1127,31 @@ export function SampleTable(props: {
   plainHeaders?: boolean;
   /** Link each observation to its edit page on iNaturalist, where the rows are there to be fixed. */
   inatEdit?: boolean;
+  /** The front page's: no Collectors column (the others are named under the number), the Edit button only on samples entered here, no reasons after "held back". */
+  dashboard?: { collectedWith: ReadonlyMap<number, readonly string[]> };
 }) {
   const { m, query, page, atlases, admin, back } = props;
   const copy = m.listings.samples;
   const f = m.listings.filters;
   const path = props.path ?? "/samples";
   const col = { m, path, query, homeAtlasCode: props.homeAtlas?.code, area: page.area };
+  const dashboard = props.dashboard;
   const withHeaders = (columns: CellColumn<SampleRow>[]): CellColumn<SampleRow>[] =>
-    props.plainHeaders === true ? columns.map(({ menu: _menu, ...rest }) => rest) : columns;
+    (props.plainHeaders === true ? columns.map(({ menu: _menu, ...rest }) => rest) : columns).filter(
+      (c) =>
+        dashboard === undefined || (c.label !== copy.colCollectors && (c.label !== copy.colActions || page.rows.some((r) => r.entered))),
+    );
   return (
     <DataTable
       rows={page.rows}
       columns={withHeaders([
         // Read aloud, never drawn: the Edit or View button, first so a table wider than the window does not hide it.
-        { label: copy.colActions, hidden: true, cellClass: "actions", cell: (row) => <SampleAction m={m} row={row} admin={admin} /> },
+        { label: copy.colActions, hidden: true, cellClass: "actions", cell: (row) => (dashboard !== undefined && !row.entered ? null : <SampleAction m={m} row={row} admin={admin} />) },
         {
           ...column({ ...col, label: copy.colSample, sort: "number" }),
           // Text such as OBAS-00657, not a number, whatever the sort menu calls it.
           align: "code",
-          cell: (row) => <SampleCell m={m} row={row} inatEdit={props.inatEdit} />,
+          cell: (row) => <SampleCell m={m} row={row} inatEdit={props.inatEdit} collectedWith={dashboard?.collectedWith.get(row.sample_id)} />,
         },
         {
           ...dateColumn({ ...col, label: copy.colDate }),
@@ -1267,7 +1277,7 @@ export function SampleTable(props: {
           // then one line per stage (SpecimensCell). The flags' two filters are in this menu, since the cell
           // says what holds labels back and the Flags column is gone (beeline-8jj2.4).
           align: "number",
-          cell: (row) => <SpecimensCell m={m} row={row} stages={page.stages?.get(row.sample_id)} flags={page.findings?.get(row.sample_id) ?? []} query={query} />,
+          cell: (row) => <SpecimensCell m={m} row={row} stages={page.stages?.get(row.sample_id)} flags={page.findings?.get(row.sample_id) ?? []} query={query} reasons={dashboard === undefined} />,
         },
       ])}
     />

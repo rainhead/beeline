@@ -606,6 +606,26 @@ export const en = {
      * What a dashboard section says in place of the rule's instruction (m.qcInstructions), where the dashboard says it
      * differently: it shows only the active seasons, so it leaves out what a settled season changes.
      */
+    /** A dashboard section's heading, keyed like sectionInstruction; any rule not here is headed with the chip's words. `stillZero` and `noNumber` head the observations that are not samples yet. */
+    sectionHeading: {
+      locality_format: "Locality won't fit on the label",
+      place_unabbreviated: "Country or state not abbreviated",
+      place_unrecognised: "Unknown state",
+      obscured_no_true_coordinates: "Location hidden",
+      coordinate_uncertainty: "Location not precise enough",
+      coordinate_out_of_region: "Location outside North America",
+      non_tracheophyte_host: "Host isn't a vascular plant",
+      duplicate_sample_number: "Sample number used twice",
+      observation_missing_upstream: "Observation gone from iNaturalist",
+      staff_hold: "Held by staff",
+      "missing_required_field:location": "No location",
+      "missing_required_field:country": "No country",
+      "missing_required_field:state_province": "No state",
+      "missing_required_field:locality": "No locality",
+      "missing_required_field:protocol": "No method",
+      stillZero: "Still at 0 specimens",
+      noNumber: "No sample number",
+    } as Record<string, string>,
     sectionInstruction: {
       coordinate_uncertainty:
         "Beeline prints a location only when the observation places it within 100 m. Edit the observation on iNaturalist and make the location area as small as you can.",

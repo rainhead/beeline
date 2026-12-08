@@ -19,6 +19,7 @@ import {
   Callout,
   Chip,
   DataTable,
+  type CellColumn,
   EmptyState,
   FindingDetail,
   Meta,
@@ -306,7 +307,7 @@ type SampleTableProps = NonNullable<Parameters<typeof QcHome>[0]["sampleTable"]>
  * the field, each saying what the issue is and what to do, then a table of the samples that have it. A sample with two
  * issues is in both. Sections that block printing come first, then heads-ups, then the samples only waiting on labels.
  */
-function IssueSections({ m, rows, sampleTable, beforeWaiting }: { m: Messages; rows: DashboardRow[]; sampleTable: SampleTableProps; beforeWaiting?: Child }) {
+function IssueSections({ m, rows, sampleTable, withOthers, afterWaiting }: { m: Messages; rows: DashboardRow[]; sampleTable: SampleTableProps; withOthers: CoCollectors; afterWaiting?: Child }) {
   interface Section {
     key: string;
     rule: string;
@@ -340,18 +341,18 @@ function IssueSections({ m, rows, sampleTable, beforeWaiting }: { m: Messages; r
   // Each row is there to be fixed, so its observation opens on iNaturalist's edit page, except where the fix is
   // identifying the host plant, which is done on the observation's own page.
   const table = (ids: Set<number>, inatEdit = true) => (
-    <SampleTable m={m} query={EMPTY_QUERY} {...sampleTable} page={{ ...sampleTable.page, rows: sampleTable.page.rows.filter((r) => ids.has(r.sample_id)) }} back="/" plainHeaders inatEdit={inatEdit} />
+    <SampleTable m={m} query={EMPTY_QUERY} {...sampleTable} page={{ ...sampleTable.page, rows: sampleTable.page.rows.filter((r) => ids.has(r.sample_id)) }} back="/" plainHeaders inatEdit={inatEdit} dashboard={{ collectedWith: withOthers }} />
   );
   return (
     <>
       {ordered.map((section) => (
         <>
-          <h3>
-            {section.heading}{" "}
+          <h2>
+            {m.qc.sectionHeading[section.key] ?? section.heading} · {m.format.number(section.ids.size)}{" "}
             <Chip tone={section.severity === "blocking" ? "blocking" : "warning"}>
               {section.severity === "blocking" ? m.qc.blocksPrinting : m.qc.headsUp}
             </Chip>
-          </h3>
+          </h2>
           <p>
             {m.qc.sectionInstruction[section.key] ?? m.qc.sectionInstruction[section.rule] ?? m.qcInstructions[section.rule] ?? section.rule}
             {fixOf(section) !== undefined && (
@@ -369,36 +370,87 @@ function IssueSections({ m, rows, sampleTable, beforeWaiting }: { m: Messages; r
           {table(section.ids, section.rule !== "non_tracheophyte_host")}
         </>
       ))}
-      {beforeWaiting}
       {waiting.size > 0 && (
         <>
-          <h3>{m.qc.waitingHeading}</h3>
+          <h2>
+            {m.qc.waitingHeading} · {m.format.number(waiting.size)}
+          </h2>
           <p>{m.qc.waitingNote}</p>
           {table(waiting, false)}
         </>
       )}
+      {afterWaiting}
     </>
   );
 }
 
 /**
  * Observations that are not samples yet (still 0 specimens, or no sample number), as a section like an issue's
- * (mockup, 2026-12-08): the chip's words as the heading, the note said once, then the dashboard's own table of them,
- * since there is no sample row to draw them with the Samples table.
+ * (mockup, 2026-12-08): the short heading with its count, the note said once, then a table drawn like the Samples
+ * table's, plain cells under the Samples listing's column names, since there is no sample row to draw them with.
  */
-function ObservationSection({ m, rows, copy }: { m: Messages; rows: DashboardRow[]; copy: { chip: string; note: string } }) {
+function ObservationSection({ m, rows, kind, copy }: { m: Messages; rows: DashboardRow[]; kind: "stillZero" | "noNumber"; copy: { chip: string; note: string } }) {
   if (rows.length === 0) return null;
+  const c = m.listings.samples;
+  const columns: CellColumn<DashboardRow>[] = [
+    {
+      label: c.colSample,
+      align: "code",
+      cell: (row) => (
+        <>
+          {row.sample_number ?? <Absent label={m.qc.unnumberedTitle(row.date_start)} />}
+          {row.inat_observation_id !== null && (
+            <p class="fn-label links-out">
+              {row.observation_gone ? <s>{c.sourceInaturalist}</s> : <a href={inatObservationEditUrl(row.inat_observation_id)}>{c.sourceInaturalist}</a>}
+            </p>
+          )}
+          {row.notes != null && <Meta block>{m.qc.unnumbered.notesSay(excerpt(row.notes))}</Meta>}
+        </>
+      ),
+    },
+    { label: c.colDate, align: "date", cell: (row) => m.format.dateRange(row.date_start, row.date_start) },
+    { label: m.qc.col.place, cell: (row) => <OrAbsent value={m.format.place([row.locality, row.county, row.state_province])} label={m.absence.notRecorded} /> },
+    {
+      label: m.qc.col.coordinates,
+      cell: (row) =>
+        row.latitude !== null && row.longitude !== null ? (
+          <>
+            <div>{m.qc.coordinates(row.latitude.toFixed(4), row.longitude.toFixed(4))}</div>
+            {row.coordinate_uncertainty_m !== null && <Meta block>{m.qc.accuracy(row.coordinate_uncertainty_m)}</Meta>}
+          </>
+        ) : (
+          <Coordinates m={m} row={row} />
+        ),
+    },
+    {
+      label: c.colHost,
+      cell: (row) =>
+        row.host_name !== null ? (
+          <TaxonName rank={row.host_rank ?? ""} scientificName={row.host_name} />
+        ) : row.host_taxon_id !== null ? (
+          <a href={`https://www.inaturalist.org/taxa/${row.host_taxon_id}`}>{m.qc.hostUnnamed(row.host_taxon_id)}</a>
+        ) : (
+          <Absent label={m.qc.hostNone} />
+        ),
+    },
+    // Always 0 for an observation still at 0, so only the other section says it.
+    ...(kind === "stillZero"
+      ? []
+      : [
+          {
+            label: c.colSpecimens,
+            align: "number" as const,
+            cell: (row: DashboardRow) => <OrAbsent value={row.specimen_count === null ? null : m.format.number(row.specimen_count)} label={m.absence.notRecorded} />,
+          },
+        ]),
+  ];
   return (
     <>
-      <h3>
-        {copy.chip} <Chip tone="warning">{m.qc.headsUp}</Chip>
-      </h3>
+      <h2>
+        {m.qc.sectionHeading[kind]} · {m.format.number(rows.length)} <Chip tone="warning">{m.qc.headsUp}</Chip>
+      </h2>
       <p>{copy.note}</p>
-      <DataTable columns={[m.qc.col.sample, m.qc.col.place, m.qc.col.coordinates, m.qc.col.host, m.qc.col.specimens]}>
-        {rows.map((row) => (
-          <Row m={m} row={row} others={[]} bare />
-        ))}
-      </DataTable>
+      <DataTable rows={rows} columns={columns} />
     </>
   );
 }
@@ -671,16 +723,16 @@ export function QcHome(props: {
         <EmptyState>{m.qc.allClear}</EmptyState>
       ) : (
         <>
-          <h2>{m.qc.summary(flagged, blocking, waiting, placeholders, unnumbered)}</h2>
           {props.sampleTable !== undefined ? (
             <IssueSections
               m={m}
               rows={rows}
               sampleTable={props.sampleTable}
-              beforeWaiting={
+              withOthers={withOthers}
+              afterWaiting={
                 <>
-                  <ObservationSection m={m} rows={rows.filter(isPlaceholder)} copy={m.qc.placeholder} />
-                  <ObservationSection m={m} rows={rows.filter(isUnnumbered)} copy={m.qc.unnumbered} />
+                  <ObservationSection m={m} rows={rows.filter(isPlaceholder)} kind="stillZero" copy={m.qc.placeholder} />
+                  <ObservationSection m={m} rows={rows.filter(isUnnumbered)} kind="noNumber" copy={m.qc.unnumbered} />
                 </>
               }
             />

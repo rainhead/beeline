@@ -1313,3 +1313,150 @@ describe("the journal", () => {
     expect(await changeRows()).toBe(1n);
   });
 });
+
+describe("the journal check reads the end of the file", () => {
+  const pass = (more: Partial<Parameters<typeof recordSampleChanges>[2]> = {}) => recordSampleChanges(read(), table, { source: "reconcile", at: AT, ...more });
+  const TAIL = 300;
+
+  /** A journal of about forty records, some with a newline and quotes in a value and some with multibyte letters. */
+  const longJournal = async () => {
+    const ids: number[] = [];
+    for (let n = 1; n <= 14; n++) ids.push(await sample(String(n)));
+    await pass();
+    for (const id of ids) await setLocality(id, id % 3 === 0 ? `a "quoted"\nplace ${id}` : id % 3 === 1 ? `Café ☕ ${id}` : `Place ${id}`);
+    await pass();
+    for (const id of ids) await setLocality(id, `Again ${id}`);
+    await pass();
+  };
+
+  /** The text with its restore records' instants (the time of the check) blanked, so two checks can be compared. */
+  const steady = (text: string) => text.replace(/^(.*store_restored.*)$/gm, (l) => l.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "T"));
+
+  /**
+   * Check a copy of the journal the way it was always checked (the whole file) and another copy from its end, against
+   * the same store, and require the same result, the same journal and the same set-aside file.
+   */
+  const bothWays = async (tailBytes = TAIL) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const a = `${table.journal}.whole`;
+      const b = `${table.journal}.tail`;
+      await copyFile(table.journal!, a);
+      await copyFile(table.journal!, b);
+      const slow = { bytesRead: 0, wholeFile: false };
+      const fast = { bytesRead: 0, wholeFile: false };
+      const viaWhole = await syncJournal(read(), a, { whole: true, stats: slow });
+      const viaTail = await syncJournal(read(), b, { tailBytes, stats: fast });
+      expect({ ...viaTail, setAside: viaTail.setAside === null ? null : "set aside" }).toEqual({ ...viaWhole, setAside: viaWhole.setAside === null ? null : "set aside" });
+      expect(steady(await readFile(b, "utf8"))).toBe(steady(await readFile(a, "utf8")));
+      if (viaWhole.setAside !== null) expect(await readFile(viaTail.setAside!, "utf8")).toBe(await readFile(viaWhole.setAside, "utf8"));
+      return { viaTail, fast };
+    } finally {
+      warn.mockRestore();
+    }
+  };
+
+  it("reads only the end of a journal that is level with the store, and leaves it as it was", async () => {
+    await longJournal();
+    const before = await readFile(table.journal!, "utf8");
+    expect(Buffer.byteLength(before)).toBeGreaterThan(TAIL * 10);
+    const { viaTail, fast } = await bothWays();
+    expect(viaTail).toEqual({ cutOff: 0, appended: 0, restored: false, setAside: null });
+    expect(fast.wholeFile).toBe(false);
+    // The header block and the end block, and nothing of the middle.
+    expect(fast.bytesRead).toBeLessThanOrEqual(TAIL * 2);
+  });
+
+  it("finds the same start of a record wherever the end block is cut, among values with newlines, quotes and multibyte letters", async () => {
+    await longJournal();
+    let tailOnly = 0;
+    for (let tail = 200; tail < 1500; tail += 13) {
+      const { fast } = await bothWays(tail);
+      if (!fast.wholeFile) tailOnly++;
+    }
+    expect(tailOnly).toBeGreaterThan(50);
+  });
+
+  it("reaches the same end where the journal is behind the store", async () => {
+    await longJournal();
+    const lines = (await readFile(table.journal!, "utf8")).split("\n");
+    // Dropping the last records: it ends at a record the store holds, and the rest is appended.
+    await writeFile(table.journal!, `${lines.slice(0, lines.length - 1 - 5).join("\n")}\n`);
+    const { viaTail, fast } = await bothWays();
+    expect(viaTail.appended).toBeGreaterThan(0);
+    expect(fast.wholeFile).toBe(false);
+  });
+
+  it("reaches the same end where the last record is cut off, in a long journal", async () => {
+    await longJournal();
+    const whole = await readFile(table.journal!);
+    await writeFile(table.journal!, Buffer.concat([whole, Buffer.from('store-x,9,9,"half a Café rec\nord')]));
+    const { viaTail, fast } = await bothWays();
+    expect(viaTail.cutOff).toBe(Buffer.byteLength('store-x,9,9,"half a Café rec\nord'));
+    expect(fast.wholeFile).toBe(false);
+  });
+
+  it("reaches the same end where the last whole record is itself followed by a cut-off quoted value with a newline", async () => {
+    await longJournal();
+    const text = await readFile(table.journal!, "utf8");
+    // Cut inside the last record that holds a newline, which leaves a torn record at the end.
+    const at = text.lastIndexOf('"quoted"');
+    await writeFile(table.journal!, text.slice(0, at + 4));
+    const { viaTail } = await bothWays();
+    expect(viaTail.cutOff).toBeGreaterThan(0);
+  });
+
+  it("reads the whole file where the store was put back to a copy older than the end block", async () => {
+    await longJournal();
+    const total = (await changeRows()) as bigint;
+    // The store lost its last twenty rows: the journal's end is not in it, and the shared row is far before the end block.
+    await conn.run("DELETE FROM sample_change WHERE (change_id, seq) IN (SELECT change_id, seq FROM sample_change ORDER BY change_id DESC, seq DESC LIMIT 20)");
+    expect(await changeRows()).toBe(total - 20n);
+    const { viaTail, fast } = await bothWays();
+    expect(viaTail.restored).toBe(true);
+    expect(fast.wholeFile).toBe(true);
+  });
+
+  it("reads the whole file where only the last row was lost", async () => {
+    await longJournal();
+    await conn.run("DELETE FROM sample_change WHERE (change_id, seq) IN (SELECT change_id, seq FROM sample_change ORDER BY change_id DESC, seq DESC LIMIT 1)");
+    const { viaTail, fast } = await bothWays();
+    expect(viaTail.restored).toBe(true);
+    expect(fast.wholeFile).toBe(true);
+  });
+
+  it("reaches the same end for another store's journal, with a set-aside, from the end alone", async () => {
+    await longJournal();
+    const text = await readFile(table.journal!, "utf8");
+    const q = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
+    const records = parseCsv(text);
+    records.slice(1).forEach((r) => (r[0] = "999"));
+    await writeFile(table.journal!, `${records.map((r) => r.map(q).join(",")).join("\n")}\n`);
+    const { viaTail, fast } = await bothWays();
+    expect(viaTail.setAside).not.toBeNull();
+    expect(fast.wholeFile).toBe(false);
+  });
+
+  it("reads the whole file for a header it cannot read, and for a journal no longer than the end block", async () => {
+    await longJournal();
+    const text = await readFile(table.journal!, "utf8");
+    await writeFile(table.journal!, text.replace("store,", "shop,"));
+    const unreadable = await bothWays();
+    expect(unreadable.viaTail.setAside).not.toBeNull();
+    expect(unreadable.fast.wholeFile).toBe(true);
+    await writeFile(table.journal!, text);
+    const small = await bothWays(1_000_000);
+    expect(small.fast.wholeFile).toBe(true);
+    expect(small.viaTail.appended).toBe(0);
+  });
+
+  it("reaches the same end where the journal is empty or holds only its header", async () => {
+    await longJournal();
+    const first = (await readFile(table.journal!, "utf8")).split("\n")[0];
+    await writeFile(table.journal!, "");
+    expect((await bothWays()).viaTail.appended).toBeGreaterThan(0);
+    await writeFile(table.journal!, `${first}\n`);
+    const headerOnly = await bothWays();
+    expect(headerOnly.viaTail.appended).toBeGreaterThan(0);
+  });
+});

@@ -150,6 +150,12 @@ export const en = {
    * and written out where the absence is the exception (Nora, 2026-09-17).
    * A screen adds its own where it knows more — "not determined", "never".
    */
+  /**
+   * The level a callout carries, said first to a screen reader and never shown (beeline-1f6x): the rule's colour
+   * told it apart before. A callout is not always about printing, so a blocking one says "Problem"; a warning one
+   * says "Heads-up", the word a flag's chip uses.
+   */
+  calloutLevel: { blocking: "Problem", warning: "Heads-up" },
   absence: {
     none: "none",
     notRecorded: "not recorded",

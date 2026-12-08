@@ -108,12 +108,13 @@ export async function fixture() {
 
 /**
  * What a refusal at a POST's address says, from the page it is shown in, which must also link back to the program's
- * Data tab (reloading that address would repeat the POST). Exact: the sentence is the callout's whole text.
+ * Data tab (reloading that address would repeat the POST). Exact: the sentence is the callout's whole text, past its hidden level.
  */
 export async function refusalSaid(res: Response, code = "BC"): Promise<string> {
   const page = await res.text();
   if (!page.includes(`<a href="/programs/${code}/data">Go back to the Data tab</a>`)) throw new Error("the refusal does not link back to the Data tab");
   const callout = /<div class="callout warning">([^]*?)<\/div>/.exec(page);
   if (callout === null) throw new Error("no refusal on the page");
-  return callout[1]!.replaceAll("&#39;", "'").replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
+  // A warning callout begins with its level for a screen reader (beeline-1f6x).
+  return callout[1]!.replace(/^<span class="visually-hidden">Heads-up: <\/span>/, "").replaceAll("&#39;", "'").replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
 }

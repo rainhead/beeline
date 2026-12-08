@@ -204,6 +204,20 @@ export function DesignComponents({ m }: { m: Messages }) {
         </p>
       </Specimen>
 
+      <h2>Levels</h2>
+      <p>
+        A level is said in words, never by colour alone and never by an icon. <strong>Blocks printing</strong> is a
+        flag that keeps a sample's labels from printing until it is fixed. <strong>Heads-up</strong> is a flag that is
+        worth a look and holds nothing back. A callout carries its level in its coloured left rule and its wording, and
+        a screen reader is also told it first (“Problem” for a blocking callout, “Heads-up” for a warning one).
+      </p>
+      <Specimen>
+        <p class="row">
+          <Chip tone="blocking">blocks printing</Chip>
+          <Chip tone="warning">heads-up</Chip>
+        </p>
+      </Specimen>
+
       <h2>Buttons</h2>
       <p>
         Variant is about weight on the page, not about what the action does. A screen has at most one filled button.

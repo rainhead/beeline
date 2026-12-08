@@ -178,7 +178,7 @@ describe("the table's passes", () => {
     expect(Number((await rows(took, "SELECT count(*) FROM sample_state"))[0]![0])).toBe(4);
     // The journal of the store that always used the table has one record for each of its rows, and nothing else.
     const records = await journalRecords(alwaysPaths.journal);
-    expect(records).toHaveLength(was.length);
+    expect(records).toHaveLength(Number((await rows(always, "SELECT count(*) FROM sample_change"))[0]![0]));
     expect(records.map((r) => r[8])).toEqual((await rows(always, "SELECT field FROM sample_change ORDER BY change_id, seq")).map((r) => r[0]));
     // And no pass ever wrote the old file.
     expect(await exists(alwaysPaths.log)).toBe(false);

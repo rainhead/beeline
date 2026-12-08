@@ -5,7 +5,7 @@ import { openAppDb, seedAdmins } from "./db.js";
 import { CURATED_OVERLAY, mergeOverlays, readOverlay } from "../person-overlay.js";
 import { cachedPipelineJwt } from "../inat-jwt.js";
 import { kyselyReader, recordPersonChanges } from "../person-change.js";
-import { readSampleChanges, recordSampleChanges } from "../sample-change.js";
+import { bootSampleHistory, bootStopReason, readSampleChanges } from "../sample-change.js";
 import { loadPlantListAtBoot } from "../load-plant-list.js";
 import { ensureSampleOverlayFile } from "../sample-overlay.js";
 import { ensureProgramContactsFile } from "../program-contacts.js";
@@ -119,18 +119,47 @@ try {
   console.warn(`could not reconcile the person change log: ${(err as Error).message}`);
 }
 
+async function stopSampleHistory(err: unknown): Promise<never> {
+  console.error(`sample history cannot start: ${(err as Error).message}`);
+  reportError(err, { step: "boot" });
+  await flushErrorReporting().catch(() => undefined);
+  await close().catch(() => undefined);
+  process.exit(1);
+}
+
 // And the samples (beeline-ewl): the same coverage argument, over the log's
 // second instance. The first boot against a store writes the snapshot — the
 // whole corpus as it stands, recorded as zero events — and every later one
 // records only what changed while nothing else was recording.
 try {
-  const samples = await recordSampleChanges(
+  const boot = await bootSampleHistory(
     kyselyReader(db),
-    { log: config.sampleChangesPath, state: config.sampleStatePath },
+    { log: config.sampleChangesPath, journal: config.sampleJournalPath, state: config.sampleStatePath },
     { source: "reconcile" },
   );
+  const samples = boot.pass;
+  const stop = bootStopReason(boot);
+  if (stop !== null) {
+    // Going on would leave the store with no history behind it and record the next edits against nothing. Exit with
+    // the reason, without listening, so the deploy fails its health check. Fly does not roll back by itself (one machine,
+    // already replaced, restarting the app): the runbook has the manual rollback.
+    await stopSampleHistory(new Error(stop));
+  }
+  if (boot.imported.imported) {
+    console.log(
+      `sample snapshot imported from ${config.sampleStatePath} into the store: ${boot.imported.rows} row(s), ` +
+        `${boot.imported.appended} entr${boot.imported.appended === 1 ? "y" : "ies"} written to sample_change with them; the file is now ${config.sampleStatePath}.imported`,
+    );
+  }
+  // The imported file's own pass seeds too, and is counted apart from the table pass below.
+  if (boot.imported.seeded > 0) {
+    console.log(
+      `${boot.imported.seeded} samples that share a collector, number and date with another were given a row by the import ` +
+        `from the snapshot file, from their state as it stands; nothing was recorded for them`,
+    );
+  }
   if (samples.baselined) {
-    console.log(`sample change log baselined: snapshot written to ${config.sampleStatePath}`);
+    console.log("sample change log baselined: the snapshot was written to the store");
   } else if (samples.refused !== null) {
     console.warn(`sample history not recorded: ${samples.refused}`);
   } else if (samples.appended > 0) {
@@ -142,7 +171,7 @@ try {
   if (samples.seeded > 0) {
     console.log(
       `${samples.seeded} samples that share a collector, number and date with another were given a row in ` +
-        `${config.sampleStatePath} from their state as it stands; nothing was recorded for them`,
+        `the sample snapshot from their state as it stands; nothing was recorded for them`,
     );
   }
   if (samples.contested > 0) {
@@ -158,11 +187,12 @@ try {
     );
   }
 } catch (err) {
-  console.warn(`could not reconcile the sample change log: ${(err as Error).message}`);
+  // An exception from the boot of the sample history stops the app the same way as a refusal: the history is not
+  // being kept, and going on would record the next edits against nothing.
+  await stopSampleHistory(err);
 }
-// Parse the log now rather than on the first sample page after a deploy,
-// which paid for it (~1.5 s on the sandbox). The nightly's appends then
-// extend this parse instead of discarding it (readSampleLog).
+// Parse the old, frozen file now rather than on the first sample page after a deploy, which paid for it (~1.5 s on
+// the sandbox). It never changes, so the parse and its index are kept for good (readSampleLog).
 await readSampleChanges(config.sampleChangesPath).catch((err: Error) =>
   console.warn(`could not read the sample change log: ${err.message}`),
 );
@@ -223,6 +253,7 @@ const app = createApp({
   personChangesPath: config.personChangesPath,
   sampleChangesPath: config.sampleChangesPath,
   sampleStatePath: config.sampleStatePath,
+  sampleJournalPath: config.sampleJournalPath,
   conn: appConn,
   printConn,
   mintConn,

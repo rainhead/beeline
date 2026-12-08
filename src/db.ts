@@ -5,6 +5,16 @@ import type { Database } from "./model.js";
 
 /** Kysely over an already-open DuckDB instance (single-writer: share it). */
 export function createKysely(instance: DuckDBInstance): Kysely<Database> {
+  const db = makeKysely(instance);
+  instances.set(db, instance);
+  return db;
+}
+
+/** The instance a Kysely was made over, for the few things that need a connection of their own (bulk appends). */
+const instances = new WeakMap<object, DuckDBInstance>();
+export const instanceOf = (db: object): DuckDBInstance | undefined => instances.get(db);
+
+function makeKysely(instance: DuckDBInstance): Kysely<Database> {
   // kysely-duckdb's published types resolve kysely's CJS declarations while we
   // resolve the ESM ones — structurally identical, nominally incompatible.
   const dialect = new DuckDbDialect({ database: instance, tableMappings: {} }) as unknown as Dialect;

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { deriveAreas } from "../src/derive-area.js";
 import { openDuckDb, loadSpatial } from "../src/db.js";
 import { duckdbReader } from "../src/person-change.js";
-import { readSampleLog, recordSampleChanges } from "../src/sample-change.js";
+import { recordSampleChanges } from "../src/sample-change.js";
 import { locationText } from "../src/label-text.js";
 import { createKysely } from "../src/db.js";
 import { editSample, setSamplePlace, type Actor, type CorrectionDeps } from "../src/app/sample-corrections.js";
@@ -16,7 +16,7 @@ import { compareLegacyExport, DEFAULT_RULINGS, writeDifferences } from "../src/c
 import { readRulings } from "../src/legacy-export-rulings.js";
 import { writeLegacyExport } from "../src/legacy-export.js";
 import { promotedStore } from "./promoted-store.js";
-import { SETTLED_SEASON, buildTestGazetteer, createMemoryDb, insertCleanSample, rows, scratchPaths } from "./helpers.js";
+import { SETTLED_SEASON, buildTestGazetteer, createMemoryDb, insertCleanSample, rows, scratchPaths, storedSampleChanges } from "./helpers.js";
 
 /**
  * A BC sample's county follows the regional district its point lies in (beeline-glt4): the nightly's county stamp
@@ -133,7 +133,7 @@ describe("a BC sample's county follows its regional district", () => {
     expect((await recordSampleChanges(reader, paths, { source: "reconcile" })).baselined).toBe(true);
     expect((await deriveAreas(conn, path, { stampCounties: true })).countiesStamped).toBe(1);
     expect((await recordSampleChanges(reader, paths, { source: "coordinates" })).baselined).toBe(false);
-    const logged = (await readSampleLog(paths.log)).changes;
+    const logged = (await storedSampleChanges(conn));
     expect(logged.map((c) => [c.field, c.old_value, c.new_value, c.source])).toEqual([["county", "RDN", "Cowichan Valley", "coordinates"]]);
     expect(logged[0]?.sample_id).toBe(String(id));
   });

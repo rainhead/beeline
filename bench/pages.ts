@@ -171,7 +171,7 @@ try {
     // one becomes the baseline pass — a different, one-off cost.
     await recordSampleChanges(
       duckdbReader(bench.jobConn),
-      { log: bench.paths.sampleLog, state: bench.paths.sampleState },
+      bench.samplePaths,
       { source: "observation_promotion" },
     );
     const who =await sessionFor(bench, { personId: Number(ed.person_id), inatUserId: Number(ed.inat_user_id) });

@@ -1,6 +1,6 @@
 import type { DuckDBConnection } from "@duckdb/node-api";
 import { duckdbReader } from "./person-change.js";
-import { sampleHistory, SAMPLE_STATE_SQL, STORE_IDENTITY_SQL, type SampleChange, type SampleLog } from "./sample-change.js";
+import { historyIsEmpty, sampleHistory, SAMPLE_STATE_SQL, STORE_IDENTITY_SQL, type SampleChange, type SampleHistoryParts } from "./sample-change.js";
 import { en } from "./app/messages/en.js";
 
 /**
@@ -10,11 +10,12 @@ import { en } from "./app/messages/en.js";
  * anything a specimen's row is written from last changed, and into the
  * `beelineChanges` of the "changed since" download.
  *
- * The log is read through `sampleHistory`, the reader the History panel on a
- * sample's page uses, and never by SQL over the file: its header has ten
+ * The history is read through `sampleHistory`, the reader the History panel on a
+ * sample's page uses, and never by SQL over the old file: its header has ten
  * columns and its newer rows twelve, and the entries filed before 15 November
  * 2026 are filed under a sample's reference (collector, number and start date),
- * which only that reader follows to the sample.
+ * which only that reader follows to the sample. The entries in the store
+ * (`sample_change`) are read beside it.
  */
 
 /**
@@ -142,14 +143,14 @@ export const SAMPLE_HISTORY_TABLE = "legacy_sample_history";
 
 /**
  * Put the sample history into a temporary table named {@link SAMPLE_HISTORY_TABLE}, empty where no log is given or
- * the log is not there. The caller reads the log (`readSampleLog`) before it begins its transaction on the store. `arrival` marks an entry of the pass that first entered the sample: it counts as a time but
+ * the log is not there. The caller reads the history (`readSampleHistoryParts`) before it begins its transaction on the store. `arrival` marks an entry of the pass that first entered the sample: it counts as a time but
  * is not listed, since the sample's specimens say `new` for it.
  */
-export async function loadSampleHistory(conn: DuckDBConnection, log: SampleLog | null): Promise<{ entries: number; unreadable: number }> {
+export async function loadSampleHistory(conn: DuckDBConnection, parts: SampleHistoryParts | null): Promise<{ entries: number; unreadable: number }> {
   await conn.run(`DROP TABLE IF EXISTS temp.${SAMPLE_HISTORY_TABLE}`);
   await conn.run(`CREATE TEMP TABLE ${SAMPLE_HISTORY_TABLE} (
     sample_id INTEGER, happened_at VARCHAR, sort_at VARCHAR, field VARCHAR, text VARCHAR, arrival BOOLEAN, left_program VARCHAR, text_left VARCHAR)`);
-  if (log === null || log.changes.length === 0) return { entries: 0, unreadable: 0 };
+  if (parts === null || historyIsEmpty(parts)) return { entries: 0, unreadable: 0 };
   const read = duckdbReader(conn);
   const store = String((await read(STORE_IDENTITY_SQL))[0]?.identity ?? "");
   // Each sample as the History panel finds it: the reference it is known by, and whether another sample stands on it
@@ -169,7 +170,7 @@ export async function loadSampleHistory(conn: DuckDBConnection, log: SampleLog |
   // Entries whose time cannot be read: skipped and counted, so one bad line of the log does not stop the export.
   let unreadable = 0;
   const add = (sample: Record<string, unknown>, collector: string | null, shared: boolean) => {
-    const history = sampleHistory(log, { store, id: String(sample.sample_id), collector, sample_number: String(sample.sample_number), date_start: String(sample.date_start) }, shared);
+    const history = sampleHistory(parts.log, { store, id: String(sample.sample_id), collector, sample_number: String(sample.sample_number), date_start: String(sample.date_start) }, shared, parts.fresh);
     // The pass that entered the sample files its collector from nothing; the entries made at that instant are its arrival.
     const arrivedAt = new Set(history.filter((c) => c.field === "collector" && c.old_value === "").map((c) => c.at));
     for (const c of history) {

@@ -8,9 +8,9 @@ import { en } from "../src/app/messages/en.js";
 import { APPLY_ORDER } from "../src/app/samples-upload-change.js";
 import { applyPending, applyWaiting, clearStopped, describeApply, settleUndone } from "../src/app/samples-upload-apply.js";
 import { SAMPLES_UNITS } from "../src/app/samples-upload-plan.js";
-import { parseSampleChanges, recordSampleChanges } from "../src/sample-change.js";
+import { recordSampleChanges } from "../src/sample-change.js";
 import { duckdbReader } from "../src/person-change.js";
-import { CURRENT_SEASON, buildTestGazetteer, insertCleanSample, rows } from "./helpers.js";
+import { CURRENT_SEASON, buildTestGazetteer, insertCleanSample, rows, storedSampleChanges } from "./helpers.js";
 import { UPLOAD_TODAY, edited, everyProgramConfirmed, matrixOf, uploadFixture, type UploadFixture } from "./upload-fixture.js";
 import type { TestCell } from "./workbook.js";
 
@@ -198,7 +198,7 @@ describe("a changed existing row", () => {
     expect(await rows(f.conn, `SELECT person_id, position FROM sample_collector WHERE sample_id = ${t} ORDER BY position`)).toEqual([[f.volunteer, 1], [f.staffer, 2]]);
     // The history credits the uploader and names the upload, for every kind of change.
     const id = await uploadId(f);
-    const log = parseSampleChanges(await readFile(f.paths.sampleChangesPath, "utf8")).changes.filter((x) => x.sample_number === "T-1" && x.source === "upload");
+    const log = (await storedSampleChanges(f.conn)).filter((x) => x.sample_number === "T-1" && x.source === "upload");
     expect(new Set(log.map((x) => x.field)).size).toBeGreaterThanOrEqual(5);
     expect(new Set(log.map((x) => x.author))).toEqual(new Set(["sam_s"]));
     expect(new Set(log.map((x) => x.reason))).toEqual(new Set([`From upload ${id}`]));
@@ -273,7 +273,7 @@ describe("a changed existing row", () => {
     expect(await applyPending(deps(f))).toEqual({ created: 0, refused: 0, skipped: 0, stopped: 0, applied: 1 });
     expect(byUnit(await outcomesOf(f))).toEqual({ area: ["applied", null] });
     expect(await rows(f.conn, `SELECT county FROM sample WHERE entity_id = ${f.ids.sampleB}`)).toEqual([["Linn"]]);
-    const log = parseSampleChanges(await readFile(f.paths.sampleChangesPath, "utf8")).changes.filter((x) => x.source === "upload");
+    const log = (await storedSampleChanges(f.conn)).filter((x) => x.source === "upload");
     expect(log.map((x) => x.field)).toContain("county");
   });
 

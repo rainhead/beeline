@@ -6,8 +6,8 @@ import { createApp } from "../src/app/server.js";
 import { en } from "../src/app/messages/en.js";
 import { IMPERSONATING_COOKIE } from "../src/app/acting.js";
 import { duckdbReader } from "../src/person-change.js";
-import { readSampleChanges, recordSampleChanges } from "../src/sample-change.js";
-import { createMemoryDb, insertCleanSample, rows, scratchPaths } from "./helpers.js";
+import { recordSampleChanges } from "../src/sample-change.js";
+import { createMemoryDb, insertCleanSample, rows, scratchPaths, storedSampleChanges } from "./helpers.js";
 
 /**
  * Staff changing who collected a sample from the Change link on its page
@@ -133,7 +133,7 @@ describe("the Change link and page for a sample's collectors", () => {
     expect(res.headers.get("location")).toBe(`/samples/${s.sample}?collectors=saved`);
     expect(await list(s.conn, s.sample)).toEqual(["Cora Cole", "Alice Adams"]);
     // The history entry was written, credited to the staff member with their reason.
-    const logged = (await readSampleChanges(s.base.sampleChangesPath)).filter((c) => c.source !== "observation_promotion");
+    const logged = (await storedSampleChanges(s.conn)).filter((c) => c.source !== "observation_promotion");
     expect(logged.length).toBeGreaterThan(0);
     expect(logged.map((c) => [c.field, c.author, c.reason])).toContainEqual(["collector", "samstaff", "Cora led"]);
     const back = await (await s.staff.app.request(res.headers.get("location")!)).text();
@@ -242,7 +242,7 @@ describe("a collector changing who collected their sample", () => {
     expect(res.status).toBe(302);
     expect(await list(s.conn, s.sample)).toEqual(["Alice Adams", "Cora Cole"]);
     // Credited to the signed-in collector, as a change made in the app.
-    const logged = (await readSampleChanges(s.base.sampleChangesPath)).filter((c) => c.source !== "observation_promotion");
+    const logged = (await storedSampleChanges(s.conn)).filter((c) => c.source !== "observation_promotion");
     expect(logged.map((c) => [c.author, c.source, c.reason])).toContainEqual(["alice", "app", "Cora helped"]);
     // The saved message shows to the collector who made the change.
     expect(await (await s.alice.app.request(`/samples/${s.sample}?collectors=saved`)).text()).toContain(t.saved);

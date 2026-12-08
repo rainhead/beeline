@@ -17,7 +17,7 @@ import { lastSyncStart, pipelineTail, refreshPlaces } from "../src/app/jobs/regi
 import { stepTrend } from "../src/app/job-steps.js";
 import { en } from "../src/app/messages/en.js";
 import { createApp } from "../src/app/server.js";
-import { buildTestGazetteer, createMemoryDb, insertCleanSample, scratchPaths } from "./helpers.js";
+import { buildTestGazetteer, createMemoryDb, insertCleanSample, scratchPaths, storedSampleChangesText } from "./helpers.js";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -784,13 +784,14 @@ describe("the nightly and a refused sample snapshot (beeline-hrw)", () => {
     const { mkdtemp } = await import("node:fs/promises");
     const { tmpdir } = await import("node:os");
     const { join } = await import("node:path");
-    const { SAMPLE_FIELDS, writeSnapshot } = await import("../src/sample-change.js");
+    const { SAMPLE_FIELDS } = await import("../src/sample-change.js");
+    const { writeOldSnapshot } = await import("./helpers.js");
     const dir = await mkdtemp(join(tmpdir(), "nightly-refused-"));
     const samplePaths = { log: join(dir, "sample-change.csv"), state: join(dir, "sample-state.csv") };
     // A snapshot naming samples this store has never held: the store is
     // empty, so every row is unclaimed and the pass refuses it.
     const fields = Object.fromEntries(SAMPLE_FIELDS.map((f) => [f, ""])) as Record<(typeof SAMPLE_FIELDS)[number], string>;
-    await writeSnapshot(samplePaths.state, [
+    await writeOldSnapshot(samplePaths.state, [
       { id: "", collector: "name:Ada Adams", sample_number: "8", date_start: "2026-05-15", fields: { ...fields, collector: "name:Ada Adams", sample_number: "8", date_start: "2026-05-15" } },
       { id: "", collector: "name:Cleo Cortez", sample_number: "9", date_start: "2026-04-20", fields: { ...fields, collector: "name:Cleo Cortez", sample_number: "9", date_start: "2026-04-20" } },
     ]);
@@ -883,7 +884,7 @@ describe("the nightly and a county from the coordinates (beeline-313x)", () => {
     expect(sample.county).toBe("Benton");
     // The first pass baselined the log; the county is the second pass's, and
     // says where it came from.
-    const log = await readFile(samplePaths.log, "utf8");
+    const log = (await storedSampleChangesText(deps.conn));
     expect(log).toMatch(/,county,BentonCo,Benton,,coordinates,/);
   });
 });

@@ -28,6 +28,8 @@ export type Schedule =
     { kind: "onDemand" };
 
 export interface JobContext {
+  /** The run's own row in job_run (its entity_id), where the framework made one: written beside what the run records (beeline-j5bd). */
+  runId?: number;
   db: Kysely<Database>;
   conn: DuckDBConnection;
   log(message: string): void;
@@ -474,6 +476,7 @@ export async function runJob(
   let breaches = 0;
   let steps = 0;
   const ctx: JobContext = {
+    runId: Number(run.entity_id),
     db,
     conn,
     log: (message) => console.log(`[job ${job.name}] ${message}`),

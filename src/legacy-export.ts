@@ -4,7 +4,8 @@ import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { methodNamesTrapSql } from "./trap-method.js";
-import { readSampleLog, type SampleLog } from "./sample-change.js";
+import { duckdbReader } from "./person-change.js";
+import { readSampleHistoryParts, type SampleHistoryParts } from "./sample-change.js";
 import { CHANGES_FROM_DAY, loadSampleHistory, pacificDayStart, SAMPLE_HISTORY_TABLE } from "./legacy-export-history.js";
 import { en } from "./app/messages/en.js";
 
@@ -800,8 +801,8 @@ export async function writeLegacyExport(
   /**
    * `byProgramYear`: also write each program's file for each year beside the whole file, and remove stale ones. Only
    * the nightly job asks (beeline-xazg). It also writes each program's file of rows changed since cutover, for the
-   * "changed since" download (GitHub #478). `sampleChangesPath` is the sample change log that `beelineModified` and
-   * those files read the sample history from; without it a row's time comes from the store alone.
+   * "changed since" download (GitHub #478). `sampleChangesPath` is the old, frozen sample change file; with the
+   * entries in the store it is what `beelineModified` and those files read the sample history from; without it a row's time comes from the store alone.
    */
   options: { byProgramYear?: boolean; sampleChangesPath?: string | null } = {},
 ): Promise<{ rows: number; staged: boolean; programs: Record<string, number>; files: number; unreadable: number; failure: string | null }> {
@@ -835,13 +836,13 @@ export async function writeLegacyExport(
   let unreadable = 0;
   let withEvents = false;
   const because = (what: string, err: unknown) => `${what}: ${err instanceof Error ? err.message : String(err)}`;
-  // The sample change log is read first, before the transaction on the store begins, so a correction committed in the
-  // gap shows in the row a night before its entry does, never the reverse; the download's inclusive day covers either
-  // order.
-  const readLog = async (): Promise<SampleLog | null> => {
-    if (!options.sampleChangesPath) return null;
+  // The sample history (the old file, and the entries in the store) is read first, before the transaction on the
+  // store begins, so a correction committed in the gap shows in the row a night before its entry does, never the
+  // reverse; the download's inclusive day covers either order.
+  const readLog = async (): Promise<SampleHistoryParts | null> => {
     try {
-      return await readSampleLog(options.sampleChangesPath);
+      // Without the old file's path the history is the store's own rows alone, so recent corrections still count.
+      return await readSampleHistoryParts(duckdbReader(conn), options.sampleChangesPath || null);
     } catch (err) {
       failure = because("the sample change log could not be read", err);
       return null;
@@ -854,7 +855,7 @@ export async function writeLegacyExport(
     // leave a changes file whose entries are newer than its rows, or a row out of it. The transaction ends before
     // any file is written. The program and year of each row are read in the same statement as the rows, so a
     // specimen deleted meanwhile cannot leave the files by program and year short of the whole file's.
-    const snapshot = async (history: SampleLog | null, events: boolean) => {
+    const snapshot = async (history: SampleHistoryParts | null, events: boolean) => {
       await conn.run("BEGIN TRANSACTION");
       try {
         unreadable = (await loadSampleHistory(conn, history)).unreadable;

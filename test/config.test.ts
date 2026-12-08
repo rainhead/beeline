@@ -105,3 +105,12 @@ describe("configFromEnv REGISTRATION_EMAIL_KEY (beeline-w8ab.7)", () => {
     expect(() => configFromEnv({ REGISTRATION_EMAIL_KEY: "c2hvcnQ=" })).toThrow(/REGISTRATION_EMAIL_KEY/);
   });
 });
+
+describe("configFromEnv sample files (beeline-j5bd)", () => {
+  it("refuses a journal that is the frozen log or the snapshot file, whichever way the path is written", () => {
+    expect(() => configFromEnv({ BEELINE_SAMPLE_JOURNAL: "data/sample-change.csv" })).toThrow(/BEELINE_SAMPLE_JOURNAL.*BEELINE_SAMPLE_CHANGES/);
+    expect(() => configFromEnv({ BEELINE_SAMPLE_JOURNAL: "./data/../data/sample-state.csv" })).toThrow(/BEELINE_SAMPLE_JOURNAL.*BEELINE_SAMPLE_STATE/);
+    expect(() => configFromEnv({ BEELINE_SAMPLE_JOURNAL: "data/elsewhere.csv", BEELINE_SAMPLE_CHANGES: "data/elsewhere.csv" })).toThrow(/BEELINE_SAMPLE_CHANGES/);
+    expect(configFromEnv({}).sampleJournalPath).not.toBe(configFromEnv({}).sampleChangesPath);
+  });
+});

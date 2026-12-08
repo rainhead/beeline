@@ -76,6 +76,7 @@ async function addApp(opts: { admin?: boolean; failing?: boolean } = {}) {
     personChangesPath: join(dir, "person-change.csv"),
     sampleOverlayPath: join(dir, "sample-overlay.csv"),
     sampleChangesPath: join(dir, "sample-change.csv"),
+    sampleJournalPath: join(dir, "sample-journal.csv"),
     sampleStatePath: join(dir, "sample-state.csv"),
     correctionsPath: join(dir, "corrections.csv"),
     programContactsPath: join(dir, "program-contacts.csv"),

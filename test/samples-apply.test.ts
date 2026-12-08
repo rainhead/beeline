@@ -9,9 +9,9 @@ import { onSample } from "../src/app/sample-queue.js";
 import { planSamples } from "../src/app/samples-upload-plan.js";
 import { SAMPLES_LAYOUT, parseUpload } from "../src/app/upload-plan.js";
 import { checkTrapSample, findLookalikes, createTrapSample, deleteTrapSample, mayEditTrapSample, seriesNumberProblem, DELETED_WITH_SAMPLE, NEVER_DELETED, deletable, highestSeriesNumber, findNumberHolder } from "../src/trap-sample.js";
-import { parseSampleChanges, recordSampleChanges } from "../src/sample-change.js";
+import { recordSampleChanges } from "../src/sample-change.js";
 import { duckdbReader } from "../src/person-change.js";
-import { CURRENT_SEASON, SETTLED_SEASON, insertCleanSample, rows } from "./helpers.js";
+import { CURRENT_SEASON, SETTLED_SEASON, insertCleanSample, rows, storedSampleChanges } from "./helpers.js";
 import { UPLOAD_TODAY, edited, everyProgramConfirmed, matrixOf, uploadFixture, type UploadFixture } from "./upload-fixture.js";
 import type { TestCell } from "./workbook.js";
 
@@ -195,7 +195,7 @@ describe("the job", () => {
       ["OBAS-00012", "vane trap", "6 vane traps", "vane trap", 6],
     ]);
     expect(await rows(f.conn, `SELECT count(*) FROM sample_method_out_of_step`)).toEqual([[0n]]);
-    const log = parseSampleChanges(await readFile(f.paths.sampleChangesPath, "utf8")).changes.filter((c) => c.sample_number.startsWith("OBAS-"));
+    const log = (await storedSampleChanges(f.conn)).filter((c) => c.sample_number.startsWith("OBAS-"));
     expect(log.length).toBeGreaterThan(0);
     expect(new Set(log.map((c) => c.source))).toEqual(new Set(["upload"]));
     expect(new Set(log.map((c) => c.reason))).toEqual(new Set([`From upload ${(await rows(f.conn, `SELECT entity_id FROM upload`))[0]![0]}`]));
@@ -215,7 +215,7 @@ describe("the job", () => {
   it("is stopped between rows and finishes the rest when it starts again", async () => {
     const f = await uploadFixture();
     await baseline(f);
-    const history = async () => new Set(parseSampleChanges(await readFile(f.paths.sampleChangesPath, "utf8")).changes.filter((c) => c.source === "upload").map((c) => c.sample_number));
+    const history = async () => new Set((await storedSampleChanges(f.conn)).filter((c) => c.source === "upload").map((c) => c.sample_number));
     const { location, digest } = await offered(f, [newRow(1), newRow(2), newRow(3), newRow(4)]);
     await apply(f, location, { digest });
     const stop = new AbortController();
@@ -753,7 +753,7 @@ describe("history written as each sample is made", () => {
         afterRow: async () => {
           const [[id]] = (await rows(f.conn, `SELECT entity_id FROM sample WHERE sample_number = 'OBAS-00011'`)) as [[number]];
           edit = onSample(id, async () => {
-            seenInLog = await readFile(f.paths.sampleChangesPath, "utf8");
+            seenInLog = (await storedSampleChanges(f.conn)).map((c) => `${c.sample_number},${c.source},${c.reason}`).join("\n");
             return "edited";
           });
         },

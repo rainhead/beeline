@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { configFromEnv } from "../src/app/config.js";
-import { buildJobs } from "../src/app/jobs/registry.js";
+import { authoredFiles, buildJobs } from "../src/app/jobs/registry.js";
 import type { JobContext } from "../src/app/jobs/framework.js";
 import type { DriveFile, ServiceAccountKey } from "../src/drive-service-account.js";
 import {
@@ -245,6 +245,7 @@ describe("a night's backup", () => {
     now: Date,
     before?: (dir: string) => Promise<void>,
     queryCopy?: (dir: string) => string,
+    authored?: (dir: string) => string[],
   ) => {
     vi.stubGlobal("fetch", drive.fetchImpl);
     const { conn, dir, catalog } = await storeWithData();
@@ -253,7 +254,7 @@ describe("a night's backup", () => {
     const result = await backUp(conn, {
       workDir: join(dir, "work"),
       catalog,
-      authored: [join(dir, "person-change.csv"), join(dir, "corrections.csv")],
+      authored: authored?.(dir) ?? [join(dir, "person-change.csv"), join(dir, "corrections.csv")],
       release: "deployment-test",
       queryCopy: queryCopy?.(dir),
       drive: { key: testServiceAccount(), folderId: "folder" },
@@ -295,6 +296,27 @@ describe("a night's backup", () => {
     expect(await readFile(join(dir, "restored", "authored", "person-change.csv"), "utf8")).toBe("when,person_ref\n");
     // And the work directory is left empty.
     expect(await readdir(join(dir, "work"))).toEqual([]);
+  });
+
+  it("carries the sample snapshot file wherever it exists, live or imported, so a backup made while an import is refused holds it (beeline-j5bd)", async () => {
+    for (const [name, other] of [["sample-state.csv", "sample-state.csv.imported"], ["sample-state.csv.imported", "sample-state.csv"]] as const) {
+      const drive = fakeDrive("folder", []);
+      const { result, dir } = await run(
+        drive,
+        new Date("2026-10-12T10:00:00Z"),
+        async (d) => {
+          await writeFile(join(d, name), "store,1,2\n");
+        },
+        undefined,
+        (d) => authoredFiles({ personChangesPath: join(d, "person-change.csv"), sampleChangesPath: join(d, "sample-change.csv"), sampleStatePath: join(d, "sample-state.csv"), correctionsPath: join(d, "corrections.csv"), personOverlayPath: join(d, "po.csv"), sampleOverlayPath: join(d, "so.csv"), programContactsPath: join(d, "pc.csv") }),
+      );
+      const archive = join(dir, "downloaded.tar.gz");
+      await writeFile(archive, drive.files.find((f) => f.id === "new")!.bytes);
+      const checked = await checkBackup(archive, { dir: join(dir, "restored"), privateKey: null });
+      expect(Object.keys(checked.manifest.files)).toContain(`authored/${name}`);
+      expect(Object.keys(checked.manifest.files)).not.toContain(`authored/${other}`);
+      expect(result.absent).toContain(other);
+    }
   });
 
   it("leaves one plain copy of the store in a read-only folder, replacing the last night's whole", async () => {
@@ -445,6 +467,20 @@ describe("a night's backup", () => {
     // the month's copy kept for a year; and retention, which never ran, has
     // binned nothing else.
     expect(drive.files.filter((f) => f.trashed).map((f) => f.id)).toEqual(["new"]);
+  });
+});
+
+describe("the authored files of a backup", () => {
+  const base = { personChangesPath: "/v/person-change.csv", sampleChangesPath: "/v/sample-change.csv", sampleStatePath: "/v/sample-state.csv", correctionsPath: "/v/c.csv", personOverlayPath: "/v/po.csv", sampleOverlayPath: "/v/so.csv", programContactsPath: "/v/pc.csv" };
+
+  it("lists the frozen log, the journal and the snapshot file as it was renamed", () => {
+    const files = authoredFiles({ ...base, sampleJournalPath: "/v/sample-journal.csv" });
+    expect(files).toEqual(expect.arrayContaining(["/v/sample-change.csv", "/v/sample-journal.csv", "/v/sample-state.csv", "/v/sample-state.csv.imported"]));
+  });
+
+  it("refuses two files that would be one member of the archive, the renamed snapshot file included", () => {
+    expect(() => authoredFiles({ ...base, sampleJournalPath: "/other/sample-change.csv" })).toThrow(/authored\/sample-change\.csv/);
+    expect(() => authoredFiles({ ...base, sampleJournalPath: "/other/sample-state.csv.imported" })).toThrow(/sample-state\.csv\.imported/);
   });
 });
 

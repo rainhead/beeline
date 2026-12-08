@@ -1,4 +1,4 @@
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { queryCopyConflict, queryCopyFolderConflict } from "../query-copy.js";
 import { parseServiceAccountKey, type ServiceAccountKey } from "../drive-service-account.js";
 import type { EcdysisCredentials } from "../fetch-ecdysis.js";
@@ -8,7 +8,7 @@ import type { FlyMetricsTarget } from "../fly-usage.js";
 import type { OldBeelineCredentials } from "../legacy-copy.js";
 import { OLD_BEELINE_ORIGIN } from "./old-beeline.js";
 import { CHANGE_LOG } from "../person-change.js";
-import { SAMPLE_CHANGE_LOG, SAMPLE_STATE_SNAPSHOT } from "../sample-change.js";
+import { SAMPLE_CHANGE_LOG, SAMPLE_JOURNAL, SAMPLE_STATE_SNAPSHOT } from "../sample-change.js";
 
 /**
  * App configuration, read once from the environment at startup.
@@ -62,9 +62,12 @@ export interface AppConfig {
    * "nobody, we rebuilt it".
    */
   personChangesPath: string;
-  /** Where sample history lives — the log, and the snapshot that is its
-   * baseline (beeline-ewl; the split is deliberate, see src/sample-change.ts). */
+  /** Where sample history lives. The entries from the release that moved them into the store are rows of
+   * `sample_change`; the old file, frozen and only read, is `sampleChangesPath`. The snapshot file is only what the
+   * `sample_state` table was first imported from. The journal is written from the store after each commit, outside it
+   * (beeline-j5bd, ADR 0009; the history of the split is in src/sample-change.ts). */
   sampleChangesPath: string;
+  sampleJournalPath: string;
   sampleStatePath: string;
   /** Where rendered label sheets are cached, one PDF per print run (beeline-1kb.4). */
   printRunsDir: string;
@@ -312,8 +315,16 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): AppConfig {
     env.BEELINE_PROGRAM_CONTACTS ?? "data/program-contacts.csv",
     env.BEELINE_PERSON_CHANGES ?? CHANGE_LOG,
     env.BEELINE_SAMPLE_CHANGES ?? SAMPLE_CHANGE_LOG,
+    env.BEELINE_SAMPLE_JOURNAL ?? SAMPLE_JOURNAL,
     env.BEELINE_SAMPLE_STATE ?? SAMPLE_STATE_SNAPSHOT,
   ];
+  // The journal is a file of its own: pointed at the frozen log or the snapshot file, it would be written into them.
+  const journalPath = env.BEELINE_SAMPLE_JOURNAL ?? SAMPLE_JOURNAL;
+  for (const [name, other] of [["BEELINE_SAMPLE_CHANGES", env.BEELINE_SAMPLE_CHANGES ?? SAMPLE_CHANGE_LOG], ["BEELINE_SAMPLE_STATE", env.BEELINE_SAMPLE_STATE ?? SAMPLE_STATE_SNAPSHOT]] as const) {
+    if (resolve(journalPath) === resolve(other)) {
+      throw new Error(`BEELINE_SAMPLE_JOURNAL (${journalPath}) is the same file as ${name}: the journal needs a file of its own`);
+    }
+  }
   const shared = queryCopyFolderConflict(queryCopyPath, appWrites);
   if (shared !== null) {
     throw new Error(
@@ -336,6 +347,7 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): AppConfig {
     programContactsPath: env.BEELINE_PROGRAM_CONTACTS ?? "data/program-contacts.csv",
     personChangesPath: env.BEELINE_PERSON_CHANGES ?? CHANGE_LOG,
     sampleChangesPath: env.BEELINE_SAMPLE_CHANGES ?? SAMPLE_CHANGE_LOG,
+    sampleJournalPath: env.BEELINE_SAMPLE_JOURNAL ?? SAMPLE_JOURNAL,
     sampleStatePath: env.BEELINE_SAMPLE_STATE ?? SAMPLE_STATE_SNAPSHOT,
     printRunsDir: env.BEELINE_PRINT_RUNS ?? "data/print-runs",
     uploadsDir: env.BEELINE_UPLOADS ?? "data/uploads",

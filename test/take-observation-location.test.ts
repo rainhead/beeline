@@ -17,7 +17,7 @@ import { duckdbReader } from "../src/person-change.js";
 import { recordSampleChanges } from "../src/sample-change.js";
 import { canonicalJson } from "../src/sync-inat.js";
 import { loadSpatial, openDuckDb } from "../src/db.js";
-import { buildTestGazetteer, createMemoryDb, currentSeasonDate, insertCleanSample, rows, scratchPaths } from "./helpers.js";
+import { buildTestGazetteer, createMemoryDb, currentSeasonDate, insertCleanSample, rows, scratchPaths, storedSampleChangesText } from "./helpers.js";
 
 /**
  * Staff taking the observation's location for a sample Beeline printed
@@ -233,7 +233,7 @@ describe("a sample Beeline printed whose observation has moved", () => {
     // The log's first pass only takes a baseline; production's was taken long ago.
     await recordSampleChanges(duckdbReader(conn), { log: sampleChangesPath, state: sampleStatePath }, { source: "observation_promotion" });
     expect((await post(app, `/samples/${sampleId}/take-observation-location`, { note: "Lori fixed the pin" })).status).toBe(302);
-    const log = parseCsv(await readFile(sampleChangesPath, "utf8"));
+    const log = parseCsv(await storedSampleChangesText(conn));
     const header = log[0]!;
     const col = (name: string) => header.indexOf(name);
     const changes = log

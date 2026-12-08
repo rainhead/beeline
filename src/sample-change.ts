@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, stat, writeFile, appendFile, open } from "node:fs/promises";
+import { mkdir, readFile, rename, stat, writeFile, appendFile, open, truncate } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { parseCsv } from "./corrections.js";
 import type { StateReader } from "./person-change.js";
@@ -125,6 +125,16 @@ export interface SampleChange {
    */
   store: string;
   sample_id: string;
+  /**
+   * Set on an entry read from the `sample_change` table (never on one from the old file): the pass it was written by
+   * and its place in that pass. Together they order the table's entries, and say where a restart line stands
+   * among them.
+   */
+  change_id?: number;
+  seq?: number;
+  /** Set on an entry read from the `sample_change` table: the person's id and the job run, where known. */
+  author_person_id?: number | null;
+  job_run_id?: number | null;
 }
 
 /**
@@ -217,11 +227,27 @@ const STATE_HEADER = `sample_id,${STATE_HEADER_WITHOUT_IDS}`;
 /** First cell of the line ahead of the header, which says which store wrote the snapshot. */
 const ORIGIN_MARK = "store";
 
+/**
+ * The old file of entries, frozen by the release that moved them into the store (ADR 0009): nothing writes it any
+ * more, and it is read as the older part of every sample's history. New entries are rows of `sample_change`.
+ */
 export const SAMPLE_CHANGE_LOG = "data/sample-change.csv";
 export const SAMPLE_STATE_SNAPSHOT = "data/sample-state.csv";
+/** The journal: what the store's `sample_change` rows say, written to a file outside the store after each commit. */
+export const SAMPLE_JOURNAL = "data/sample-journal.csv";
 
 export interface SampleLogPaths {
+  /** The old, frozen file of entries (SAMPLE_CHANGE_LOG). It is read, and nothing writes it. */
   log: string;
+  /**
+   * The journal file the table's entries are copied to after each commit (SAMPLE_JOURNAL). Not set: no journal is
+   * written, which is what the tests of the matching rules and a scratch store want.
+   */
+  journal?: string;
+  /**
+   * The snapshot file the release before this one wrote. The snapshot is the table `sample_state`; this is only the
+   * file it is imported from, once (`importFile`), and nothing writes it.
+   */
   state: string;
 }
 
@@ -234,10 +260,19 @@ export interface SampleLogPaths {
  */
 export function sampleLogFor(dbPath: string, env: Record<string, string | undefined>): SampleLogPaths | null {
   if (resolve(dbPath) !== resolve(env.BEELINE_DB ?? DEFAULT_DB)) return null;
-  return {
+  const paths = {
     log: env.BEELINE_SAMPLE_CHANGES ?? SAMPLE_CHANGE_LOG,
+    journal: env.BEELINE_SAMPLE_JOURNAL ?? SAMPLE_JOURNAL,
     state: env.BEELINE_SAMPLE_STATE ?? SAMPLE_STATE_SNAPSHOT,
   };
+  // The journal is written to and may be truncated, so it must not be the frozen log or the snapshot file; every
+  // consumer of these paths (the app, the command-line runs) gets the same check.
+  const named: [string, string][] = [["BEELINE_SAMPLE_CHANGES", paths.log], ["BEELINE_SAMPLE_STATE", paths.state]];
+  for (const [name, other] of named) {
+    if (resolve(paths.journal) === resolve(other)) throw new Error(`BEELINE_SAMPLE_JOURNAL (${paths.journal}) is the same file as ${name}: the journal needs a file of its own`);
+  }
+  if (resolve(paths.log) === resolve(paths.state)) throw new Error(`BEELINE_SAMPLE_CHANGES and BEELINE_SAMPLE_STATE are the same file (${paths.log})`);
+  return paths;
 }
 
 const cell = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
@@ -626,6 +661,8 @@ export interface SnapshotFile {
   origin: SnapshotOrigin;
   /** The rows as the file has them, to tell whether a restatement would differ. */
   body: string;
+  /** Rows of the file that could not be parsed and were left out. */
+  malformed: number;
 }
 
 export async function readSnapshotFile(path: string): Promise<SnapshotFile | null> {
@@ -644,13 +681,14 @@ export async function readSnapshotFile(path: string): Promise<SnapshotFile | nul
   const records = parseCsv(text);
   const first = records[0] ?? [];
   // Three cells, or four where the fourth is the mark; any other fourth cell
-  // is a header from a release this code does not know, and re-baselines.
+  // is a header from a release this code does not know. The import decides
+  // what follows: it refuses beside entries in the frozen log, and otherwise
+  // sets the file aside and takes a new baseline.
   const withIds = first[0] === ORIGIN_MARK && (first.length === 3 || (first.length === 4 && first[3] === COLLIDING_MARK));
   const header = (withIds ? records[1] ?? [] : first).join(",");
   if (header !== (withIds ? STATE_HEADER : STATE_HEADER_WITHOUT_IDS)) {
     console.warn(
-      `${path}: snapshot header does not match this code's columns — re-baselining ` +
-        `(changes since the last pass will not be recorded)`,
+      `${path}: snapshot header does not match this code's columns, so the file cannot be read`,
     );
     return null;
   }
@@ -684,7 +722,7 @@ export async function readSnapshotFile(path: string): Promise<SnapshotFile | nul
   if (malformed > 0) console.warn(`${path}: skipped ${malformed} unreadable snapshot row(s)`);
   // What follows the header line, where the file is one this code writes.
   const body = withIds ? text.slice(text.indexOf("\n", text.indexOf("\n") + 1) + 1) : "";
-  return { rows: states, origin, body };
+  return { rows: states, origin, body, malformed };
 }
 
 /** The snapshot's rows as text: sorted by triple and then id, so that two
@@ -700,33 +738,6 @@ function snapshotBody(states: Iterable<SampleState>): string {
     .join("");
 }
 
-/**
- * Restate the snapshot — whole file, temp-and-rename, so a crash leaves the
- * previous statement rather than half of one.
- */
-let tmpCounter = 0;
-
-export async function writeSnapshot(
-  path: string,
-  states: Iterable<SampleState>,
-  origin: SnapshotOrigin = NO_ORIGIN,
-): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  const head = `${ORIGIN_MARK},${cell(origin.identity)},${origin.highestId}${origin.collidingById ? `,${COLLIDING_MARK}` : ""}\n${STATE_HEADER}`;
-  // Unique per write: passes are serialized within this process, but a CLI
-  // and the app pointed at one store (against ADR 0005) can still race. The
-  // unique name means they can never splice two restatements into one file;
-  // what a lost restatement costs is honest duplicates — the winner's
-  // snapshot lags the loser's log entries, and the next pass re-derives and
-  // re-appends them, attributed to itself. Appending first and restating
-  // second errs the same way on a crash between the two, and deliberately:
-  // a duplicate in a log is legible where a lost row is not (the appender's
-  // own rule).
-  const tmp = `${path}.${process.pid}.${tmpCounter++}.tmp`;
-  await writeFile(tmp, `${head}\n${snapshotBody(states)}`);
-  await rename(tmp, path);
-}
-
 // ── The log ──────────────────────────────────────────────────────────────
 
 export function formatSampleChanges(rows: readonly SampleChange[]): string {
@@ -740,29 +751,29 @@ const formatSharedReference = (at: string, r: SharedReference, source: SampleCha
   [at, r.collector, r.sample_number, r.date_start, SHARED_REFERENCE, "", "", "", source, "", r.store, ""].map(cell).join(",");
 
 /**
- * File a line for each reference in `sharing` that the log does not already
+ * A marker line for each reference in `sharing` that the log does not already
  * say is shared. The caller passes only references that really have two or
- * more samples standing on them.
+ * more samples standing on them. What the log already says is the old file's
+ * lines and, where the entries are in the store, the table's own
+ * (`knownSharedReferences`).
  */
-async function fileSharedReferences(
-  path: string,
-  store: string,
-  sharing: Iterable<SampleState>,
-  at: string,
-  source: SampleChangeSource,
-): Promise<number> {
+function sharedMarkers(known: ReadonlySet<string>, store: string, sharing: Iterable<SampleState>): Marker[] {
   const refs = [...sharing];
-  if (store === "" || refs.length === 0) return 0;
-  const known = new Set(((await readSampleLog(path)).shared ?? []).map((r) => sharedKey(r.store, r)));
-  const fresh = new Map<string, string>();
+  if (store === "" || refs.length === 0) return [];
+  const fresh = new Map<string, Marker>();
   for (const s of refs) {
     const ref = { store, collector: s.collector, sample_number: s.sample_number, date_start: s.date_start };
     const k = sharedKey(store, ref);
-    if (!known.has(k) && !fresh.has(k)) fresh.set(k, formatSharedReference(at, ref, source));
+    if (!known.has(k) && !fresh.has(k)) fresh.set(k, { kind: "shared", ref });
   }
-  if (fresh.size > 0) await appendLines(path, [...fresh.values()].join("\n"));
-  return fresh.size;
+  return [...fresh.values()];
 }
+
+/**
+ * A line a pass writes that is not about a sample: ids began again (`restart`, with the last id before them), or a
+ * reference was seen shared. In the old file these are lines; in the store they are rows with no sample_id.
+ */
+type Marker = { kind: "restart"; lastId: number } | { kind: "shared"; ref: SharedReference };
 
 /** Lenient, like the person log and for its reason: appending cannot erase,
  * so a bad row can only cost itself, and refusing would take the record page
@@ -796,28 +807,9 @@ export function parseSampleChanges(text: string): SampleLog & { malformed: numbe
   return { changes, restarts, shared, malformed };
 }
 
-// The record page folds the whole log per request, which the person page's
-// precedent licensed at 248 KB and this log will outgrow. Cache the parse and
-// fold on the file's identity; appends change both mtime and size. An append
-// made by this process extends the cache instead of invalidating it (below),
-// because the nightly appends every night and the log is 15 MB on the
-// sandbox: re-parsing it fell to whoever opened the first sample page of the
-// day, at about 1.5 s.
-const readCache = new Map<string, { mtimeMs: number; size: number; log: SampleLog; whole: boolean }>();
-
-/**
- * Whether the text ends between two records: on a newline, and outside any
- * quoted value. CSV escapes a quote inside a value by doubling it, so an even
- * count of quotes means every quoted value closed. A file that does not end
- * this way was cut off mid-record, and whatever is appended continues that
- * record in a full parse.
- */
-const endsWhole = (text: string): boolean => {
-  if (text !== "" && !text.endsWith("\n")) return false;
-  let quotes = 0;
-  for (let i = text.indexOf('"'); i !== -1; i = text.indexOf('"', i + 1)) quotes++;
-  return quotes % 2 === 0;
-};
+// The record page folds the whole log per request, and the log is 17 MB: parse it once and cache the parse on the
+// file's identity. The file is frozen (nothing in this code writes it), so the entry lasts until the file changes.
+const readCache = new Map<string, { mtimeMs: number; size: number; log: SampleLog }>();
 
 const NO_LOG: SampleLog = { changes: [], restarts: [], shared: [] };
 
@@ -832,15 +824,10 @@ export async function readSampleLog(path: string): Promise<SampleLog> {
     const s = await stat(path);
     const hit = readCache.get(path);
     if (hit !== undefined && hit.mtimeMs === s.mtimeMs && hit.size === s.size) return hit.log;
-    const { log, whole } = await readSampleLogUncached(path);
-    // Cached only if nothing wrote to the file while it was read: a read that
-    // straddled an append would otherwise file the appended rows under the
-    // size from before it, and the append would then extend them a second
-    // time (CodeRabbit).
+    const log = await readSampleLogUncached(path);
+    // Cached only if nothing changed the file while it was read.
     const after = await stat(path);
-    if (after.mtimeMs === s.mtimeMs && after.size === s.size) {
-      readCache.set(path, { mtimeMs: s.mtimeMs, size: s.size, log, whole });
-    }
+    if (after.mtimeMs === s.mtimeMs && after.size === s.size) readCache.set(path, { mtimeMs: s.mtimeMs, size: s.size, log });
     return log;
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return NO_LOG;
@@ -848,89 +835,11 @@ export async function readSampleLog(path: string): Promise<SampleLog> {
   }
 }
 
-async function readSampleLogUncached(path: string): Promise<{ log: SampleLog; whole: boolean }> {
-  let text: string;
-  try {
-    text = await readFile(path, "utf8");
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return { log: NO_LOG, whole: true };
-    throw err;
-  }
+async function readSampleLogUncached(path: string): Promise<SampleLog> {
+  const text = await readFile(path, "utf8");
   const { changes, restarts, shared, malformed } = parseSampleChanges(text);
   if (malformed > 0) console.warn(`${path}: skipped ${malformed} unreadable row(s)`);
-  return { log: { changes, restarts, shared }, whole: endsWhole(text) };
-}
-
-const writeQueues = new Map<string, Promise<void>>();
-
-/**
- * Carry a cached parse across this process's own append. Only when the cache
- * described the file exactly as it stood before the append, that file ended
- * between two records (endsWhole), and it grew by exactly what was appended:
- * anything else — another process writing, a file replaced, a last record
- * cut off, which the appended text would continue — drops the entry, and the
- * next read parses the file. The new rows go through the same parser a full
- * read would use, so the cache cannot differ from one.
- */
-async function extendReadCache(
-  path: string,
-  before: { mtimeMs: number; size: number },
-  appended: string,
-  lines: string,
-): Promise<void> {
-  const hit = readCache.get(path);
-  readCache.delete(path);
-  if (hit === undefined || !hit.whole || hit.mtimeMs !== before.mtimeMs || hit.size !== before.size) return;
-  try {
-    const after = await stat(path);
-    if (after.size !== before.size + Buffer.byteLength(appended)) return;
-    const more = parseSampleChanges(`${LOG_HEADER}\n${lines}\n`);
-    const held = hit.log.changes.length;
-    const log: SampleLog = {
-      changes: hit.log.changes.concat(more.changes),
-      restarts: hit.log.restarts.concat(more.restarts.map((r) => ({ ...r, before: r.before + held }))),
-      shared: (hit.log.shared ?? []).concat(more.shared ?? []),
-    };
-    readCache.set(path, { mtimeMs: after.mtimeMs, size: after.size, log, whole: true });
-  } catch {
-    // The entry is already gone; the next read parses the file.
-  }
-}
-
-/** Append, never restate — repairing an unterminated last line first, as the
- * person log does and for its reason. */
-export async function appendSampleChanges(path: string, rows: readonly SampleChange[]): Promise<void> {
-  if (rows.length === 0) return;
-  return appendLines(path, formatSampleChanges(rows));
-}
-
-async function appendLines(path: string, lines: string): Promise<void> {
-  const queued = (writeQueues.get(path) ?? Promise.resolve()).then(async () => {
-    await mkdir(dirname(path), { recursive: true });
-    try {
-      await writeFile(path, `${LOG_HEADER}\n`, { flag: "wx" });
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
-    }
-    const before = await stat(path);
-    const { size } = before;
-    let terminated = true;
-    if (size > 0) {
-      const handle = await open(path, "r");
-      try {
-        const tail = Buffer.alloc(1);
-        await handle.read(tail, 0, 1, size - 1);
-        terminated = tail[0] === 0x0a;
-      } finally {
-        await handle.close();
-      }
-    }
-    const appended = `${terminated ? "" : "\n"}${lines}\n`;
-    await appendFile(path, appended);
-    await extendReadCache(path, before, appended, lines);
-  });
-  writeQueues.set(path, queued.catch(() => {}));
-  return queued;
+  return { changes, restarts, shared };
 }
 
 // ── Matching a store sample to a snapshot row ────────────────────────────
@@ -1185,6 +1094,687 @@ function matchOneSample(
   return { matched, contested: new Set(), contestedRows: new Set() };
 }
 
+// ── Where the snapshot is kept ───────────────────────────────────────────
+
+/**
+ * What a pass reads of the snapshot: the file's contents, plus whether the
+ * snapshot as a whole has no rows (a narrowed pass over the table reads only
+ * its own samples' rows, and an empty answer would otherwise look like no
+ * snapshot at all), and which rows had a cell the log had never stated.
+ */
+interface PassSnapshot extends SnapshotFile {
+  /** The snapshot holds no row at all: the pass is the baseline. */
+  empty: boolean;
+  /** The ids of rows that had a NULL cell, filled from the store for the comparison and still to be written. */
+  filled: ReadonlySet<string>;
+}
+
+/**
+ * Where a pass keeps the snapshot it compares the store against. Two
+ * implementations (ADR 0009, beeline-j5bd): the file the snapshot was until
+ * the table existed, which the importer and the tests of the matching rules
+ * still use, and the `sample_state` table, which the app uses. The comparing
+ * logic in recordPass is the same for both.
+ */
+interface SnapshotBackend {
+  readonly kind: "file" | "table";
+  /**
+   * The rows to compare with: every row where `ids` is null, otherwise those
+   * of the samples named. `current` is what the store says of each sample, to
+   * fill a cell the table has never stated.
+   */
+  read(ids: readonly string[] | null, current: ReadonlyMap<string, SampleState>): Promise<PassSnapshot | null>;
+  /** Whether the store has been put back behind what the snapshot file says. Only the file has one: the table goes back with the store. */
+  wentBack?(file: PassSnapshot | null, store: SnapshotOrigin): Promise<boolean>;
+  /**
+   * The three writes below return the statements that make them where the snapshot is the table, to be run in the
+   * transaction that also writes the pass's entries; the file writes at once and returns none.
+   *
+   * The first pass: the whole store as it stands. */
+  baseline(all: readonly SampleState[], origin: SnapshotOrigin): Promise<string[]>;
+  /**
+   * A full pass's restatement. `rewrite` is the file's own judgement of
+   * whether what it holds differs from `next`; the table compares row by row.
+   */
+  restateFull(next: readonly SampleState[], origin: SnapshotOrigin, file: PassSnapshot, rewrite: boolean): Promise<string[]>;
+  /**
+   * A narrowed pass's patch. `next` is the whole file as it would now stand
+   * (the file implementation writes it); `touched` are the samples' own rows
+   * with their real ids (the table implementation writes only those).
+   */
+  patch(next: readonly SampleState[], touched: readonly SampleState[], origin: SnapshotOrigin, file: PassSnapshot): Promise<string[]>;
+}
+
+/**
+ * The old snapshot file, for the importer to read. It is never written: a pass over it is run only with its writes
+ * handed back (the importer overrides all three below), and `settle` refuses any other.
+ */
+const fileBackend = (path: string): SnapshotBackend => ({
+  kind: "file",
+  async read() {
+    const file = await readSnapshotFile(path);
+    return file === null ? null : { ...file, empty: file.rows.length === 0, filled: new Set() };
+  },
+  async wentBack(file, store) {
+    return file !== null && store.identity !== "" && file.origin.identity === store.identity && store.highestId < file.origin.highestId;
+  },
+  async baseline() {
+    throw new Error("the snapshot file is read-only");
+  },
+  async restateFull() {
+    throw new Error("the snapshot file is read-only");
+  },
+  async patch() {
+    throw new Error("the snapshot file is read-only");
+  },
+});
+
+/** The table's column names, in the order the statements below name them. Never written by position. */
+const TABLE_COLUMNS = ["sample_id", ...STATE_COLUMNS] as const;
+
+const sqlText = (v: string): string => `'${v.replaceAll("'", "''")}'`;
+
+const valuesRow = (s: SampleState): string =>
+  `(${[s.id, ...STATE_COLUMNS.map((c) => sqlText(s.fields[c as SampleField] ?? ""))].join(", ")})`;
+
+const sameCells = (a: SampleState, b: SampleState): boolean =>
+  STATE_COLUMNS.every((c) => (a.fields[c as SampleField] ?? "") === (b.fields[c as SampleField] ?? ""));
+
+/** Rows per statement: a statement of a few thousand literals is parsed in milliseconds. */
+const WRITE_CHUNK = 400;
+
+/**
+ * Insert rows that are not there and change those that are, in `sample_state`
+ * only where a cell differs. MERGE, and not a delete followed by an insert:
+ * deleting every row and inserting them again while a reader holds a
+ * transaction open leaves space no checkpoint frees (beeline-kh13,
+ * src/refresh-observation-fields.ts says so).
+ */
+const mergeStatement = (rows: readonly SampleState[]): string =>
+  `MERGE INTO sample_state AS t
+   USING (VALUES ${rows.map(valuesRow).join(",\n  ")}) AS s(${TABLE_COLUMNS.join(", ")})
+   ON t.sample_id = s.sample_id
+   WHEN MATCHED AND (${STATE_COLUMNS.map((c) => `t.${c} IS DISTINCT FROM s.${c}`).join(" OR ")})
+     THEN UPDATE SET ${STATE_COLUMNS.map((c) => `${c} = s.${c}`).join(", ")}
+   WHEN NOT MATCHED THEN INSERT (${TABLE_COLUMNS.join(", ")}) VALUES (${TABLE_COLUMNS.map((c) => `s.${c}`).join(", ")})`;
+
+/** Rows into `sample_state` that are known not to be there (the import into an empty table). */
+const stateInsertStatement = (rows: readonly SampleState[]): string =>
+  `INSERT INTO sample_state (${TABLE_COLUMNS.join(", ")}) VALUES ${rows.map(valuesRow).join(",\n  ")}`;
+
+const upsertStatement = (rows: readonly SampleState[]): string =>
+  `INSERT INTO sample_state (${TABLE_COLUMNS.join(", ")}) VALUES ${rows.map(valuesRow).join(", ")}
+   ON CONFLICT (sample_id) DO UPDATE SET ${STATE_COLUMNS.map((c) => `${c} = excluded.${c}`).join(", ")}`;
+
+const deleteStatement = (ids: readonly string[]): string => `DELETE FROM sample_state WHERE sample_id IN (${ids.join(", ")})`;
+
+/**
+ * Several statements as one transaction, in one call: through the Kysely
+ * reader each call is a connection of its own, so BEGIN in one call and COMMIT
+ * in another would not be a transaction. A failure rolls back.
+ */
+async function runAtomically(read: StateReader, statements: readonly string[]): Promise<void> {
+  if (statements.length === 0) return;
+  if (statements.length === 1) {
+    await read(statements[0]!);
+    return;
+  }
+  try {
+    await read(`BEGIN TRANSACTION;\n${statements.join(";\n")};\nCOMMIT`);
+  } catch (err) {
+    // A connection that is kept (the nightly's) is left in an aborted transaction; one that is not has already let it go.
+    await read("ROLLBACK").catch(() => {});
+    throw err;
+  }
+}
+
+const chunks = <T>(list: readonly T[], size: number): T[][] => {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+};
+
+const numericIds = (ids: Iterable<string>): string[] => [...ids].filter((id) => /^\d+$/.test(id));
+
+const READ_COLUMNS = `CAST(sample_id AS VARCHAR) AS sample_id, ${STATE_COLUMNS.join(", ")}`;
+
+/** The snapshot as the `sample_state` table, read and written through the store's own reader. */
+const tableBackend = (read: StateReader): SnapshotBackend => ({
+  kind: "table",
+  async read(ids, current) {
+    const wanted = ids === null ? null : numericIds(ids);
+    const where = wanted === null ? "" : wanted.length === 0 ? "WHERE false" : `WHERE sample_id IN (${wanted.join(", ")})`;
+    // As one JSON text, parsed here: 71,000 rows handed back as objects by the driver took four times as long to read
+    // at 12% of a core as the same rows as text (measured on the backup of 2026-12-07).
+    const [packed] = await read(`SELECT to_json(list(t)) AS rows FROM (SELECT ${READ_COLUMNS} FROM sample_state ${where}) t`);
+    const raw: Record<string, unknown>[] = packed?.rows == null ? [] : JSON.parse(String(packed.rows));
+    // A narrowed pass reads only its own samples' rows; none found is not the same as an empty snapshot.
+    const empty = raw.length > 0 ? false : wanted === null ? true : (await read("SELECT 1 AS present FROM sample_state LIMIT 1")).length === 0;
+    const filled = new Set<string>();
+    const rows: SampleState[] = [];
+    for (const row of raw) {
+      const id = String(row.sample_id);
+      const now = current.get(id);
+      const fields = {} as Record<SampleField, string>;
+      for (const f of SAMPLE_FIELDS) {
+        const v = row[f];
+        if (v == null) {
+          // The log has never stated this field of the sample. It takes what the store says, so nothing is entered
+          // for it, and the row is written so that it is stated from here on (the table's comment promises this).
+          // A sample the pass has no state for (a live one with no primary collector) keeps its row as it was,
+          // NULLs included: the pass cannot speak for it.
+          if (now !== undefined) filled.add(id);
+          fields[f] = now?.fields[f] ?? ABSENT;
+        } else fields[f] = String(v);
+      }
+      rows.push({ id, collector: fields.collector, sample_number: fields.sample_number, date_start: fields.date_start, fields });
+    }
+    return { rows, origin: NO_ORIGIN, body: "", malformed: 0, empty, filled };
+  },
+  async baseline(all) {
+    const rows = all.filter((s) => s.id !== "");
+    return chunks(rows, WRITE_CHUNK).map(mergeStatement);
+  },
+  async restateFull(next, _origin, file) {
+    const old = new Map(file.rows.map((r) => [r.id, r]));
+    const keep = new Map<string, SampleState>();
+    for (const s of next) if (s.id !== "" && !keep.has(s.id)) keep.set(s.id, s);
+    const changed: SampleState[] = [];
+    for (const s of keep.values()) {
+      const was = old.get(s.id);
+      if (was === undefined || file.filled.has(s.id) || !sameCells(was, s)) changed.push(s);
+    }
+    const gone = [...old.keys()].filter((id) => !keep.has(id));
+    return [...chunks(changed, WRITE_CHUNK).map(mergeStatement), ...chunks(gone, 1000).map(deleteStatement)];
+  },
+  async patch(_next, touched) {
+    const rows = touched.filter((s) => s.id !== "");
+    return chunks(rows, WRITE_CHUNK).map(upsertStatement);
+  },
+});
+
+// ── The entries in the store ─────────────────────────────────────────────
+
+/** What a pass hands back for the importer to write in its own transaction. */
+interface PassOutput {
+  markers: Marker[];
+  rows: SampleChange[];
+}
+
+/** What a commit needs to know of the pass besides its rows. */
+interface CommitContext {
+  at: string;
+  source: SampleChangeSource;
+  authorPersonId?: number;
+  jobRunId?: number;
+}
+
+/** An instant as the `sample_change.changed_at` column takes it: UTC, to the millisecond. */
+const timestampLiteral = (at: string): string => {
+  const ms = new Date(at).getTime();
+  const iso = new Date(Number.isNaN(ms) ? Date.now() : ms).toISOString();
+  return `CAST('${iso.slice(0, 10)} ${iso.slice(11, 23)}' AS TIMESTAMP)`;
+};
+
+/** The instant as text the way the history reads it back: `new Date().toISOString()`'s form. */
+const AT_TEXT_SQL = `strftime(changed_at, '%Y-%m-%dT%H:%M:%S.%g') || 'Z'`;
+
+const nullableText = (v: string | undefined | null): string => (v === undefined || v === null || v === "" ? "NULL" : sqlText(v));
+const nullableInt = (v: number | string | null | undefined): string => {
+  if (v === undefined || v === null || v === "") return "NULL";
+  const n = Number(v);
+  return Number.isInteger(n) ? String(n) : "NULL";
+};
+
+/** The marker as the row of an entry about nothing: a restart or a shared reference. */
+const markerRow = (m: Marker, store: string, source: SampleChangeSource): SampleChange =>
+  m.kind === "restart"
+    ? { at: "", collector: "", sample_number: "", date_start: "", field: IDS_RESTART as SampleField, old_value: "", new_value: String(m.lastId), author: "", source, reason: "", store, sample_id: "" }
+    : {
+        at: "",
+        collector: m.ref.collector,
+        sample_number: m.ref.sample_number,
+        date_start: m.ref.date_start,
+        field: SHARED_REFERENCE as SampleField,
+        old_value: "",
+        new_value: "",
+        author: "",
+        source,
+        reason: "",
+        store,
+        sample_id: "",
+      };
+
+const insertStatement = (changeId: number, firstSeq: number, rows: readonly SampleChange[], ctx: CommitContext): string =>
+  `INSERT INTO sample_change (change_id, seq, changed_at, sample_id, collector, sample_number, date_start, field, old_value, new_value, author, author_person_id, source, reason, job_run_id)
+   VALUES ${rows
+     .map((r, i) => {
+       const about = r.sample_id !== "" && (SAMPLE_FIELDS as readonly string[]).includes(r.field);
+       return `(${changeId}, ${firstSeq + i}, ${timestampLiteral(ctx.at)}, ${about ? nullableInt(r.sample_id) : "NULL"}, ${sqlText(r.collector)}, ${sqlText(r.sample_number)}, ${sqlText(r.date_start)}, ${sqlText(r.field)}, ${sqlText(r.old_value)}, ${sqlText(r.new_value)}, ${nullableText(r.author)}, ${about ? nullableInt(ctx.authorPersonId) : "NULL"}, ${sqlText(r.source)}, ${nullableText(r.reason)}, ${nullableInt(ctx.jobRunId)})`;
+     })
+     .join(",\n  ")}`;
+
+/**
+ * Write a pass: its entries and the `sample_state` statements it goes with, in one transaction, so that the two cannot
+ * disagree (ADR 0009). A pass that writes no entry draws no change id. The id is drawn here, in the pass's turn of the
+ * queue and just before the transaction: DuckDB draws a sequence outside transactions, so a failed pass leaves a gap,
+ * which is harmless. Returns how many rows were written.
+ */
+async function commitPass(
+  read: StateReader,
+  paths: SampleLogPaths,
+  ctx: CommitContext,
+  store: string,
+  markers: readonly Marker[],
+  rows: readonly SampleChange[],
+  statements: readonly string[],
+): Promise<void> {
+  const entries = [...markers.map((m) => markerRow(m, store, ctx.source)), ...rows];
+  if (entries.length === 0) {
+    await runAtomically(read, statements);
+    return;
+  }
+  const [drawn] = await read("SELECT CAST(nextval('entity_id_seq') AS INTEGER) AS id");
+  const changeId = Number(drawn!.id);
+  let seq = 1;
+  const inserts = chunks(entries, WRITE_CHUNK).map((chunk) => {
+    const statement = insertStatement(changeId, seq, chunk, ctx);
+    seq += chunk.length;
+    return statement;
+  });
+  await runAtomically(read, [...inserts, ...statements]);
+  await journalCommitted(read, paths);
+}
+
+/**
+ * The references the log already says were shared: the old file's lines and, in the table, its `shared_reference`
+ * rows, as `sharedKey`s.
+ */
+async function knownSharedReferences(read: StateReader, paths: SampleLogPaths, backend: SnapshotBackend): Promise<Set<string>> {
+  const known = new Set(((await readSampleLog(paths.log)).shared ?? []).map((r) => sharedKey(r.store, r)));
+  if (backend.kind === "table") {
+    const store = String((await read(STORE_IDENTITY_SQL))[0]?.identity ?? "");
+    for (const r of await read(`SELECT collector, sample_number, date_start FROM sample_change WHERE field = '${SHARED_REFERENCE}'`)) {
+      known.add(sharedKey(store, { collector: String(r.collector), sample_number: String(r.sample_number), date_start: String(r.date_start) }));
+    }
+  }
+  return known;
+}
+
+/**
+ * Whether sample ids above the store's own last one are filed in the old file, which a store put back to an earlier
+ * copy would draw again (ADR 0009, After a store is put back): if so, the id the restart row names, the last one that
+ * is the store's own; otherwise null. The ids that count are those the old file's restart lines and the table's
+ * `ids_restart` rows have not hidden. A row written for this is itself a hiding one, so the next pass finds nothing.
+ *
+ * The id named is the lowest of: the store's last drawn id, `cap` (a pass for a sample just made names the id before
+ * it), and the highest sample id `sample_state` holds. A pass run after the store drew ids for new samples would
+ * otherwise name an id above theirs, and leave the old entries under those ids to be shown.
+ *
+ * Deleting the newest sample lowers the highest id in `sample_state`, and if the old file files entries under the
+ * deleted sample's id, a row is written that names the id below it. That is harmless: a row that names too low an id
+ * hides more, never less, and what it hides is what the file and the table hold under ids above it. Every sample the
+ * store has is either in `sample_state` (so at or below the id named) or made since (so above every id the file
+ * holds), so the only entries hidden are the deleted sample's own, which no page or export reads. It is written
+ * once, and the next pass finds nothing above it.
+ */
+/** Whether the samples that would have drawn the filed ids again were found, by the highest filed id and the highest row. */
+const reuseSeen = new Map<string, boolean>();
+
+async function restartRow(read: StateReader, paths: SampleLogPaths, store: SnapshotOrigin, cap: number): Promise<number | null> {
+  if (store.identity === "") return null;
+  const filed = filedIds(await readSampleLog(paths.log), store.identity);
+  if (filed.length === 0) return null;
+  // The id the row would name: below any sample the store has drawn an id for since the table last recorded one.
+  const [state] = await read("SELECT CAST(max(sample_id) AS BIGINT) AS top FROM sample_state");
+  const top0 = state?.top == null ? 0 : Number(state.top);
+  const bound = Math.min(store.highestId, cap, state?.top == null ? Infinity : top0);
+  let limit = Infinity;
+  for (const r of await read(`SELECT new_value FROM sample_change WHERE field = '${IDS_RESTART}'`)) {
+    if (/^\d+$/.test(String(r.new_value))) limit = Math.min(limit, Number(r.new_value));
+  }
+  let highest = 0;
+  for (const id of filed) {
+    if (id > limit) break;
+    highest = id;
+  }
+  if (highest <= bound) return null;
+  // The file files an id above the bound. That is a store put back only if the ids were drawn again. The sequence is
+  // below an id the file files only after a restore (every id it filed was drawn from it).
+  if (highest > store.highestId) return bound;
+  // The sequence has drawn past it since, so look for the samples that drew the filed ids again: samples between the
+  // highest row and the highest filed id that have a reference (so a pass would give them a row) and have none. A live
+  // sample with older history and no row, whose collector no reference names, is not one of them.
+  // Asked again only when something it depends on has changed: a sample that draws an id moves the sequence.
+  const key = `${store.identity}:${highest}:${top0}:${store.highestId}:${cap}`;
+  let reused = reuseSeen.get(key);
+  if (reused === undefined) {
+    const [n] = await read(
+      `SELECT count(*) AS n FROM (${SAMPLE_STATE_SQL}) t
+       WHERE t.collector IS NOT NULL AND CAST(t.sample_id AS BIGINT) > ${top0} AND CAST(t.sample_id AS BIGINT) <= ${highest}
+         AND t.sample_id NOT IN (SELECT CAST(sample_id AS VARCHAR) FROM sample_state)`,
+    );
+    reused = Number(n?.n ?? 0) > 0;
+    reuseSeen.set(key, reused);
+  }
+  return reused ? bound : null;
+}
+
+// ── The journal ──────────────────────────────────────────────────────────
+
+/**
+ * A file outside the store that says what `sample_change` says, written after each commit and never read for the
+ * app's own work (ADR 0009). It exists so that what a restore or a damaged store loses is still on disk: the file
+ * survives the store.
+ *
+ * Its first line is a header; every other record has these cells, and a `store_restored` record is one that says the
+ * store was put back to an earlier copy.
+ */
+const JOURNAL_COLUMNS = [
+  "store",
+  "change_id",
+  "seq",
+  "at",
+  "sample_id",
+  "collector",
+  "sample_number",
+  "date_start",
+  "field",
+  "old_value",
+  "new_value",
+  "author",
+  "author_person_id",
+  "source",
+  "reason",
+  "job_run_id",
+] as const;
+const JOURNAL_HEADER = JOURNAL_COLUMNS.join(",");
+const STORE_RESTORED = "store_restored";
+
+/**
+ * What a row says, apart from where it stands: change ids come from `entity_id_seq`, which goes back with a restored
+ * store, so the same `(change_id, seq)` and instant can name a different edit after a restore. The journal and the
+ * store are compared by this as well as by place.
+ */
+const rowPrint = (r: Record<string, unknown>): string =>
+  [r.at, r.sample_id ?? "", r.collector, r.sample_number, r.date_start, r.field, r.old_value, r.new_value, r.source].map((v) => String(v ?? "")).join("\u001f");
+
+interface JournalRecord {
+  /** `rowPrint` of the row it copies; for a restore record, of the row it names (kept in its `reason` cell). */
+  print: string;
+  store: string;
+  change_id: number;
+  seq: number;
+  at: string;
+  field: string;
+  old_value: string;
+}
+
+/**
+ * The columns `sample_change` is read with, for the journal and for the history: the instant as text, and the
+ * optional cells as empty text rather than null.
+ */
+const ENTRY_COLUMNS = `change_id, seq, ${AT_TEXT_SQL} AS at, CAST(sample_id AS BIGINT) AS sample_id, collector, sample_number, date_start, field, old_value, new_value,
+         coalesce(author, '') AS author, CAST(author_person_id AS BIGINT) AS author_person_id, source, coalesce(reason, '') AS reason, CAST(job_run_id AS BIGINT) AS job_run_id`;
+
+/** One record, with its cells in the order of `columns` (the journal's own header, which is read, not assumed). */
+const journalLine = (store: string, r: Record<string, unknown>, columns: readonly string[] = JOURNAL_COLUMNS): string => {
+  const values: Record<string, unknown> = {
+    store,
+    change_id: r.change_id,
+    seq: r.seq,
+    at: r.at,
+    sample_id: r.sample_id ?? "",
+    collector: r.collector,
+    sample_number: r.sample_number,
+    date_start: r.date_start,
+    field: r.field,
+    old_value: r.old_value,
+    new_value: r.new_value,
+    author: r.author,
+    author_person_id: r.author_person_id ?? "",
+    source: r.source,
+    reason: r.reason,
+    job_run_id: r.job_run_id ?? "",
+  };
+  return columns.map((c) => cell(String(values[c] ?? ""))).join(",");
+};
+
+/**
+ * The end of the last whole record of `text`: after a newline that is outside any quoted value. A record cut off
+ * mid-way, or in a quoted value that holds a newline, ends before it.
+ */
+function wholeLength(text: string): number {
+  let inQuotes = false;
+  let end = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') inQuotes = !inQuotes;
+    else if (c === "\n" && !inQuotes) end = i + 1;
+  }
+  return end;
+}
+
+interface JournalState {
+  /** This process has checked the journal against the store. */
+  verified: boolean;
+  /** The cells of each record, in the order of the journal's header. */
+  columns: readonly string[];
+  /** The last (change_id, seq) the journal holds, or null where it holds none. */
+  last: [number, number] | null;
+  /** `rowPrint` of the row at `last`, to tell that the store still has that row and not another under its place. */
+  lastPrint: string | null;
+}
+const journals = new Map<string, JournalState>();
+
+const sqlRowAfter = (c: number, s: number) => `(change_id, seq) > (${c}, ${s})`;
+
+export interface JournalSync {
+  /** Records the journal had after its last whole one that were cut off, in bytes. */
+  cutOff: number;
+  /** Rows of the store appended to the journal. */
+  appended: number;
+  /** The store was found put back to an earlier copy, and a restore record says so. */
+  restored: boolean;
+  /** The journal was another store's, and was set aside under this name. */
+  setAside: string | null;
+}
+
+/**
+ * The last record of the journal that the store also holds, with the same instant. `end` says it is the journal's
+ * last record, which is the ordinary case (the journal is level with the store or behind it). Otherwise the store was
+ * put back, and the place is the last row they share, looked for backwards from the end in steps of a few hundred
+ * records so that a store put back by one pass costs one query. A restore record stands for the row it names. Null
+ * where they share none.
+ */
+async function lastShared(read: StateReader, records: readonly JournalRecord[]): Promise<{ place: [number, number]; end: boolean; print: string } | null> {
+  const STEP = 400;
+  const newest = records[records.length - 1];
+  for (let hi = records.length; hi > 0; hi -= STEP) {
+    const chunk = records.slice(Math.max(0, hi - STEP), hi);
+    const wanted = chunk.filter((r) => r.change_id > 0);
+    const found =
+      wanted.length === 0
+        ? []
+        : await read(`SELECT ${ENTRY_COLUMNS} FROM sample_change WHERE (change_id, seq) IN (${wanted.map((r) => `(${r.change_id}, ${r.seq})`).join(", ")})`);
+    const prints = new Map(found.map((f) => [`${f.change_id}:${f.seq}`, rowPrint(f)]));
+    for (const r of [...chunk].reverse()) {
+      // A restore record that names no row stands for the empty store.
+      if (r.field === STORE_RESTORED && r.change_id === 0) return { place: [0, 0], end: r === newest, print: "" };
+      if (prints.get(`${r.change_id}:${r.seq}`) === r.print) return { place: [r.change_id, r.seq], end: r === newest, print: r.print };
+    }
+  }
+  return null;
+}
+
+/**
+ * Check the journal against the store, then make it say everything the store says. Run before the first pass of
+ * each process (the app's boot and every command-line run), and again after a failed append.
+ *
+ * - A last record that is cut off is cut back to the last whole record (a quoted value can hold a newline, so a
+ *   newline is not the test).
+ * - A journal whose last record names another store is set aside and written again from this one.
+ * - The journal's last (change_id, seq) is looked for in the store, with the same instant. Found: the journal is
+ *   behind or level, and the rows after it are appended, which completes a pass whose append stopped half way.
+ *   Not found, or found with another instant: the store was put back to an earlier copy, and a `store_restored`
+ *   record names the highest (change_id, seq) the store has; from there the journal follows the store.
+ */
+export async function syncJournal(read: StateReader, journal: string): Promise<JournalSync> {
+  const result: JournalSync = { cutOff: 0, appended: 0, restored: false, setAside: null };
+  const state: JournalState = { verified: false, columns: JOURNAL_COLUMNS, last: null, lastPrint: null };
+  journals.set(journal, state);
+  const store = String((await read(STORE_IDENTITY_SQL))[0]?.identity ?? "");
+  await mkdir(dirname(journal), { recursive: true });
+  let text = "";
+  try {
+    text = await readFile(journal, "utf8");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+  }
+  const whole = wholeLength(text);
+  if (whole < text.length) {
+    // Cut the file back to the end of the last whole record, by its length in bytes: nothing before it is rewritten.
+    const keep = Buffer.byteLength(text.slice(0, whole));
+    result.cutOff = Buffer.byteLength(text) - keep;
+    await truncate(journal, keep);
+    text = text.slice(0, whole);
+  }
+  const table = text === "" ? [] : parseCsv(text);
+  // The cells are found by the names in the file's own header, so a journal with its columns in another order, or
+  // with one more, is still read as what it says.
+  const header = table[0] ?? [];
+  const at = (name: string) => header.indexOf(name);
+  const needed = ["store", "change_id", "seq", "at", "field", "old_value"];
+  if (text !== "" && needed.some((n) => at(n) === -1)) {
+    result.setAside = await asideName(journal, "unreadable");
+    await rename(journal, result.setAside);
+    console.warn(`${journal} has a header this code cannot read: set aside as ${result.setAside}, and written again from this store`);
+    text = "";
+  } else if (text !== "") state.columns = header;
+  const parsed: JournalRecord[] = [];
+  for (const r of text === "" ? [] : table.slice(1)) {
+    if (r.length !== header.length) continue;
+    const field = r[at("field")]!;
+    const cellOf = (name: string) => (at(name) === -1 ? "" : r[at(name)]!);
+    parsed.push({
+      store: r[at("store")]!,
+      change_id: Number(r[at("change_id")]),
+      seq: Number(r[at("seq")]),
+      at: r[at("at")]!,
+      field,
+      old_value: r[at("old_value")]!,
+      // A restore record keeps the print of the row it names in its reason cell; any other record is a copy of its row.
+      print:
+        field === STORE_RESTORED
+          ? cellOf("reason")
+          : rowPrint({ at: r[at("at")], sample_id: cellOf("sample_id"), collector: cellOf("collector"), sample_number: cellOf("sample_number"), date_start: cellOf("date_start"), field, old_value: r[at("old_value")], new_value: cellOf("new_value"), source: cellOf("source") }),
+    });
+  }
+  const last = parsed[parsed.length - 1];
+  let from: [number, number] = [0, 0];
+  if (last !== undefined && last.store !== store && store !== "") {
+    // Another store's journal. It is kept, under a name no earlier one has, and this store's is written from its rows.
+    result.setAside = await asideName(journal, "other-store");
+    await rename(journal, result.setAside);
+    console.warn(`${journal} is another store's journal: set aside as ${result.setAside}, and written again from this store`);
+    text = "";
+    state.columns = JOURNAL_COLUMNS;
+  } else if (last !== undefined) {
+    const sharedPlace = await lastShared(read, parsed);
+    if (sharedPlace !== null && sharedPlace.end) {
+      from = sharedPlace.place;
+      state.lastPrint = sharedPlace.print;
+    }
+    else {
+      // The journal's last record is not in the store as it says (or no longer is): the store was put back. The record
+      // names the last row the journal and the store still share, and the store's rows after it are written behind it.
+      const shared = sharedPlace === null ? null : sharedPlace.place;
+      const [c, sq] = shared ?? [0, 0];
+      const [row] = c > 0 ? await read(`SELECT ${ENTRY_COLUMNS} FROM sample_change WHERE change_id = ${c} AND seq = ${sq}`) : [];
+      const lines = journalLine(
+        store,
+        {
+          change_id: c,
+          seq: sq,
+          at: new Date().toISOString(),
+          sample_id: "",
+          collector: "",
+          sample_number: "",
+          date_start: "",
+          field: STORE_RESTORED,
+          old_value: row === undefined ? "" : row.at,
+          new_value: String(c),
+          author: "",
+          author_person_id: "",
+          source: "reconcile",
+          reason: row === undefined ? "" : rowPrint(row),
+          job_run_id: "",
+        },
+        state.columns,
+      );
+      await appendFile(journal, `${lines}\n`);
+      console.warn(
+        `${journal} ends at change ${last.change_id}, seq ${last.seq}, which this store does not have as the journal says: the store was ` +
+          `put back to an earlier copy. A restore record was appended, and the journal follows the store from change ${c}, seq ${sq}, the last row they share.`,
+      );
+      result.restored = true;
+      from = [c, sq];
+      state.lastPrint = row === undefined ? "" : rowPrint(row);
+    }
+  }
+  // No journal at all, an empty one, or another store's that was just set aside: it begins with the header.
+  if (text === "") await writeFile(journal, `${JOURNAL_HEADER}\n`);
+  state.last = from;
+  state.verified = true;
+  result.appended = await appendMissing(read, journal, store);
+  return result;
+}
+
+/** Append the store's rows after the journal's last, in order. */
+async function appendMissing(read: StateReader, journal: string, store?: string): Promise<number> {
+  const state = journals.get(journal)!;
+  const identity = store ?? String((await read(STORE_IDENTITY_SQL))[0]?.identity ?? "");
+  const [c, s] = state.last ?? [0, 0];
+  // The row the journal ends at is read again, so that a store that has gone back and drawn the same place for another
+  // edit is found now and not skipped: the check at the next pass sets it right.
+  if (c > 0 && state.lastPrint !== null) {
+    const [held] = await read(`SELECT ${ENTRY_COLUMNS} FROM sample_change WHERE change_id = ${c} AND seq = ${s}`);
+    if (held === undefined || rowPrint(held) !== state.lastPrint) throw new Error(`the store no longer has the row the journal ends at (change ${c}, seq ${s})`);
+  }
+  const missing = await read(`SELECT ${ENTRY_COLUMNS} FROM sample_change WHERE ${sqlRowAfter(c, s)} ORDER BY change_id, seq`);
+  if (missing.length === 0) return 0;
+  await appendFile(journal, `${missing.map((r) => journalLine(identity, r, state.columns)).join("\n")}\n`);
+  const end = missing[missing.length - 1]!;
+  state.last = [Number(end.change_id), Number(end.seq)];
+  state.lastPrint = rowPrint(end);
+  return missing.length;
+}
+
+/** Before a process's first pass: make the journal match the store. A failure is reported and the pass goes on. */
+async function journalBeforePass(read: StateReader, paths: SampleLogPaths): Promise<void> {
+  if (paths.journal === undefined) return;
+  if (journals.get(paths.journal)?.verified === true) return;
+  try {
+    await syncJournal(read, paths.journal);
+  } catch (err) {
+    journals.delete(paths.journal);
+    console.warn(`the sample journal ${paths.journal} could not be brought up to the store (${(err as Error).message}); it is tried again with the next pass`);
+  }
+}
+
+/** After a commit: the pass's rows to the journal. A failure leaves the journal behind, and the next pass checks it again. */
+async function journalCommitted(read: StateReader, paths: SampleLogPaths): Promise<void> {
+  if (paths.journal === undefined) return;
+  const state = journals.get(paths.journal);
+  if (state === undefined || !state.verified) return;
+  try {
+    await appendMissing(read, paths.journal);
+  } catch (err) {
+    state.verified = false;
+    console.warn(`the sample journal ${paths.journal} could not be appended to (${(err as Error).message}); it is brought up to the store with the next pass`);
+  }
+}
+
 // ── Recording ────────────────────────────────────────────────────────────
 
 export interface SampleRecordOptions {
@@ -1210,6 +1800,10 @@ export interface SampleRecordOptions {
    * no earlier row's sample, whatever sits under its reference.
    */
   created?: boolean;
+  /** The person (`person.entity_id`) the entries are credited to, written beside the login in `author`. */
+  authorPersonId?: number;
+  /** The run of the job (`job_run.entity_id`) that made the pass. */
+  jobRunId?: number;
 }
 
 export interface SampleRecordResult {
@@ -1268,9 +1862,20 @@ export async function recordSampleChanges(
   // interleaving their read-diff-restate would re-derive each other's
   // differences into the append-only log (CodeRabbit on PR #32). The same
   // queue shape appendSampleChanges uses.
-  const queued = (recordQueues.get(paths.state) ?? Promise.resolve()).then(() =>
-    recordPass(read, paths, opts),
-  );
+  return queuedPass(paths, async () => {
+    // The first pass of a process over a store whose snapshot may still be a
+    // file: the CLIs and the jobs come here without the boot having run.
+    await journalBeforePass(read, paths);
+    const gate = await settleImport(read, paths, opts.source);
+    if (gate.refused !== null) return refusedResult(gate.refused);
+    return recordPass(read, paths, opts, tableBackend(read));
+  });
+}
+
+const recordQueues = new Map<string, Promise<unknown>>();
+
+function queuedPass<T>(paths: SampleLogPaths, run: () => Promise<T>): Promise<T> {
+  const queued = (recordQueues.get(paths.state) ?? Promise.resolve()).then(run);
   recordQueues.set(
     paths.state,
     queued.then(
@@ -1281,17 +1886,29 @@ export async function recordSampleChanges(
   return queued;
 }
 
-const recordQueues = new Map<string, Promise<unknown>>();
+const refusedResult = (refused: string): SampleRecordResult => ({
+  appended: 0,
+  baselined: false,
+  unreferenceable: 0,
+  colliding: 0,
+  seeded: 0,
+  contested: 0,
+  refused,
+});
 
 async function recordPass(
   read: StateReader,
   paths: SampleLogPaths,
   opts: SampleRecordOptions,
+  backend: SnapshotBackend,
+  /** The importer's: the entries are handed back, to be written in its own transaction. */
+  collect?: PassOutput,
 ): Promise<SampleRecordResult> {
   const found = await readSampleStates(read, opts.where ?? "");
   const { states, collidingStates, suppressedKeys, suppressedObservations, carriedObservations, liveCollectors, liveIds, unreferenceable } = found;
   const store = await readStoreOrigin(read);
   const at = opts.at ?? new Date().toISOString();
+  const markers: Marker[] = [];
   let { colliding } = found;
   // The samples this pass was narrowed to, by id, with the triple each stands
   // on (never the key a colliding sample is kept under below: the check on a
@@ -1335,18 +1952,46 @@ async function recordPass(
     const ids = [...liveIds].map(Number).filter((n) => n > 0);
     return opts.where != null && opts.created === true && ids.length > 0 ? Math.min(...ids) - 1 : store.highestId;
   };
-  const file = await readSnapshotFile(paths.state);
+  // Where the pass's entries go. The snapshot file's entries are appended to the old log, then the file is written
+  // (a duplicate in a log is legible where a lost row is not). The table's go into the store with the statements
+  // that restate it, in one transaction. The importer's are handed back, to be written in its own.
+  const settle = async (rows: SampleChange[], build: () => Promise<string[]>): Promise<void> => {
+    if (collect !== undefined) {
+      collect.markers.push(...markers);
+      collect.rows.push(...rows);
+      await build();
+      return;
+    }
+    // Only the importer runs a pass over the snapshot file, and it passes `collect`: nothing here writes that file or
+    // the old log.
+    if (backend.kind === "file") throw new Error("a pass over the snapshot file may only hand its entries back to the importer");
+    await commitPass(read, paths, { at, source: opts.source, authorPersonId: opts.authorPersonId, jobRunId: opts.jobRunId }, store.identity, markers, rows, await build());
+  };
+  // A store put back to an earlier copy draws again the ids of samples the old file has entries under; a restart row
+  // says so, ahead of anything else this pass writes.
+  if (backend.kind === "table" && collect === undefined) {
+    const lastId = await restartRow(read, paths, store, beforeMade());
+    if (lastId !== null) markers.push({ kind: "restart", lastId });
+  }
+  // What the store says of each sample, by id: the table fills a cell it has never stated from it.
+  const current = new Map<string, SampleState>();
+  for (const state of [...states.values(), ...collidingStates.values()]) current.set(state.id, state);
+  // A narrowed pass over the table reads only its own samples' rows, by id.
+  const file = await backend.read(opts.where == null ? null : numericIds(liveIds), current);
+  // The table's rows belong to this store, and say so as a file's first line does.
+  if (file !== null && backend.kind === "table") file.origin = { ...store, collidingById: true };
   const snapshot = file?.rows ?? null;
-  // The ids in a snapshot are believed only where this store wrote it and
+  // The ids in a snapshot file are believed only where this store wrote it and
   // has not gone back to an earlier copy since (SnapshotOrigin). Otherwise
-  // they are blanked, and each sample is matched as it was before ids.
-  let believed = file !== null && idsBelong(file.origin, store);
+  // they are blanked, and each sample is matched as it was before ids. Rows in
+  // the store's own table belong to it, and are believed wherever there are any.
+  let believed = file !== null && (backend.kind === "table" ? !file.empty : idsBelong(file.origin, store));
   // Where the store has gone back, its ids above the last one it now has
   // will be drawn again, and the log says so once (IdsRestart). Only a full
   // pass writes the store's own first line afterwards, so only a full pass
-  // says it, below, once it knows it will.
-  const wentBack =
-    file !== null && store.identity !== "" && file.origin.identity === store.identity && store.highestId < file.origin.highestId;
+  // says it, below, once it knows it will. Asked where it is needed: for the
+  // table it reads the log, which a pass has no other use for here.
+  const wentBack = async () => backend.wentBack !== undefined && (await backend.wentBack(file, store));
   // And not where a sample the caller has just made already has a row by its
   // id. That row is a sample that is gone, in a store put back to an earlier
   // copy whose ids have since caught up with the snapshot's; believing it
@@ -1361,20 +2006,24 @@ async function recordPass(
   // stand, and this pass finds nothing left to say (CodeRabbit on that
   // branch: disbelieving there blanked every id in the file).
   let staleId = false;
-  if (believed && snapshot !== null && opts.where != null && opts.created === true) {
-    const made = narrowedTo;
-    if (snapshot.some((row) => row.id !== "" && made.has(row.id) && made.get(row.id) !== stateKey(row))) {
-      believed = false;
-      staleId = true;
-      // The entries already filed under the new sample's id are that gone
-      // sample's too.
-      await appendLines(paths.log, formatRestart(at, store.identity, beforeMade(), opts.source));
+  // Only for a snapshot file. The table goes back with the store, so no row of it can stand for a sample that is gone,
+  // and the ids a store put back to an earlier copy draws again are handled by the restart row (restartRow).
+  if (backend.kind === "file") {
+    if (believed && snapshot !== null && opts.where != null && opts.created === true) {
+      const made = narrowedTo;
+      if (snapshot.some((row) => row.id !== "" && made.has(row.id) && made.get(row.id) !== stateKey(row))) {
+        believed = false;
+        staleId = true;
+        // The entries already filed under the new sample's id are that gone
+        // sample's too.
+        markers.push({ kind: "restart", lastId: beforeMade() });
+      }
     }
-  }
-  // A sample made in a store that has gone back, before any full pass has
-  // said so: its id may be one the log already has entries under.
-  else if (wentBack && opts.where != null && opts.created === true) {
-    await appendLines(paths.log, formatRestart(at, store.identity, beforeMade(), opts.source));
+    // A sample made in a store that has gone back, before any full pass has
+    // said so: its id may be one the log already has entries under.
+    else if (opts.where != null && opts.created === true && (await wentBack())) {
+      markers.push({ kind: "restart", lastId: beforeMade() });
+    }
   }
   if (snapshot !== null && !believed) for (const row of snapshot) row.id = "";
 
@@ -1385,23 +2034,24 @@ async function recordPass(
   // no history for this one to continue, and diffing a corpus against it
   // would write the whole corpus into the log as arrivals — the baseline's
   // business, which is why the baseline lives beside the log and not in it.
-  if (snapshot === null || snapshot.length === 0) {
+  if (snapshot === null || file!.empty) {
     // A narrowed first pass reads the whole store for it, the colliding samples
     // included: the file says it holds a row for each, and a narrowed read
     // has only the one sample's.
     const everything = opts.where == null ? found : await readSampleStates(read);
     const all = [...everything.states.values(), ...everything.collidingStates.values()];
-    // A baseline over a log that already has entries does not know what the
-    // store was when they were filed. If it was put back to an earlier copy
-    // and its snapshot deleted, the ids above its last one will be drawn
-    // again (Fable's review of this plan).
-    if ((await readSampleLog(paths.log)).changes.length > 0) {
-      await appendLines(paths.log, formatRestart(at, store.identity, beforeMade(), opts.source));
+    // A baseline over a snapshot file's log that already has entries does not know what the store was when they were
+    // filed. If it was put back to an earlier copy and its snapshot deleted, the ids above its last one will be drawn
+    // again (Fable's review of this plan). Where the snapshot is the table, the restart row below says it.
+    if (backend.kind === "file" && (await readSampleLog(paths.log)).changes.length > 0) {
+      markers.push({ kind: "restart", lastId: beforeMade() });
     }
     const everyone = new Map<string, SampleState[]>();
     for (const c of everything.collidingStates.values()) everyone.set(stateKey(c), [...(everyone.get(stateKey(c)) ?? []), c]);
-    await fileSharedReferences(paths.log, store.identity, [...everyone.values()].filter((l) => l.length > 1).map((l) => l[0]!), at, opts.source);
-    await writeSnapshot(paths.state, all, { ...store, collidingById: true });
+    markers.push(
+      ...sharedMarkers(await knownSharedReferences(read, paths, backend), store.identity, [...everyone.values()].filter((l) => l.length > 1).map((l) => l[0]!)),
+    );
+    await settle([], () => backend.baseline(all, { ...store, collidingById: true }));
     return { appended: 0, baselined: true, unreferenceable, colliding, seeded: 0, contested: 0, refused: null };
   }
 
@@ -1454,8 +2104,9 @@ async function recordPass(
   // pass from destroying the real snapshot, so the mistake costs nothing
   // in either direction. A store that has genuinely replaced the
   // snapshot's re-baselines by deleting the file, which the message says.
-  // A narrowed pass cannot judge this: it holds one sample.
-  if (opts.where == null) {
+  // A narrowed pass cannot judge this: it holds one sample. And the table is the store's own, never another
+  // store's snapshot, so only a snapshot file is judged.
+  if (opts.where == null && backend.kind === "file") {
     const claimed = new Set<SampleState>(matched.values());
     for (const row of contestedRows) claimed.add(row);
     for (const row of snapshot) {
@@ -1482,11 +2133,12 @@ async function recordPass(
         refused:
           `${paths.state} is another store's snapshot: ${unclaimed} of its ${snapshot.length} rows name samples ` +
           `this store does not hold, against ${claimed.size} it does. Nothing was recorded and the snapshot ` +
-          `was left as it was. If this store has replaced that one, delete the snapshot and the next pass ` +
-          `re-baselines from it.`,
+          `was left as it was. ` +
+          `This file is being imported into the store: replace it with the right one. Moving it aside makes the next pass take ` +
+          `the store as its baseline, which loses what was not yet recorded, so on production that is not done.`,
       };
     }
-    if (wentBack) await appendLines(paths.log, formatRestart(at, store.identity, store.highestId, opts.source));
+    if (await wentBack()) markers.push({ kind: "restart", lastId: store.highestId });
   }
   // A full pass over a snapshot written before colliding samples had rows:
   // the ones with no row take the store as it stands, and nothing is said,
@@ -1543,8 +2195,7 @@ async function recordPass(
     }
   }
 
-  await fileSharedReferences(paths.log, store.identity, sharedNow(), at, opts.source);
-  await appendSampleChanges(paths.log, rows);
+  markers.push(...sharedMarkers(await knownSharedReferences(read, paths, backend), store.identity, sharedNow()));
 
   // Restate the snapshot. The rule is: **a pass may only restate what it
   // recorded.** A full pass writes the state of every sample it recorded, the
@@ -1585,19 +2236,21 @@ async function recordPass(
     // The restatement is byte-deterministic, so rewriting 11 MB to say the
     // same thing again is pure cost — and it is the steady case (adversarial
     // review of PR #32). A file whose first line is not this store's is
-    // rewritten even so: it has no ids, or another store's.
-    const body = snapshotBody(next);
+    // rewritten even so: it has no ids, or another store's. The table writes
+    // only the rows that differ, and nothing where none does.
+    const body = backend.kind === "file" ? snapshotBody(next) : "";
     // And one that does not say it holds the colliding rows, which this pass
     // has now written.
-    if ((store.identity !== "" && !believed) || body !== file!.body || !file!.origin.collidingById) {
-      await writeSnapshot(paths.state, next, { ...store, collidingById: true });
-    }
+    const rewrite = (store.identity !== "" && !believed) || body !== file!.body || !file!.origin.collidingById;
+    await settle(rows, () => backend.restateFull(next, { ...store, collidingById: true }, file!, rewrite));
   } else {
     let next = snapshot;
     // A file found to give a new sample's id to another is written without
     // its ids even where this pass records nothing, or a later pass would
     // believe them and follow that id to the other sample's row.
     let touched = staleId;
+    // The samples' own rows, with the store's ids, for the table: it patches those and nothing else.
+    const patched: SampleState[] = [];
     for (const [key, state] of recordable) {
       if (contested.has(key)) continue;
       const before = matched.get(key);
@@ -1608,7 +2261,8 @@ async function recordPass(
       // A colliding sample's row on a file whose ids are not believed would be a second row with no id under a
       // reference another sample's row is under, which makes the full pass's indexes ambiguous. The entry is
       // filed; the full pass, which does not believe the ids either, gives the sample its row (beeline-vdd3).
-      if (key.startsWith("#") && !believed) continue;
+      // The table's rows are the store's own, each with its id, so there is nothing to confuse.
+      if (key.startsWith("#") && !believed && backend.kind === "file") continue;
       // Where the file's ids are not this store's, a one-sample pass adds
       // none of its own under the other store's name.
       // Nor does it leave a second row with no id under its sample's
@@ -1624,25 +2278,312 @@ async function recordPass(
       const replaced = (row: SampleState) =>
         row === before || (!believed && !key.startsWith("#") && stateKey(row) === key && !anothers(row));
       next = [...next.filter((row) => !replaced(row)), believed ? state : { ...state, id: "" }];
+      patched.push(state);
       touched = true;
     }
     // The line saying which store wrote the file is the full pass's to
     // change. A one-sample pass only raises the highest id, for a sample it
     // has just entered.
     const origin = file!.origin;
-    if (touched) {
-      await writeSnapshot(
-        paths.state,
-        next,
-        // A file written without its ids no longer says its colliding samples have rows by id: the next full pass
-        // seeds them rather than recording each as an arrival.
-        believed
-          ? { ...origin, highestId: Math.max(origin.highestId, store.highestId) }
-          : { ...origin, collidingById: false },
-      );
-    }
+    await settle(rows, async () =>
+      touched
+        ? backend.patch(
+            next,
+            patched,
+            // A file written without its ids no longer says its colliding samples have rows by id: the next full pass
+            // seeds them rather than recording each as an arrival.
+            believed ? { ...origin, highestId: Math.max(origin.highestId, store.highestId) } : { ...origin, collidingById: false },
+            file!,
+          )
+        : [],
+    );
   }
   return { appended: rows.length, baselined: false, unreferenceable, colliding, seeded, contested: contested.size, refused: null };
+}
+
+// ── Moving the snapshot file into the table ──────────────────────────────
+
+export interface SnapshotImport {
+  /** A file was found and its rows are now in the table. */
+  imported: boolean;
+  /** Rows written to the table (changed, new, or never stated). */
+  rows: number;
+  /** Entries the pass over the file found, and wrote to `sample_change` in the import's transaction. */
+  appended: number;
+  seeded: number;
+  /** Rows of the file that had no id once the pass was done with them, which a table cannot hold. */
+  dropped: number;
+  /** The pass over the file that the import ran, when it imported: what a full pass over the table would find straight after is nothing. */
+  pass: SampleRecordResult | null;
+  /** The table already held rows, so the file was set aside as `<file>.ignored-<date>` and nothing was imported. */
+  tableWasFilled: boolean;
+  refused: string | null;
+}
+
+const NOT_IMPORTED: SnapshotImport = { imported: false, pass: null, rows: 0, appended: 0, seeded: 0, dropped: 0, tableWasFilled: false, refused: null };
+
+/**
+ * Per snapshot file: what the process decided about it, and the file's size and modification time when it did. An
+ * import that went through is not repeated by a later pass. One that was refused is not tried again either, since the
+ * pass over the file that decides it is not cheap: it is tried again only when the file has changed.
+ */
+const importSettled = new Map<string, { refused: string | null; signature: string }>();
+
+async function fileSignature(path: string): Promise<string> {
+  try {
+    const s = await stat(path);
+    return `${s.size}:${s.mtimeMs}`;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return "none";
+    // A file that cannot be examined (permissions) has no size to compare. The import itself meets the same error and
+    // refuses with it, so the cause is reported once and the file is tried again when it can be examined.
+    return `unreadable:${(err as NodeJS.ErrnoException).code ?? "unknown"}`;
+  }
+}
+
+/** The import, with a failure turned into a refusal that says what happened. Nothing was written: the transaction rolled back. */
+async function tryImport(read: StateReader, paths: SampleLogPaths, source: SampleChangeSource, at?: string): Promise<SnapshotImport> {
+  const signature = await fileSignature(paths.state);
+  let result: SnapshotImport;
+  try {
+    result = await importFile(read, paths, source, at);
+  } catch (err) {
+    result = {
+      ...NOT_IMPORTED,
+      refused:
+        `${paths.state} could not be imported into the store (${(err as Error).message}). Nothing was written, so nothing more is ` +
+        `recorded until the file is replaced or the app is restarted.`,
+    };
+  }
+  importSettled.set(paths.state, { refused: result.refused, signature });
+  return result;
+}
+
+async function settleImport(read: StateReader, paths: SampleLogPaths, source: SampleChangeSource): Promise<{ refused: string | null }> {
+  const held = importSettled.get(paths.state);
+  if (held !== undefined) {
+    if (held.refused === null) return { refused: null };
+    if (held.signature === (await fileSignature(paths.state))) return { refused: held.refused };
+  }
+  return { refused: (await tryImport(read, paths, source)).refused };
+}
+
+/** Set a file whose contents are already in the store aside under a free name; a failure at either step is a warning. */
+async function setAsideOrWarn(path: string, suffix: string): Promise<void> {
+  try {
+    await rename(path, await asideName(path, suffix));
+  } catch (err) {
+    console.warn(`${path} could not be set aside as .${suffix} (${(err as Error).message}); its contents are in the store already`);
+  }
+}
+
+/** Whether the frozen log holds any entry: the history a snapshot has to be reconciled with. */
+async function frozenLogHasEntries(paths: SampleLogPaths): Promise<boolean> {
+  return (await readSampleLog(paths.log)).changes.length > 0;
+}
+
+/** Rename a file whose contents are already in the store. A failure is reported and does not undo or refuse anything. */
+async function renameOrWarn(from: string, to: string): Promise<void> {
+  try {
+    await rename(from, to);
+  } catch (err) {
+    console.warn(`${from} could not be renamed to ${to} (${(err as Error).message}); its contents are in the store already`);
+  }
+}
+
+/** A name beside `path` for a file being set aside, that no earlier file already has: a counter is added where it does. */
+async function asideName(path: string, suffix: string): Promise<string> {
+  const base = `${path}.${suffix}`;
+  for (let n = 0; ; n++) {
+    const candidate = n === 0 ? base : `${base}-${n}`;
+    try {
+      await stat(candidate);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return candidate;
+      throw err;
+    }
+  }
+}
+
+/**
+ * Take the snapshot file into the table, if there is one at the live path
+ * (ADR 0009, beeline-j5bd). It runs today's full pass against the file, exactly
+ * as before: its belief rules, its first line, its refusal of another store's
+ * snapshot. Whatever entries that pass finds go to `sample_change`, in the same
+ * transaction as the rows it ends with; only then is the file renamed to
+ * `<file>.imported`. The old log file is not written: it is frozen.
+ *
+ * A crash between the commit and the rename leaves the file beside a filled table
+ * at the next boot, which sets it aside like any such file.
+ *
+ * A file at the live path beside a table that already has rows is one an older
+ * release wrote after an import, or one an operator put back. It does not win:
+ * it is renamed to `<file>.ignored-<date>` and nothing is imported from it.
+ *
+ * A row of the file that the pass left with no id (a sample it suppressed as
+ * colliding, or whose collector cannot be referenced) is given the id of the one
+ * live sample that has its observation, counting every sample that has it; where
+ * there is no such sample, or two have it, the import is refused, since a table
+ * cannot hold the row and dropping it would lose that sample's history.
+ */
+async function importFile(read: StateReader, paths: SampleLogPaths, source: SampleChangeSource, at?: string): Promise<SnapshotImport> {
+  try {
+    await stat(paths.state);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+      // No file, an empty table and a frozen log that has entries: the snapshot was lost (a new volume, a file moved
+      // away). A fresh baseline would take the store as it stands and record nothing for what changed since.
+      if ((await read("SELECT 1 AS present FROM sample_state LIMIT 1")).length === 0 && (await frozenLogHasEntries(paths))) {
+        return { ...NOT_IMPORTED, refused: `${paths.state} is missing, sample_state is empty and ${paths.log} holds entries: put the snapshot file back (the archive's, or ${paths.state}.imported), or the changes made since would be recorded as nothing` };
+      }
+      return NOT_IMPORTED;
+    }
+    throw err;
+  }
+  const tableWasFilled = (await read("SELECT 1 AS present FROM sample_state LIMIT 1")).length > 0;
+  if (tableWasFilled) {
+    console.warn(
+      `${paths.state} is a snapshot file beside a sample_state table that already has rows: an older release wrote it, ` +
+        `or someone put it back. It is ignored and set aside`,
+    );
+    await setAsideOrWarn(paths.state, `ignored-${new Date().toISOString().slice(0, 10)}`);
+    return { ...NOT_IMPORTED, tableWasFilled };
+  }
+  let held: PassSnapshot | null = null;
+  let captured: SampleState[] | null = null;
+  const files = fileBackend(paths.state);
+  const backend: SnapshotBackend = {
+    ...files,
+    async read(ids, current) {
+      held = await files.read(ids, current);
+      return held;
+    },
+    async baseline(all) {
+      captured = [...all];
+      return [];
+    },
+    async restateFull(next, _origin, _file, rewrite) {
+      if (rewrite) captured = [...next];
+      return [];
+    },
+    async patch() {
+      return [];
+    },
+  };
+  const out: PassOutput = { markers: [], rows: [] };
+  const pass = await recordPass(read, paths, { source, at }, backend, out);
+  if (pass.refused !== null) return { ...NOT_IMPORTED, tableWasFilled, refused: pass.refused };
+  if (held === null) {
+    // The file's header is not one this code wrote (readSnapshotFile said so). Where the frozen log has entries, a
+    // fresh baseline would record nothing for what changed since: refuse, and leave the file where it is. A store with
+    // no history (a development one) takes the baseline, with the file moved out of the way.
+    if (await frozenLogHasEntries(paths)) {
+      return { ...NOT_IMPORTED, tableWasFilled, refused: `${paths.state} has a header this code cannot read, sample_state is empty and ${paths.log} holds entries: nothing was imported` };
+    }
+    await rename(paths.state, await asideName(paths.state, "unreadable"));
+    return { ...NOT_IMPORTED, tableWasFilled };
+  }
+  if ((held as PassSnapshot).malformed > 0) {
+    // A skipped row's sample would be entered as newly arriving, and what the file said of it lost.
+    return { ...NOT_IMPORTED, tableWasFilled, refused: `${paths.state} has ${(held as PassSnapshot).malformed} row(s) that could not be read: nothing was imported` };
+  }
+  const final = captured ?? (held as PassSnapshot).rows;
+  const byId = new Map<string, SampleState>();
+  const idless: SampleState[] = [];
+  for (const s of final) {
+    if (s.id === "") idless.push(s);
+    else if (!byId.has(s.id)) byId.set(s.id, s);
+  }
+  let unplaced = 0;
+  if (idless.length > 0) {
+    // Every sample of the store and the observation it links, whether or not the pass could record it, and every
+    // holder of an observation counted, so that a shared observation is not given to the wrong sample.
+    const byObservation = new Map<string, string[]>();
+    for (const r of await read("SELECT CAST(entity_id AS VARCHAR) AS sample_id, CAST(inat_observation_id AS VARCHAR) AS observation FROM sample WHERE inat_observation_id IS NOT NULL")) {
+      const o = String(r.observation);
+      byObservation.set(o, [...(byObservation.get(o) ?? []), String(r.sample_id)]);
+    }
+    for (const row of idless) {
+      const ids = byObservation.get(row.fields.observation) ?? [];
+      if (row.fields.observation !== "" && ids.length === 1 && !byId.has(ids[0]!)) byId.set(ids[0]!, { ...row, id: ids[0]! });
+      else unplaced++;
+    }
+  }
+  if (unplaced > 0) {
+    return {
+      ...NOT_IMPORTED,
+      tableWasFilled,
+      refused:
+        `${unplaced} row(s) of ${paths.state} stand for samples the pass could not give an id (a sample suppressed because it ` +
+        `shares its reference with another, or whose collector cannot be referenced) and no one live sample has their observation, ` +
+        `or more than one does, so a table cannot hold them and nothing was imported. Nothing was written. ` +
+        `Move the file aside and the next pass takes the store as its baseline.`,
+    };
+  }
+  // The entries the pass found and the rows it ends with, in one transaction. The rows go in through a staging table
+  // that an appender fills, where the reader has one: 71,000 rows as SQL text took 20 s to parse at full speed
+  // and about six minutes at 12% of a core (measured on the backup of 2026-12-07).
+  const imported = [...byId.values()];
+  const staging = "sample_state_import";
+  const staged = read.append !== undefined;
+  if (staged) {
+    await read(`DROP TABLE IF EXISTS ${staging}`);
+    await read(`CREATE TABLE ${staging} AS SELECT ${TABLE_COLUMNS.join(", ")} FROM sample_state LIMIT 0`);
+  }
+  try {
+    if (staged) await read.append!(staging, imported.map((s) => [Number(s.id), ...STATE_COLUMNS.map((c) => s.fields[c as SampleField] ?? "")]));
+    await commitPass(
+      read,
+      paths,
+      { at: at ?? new Date().toISOString(), source },
+      (await readStoreOrigin(read)).identity,
+      out.markers,
+      out.rows,
+      staged
+        ? [`INSERT INTO sample_state (${TABLE_COLUMNS.join(", ")}) SELECT ${TABLE_COLUMNS.join(", ")} FROM ${staging}`, `DROP TABLE ${staging}`]
+        : chunks(imported, WRITE_CHUNK).map(stateInsertStatement),
+    );
+  } finally {
+    if (staged) await read(`DROP TABLE IF EXISTS ${staging}`).catch(() => {});
+  }
+  // The rows are in the store. A rename that fails now is a warning, not a refusal: the import is done, and the file
+  // beside a filled table is set aside at the next boot.
+  await setAsideOrWarn(paths.state, "imported");
+  return { imported: true, pass, rows: byId.size, appended: out.rows.length, seeded: pass.seeded, dropped: 0, tableWasFilled, refused: null };
+}
+
+export interface BootSampleHistory {
+  imported: SnapshotImport;
+  pass: SampleRecordResult;
+}
+
+/**
+ * Why the app must not start after `bootSampleHistory`, or null when it may. A snapshot file that was refused or could
+ * not be imported leaves the store with no recorded history behind it, and an app that went on would record the next
+ * edits against nothing. The reason is what the app prints and reports before it exits (ADR 0009).
+ */
+export const bootStopReason = (boot: BootSampleHistory): string | null => boot.imported.refused ?? boot.pass.refused;
+
+/**
+ * What the app does at boot for a store whose snapshot is the table: bring the journal up to the store (which finds a
+ * store that was put back), import the snapshot file if there is one, then make the full pass (skipped after an
+ * import that has just made it, unless the store needs a restart row).
+ */
+export function bootSampleHistory(read: StateReader, paths: SampleLogPaths, opts: SampleRecordOptions): Promise<BootSampleHistory> {
+  return queuedPass(paths, async () => {
+    if (paths.journal !== undefined) journals.delete(paths.journal);
+    await journalBeforePass(read, paths);
+    const imported = await tryImport(read, paths, opts.source, opts.at);
+    if (imported.refused !== null) return { imported, pass: refusedResult(imported.refused) };
+    // The import's own pass has just compared the store with the file and written the result, so a pass over the table
+    // would find nothing: it is skipped, since it costs as much again as the import. The one thing that pass would
+    // add is a restart row, for a store put back to before the file's last ids, and that is asked for here.
+    if (imported.imported && imported.pass !== null) {
+      const origin = await readStoreOrigin(read);
+      if ((await restartRow(read, paths, origin, origin.highestId)) === null) return { imported, pass: { ...imported.pass, appended: 0, seeded: 0 } };
+    }
+    return { imported, pass: await recordPass(read, paths, opts, tableBackend(read)) };
+  });
 }
 
 // ── Reading one sample's history ─────────────────────────────────────────
@@ -1697,24 +2638,29 @@ function sinceArrival(entries: readonly SampleChange[]): { entries: readonly Sam
   return { entries: entries.slice(arrival), arrived: true };
 }
 
+/**
+ * The old part of the history: the frozen file, indexed once. It never changes after the release that froze it, so
+ * the index is built once per parse of the file and every read after is a lookup.
+ */
 interface HistoryIndex {
   /** The entries with no id, folded by reference. */
   older: Map<string, SampleChange[]>;
-  /** store → sample id → that sample's entries, in file order. */
+  /** store → sample id → that sample's entries, in file order, after the file's own restart lines. */
   byId: Map<string, Map<string, SampleChange[]>>;
   /**
-   * store → reference → how many samples' first entry names it, among
-   * samples not entered as arriving. Such a sample's snapshot row was under
-   * that reference when its first entry was filed, so what was filed by
-   * reference before then is its own, unless a second sample says the same.
+   * store → reference → the ids of the samples whose first entry names it, among samples not entered as arriving.
+   * Such a sample's snapshot row was under that reference when its first entry was filed, so what was filed by
+   * reference before then is its own, unless a second sample says the same. Counting is done by the caller
+   * (`joiningCount`), because entries in the table can add to a sample's, or hide them.
    */
-  joining: Map<string, Map<string, number>>;
+  joining: Map<string, Map<string, string[]>>;
   /** The references some pass saw shared (SharedReference), as store and reference. */
   sharedRefs: Set<string>;
+  /** store → the sample ids the file files entries under, ascending: what a restart row has to be compared with. */
+  filed: Map<string, number[]>;
 }
 
-// One index per parse of the log. The parse is cached and extended across
-// this process's appends (readSampleLog), each of which makes a new object.
+// One index per parse of the old file (readSampleLog hands out the same object while the file is the same).
 const indexes = new WeakMap<SampleLog, HistoryIndex>();
 
 function historyIndex(log: SampleLog): HistoryIndex {
@@ -1743,26 +2689,180 @@ function historyIndex(log: SampleLog): HistoryIndex {
   });
   while (next < log.restarts.length) restart(log.restarts[next++]!);
   const sharedRefs = new Set((log.shared ?? []).map((r) => sharedKey(r.store, r)));
-  const joining = new Map<string, Map<string, number>>();
+  const joining = new Map<string, Map<string, string[]>>();
+  const filed = new Map<string, number[]>();
   for (const [store, ids] of byId) {
-    const refs = new Map<string, number>();
-    for (const entries of ids.values()) {
+    const refs = new Map<string, string[]>();
+    for (const [id, entries] of ids) {
       if (sinceArrival(entries).arrived) continue;
       const key = stateKey(entries[0]!);
       // An entry under a reference that was shared is no claim on what was filed under it.
       if (sharedRefs.has(`${store}${SEP}${key}`)) continue;
-      refs.set(key, (refs.get(key) ?? 0) + 1);
+      const list = refs.get(key);
+      if (list === undefined) refs.set(key, [id]);
+      else list.push(id);
     }
     joining.set(store, refs);
+    filed.set(store, [...ids.keys()].map(Number).filter((n) => Number.isInteger(n)).sort((a, b) => a - b));
   }
-  const index = { older: foldSampleChanges(withoutIds), byId, joining, sharedRefs };
+  const index = { older: foldSampleChanges(withoutIds), byId, joining, sharedRefs, filed };
   indexes.set(log, index);
   return index;
+}
+
+/** The sample ids the old file files entries under in `store`, ascending, after its restart lines. */
+const filedIds = (log: SampleLog, store: string): number[] => historyIndex(log).filed.get(store) ?? [];
+
+/**
+ * The new part of the history: what `sample_change` holds. In a bulk read it holds every entry; in the History
+ * panel's read, only the ones the one sample's history needs (readNewPartFor).
+ */
+export interface NewPart {
+  /** sample id → its entries, in the order the passes wrote them. */
+  byId: Map<string, SampleChange[]>;
+  /** reference key → the ids of the samples with an entry naming it. */
+  byKey: Map<string, Set<string>>;
+  /** The `ids_restart` rows: from each, ids above `lastId` are other samples, in what was written before it. */
+  restarts: { lastId: number; change_id: number; seq: number }[];
+  /** The `shared_reference` rows, as `sharedKey`s. */
+  shared: Set<string>;
+}
+
+const emptyNewPart = (): NewPart => ({ byId: new Map(), byKey: new Map(), restarts: [], shared: new Set() });
+
+/** Whether `part` holds no entry and no marker. */
+export const newPartIsEmpty = (part: NewPart): boolean => part.byId.size === 0 && part.restarts.length === 0 && part.shared.size === 0;
+
+/** Where a row stands in the order written: its change id and then its sequence number, compared as a pair. */
+type Place = readonly [number, number];
+const placeOf = (e: { change_id?: number; seq?: number }): Place => [e.change_id ?? 0, e.seq ?? 0];
+const placeAfter = (a: Place, b: Place): boolean => (a[0] !== b[0] ? a[0] > b[0] : a[1] > b[1]);
+
+function addToNewPart(part: NewPart, store: string, r: Record<string, unknown>): void {
+  const field = String(r.field);
+  const change_id = Number(r.change_id);
+  const seq = Number(r.seq);
+  if (field === IDS_RESTART) {
+    if (/^\d+$/.test(String(r.new_value))) part.restarts.push({ lastId: Number(r.new_value), change_id, seq });
+    return;
+  }
+  if (field === SHARED_REFERENCE) {
+    part.shared.add(sharedKey(store, { collector: String(r.collector), sample_number: String(r.sample_number), date_start: String(r.date_start) }));
+    return;
+  }
+  if (!(SAMPLE_FIELDS as readonly string[]).includes(field) || r.sample_id == null) return;
+  const entry: SampleChange = {
+    at: String(r.at),
+    collector: String(r.collector),
+    sample_number: String(r.sample_number),
+    date_start: String(r.date_start),
+    field: field as SampleField,
+    old_value: String(r.old_value),
+    new_value: String(r.new_value),
+    author: String(r.author ?? ""),
+    source: String(r.source) as SampleChangeSource,
+    reason: String(r.reason ?? ""),
+    store,
+    sample_id: String(r.sample_id),
+    change_id,
+    seq,
+    author_person_id: r.author_person_id == null ? null : Number(r.author_person_id),
+    job_run_id: r.job_run_id == null ? null : Number(r.job_run_id),
+  };
+  const list = part.byId.get(entry.sample_id);
+  if (list === undefined) part.byId.set(entry.sample_id, [entry]);
+  else list.push(entry);
+  const key = stateKey(entry);
+  const ids = part.byKey.get(key);
+  if (ids === undefined) part.byKey.set(key, new Set([entry.sample_id]));
+  else ids.add(entry.sample_id);
+}
+
+/** Every entry of the table, for a caller that goes through every sample (the occurrences file, the comparison). */
+export async function readNewPart(read: StateReader): Promise<NewPart> {
+  const store = String((await read(STORE_IDENTITY_SQL))[0]?.identity ?? "");
+  const part = emptyNewPart();
+  for (const r of await read(`SELECT ${ENTRY_COLUMNS} FROM sample_change ORDER BY change_id, seq`)) addToNewPart(part, store, r);
+  return part;
+}
+
+/**
+ * What one sample's history needs of the table, read by SQL: the table's marker rows, the sample's entries, and,
+ * for the reference its older part joins at, the entries of the samples that might also join there (`joiningCount`).
+ * A few small queries, however many entries the table holds.
+ */
+async function readNewPartFor(
+  read: StateReader,
+  log: SampleLog,
+  sample: { store: string; id: string; collector: string | null; sample_number: string; date_start: string },
+  shared: boolean,
+): Promise<NewPart> {
+  const index = historyIndex(log);
+  const part = emptyNewPart();
+  const add = (rows: Record<string, unknown>[]) => rows.forEach((r) => addToNewPart(part, sample.store, r));
+  add(await read(`SELECT ${ENTRY_COLUMNS} FROM sample_change WHERE sample_id IS NULL ORDER BY change_id, seq`));
+  add(await read(`SELECT ${ENTRY_COLUMNS} FROM sample_change WHERE sample_id = ${Math.trunc(Number(sample.id))} ORDER BY change_id, seq`));
+  if (shared) return part;
+  const { entries: own, arrived } = sinceArrival(entriesOf(index, part, sample.store, sample.id));
+  if (arrived) return part;
+  const first = own[0];
+  const reference =
+    first !== undefined
+      ? { collector: first.collector, sample_number: first.sample_number, date_start: first.date_start }
+      : sample.collector !== null
+        ? { collector: sample.collector, sample_number: sample.sample_number, date_start: sample.date_start }
+        : null;
+  if (reference === null) return part;
+  const key = stateKey(reference);
+  // The samples that may join at this reference: the old file's, and those the table has an entry under it for.
+  const wanted = new Set(index.joining.get(sample.store)?.get(key) ?? []);
+  const named = await read(
+    `SELECT DISTINCT CAST(sample_id AS BIGINT) AS sample_id FROM sample_change
+     WHERE sample_id IS NOT NULL AND collector = ${sqlText(reference.collector)} AND sample_number = ${sqlText(reference.sample_number)} AND date_start = ${sqlText(reference.date_start)}`,
+  );
+  for (const r of named) wanted.add(String(r.sample_id));
+  wanted.delete(sample.id);
+  const ids = numericIds(wanted);
+  if (ids.length > 0) add(await read(`SELECT ${ENTRY_COLUMNS} FROM sample_change WHERE sample_id IN (${ids.join(", ")}) ORDER BY change_id, seq`));
+  return part;
+}
+
+/**
+ * One sample's entries across both parts, in the order they were written: the old file's, after its own restart
+ * lines, and then the table's. A table restart row hides the file's entries under ids above its last one, and the
+ * table's own entries written before it.
+ */
+function entriesOf(index: HistoryIndex, fresh: NewPart, store: string, id: string): SampleChange[] {
+  const old = index.byId.get(store)?.get(id) ?? [];
+  const added = fresh.byId.get(id) ?? [];
+  if (fresh.restarts.length === 0) return added.length === 0 ? old : [...old, ...added];
+  const number = Number(id);
+  let after: Place | null = null;
+  for (const r of fresh.restarts) if (number > r.lastId && (after === null || placeAfter(placeOf(r), after))) after = placeOf(r);
+  if (after === null) return added.length === 0 ? old : [...old, ...added];
+  const from = after;
+  return added.filter((e) => placeAfter(placeOf(e), from));
+}
+
+/** How many samples join at `key` (HistoryIndex.joining), across both parts. */
+function joiningCount(index: HistoryIndex, fresh: NewPart, store: string, key: string): number {
+  const candidates = new Set([...(index.joining.get(store)?.get(key) ?? []), ...(fresh.byKey.get(key) ?? [])]);
+  let n = 0;
+  for (const id of candidates) {
+    const entries = entriesOf(index, fresh, store, id);
+    if (entries.length === 0 || sinceArrival(entries).arrived) continue;
+    if (stateKey(entries[0]!) === key) n++;
+  }
+  return n;
 }
 
 /**
  * One sample's history, newest first: the entries filed with its id in this
  * store, after whatever was filed by reference before entries carried ids.
+ *
+ * The history has two parts: the old file (`log`, frozen) and the entries the store holds (`fresh`, the table's).
+ * Nothing in the rules below is different for the second part: a sample's entries are the file's followed by the
+ * table's, and `sinceArrival`, `joining` and the restart cutoffs are worked out across both.
  *
  * The older part is joined at one reference. For a sample with entries of
  * its own, that is the reference on the first of them, which is where its
@@ -1801,16 +2901,17 @@ export function sampleHistory(
     date_start: string;
   },
   shared = false,
+  fresh: NewPart = emptyNewPart(),
 ): SampleChange[] {
   const index = historyIndex(log);
-  const { entries: own, arrived } = sinceArrival(index.byId.get(sample.store)?.get(sample.id) ?? []);
+  const { entries: own, arrived } = sinceArrival(entriesOf(index, fresh, sample.store, sample.id));
   let older: readonly SampleChange[] = [];
   // A sample on a reference another sample stands on is shown nothing from
   // before ids, whether or not it has entries of its own (beeline-vdd3).
   if (!arrived && !shared) {
     const first = own[0];
-    const joining = (key: string) => index.joining.get(sample.store)?.get(key) ?? 0;
-    const sharedRef = (key: string) => index.sharedRefs.has(`${sample.store}${SEP}${key}`);
+    const joining = (key: string) => joiningCount(index, fresh, sample.store, key);
+    const sharedRef = (key: string) => index.sharedRefs.has(`${sample.store}${SEP}${key}`) || fresh.shared.has(`${sample.store}${SEP}${key}`);
     if (first !== undefined) {
       const key = stateKey(first);
       if (joining(key) === 1 && !sharedRef(key)) older = index.older.get(key) ?? [];
@@ -1822,3 +2923,30 @@ export function sampleHistory(
   // Stable, so entries of one instant keep the order they were filed in.
   return [...older, ...own].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 }
+
+/**
+ * One sample's history as the History panel reads it: the old file, indexed once, and the table by a few queries.
+ * `path` is the old file; `read` reads the store.
+ */
+export async function readSampleHistory(
+  read: StateReader,
+  path: string,
+  sample: { store: string; id: string; collector: string | null; sample_number: string; date_start: string },
+  shared = false,
+): Promise<SampleChange[]> {
+  const log = await readSampleLog(path);
+  return sampleHistory(log, sample, shared, await readNewPartFor(read, log, sample, shared));
+}
+
+/** The whole history a caller that goes through every sample reads: the old file and every entry of the table. */
+export interface SampleHistoryParts {
+  log: SampleLog;
+  fresh: NewPart;
+}
+
+export async function readSampleHistoryParts(read: StateReader, path: string | null): Promise<SampleHistoryParts> {
+  return { log: path === null ? NO_LOG : await readSampleLog(path), fresh: await readNewPart(read) };
+}
+
+/** Whether there is any history to show. */
+export const historyIsEmpty = (parts: SampleHistoryParts): boolean => parts.log.changes.length === 0 && newPartIsEmpty(parts.fresh);

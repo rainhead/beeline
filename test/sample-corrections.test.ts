@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { DuckDBConnection } from "@duckdb/node-api";
 import { createKysely } from "../src/db.js";
 import { duckdbReader } from "../src/person-change.js";
-import { readSampleChanges, recordSampleChanges } from "../src/sample-change.js";
+import { recordSampleChanges } from "../src/sample-change.js";
 import { readSampleOverlay } from "../src/sample-overlay.js";
 import {
   adoptLocality,
@@ -25,7 +25,7 @@ import { withPromotionLock } from "../src/app/promotion-lock.js";
 import { onSample } from "../src/app/sample-queue.js";
 import { approveRun, cancelRun, markPrinted, prepareRun } from "../src/print-run.js";
 import { requestAdditionalSpecimens } from "../src/additional-specimens.js";
-import { createMemoryDb, insertCleanSample, rows, scratchPaths, SETTLED_SEASON } from "./helpers.js";
+import { createMemoryDb, insertCleanSample, rows, scratchPaths, SETTLED_SEASON, storedSampleChanges } from "./helpers.js";
 
 /**
  * The refusals each sample correction makes by itself, without a page
@@ -183,7 +183,7 @@ describe("sample corrections: a correction that saves", () => {
     return { ...s, other };
   }
   const logged = async (s: Awaited<ReturnType<typeof withSuggestions>>) =>
-    (await readSampleChanges(s.paths.sampleChangesPath)).filter((c) => c.source === "app").map((c) => [c.field, c.new_value, c.author]);
+    (await storedSampleChanges(s.conn)).filter((c) => c.source === "app").map((c) => [c.field, c.new_value, c.author]);
   const localityOf = async (conn: DuckDBConnection, id: number) =>
     ((await rows(conn, `SELECT locality FROM sample WHERE entity_id = ${id}`)) as string[][])[0]![0];
 
@@ -219,7 +219,7 @@ describe("sample corrections: a correction that saves", () => {
     const upload = { ...s.sam, via: "upload" as const };
     expect(await setPlace(s.deps, upload, s.linked, { locality: "Finley NWR", reasonFor, note: "From upload 7" })).toEqual({ ok: true, outcome: "saved" });
     expect((await readSampleOverlay(s.paths.sampleOverlayPath)).map((r) => [r.field, r.value, r.reason])).toEqual([["locality", "Finley NWR", "because (From upload 7)"]]);
-    const entry = (await readSampleChanges(s.paths.sampleChangesPath)).find((c) => c.field === "locality" && c.new_value === "Finley NWR");
+    const entry = (await storedSampleChanges(s.conn)).find((c) => c.field === "locality" && c.new_value === "Finley NWR");
     expect(entry).toMatchObject({ source: "upload", author: "samstaff", reason: "because (From upload 7)" });
   });
 
@@ -227,7 +227,7 @@ describe("sample corrections: a correction that saves", () => {
     const s = await withSuggestions();
     expect(await setPlace(s.deps, s.sam, s.linked, { locality: "Staff's name", reasonFor, note: "  per the field notebook " })).toEqual({ ok: true, outcome: "saved" });
     expect((await readSampleOverlay(s.paths.sampleOverlayPath)).map((r) => [r.field, r.value, r.reason])).toEqual([["locality", "Staff's name", "per the field notebook"]]);
-    const entry = (await readSampleChanges(s.paths.sampleChangesPath)).find((c) => c.field === "locality" && c.new_value === "Staff's name");
+    const entry = (await storedSampleChanges(s.conn)).find((c) => c.field === "locality" && c.new_value === "Staff's name");
     expect(entry).toMatchObject({ author: "samstaff", reason: "per the field notebook" });
   });
 
@@ -251,7 +251,7 @@ describe("sample corrections: a correction that saves", () => {
       const s = await printedQuoted();
       expect(await setPlace(s.deps, s.sam, s.linked, staffNote)).toEqual({ ok: true, outcome: "saved" });
       expect(await localityOf(s.conn, s.linked)).toBe("Some Place");
-      const entry = (await readSampleChanges(s.paths.sampleChangesPath)).find((c) => c.field === "locality" && c.new_value === "Some Place");
+      const entry = (await storedSampleChanges(s.conn)).find((c) => c.field === "locality" && c.new_value === "Some Place");
       expect(entry).toMatchObject({ old_value: QUOTED, new_value: "Some Place", author: "samstaff", reason: "quotes from the old Beeline" });
       const overlay = await readSampleOverlay(s.paths.sampleOverlayPath);
       expect(overlay.map((r) => [r.field, r.value, r.base_value, r.reason])).toEqual([["locality", "Some Place", "Some Place", "quotes from the old Beeline"]]);
@@ -454,7 +454,7 @@ describe("sample corrections: a correction that saves", () => {
         // that records state after the fact can.)
         await vi.waitFor(async () =>
           expect(
-            (await readSampleChanges(s.paths.sampleChangesPath)).some((c) => c.author === "samstaff" && c.field.startsWith("location")),
+            (await storedSampleChanges(s.conn)).some((c) => c.author === "samstaff" && c.field.startsWith("location")),
           ).toBe(true),
         );
       } finally {
@@ -463,7 +463,7 @@ describe("sample corrections: a correction that saves", () => {
         await check;
       }
       expect(await moved).toMatchObject({ ok: true });
-      const changes = (await readSampleChanges(s.paths.sampleChangesPath)).filter((c) => c.field.startsWith("location"));
+      const changes = (await storedSampleChanges(s.conn)).filter((c) => c.field.startsWith("location"));
       expect(changes.length).toBeGreaterThan(0);
       // Every entry about the point is staff's; none fell to the unauthored pass.
       expect(changes.map((c) => [c.source, c.author])).toEqual(changes.map(() => ["app", "samstaff"]));
@@ -532,7 +532,7 @@ describe("setTrapCount", () => {
     expect(await setTrapCount(s.deps, s.sam, id, { count: 8, note: "", problemFor })).toEqual({ ok: true, outcome: "saved", trap_count: 8 });
     expect(await stored(s, id)).toEqual([8, "8 vane traps"]);
     expect(await outOfStep(s)).toBe(0n);
-    const log = (await readSampleChanges(s.paths.sampleChangesPath)).filter((c) => c.field === "trap_count" && c.source !== "observation_promotion");
+    const log = (await storedSampleChanges(s.conn)).filter((c) => c.field === "trap_count" && c.source !== "observation_promotion");
     expect(log.map((c) => [c.old_value, c.new_value, c.author, c.reason])).toEqual([
       ["6", "1", "samstaff", "recount"],
       ["1", "8", "samstaff", ""],
@@ -623,7 +623,7 @@ describe("setSpecimenCount", () => {
     expect(await set(s, id, 2)).toMatchObject({ ok: true, outcome: "saved", specimen_count: 2 });
     expect(await set(s, id, " 0 ")).toMatchObject({ ok: true, outcome: "saved", specimen_count: 0 });
     expect(await countOf(s, id)).toBe(0);
-    const log = (await readSampleChanges(s.paths.sampleChangesPath)).filter((c) => c.field === "specimen_count" && c.source !== "observation_promotion");
+    const log = (await storedSampleChanges(s.conn)).filter((c) => c.field === "specimen_count" && c.source !== "observation_promotion");
     expect(log.map((c) => [c.new_value, c.author, c.reason])).toEqual([
       ["5", "samstaff", "found two more"],
       ["2", "samstaff", ""],
@@ -635,9 +635,9 @@ describe("setSpecimenCount", () => {
     const s = await setup();
     const id = await trapSample(s);
     await recordSampleChanges(duckdbReader(s.conn), s.deps.samplePaths, { source: "observation_promotion" });
-    const before = (await readSampleChanges(s.paths.sampleChangesPath)).length;
+    const before = (await storedSampleChanges(s.conn)).length;
     expect(await set(s, id, "3")).toMatchObject({ ok: true, outcome: "unchanged", specimen_count: 3 });
-    expect((await readSampleChanges(s.paths.sampleChangesPath)).length).toBe(before);
+    expect((await storedSampleChanges(s.conn)).length).toBe(before);
   });
 
   it("is for staff only, never while impersonating, and not for a missing sample", async () => {

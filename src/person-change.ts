@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { sql, type Kysely } from "kysely";
 import type { DuckDBConnection } from "@duckdb/node-api";
 import { parseCsv } from "./corrections.js";
+import { instanceOf } from "./db.js";
 import type { Database } from "./model.js";
 
 /**
@@ -320,17 +321,65 @@ export const PERSON_STATE_SQL = `
   LEFT JOIN inat_user_orcid io ON io.inat_user_id = a.inat_user_id`;
 
 /** How the module reads the store; the two callers hold different handles. */
-export type StateReader = (sql: string) => Promise<Record<string, unknown>[]>;
+export type StateReader = {
+  (sql: string): Promise<Record<string, unknown>[]>;
+  /**
+   * Where the reader can do it: put rows into a table of the store with an appender, which takes tens of thousands
+   * of rows in well under a second where the same rows as SQL text take half a minute to parse. Whole numbers go in
+   * as INTEGER and strings as VARCHAR, in the table's column order.
+   *
+   * Transactions: the rows are written on a connection of their own and committed when the call returns, whatever
+   * transaction the caller has open on another. `duckdbReader` uses the caller's one connection, so the rows are in
+   * the caller's transaction there if one is open on it (the tests' case, none is); `kyselyReader` opens a second
+   * connection to the same instance for the call, so its rows are committed at once and a later ROLLBACK of the
+   * caller's transaction does not take them back. A caller that needs the rows to disappear on failure appends to a
+   * staging table it drops in a `finally`, as the snapshot import does, and moves the rows with a statement inside
+   * its own transaction.
+   * A reader without it (a wrapper that only forwards statements) has the caller write the rows as SQL.
+   */
+  append?: (table: string, rows: readonly (readonly (string | number)[])[]) => Promise<void>;
+};
 
-export const duckdbReader =
-  (conn: DuckDBConnection): StateReader =>
-  async (query) =>
-    (await (await conn.run(query)).getRowObjects()) as Record<string, unknown>[];
+const appendWith = async (conn: DuckDBConnection, table: string, rows: readonly (readonly (string | number)[])[]) => {
+  const appender = await conn.createAppender(table);
+  try {
+    for (const row of rows) {
+      for (const v of row) {
+        if (typeof v === "number") appender.appendInteger(v);
+        else appender.appendVarchar(v);
+      }
+      appender.endRow();
+    }
+    appender.flushSync();
+  } finally {
+    appender.closeSync();
+  }
+};
 
-export const kyselyReader =
-  (db: Kysely<Database>): StateReader =>
-  async (query) =>
-    (await sql<Record<string, unknown>>`${sql.raw(query)}`.execute(db)).rows;
+export const duckdbReader = (conn: DuckDBConnection): StateReader =>
+  Object.assign(
+    async (query: string) => (await (await conn.run(query)).getRowObjects()) as Record<string, unknown>[],
+    { append: (table: string, rows: readonly (readonly (string | number)[])[]) => appendWith(conn, table, rows) },
+  );
+
+export const kyselyReader = (db: Kysely<Database>): StateReader => {
+  const instance = instanceOf(db);
+  return Object.assign(
+    async (query: string) => (await sql<Record<string, unknown>>`${sql.raw(query)}`.execute(db)).rows,
+    instance === undefined
+      ? {}
+      : {
+          append: async (table: string, rows: readonly (readonly (string | number)[])[]) => {
+            const conn = await instance.connect();
+            try {
+              await appendWith(conn, table, rows);
+            } finally {
+              conn.closeSync();
+            }
+          },
+        },
+  );
+};
 
 /**
  * How a person is named in the log: their display name where it is theirs

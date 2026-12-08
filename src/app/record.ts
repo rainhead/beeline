@@ -14,7 +14,8 @@ import type { DeterminedOnPrecision,
 import { labelName } from "../person-name.js";
 import type { LocalityBasis } from "../locality-rule.js";
 import { observationGone, ownSamplesSql, placeColumns, withheld, type ListedCollector, type Reader } from "./listings.js";
-import { readSampleLog, sampleHistory, STORE_IDENTITY_SQL, personRefSql, tripleCountSql, type SampleChange } from "../sample-change.js";
+import { kyselyReader } from "../person-change.js";
+import { readSampleHistory, STORE_IDENTITY_SQL, personRefSql, tripleCountSql, type SampleChange } from "../sample-change.js";
 import { fromOldRecords } from "./sample-method.js";
 import { personHandle } from "./roster.js";
 import { specimenLabels, specimenReprint, type SpecimenLabelRow, type SpecimenReprint } from "./print-runs.js";
@@ -1115,8 +1116,9 @@ export async function sampleChangeHistory(
     if (row === undefined) return [];
     const origin = await sql<{ identity: string }>`${sql.raw(STORE_IDENTITY_SQL)}`.execute(db);
     const siblings = found !== undefined && found.collector !== null ? Number(found.n) : 1;
-    return sampleHistory(
-      await readSampleLog(changesPath),
+    return await readSampleHistory(
+      kyselyReader(db),
+      changesPath,
       {
         store: String(origin.rows[0]?.identity ?? ""),
         id: String(Math.trunc(sampleId)),

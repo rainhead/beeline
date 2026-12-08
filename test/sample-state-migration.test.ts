@@ -8,9 +8,8 @@ import { STATE_COLUMNS } from "../src/sample-change.js";
 import { createMemoryDb, rows } from "./helpers.js";
 
 /**
- * The sample_state and sample_change tables (beeline-j5bd) are created empty by their migrations, for the snapshot the
- * change log compares the store against and the entries it finds. Nothing reads or writes them until the release that
- * moves the passes onto them. Each migration is checked by making the store without the table and migrating it.
+ * The sample_state table (beeline-j5bd) is created empty by its migration, and is read and written by the passes in
+ * src/sample-change.ts from the release after it. It holds the snapshot the change log compares the store against. The migration is checked by making the store as it was, without the table, and migrating it.
  */
 
 const FILE = "0139-sample-state.sql";

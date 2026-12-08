@@ -231,7 +231,7 @@ import { standingLocalityAuthor } from "./locality-override.js";
 import { isWriteConflict } from "../write-conflict.js";
 import type { HostTaxonReader } from "./host-override.js";
 import { hostProblemFor } from "./correction-reasons.js";
-import { recordSampleChanges, SAMPLE_CHANGE_LOG, SAMPLE_STATE_SNAPSHOT } from "../sample-change.js";
+import { recordSampleChanges, SAMPLE_CHANGE_LOG, SAMPLE_JOURNAL, SAMPLE_STATE_SNAPSHOT } from "../sample-change.js";
 import {
   checkTrapSample,
   collectorChoices,
@@ -339,6 +339,7 @@ export interface AppDeps {
   personChangesPath?: string;
   /** Sample history: the append-only log and its snapshot baseline (beeline-ewl). */
   sampleChangesPath?: string;
+  sampleJournalPath?: string;
   sampleStatePath?: string;
   /**
    * A raw connection, for the overlay applier. Kysely cannot run the applier's
@@ -434,6 +435,7 @@ export function createApp({
   sampleOverlayPath,
   personChangesPath,
   sampleChangesPath,
+  sampleJournalPath,
   sampleStatePath,
   conn,
   printConn,
@@ -472,7 +474,9 @@ export function createApp({
   const changesPath = personChangesPath ?? deploymentPath(CHANGE_LOG);
   const samplePaths = {
     log: sampleChangesPath ?? deploymentPath(SAMPLE_CHANGE_LOG),
+    journal: sampleJournalPath ?? deploymentPath(SAMPLE_JOURNAL),
     state: sampleStatePath ?? deploymentPath(SAMPLE_STATE_SNAPSHOT),
+    // The snapshot is in the store; the file is only what it is imported from (ADR 0009).
   };
   // The two jobs that rewrite samples wholesale. While one runs, a staff
   // point is refused rather than written: the job's own area step may

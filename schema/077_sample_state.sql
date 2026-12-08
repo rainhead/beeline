@@ -2,10 +2,12 @@
 -- log (data/sample-change.csv) is written by comparing the store against a
 -- snapshot, and until now the snapshot was a file (data/sample-state.csv) that
 -- every correction read and rewrote whole. This file creates the table that
--- is to replace it. Nothing reads or writes the table yet: it is created on
--- its own so that its migration, which costs a deployed store about two
--- minutes of downtime, is deployed apart from the code that uses it. Described
--- in docs/architecture/and-to-a-sample.md.
+-- replaced it. It was first created on its own, read and written by nothing, so
+-- that its migration, which costs a deployed store about two minutes of
+-- downtime, was deployed apart from the code that uses it; the passes now read
+-- and write it (src/sample-change.ts). The entries a pass finds are the rows of
+-- sample_change (schema/178), written in the same transaction as these rows.
+-- Described in docs/architecture/and-to-a-sample.md.
 --
 -- Production is migrated and never rebuilt (ADR 0006), so two choices are made
 -- on the first day:

@@ -5,11 +5,11 @@ import { createApp } from "../src/app/server.js";
 import { deriveAreas } from "../src/derive-area.js";
 import { createKysely } from "../src/db.js";
 import { duckdbReader } from "../src/person-change.js";
-import { readSampleChanges, recordSampleChanges } from "../src/sample-change.js";
+import { recordSampleChanges } from "../src/sample-change.js";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildTestGazetteer, createMemoryDb, CURRENT_SEASON, insertCleanSample, rows, scratchPaths, SETTLED_SEASON } from "./helpers.js";
+import { buildTestGazetteer, createMemoryDb, CURRENT_SEASON, insertCleanSample, rows, scratchPaths, SETTLED_SEASON, storedSampleChanges } from "./helpers.js";
 
 /**
  * Entering and editing a trap sample through the app (beeline-3vs.2): who
@@ -263,13 +263,13 @@ describe("entering a trap sample", () => {
     // The pass the app makes when it starts, which a test's app does not.
     await recordSampleChanges(duckdbReader(conn), { log: paths.sampleChangesPath, state: paths.sampleStatePath }, { source: "reconcile" });
     const id = Number((await trapper.post("/trap-samples/new", entry())).headers.get("location")!.split("/")[2]);
-    const made = await readSampleChanges(paths.sampleChangesPath);
+    const made = await storedSampleChanges(conn);
     expect(made.length).toBeGreaterThan(0);
     expect(made.every((e) => e.author === "trapper" && e.old_value === "" && e.sample_number === "OBAS-00658")).toBe(true);
 
     const saved = await as("staffer").post(`/samples/${id}/trap`, entry({ sample_number: "OBAS-00659", trap_count: "8" }));
     expect(saved.status).toBe(302);
-    const after = (await readSampleChanges(paths.sampleChangesPath)).slice(made.length);
+    const after = (await storedSampleChanges(conn)).slice(made.length);
     expect(after.map((e) => [e.sample_number, e.field, e.old_value, e.new_value, e.author])).toEqual([
       ["OBAS-00658", "sampling_effort", "6 vane traps", "8 vane traps", "staffer"],
       ["OBAS-00658", "trap_count", "6", "8", "staffer"],

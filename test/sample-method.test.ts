@@ -9,7 +9,6 @@ import type { Database } from "../src/model.js";
 import type { InatClient } from "../src/app/auth.js";
 import { createApp } from "../src/app/server.js";
 import { parseCsv, upsertCorrections } from "../src/corrections.js";
-import { readSampleChanges as correctionsLog } from "../src/sample-change.js";
 import { loadLegacyStaging } from "../src/load-legacy.js";
 import { promoteLegacy } from "../src/promote-legacy.js";
 import { en } from "../src/app/messages/en.js";
@@ -17,7 +16,7 @@ import { IMPERSONATING_COOKIE } from "../src/app/acting.js";
 import { writeLegacyExport } from "../src/legacy-export.js";
 import { duckdbReader } from "../src/person-change.js";
 import { recordSampleChanges } from "../src/sample-change.js";
-import { createMemoryDb, currentSeasonDate, FIXTURE_INPUTS, insertCleanSample, rows, scratchPaths } from "./helpers.js";
+import { createMemoryDb, currentSeasonDate, FIXTURE_INPUTS, insertCleanSample, rows, scratchPaths, storedSampleChanges, storedSampleChangesText } from "./helpers.js";
 import { promotedStore } from "./promoted-store.js";
 
 /**
@@ -151,7 +150,7 @@ describe("staff correcting how a sample from the old Beeline was collected", { t
   });
 
   it("makes it a trap sample with the method and end date given, and records it against every old record", async () => {
-    const { app, conn, sampleId, start, later, correctionsPath, sampleChangesPath } = await methodApp("staff");
+    const { app, conn, sampleId, start, later, correctionsPath } = await methodApp("staff");
     const [[records]] = (await rows(conn, `SELECT count(*) FROM legacy_specimen_number WHERE sample_id = ${sampleId}`)) as [[bigint]];
     const end = later(2);
     const res = await post(app, `/samples/${sampleId}/method`, { protocol: " pan trap ", date_end: end, note: "the trap records say so" });
@@ -168,7 +167,7 @@ describe("staff correcting how a sample from the old Beeline was collected", { t
       for (const e of of) expect(e).toMatchObject({ new_value: value, author: "samstaff", reason: "the trap records say so" });
     }
     // Who changed what, in the sample's own history.
-    const history = await readFile(sampleChangesPath, "utf8");
+    const history = await storedSampleChangesText(conn);
     expect(history).toContain("samstaff");
     expect(history).toContain("pan trap");
 
@@ -370,7 +369,7 @@ describe("staff correcting how a sample from the old Beeline was collected", { t
     });
 
     it("moves the sample and every old record's start, and a net sample's end with it", async () => {
-      const { app, conn, sampleId, later, correctionsPath, sampleChangesPath } = await methodApp("staff", { observation: false });
+      const { app, conn, sampleId, later, correctionsPath } = await methodApp("staff", { observation: false });
       const [[records]] = (await rows(conn, `SELECT count(*) FROM legacy_specimen_number WHERE sample_id = ${sampleId}`)) as [[bigint]];
       const [[protocol]] = (await rows(conn, `SELECT coalesce(protocol, '') FROM sample WHERE entity_id = ${sampleId}`)) as [[string]];
       const start = later(-3);
@@ -388,7 +387,7 @@ describe("staff correcting how a sample from the old Beeline was collected", { t
       }
       // Only the start was corrected: a net sample's end is its start, and its records say nothing of an end.
       expect(events.filter((e) => ["day2", "month2", "year2", "samplingProtocol"].includes(e.field ?? ""))).toEqual([]);
-      expect(await readFile(sampleChangesPath, "utf8")).toContain(start);
+      expect(await storedSampleChangesText(conn)).toContain(start);
     });
 
     it("refuses a start it cannot read, one after the end, and one not yet come", async () => {
@@ -492,7 +491,7 @@ describe("the method is chosen from the list (beeline-ni5m.15)", { timeout: 120_
   const mismatches = async (conn: DuckDBConnection) => (await rows(conn, `SELECT count(*) FROM sample_method_out_of_step`))[0]![0];
 
   it("on a sample from old records writes the code as the corrected text of every record, and as the method, together", async () => {
-    const { app, conn, sampleId, later, correctionsPath, sampleChangesPath } = await methodApp("staff");
+    const { app, conn, sampleId, later, correctionsPath } = await methodApp("staff");
     const [[records]] = (await rows(conn, `SELECT count(*) FROM legacy_specimen_number WHERE sample_id = ${sampleId}`)) as [[bigint]];
     expect(await stored(conn, sampleId)).toEqual(["aerial net", "aerial net", null]);
     const res = await post(app, `/samples/${sampleId}/method`, { protocol: "vacuum", date_end: "" });
@@ -501,7 +500,7 @@ describe("the method is chosen from the list (beeline-ni5m.15)", { timeout: 120_
     expect((await correctionsIn(correctionsPath)).filter((e) => e.field === "samplingProtocol" && e.new_value === "vacuum")).toHaveLength(Number(records));
     expect(await mismatches(conn)).toBe(0n);
     // The history names the method and who changed it.
-    const history = await readFile(sampleChangesPath, "utf8");
+    const history = await storedSampleChangesText(conn);
     expect(history).toMatch(/,method,aerial net,vacuum,/);
     expect(history).toContain("samstaff");
   });
@@ -592,7 +591,7 @@ describe("the method is chosen from the list (beeline-ni5m.15)", { timeout: 120_
       expect(await stored(w.conn, w.sampleId)).toEqual(["aerial net", "aerial net", null]);
       expect(await effortOf(w.conn, w.sampleId)).toBeNull();
       expect(await mismatches(w.conn)).toBe(0n);
-      const history = (await correctionsLog(w.sampleChangesPath)).filter((e) => e.sample_id === String(w.sampleId));
+      const history = (await storedSampleChanges(w.conn)).filter((e) => e.sample_id === String(w.sampleId));
       expect(history.map((e) => [e.field, e.old_value, e.new_value, e.author])).toEqual(
         expect.arrayContaining([
           ["method", "vane trap", "aerial net", "samstaff"],

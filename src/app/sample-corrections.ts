@@ -3,7 +3,7 @@ import type { DuckDBConnection } from "@duckdb/node-api";
 import { sql, type Kysely } from "kysely";
 import type { Database } from "../model.js";
 import { kyselyReader } from "../person-change.js";
-import { recordSampleChanges, type SampleChangeSource } from "../sample-change.js";
+import { recordSampleChanges, type SampleChangeSource, type SampleLogPaths } from "../sample-change.js";
 import { setSampleMethodRow } from "../sample-method-row.js";
 import { loadTrapSample, mayEditTrapSample, setTrapSampleLocality, startMoveHolder } from "../trap-sample.js";
 import { deriveForObserver } from "./inat-check.js";
@@ -172,7 +172,7 @@ export interface CorrectionDeps {
   sampleOverlayPath: string;
   /** Reads one taxon from iNaturalist for a floral host being set; iNaturalist's API unless a test injects one. */
   hostTaxon?: HostTaxonReader;
-  samplePaths: { log: string; state: string };
+  samplePaths: SampleLogPaths;
   derivePaths?: { demDir?: string; gazetteerPath?: string };
   /** True while the nightly pipeline or the weekly sweep runs, the two jobs that rewrite samples wholesale. */
   syncJobRunning: () => boolean;
@@ -214,12 +214,19 @@ async function recordChange(
   what: string,
 ): Promise<boolean> {
   try {
-    await recordSampleChanges(kyselyReader(deps.db), deps.samplePaths, {
+    const recorded = await recordSampleChanges(kyselyReader(deps.db), deps.samplePaths, {
       source: sourceOf(actor),
       author: actor.login,
+      authorPersonId: actor.signedInPersonId,
       reason,
       where: `s.entity_id = ${sampleId}`,
     });
+    // A refused import of the snapshot file is the one thing that stops a pass: the change stands, unrecorded, and
+    // the next pass that runs says it was made.
+    if (recorded.refused !== null) {
+      console.warn(`the ${what} to sample ${sampleId} by '${actor.login}' was not recorded: ${recorded.refused}`);
+      return false;
+    }
     return true;
   } catch (err) {
     console.warn(`could not record the ${what}: ${(err as Error).message}`);
@@ -237,16 +244,18 @@ export async function recordTrapChange(
   deps: Pick<CorrectionDeps, "db" | "samplePaths">,
   login: string,
   sampleId: number,
-  { source = "app", created = false, reason }: { source?: SampleChangeSource; created?: boolean; reason?: string } = {},
+  { source = "app", created = false, reason, authorPersonId }: { source?: SampleChangeSource; created?: boolean; reason?: string; authorPersonId?: number } = {},
 ): Promise<void> {
   try {
-    await recordSampleChanges(kyselyReader(deps.db), deps.samplePaths, {
+    const recorded = await recordSampleChanges(kyselyReader(deps.db), deps.samplePaths, {
       source,
       author: login,
+      authorPersonId,
       reason,
       where: `s.entity_id = ${sampleId}`,
       created,
     });
+    if (recorded.refused !== null) console.warn(`the change to trap sample ${sampleId} by '${login}' was not recorded: ${recorded.refused}`);
   } catch (err) {
     console.warn(`could not record the change to trap sample ${sampleId}: ${(err as Error).message}`);
   }
@@ -350,6 +359,7 @@ export function editSample(deps: CorrectionDeps, actor: Actor, sampleId: number,
         const recorded = await recordSampleChanges(kyselyReader(deps.db), deps.samplePaths, {
           source: sourceOf(actor),
           author: actor.login,
+          authorPersonId: actor.signedInPersonId,
           reason: form.note?.trim() || undefined,
           where: `s.entity_id = ${sample.entity_id}`,
         });
@@ -358,7 +368,9 @@ export function editSample(deps: CorrectionDeps, actor: Actor, sampleId: number,
         // no author. Say so: silence here would hide that the one fact no
         // later pass can recover went unrecorded (the corrections overlay
         // still holds it, durably, from applySampleEdit).
-        if (recorded.baselined) {
+        if (recorded.refused !== null) {
+          console.warn(`sample edit by '${actor.login}' on sample ${sample.entity_id} was not recorded: ${recorded.refused}`);
+        } else if (recorded.baselined) {
           console.warn(
             `sample edit by '${actor.login}' fell on a missing snapshot and was baselined, not recorded; ` +
               `the corrections overlay carries the attribution`,
@@ -502,7 +514,7 @@ export function setPlace(deps: CorrectionDeps, actor: Actor, sampleId: number, i
       // Blank clears it, as on the form.
       if (name === (sample.locality ?? "")) return { ok: true, outcome: "unchanged" };
       if ((await setTrapSampleLocality(printWriter, sample.sample_id, name)) === "printed") return refused("printed");
-      await recordTrapChange(deps, actor.login, sample.sample_id, { source: sourceOf(actor), reason: form.note?.trim() || undefined });
+      await recordTrapChange(deps, actor.login, sample.sample_id, { source: sourceOf(actor), reason: form.note?.trim() || undefined, authorPersonId: actor.signedInPersonId });
       return { ok: true, outcome: "saved" };
     }
     const writeDeps = { db, conn, sampleOverlayPath: deps.sampleOverlayPath, correctionsPath: deps.correctionsPath };

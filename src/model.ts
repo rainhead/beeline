@@ -1612,8 +1612,8 @@ export interface SampleHoldTable {
 }
 
 /**
- * schema/178: the sample change log's entries, kept in the store (beeline-j5bd). Not yet read or written; the passes in
- * src/sample-change.ts are to write it in the transaction of the `sample_state` rows. Append-only, no foreign keys. A row
+ * schema/178: the sample change log's entries from the release that kept them in the store (beeline-j5bd), written by
+ * the passes in src/sample-change.ts in the transaction of the `sample_state` rows. Append-only, no foreign keys. A row
  * with a null `sample_id` is a `shared_reference` or `ids_restart` line, not an entry about a sample.
  */
 export interface SampleChangeTable {
@@ -1635,7 +1635,8 @@ export interface SampleChangeTable {
 }
 
 /**
- * What the sample change log last said about a sample (beeline-j5bd), as text. Not yet read or written. No foreign key to sample; null means the log has never stated the field, and a value that is
+ * What the sample change log last said about a sample (beeline-j5bd), as text. Read and written by the passes in
+ * src/sample-change.ts. No foreign key to sample; null means the log has never stated the field, and a value that is
  * empty is an empty string. The columns after sample_id are STATE_COLUMNS (src/sample-change.ts), in order.
  */
 export interface SampleStateTable {

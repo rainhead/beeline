@@ -14,16 +14,19 @@ import { args, environment, openBench, rows, sessionFor, summarize, table, timed
  *   pnpm bench:corrections [store.duckdb] [--n=10] [--authored=<dir>] [--out=file.json] [--compare=baseline.json]
  *
  * Every correction ends by recording the change in the sample's history
- * (`recordSampleChanges`, src/sample-change.ts), which reads and rewrites the
- * snapshot file of every sample on the Node event loop. So the cost has two
+ * (`recordSampleChanges`, src/sample-change.ts). Before beeline-j5bd that read
+ * and rewrote the snapshot file of every sample on the Node event loop; now it
+ * writes the changed rows and the entries in one transaction, and then appends
+ * to the journal file. So the cost has two
  * parts: how long the correction takes, and how long the whole app stops
  * answering. A cost that only slows the correction hides behind an idle machine,
  * so each case reports both: the event loop's own delay, and a pinger that
  * asks `/healthz` every 100 ms through the same in-process app, standing in for
  * every other visitor.
  *
- * It needs the authored files of the store being copied, because the cost is
- * the size of the snapshot. By default they are taken from `authored/` beside
+ * It needs the authored files of the store being copied, because the cost was
+ * the size of the snapshot and the frozen old log is what a sample's history
+ * reads first. By default they are taken from `authored/` beside
  * the store, where an extracted backup keeps them (bench/README.md); `--authored`
  * names another folder. Without them the snapshot starts empty and the first
  * pass writes a baseline, which is a different and much cheaper job, so this
@@ -164,7 +167,7 @@ if (flags.compare !== undefined) {
 
 const authored = flags.authored ?? join(dirname(source), "authored");
 try {
-  await stat(join(authored, "sample-state.csv"));
+  await stat(join(authored, "sample-change.csv"));
 } catch {
   console.error(`no authored files at ${authored}: extract a backup and keep authored/ beside the store, or give --authored=<dir>`);
   process.exit(2);
@@ -175,9 +178,10 @@ try {
   const env = await environment(bench, source);
   const authoredBytes: Record<string, number> = {};
   for (const f of ["sample-state.csv", "sample-change.csv", "sample-overlay.csv", "corrections.csv", "person-overlay.csv"]) {
-    authoredBytes[f] = (await stat(join(authored, f))).size;
+    const found = await stat(join(authored, f)).catch(() => stat(join(authored, `${f}.imported`)).catch(() => null));
+    if (found !== null) authoredBytes[f] = found.size;
   }
-  const paths = { log: bench.paths.sampleLog, state: bench.paths.sampleState };
+  const paths = bench.samplePaths;
   const made = await createKey(bench.db, { inatUserId: bench.staff.inatUserId, name: "bench", scope: "staff", lifetimeDays: 30, offered: KEY_SCOPES });
   if ("problem" in made) throw new Error(`could not make a staff key: ${made.problem}`);
   const staffKey = made.key;
@@ -224,8 +228,9 @@ try {
   results.push(
     await measure(bench, "full pass of recordSampleChanges", "recordSampleChanges (no narrowing)", n, async () => {
       const t0 = performance.now();
-      await recordSampleChanges(duckdbReader(bench.jobConn), paths, { source: "reconcile" });
-      return { ms: performance.now() - t0, status: 200 };
+      const recorded = await recordSampleChanges(duckdbReader(bench.jobConn), paths, { source: "reconcile" });
+      // A refused pass does nothing, and its time is not a recording's: count it as a failure.
+      return { ms: performance.now() - t0, status: recorded.refused === null ? 200 : 503 };
     }),
   );
 
@@ -272,7 +277,7 @@ try {
   };
 
   console.log(`\n${env.host} · ${env.cpu} · duckdb ${env.duckdb}, ${env.duckdbThreads} threads, ${env.duckdbMemoryLimit}`);
-  console.log(`${env.storeMb} MB store · ${env.rows.sample} samples · snapshot ${Math.round(authoredBytes["sample-state.csv"]! / 1e5) / 10} MB · commit ${env.commit}${env.dirty ? "+" : ""} · n=${n}\n`);
+  console.log(`${env.storeMb} MB store · ${env.rows.sample} samples · snapshot ${authoredBytes["sample-state.csv"] === undefined ? "in the store" : `${Math.round(authoredBytes["sample-state.csv"] / 1e5) / 10} MB`} · commit ${env.commit}${env.dirty ? "+" : ""} · n=${n}\n`);
   console.log(
     table(
       ["case", "p50", "p95", "max", "loop max", "loop p99", "healthz p50", "healthz p95", "healthz max", ...(baseline ? ["vs baseline p50"] : [])],

@@ -13,9 +13,9 @@ import { loadLegacyStaging } from "../src/load-legacy.js";
 import type { Database } from "../src/model.js";
 import { duckdbReader } from "../src/person-change.js";
 import { promoteLegacy } from "../src/promote-legacy.js";
-import { readSampleChanges, recordSampleChanges } from "../src/sample-change.js";
+import { recordSampleChanges } from "../src/sample-change.js";
 import { setSamplePlace, type Actor, type CorrectionDeps } from "../src/app/sample-corrections.js";
-import { createMemoryDb, FIXTURE_INPUTS, insertCleanSample, rows, scratchPaths, SETTLED_SEASON } from "./helpers.js";
+import { createMemoryDb, FIXTURE_INPUTS, insertCleanSample, rows, scratchPaths, SETTLED_SEASON, storedSampleChanges } from "./helpers.js";
 import { promotedStore } from "./promoted-store.js";
 
 /**
@@ -88,7 +88,7 @@ describe("staff correcting a sample's country, state and county", { timeout: 120
     );
     expect(await rows(s.conn, `SELECT count(*) FROM legacy_app_correction WHERE field IN ('county', 'stateProvince')`)).toEqual([[6n]]);
     // The history says who, why, and that it came through the API, the atlas included.
-    const history = (await readSampleChanges(s.paths.sampleChangesPath)).filter((c) => c.sample_number === "1" && c.source === "api");
+    const history = (await storedSampleChanges(s.conn)).filter((c) => c.sample_number === "1" && c.source === "api");
     expect(history.map((c) => [c.field, c.new_value, c.author, c.reason]).sort()).toEqual([
       ["atlas", "WaBA", "samstaff", "the vials say Walla Walla"],
       ["county", "Walla Walla", "samstaff", "the vials say Walla Walla"],

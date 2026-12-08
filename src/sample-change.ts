@@ -1353,9 +1353,9 @@ const chunks = <T>(list: readonly T[], size: number): T[][] => {
 const numericIds = (ids: Iterable<string>): string[] => [...ids].filter((id) => /^\d+$/.test(id));
 
 /**
- * The highest sample id the log has filed under `identity`, counting only
- * what was filed after the store's last `ids_restart` line: the ids the
- * store has handed out since the last time it was put back. A store whose last
+ * The highest sample id the log has filed under `identity` that no
+ * `ids_restart` line hides: each such line drops the ids above its last one,
+ * as the history reader does, and what was filed under ids at or below it still counts. A store whose last
  * drawn id is below this has been put back to an earlier copy and will draw
  * ids the log already has entries under (ADR 0009, replacing the comparison
  * with the snapshot file's first line).
@@ -1367,15 +1367,21 @@ const numericIds = (ids: Iterable<string>): string[] => [...ids].filter((id) => 
  */
 export async function highestFiledId(logPath: string, identity: string): Promise<number> {
   const log = await readSampleLog(logPath);
-  let from = 0;
-  for (const r of log.restarts) if (r.store === identity) from = Math.max(from, r.before);
+  // The ids filed so far that a restart has not hidden: each restart drops the ids above its last one, as the
+  // history reader does (historyIndex), so what was filed under ids at or below it still counts.
+  const ids = new Set<number>();
+  const mine = log.restarts.filter((r) => r.store === identity);
+  let next = 0;
+  const restart = (lastId: number) => {
+    for (const id of [...ids]) if (id > lastId) ids.delete(id);
+  };
+  log.changes.forEach((c, i) => {
+    while (next < mine.length && mine[next]!.before <= i) restart(mine[next++]!.lastId);
+    if (c.store === identity && c.sample_id !== "") ids.add(Number(c.sample_id));
+  });
+  while (next < mine.length) restart(mine[next++]!.lastId);
   let top = 0;
-  for (let i = from; i < log.changes.length; i++) {
-    const c = log.changes[i]!;
-    if (c.store !== identity || c.sample_id === "") continue;
-    const id = Number(c.sample_id);
-    if (id > top) top = id;
-  }
+  for (const id of ids) if (id > top) top = id;
   return top;
 }
 
@@ -1401,7 +1407,9 @@ const tableBackend = (read: StateReader): SnapshotBackend => ({
         if (v == null) {
           // The log has never stated this field of the sample. It takes what the store says, so nothing is entered
           // for it, and the row is written so that it is stated from here on (the table's comment promises this).
-          filled.add(id);
+          // A sample the pass has no state for (a live one with no primary collector) keeps its row as it was,
+          // NULLs included: the pass cannot speak for it.
+          if (now !== undefined) filled.add(id);
           fields[f] = now?.fields[f] ?? ABSENT;
         } else fields[f] = String(v);
       }
@@ -1762,8 +1770,12 @@ async function recordPass(
         refused:
           `${paths.state} is another store's snapshot: ${unclaimed} of its ${snapshot.length} rows name samples ` +
           `this store does not hold, against ${claimed.size} it does. Nothing was recorded and the snapshot ` +
-          `was left as it was. If this store has replaced that one, delete the snapshot and the next pass ` +
-          `re-baselines from it.`,
+          `was left as it was. ` +
+          (backend.kind === "table"
+            ? `If this store has replaced that one, empty the sample_state table (DELETE FROM sample_state) and the next pass re-baselines from it.`
+            : paths.table === true
+              ? `This file is being imported into the store: move it aside, and the next pass takes the store as its baseline, or replace it with the right one.`
+              : `If this store has replaced that one, delete the snapshot and the next pass re-baselines from it.`),
       };
     }
     if (await wentBack()) await appendLines(paths.log, formatRestart(at, store.identity, store.highestId, opts.source));
@@ -1948,14 +1960,49 @@ export interface SnapshotImport {
 
 const NOT_IMPORTED: SnapshotImport = { imported: false, rows: 0, appended: 0, seeded: 0, dropped: 0, tableWasFilled: false, refused: null };
 
-/** Per snapshot file: null once settled, or what refused it. Decided once a process, at its first pass over the store. */
-const importSettled = new Map<string, string | null>();
+/**
+ * Per snapshot file: what the process decided about it, and the file's size and modification time when it did. An
+ * import that went through is not repeated by a later pass. One that was refused, or that threw, is not retried
+ * either, because a retry would append the same entries again; it is retried only when the file has changed.
+ */
+const importSettled = new Map<string, { refused: string | null; signature: string }>();
+
+async function fileSignature(path: string): Promise<string> {
+  try {
+    const s = await stat(path);
+    return `${s.size}:${s.mtimeMs}`;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return "none";
+    throw err;
+  }
+}
+
+/** The import, with a failure turned into a refusal that says what happened: the pass appends before the table is written. */
+async function tryImport(read: StateReader, paths: SampleLogPaths, source: SampleChangeSource, at?: string): Promise<SnapshotImport> {
+  const signature = await fileSignature(paths.state);
+  let result: SnapshotImport;
+  try {
+    result = await importFile(read, paths, source, at);
+  } catch (err) {
+    result = {
+      ...NOT_IMPORTED,
+      refused:
+        `${paths.state} could not be imported into the store (${(err as Error).message}). The pass that was reading it may ` +
+        `already have appended entries to the log, so nothing more is recorded until the file is replaced or the app is ` +
+        `restarted, since a retry would append the same entries again.`,
+    };
+  }
+  importSettled.set(paths.state, { refused: result.refused, signature });
+  return result;
+}
 
 async function settleImport(read: StateReader, paths: SampleLogPaths, source: SampleChangeSource): Promise<{ refused: string | null }> {
-  if (importSettled.has(paths.state)) return { refused: importSettled.get(paths.state)! };
-  const result = await importFile(read, paths, source);
-  importSettled.set(paths.state, result.refused);
-  return { refused: result.refused };
+  const held = importSettled.get(paths.state);
+  if (held !== undefined) {
+    if (held.refused === null) return { refused: null };
+    if (held.signature === (await fileSignature(paths.state))) return { refused: held.refused };
+  }
+  return { refused: (await tryImport(read, paths, source)).refused };
 }
 
 /**
@@ -2116,8 +2163,7 @@ export function bootSampleHistory(read: StateReader, paths: SampleLogPaths, opts
     if (paths.table !== true) {
       return { imported: NOT_IMPORTED, restore: { behind: 0, byField: {}, marked: false }, pass: await recordPass(read, paths, opts, backendFor(read, paths)) };
     }
-    const imported = await importFile(read, paths, opts.source, opts.at);
-    importSettled.set(paths.state, imported.refused);
+    const imported = await tryImport(read, paths, opts.source, opts.at);
     if (imported.refused !== null) return { imported, restore: { behind: 0, byField: {}, marked: false }, pass: refusedResult(imported.refused) };
     const restore = await restoreCheck(read, paths, { source: opts.source, at: opts.at, apply: true });
     return { imported, restore, pass: await recordPass(read, paths, opts, backendFor(read, paths)) };

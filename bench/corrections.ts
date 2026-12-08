@@ -175,7 +175,8 @@ try {
   const env = await environment(bench, source);
   const authoredBytes: Record<string, number> = {};
   for (const f of ["sample-state.csv", "sample-change.csv", "sample-overlay.csv", "corrections.csv", "person-overlay.csv"]) {
-    authoredBytes[f] = (await stat(join(authored, f)).catch(() => stat(join(authored, `${f}.imported`)))).size;
+    const found = await stat(join(authored, f)).catch(() => stat(join(authored, `${f}.imported`)).catch(() => null));
+    if (found !== null) authoredBytes[f] = found.size;
   }
   const paths = bench.samplePaths;
   const made = await createKey(bench.db, { inatUserId: bench.staff.inatUserId, name: "bench", scope: "staff", lifetimeDays: 30, offered: KEY_SCOPES });
@@ -272,7 +273,7 @@ try {
   };
 
   console.log(`\n${env.host} · ${env.cpu} · duckdb ${env.duckdb}, ${env.duckdbThreads} threads, ${env.duckdbMemoryLimit}`);
-  console.log(`${env.storeMb} MB store · ${env.rows.sample} samples · snapshot ${Math.round(authoredBytes["sample-state.csv"]! / 1e5) / 10} MB · commit ${env.commit}${env.dirty ? "+" : ""} · n=${n}\n`);
+  console.log(`${env.storeMb} MB store · ${env.rows.sample} samples · snapshot ${authoredBytes["sample-state.csv"] === undefined ? "in the store" : `${Math.round(authoredBytes["sample-state.csv"] / 1e5) / 10} MB`} · commit ${env.commit}${env.dirty ? "+" : ""} · n=${n}\n`);
   console.log(
     table(
       ["case", "p50", "p95", "max", "loop max", "loop p99", "healthz p50", "healthz p95", "healthz max", ...(baseline ? ["vs baseline p50"] : [])],

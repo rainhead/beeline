@@ -136,6 +136,13 @@ try {
         `${boot.imported.appended} entr${boot.imported.appended === 1 ? "y" : "ies"} appended to the log; the file is now ${config.sampleStatePath}.imported`,
     );
   }
+  // The imported file's own pass seeds too, and is counted apart from the table pass below.
+  if (boot.imported.seeded > 0) {
+    console.log(
+      `${boot.imported.seeded} samples that share a collector, number and date with another were given a row by the import ` +
+        `from the snapshot file, from their state as it stands; nothing was recorded for them`,
+    );
+  }
   if (boot.restore.behind > 0) {
     console.warn(
       `the store looks put back to an earlier copy: ${boot.restore.behind} sample(s) were behind the sample change log, ` +

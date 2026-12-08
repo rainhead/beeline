@@ -2559,6 +2559,10 @@ export async function listSamples(
           programNames: opts.withTableCells === true ? nameSamplePrograms(db, opts.ids) : undefined,
         }
       : undefined;
+  // Marked as handled at once: a read that fails while the rows are still being read would otherwise be an unhandled
+  // rejection, which ends the process. Awaiting it below still throws its error into the request.
+  early?.stages?.catch(() => {});
+  early?.programNames?.catch(() => {});
   const [rows, count] = await Promise.all([
     db
       .with("pg", () => pageKeys)

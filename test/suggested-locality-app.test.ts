@@ -89,9 +89,9 @@ describe("Use this locality", () => {
     const alice = appFor("alice");
     // The front page offers it in the Place column's pencil.
     expect(await (await alice.request("/")).text()).toMatch(/<datalist id="place-\d+-choices">[^]*<option value="Finley NWR"/);
-    const res = await post(alice, `/samples/${sampleId}/suggested-locality`, { locality: "Finley NWR", return: "home" });
+    const res = await post(alice, `/samples/${sampleId}/suggested-locality`, { locality: "Finley NWR" });
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("/");
+    expect(res.headers.get("location")).toBe(`/samples/${sampleId}`);
     expect(await localityOf(conn, sampleId)).toBe("Finley NWR");
     const [row] = await readSampleOverlay(sampleOverlayPath);
     expect(row).toMatchObject({ sample_ref: "inat:998877", field: "locality", value: "Finley NWR", author: "alice" });
@@ -115,6 +115,17 @@ describe("Use this locality", () => {
     expect(await localityOf(conn, sampleId)).toBe("Muddy Creek CG");
     const [row] = await readSampleOverlay(sampleOverlayPath);
     expect(row!.reason).toBe(en.suggestedLocality.reason(en.suggestedLocality.basis.campground));
+  });
+
+  it("saves from the front page's pencil and returns to the front page; any other back goes to the listing (beeline-kkzd)", async () => {
+    const { appFor, conn, sampleId } = await setup();
+    const alice = appFor("alice");
+    const res = await post(alice, `/samples/${sampleId}/place`, { locality: "Finley NWR", back: "/" });
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/");
+    expect(await localityOf(conn, sampleId)).toBe("Finley NWR");
+    const elsewhere = await post(alice, `/samples/${sampleId}/place`, { locality: "Finley NWR", back: "//example.com" });
+    expect(elsewhere.headers.get("location")).toBe("/samples");
   });
 
   it("refuses a name other than the one the store suggests now", async () => {

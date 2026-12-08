@@ -4580,7 +4580,7 @@ export const en = {
       {
         heading: "Your front page lists what needs attention.",
         body: [
-          "Beeline checks each sample before it can be labelled, and lists the ones that need something, such as a missing sample number or count, a number used twice on one day, a place name that won't fit on a label, coordinates that are uncertain, outside North America, or hidden by iNaturalist so that Beeline cannot read them, a host that is not a plant, or an observation that no longer exists. Most fixes are made on iNaturalist; a place name can often be fixed in one click here. A sample with a ",
+          "Beeline checks each sample before it can be labelled, and lists the ones that need something, such as a missing sample number or count, a number used twice on one day, a place name that won't fit on a label, coordinates that are uncertain, outside North America, or hidden by iNaturalist so that Beeline cannot read them, a host that is not a plant, or an observation that no longer exists. Most fixes are made on iNaturalist; a place name can often be fixed here, with the pencil beside the place. A sample with a ",
           { href: "/glossary#flag", label: "flag" },
           " that ",
           { href: "/glossary#blocks-printing", label: "blocks printing" },

@@ -990,9 +990,9 @@ export function createApp({
       .where("person_id", "=", personId)
       .executeTakeFirst()) ?? null;
 
-  // The front page: your samples that want something this season, as one
-  // table (src/app/dashboard.ts), and after a check of iNaturalist, what it
-  // found.
+  // The front page: your samples that want something this season, in sections
+  // by issue (src/app/dashboard.ts, beeline-kkzd), and after a check of
+  // iNaturalist, what it found.
   const dashboardPage = async (c: Context<AppEnv>, notice?: CheckNotice) => {
     const m = c.get("m");
     // The dashboard is the "mine" surface, so it follows the switch: while
@@ -1797,7 +1797,8 @@ export function createApp({
   });
 
   // A collector makes the locality Beeline names from the coordinates the
-  // sample's own in one click, from a flag on the front page (beeline-7i6).
+  // sample's own in one click (beeline-7i6). The pages offer it in the place
+  // editor now, which posts to /place below; this route stays for API callers.
   // The write is the staff locality's, credited to whoever clicked. Taking
   // it back is the place editor's (below), by choosing iNaturalist's name. Open to
   // the sample's collectors, through whoever they act for, and to staff;
@@ -1814,7 +1815,7 @@ export function createApp({
       body = await c.req.parseBody();
       return { locality: field("locality"), reasonFor: localityReasonFor(m) };
     });
-    if (result.ok) return c.redirect(field("return") === "home" ? "/" : sampleHref(id));
+    if (result.ok) return c.redirect(sampleHref(id));
     switch (result.refusal) {
       case "impersonating":
         return c.text(m.errors.readOnlyImpersonating, 403);
@@ -1844,12 +1845,12 @@ export function createApp({
   // `locality` field, and what the name is decides what is written, so the
   // form needs no second field to say so. Empty, or the name the observation
   // itself yields, follows iNaturalist again; one of the names offered for
-  // the point is adopted, as the front page's "Use this locality" adopts it;
+  // the point is adopted;
   // the sample's own locality changes nothing; any other name is written in,
   // which is staff's alone. Staff may change any sample, a collector their
   // own, a collector never over a locality somebody else set, and nobody a
-  // printed sample. `back` that is not the listing or a sample's page goes to
-  // the listing itself, so the field cannot send anyone elsewhere.
+  // printed sample. `back` that is not the listing, a sample's page or the
+  // front page goes to the listing itself, so the field cannot send anyone elsewhere.
   // One at a time for the sample: its corrections, where it has no
   // observation, and the change log (src/app/sample-queue.ts).
   app.post("/samples/:id/place", async (c) => {
@@ -1862,9 +1863,9 @@ export function createApp({
       body = await c.req.parseBody();
       return { locality: field("locality"), reasonFor: localityReasonFor(m) };
     });
-    // Back to the listing or to the sample's own page, whichever it came from.
+    // Back to the listing, the sample's own page or the front page, whichever it came from.
     const backRaw = field("back");
-    const back = /^\/samples(\/\d+)?(\?|$)/.test(backRaw) ? backRaw : "/samples";
+    const back = /^(\/samples(\/\d+)?|\/)(\?|$)/.test(backRaw) ? backRaw : "/samples";
     if (result.ok) return c.redirect(back);
     switch (result.refusal) {
       case "impersonating":

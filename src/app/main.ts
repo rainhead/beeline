@@ -141,7 +141,8 @@ try {
   const stop = bootStopReason(boot);
   if (stop !== null) {
     // Going on would leave the store with no history behind it and record the next edits against nothing. Exit with
-    // the reason, without listening, so the deploy fails its health check and is rolled back.
+    // the reason, without listening, so the deploy fails its health check. Fly does not roll back by itself (one machine,
+    // already replaced, restarting the app): the runbook has the manual rollback.
     await stopSampleHistory(new Error(stop));
   }
   if (boot.imported.imported) {

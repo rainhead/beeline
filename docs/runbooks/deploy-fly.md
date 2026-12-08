@@ -240,11 +240,30 @@ boot, and a boot that runs long makes the health check fail. Read the balance in
 [`src/fly-usage.ts`](../../src/fly-usage.ts)), and deploy once it has recovered. The balance bottoms out near 1
 when it is spent. `grace_period` in `fly.production.toml` is left as it is.
 
-**After deploying code that imports the snapshot, confirm the boot line `sample snapshot imported from <path> into the store: N row(s)`** before
-calling the deploy done. A refused or failed import stops the app from starting: it exits with the reason in
-`fly logs` (and in Sentry), and the deploy fails its health check. Roll back to the previous release in that
-case. **Never move `sample-state.csv` aside on production to get the app up**: the app would then take the store
-as a fresh baseline and swallow, unrecorded, every edit made since the snapshot was last written.
+**Before deploying the code that imports the snapshot file.** This release has no migration (the migration went
+out apart, as 0142), so the machine copies nothing aside before the first boot. Do these first:
+
+1. Have a copy of the store from just before: run the `store-backup` job from `/jobs` right before the deploy, or
+   deploy soon after the nightly.
+2. Check the live `data/sample-state.csv` on the machine (`fly ssh console`): its header is one this code reads (the
+   line `store,<identity>,<last id>` or `store,<identity>,<last id>,colliding_by_id`, then `sample_id,` and the
+   columns), and it has no row whose first cell (the id) is empty. The import refuses a file that fails either, and the
+   boot then stops.
+3. Deploy with the CPU burst balance full (above).
+
+**A failed boot is not rolled back for you.** A refused or failed import makes the app exit with the reason in
+`fly logs` (and in Sentry) without listening. On Fly there is one machine and it has already been replaced, so the
+site is down and the machine restarts the app over and over, and each start repeats the import. Roll back by hand:
+find the previous image with `fly releases --image --app beeline-production`, then
+`fly deploy -c fly.production.toml --image <ref>`. **Never move `sample-state.csv` aside on production to get the app
+up**: the app would then take the store as a fresh baseline and swallow, unrecorded, every edit made since the
+snapshot was last written (the import now refuses a file that is missing or unreadable beside a frozen log that has
+entries, so the boot stops there too).
+
+**After the boot, confirm three things** before calling the deploy done: the log line
+`sample snapshot imported from <path> into the store: N row(s)` (`fly logs`); that `data/sample-state.csv.imported`
+exists and `data/sample-state.csv` does not; and that `data/sample-journal.csv` exists, with its header, and with the
+rows the import wrote to `sample_change` (none, when the import found nothing to record).
 
 **Rolling back past migration 0123, then forward again** (beeline-ni5m.15). The old code writes a sample's method as written without its `sample_method` row, so after the release goes forward again the nightly's last check ("check stored sample methods") fails until the rows are repaired. Repair them with the app stopped, with these two statements in this order, which are also in the header of `migrations/0123-a-controlled-list-of-methods.sql`. The first repairs the methods and counts from `method_text` and the count the old code wrote into the effort; the second writes the old effort column from the stored count (a sample with no method has no count, so its effort is emptied):
 
@@ -933,7 +952,11 @@ than passing it. What it leaves in `dir` is what a restore puts back.
    beside an older store is replayed onto it, as with
    [the pre-migrate copy](#the-pre-migrate-copy).
 3. `fly ssh sftp shell --app beeline-production`, and `put` the store to `/app/data/beeline.duckdb`
-   and each `authored/*.csv` to `/app/data/`. An archive from before
+   and each `authored/*.csv` to `/app/data/`, except `sample-journal.csv` (never over the machine's, below). **One
+   rule for the two sample files:** put back the archive's `sample-change.csv` and `sample-state.csv` together, as a
+   pair. For a backup from before this release the pair is the consistent one (the store has no `sample_state`, so
+   the file is the snapshot and the next boot imports it). For a backup from after it the archive's two copies are
+   the same as the machine's (`sample-change.csv` is frozen, and the snapshot is in the store). An archive from before
    2026-11-05 also holds `private.duckdb`, which the app no longer reads:
    restoring such an archive starts with no sign-in history and nobody ever
    seen, since its store predates the sign-in tables and boot creates them
@@ -948,14 +971,14 @@ than passing it. What it leaves in `dir` is what a restore puts back.
    migration newer than the copy, as it does for every deploy.
 
 **The sample snapshot and the newer sample entries come back with the store.**
-The restored store holds `sample_state` and `sample_change` as they were, and
-the two agree, because a pass writes them in one transaction. A live
-`/app/data/sample-state.csv` beside the restored table no longer wins: boot
-warns, renames it to `sample-state.csv.ignored-<date>` and imports nothing, so
-there is no need to move it aside first. Do not put `sample-state.csv.imported`
-at that path by hand. A backup made before the import holds `sample-state.csv`
-in `authored/`: put it where step 3 says, and the next boot imports it into the
-restored store, which is then one from before the import as well.
+A backup made after this release's import holds `sample_state` and `sample_change` in the store, and the two agree,
+because a pass writes them in one transaction. Its `sample-change.csv` is the frozen old file, the same as the
+machine's, and there is no `sample-state.csv` in it (only `sample-state.csv.imported`, which is not put back). A live
+`/app/data/sample-state.csv` beside the restored table no longer wins: boot warns, renames it to
+`sample-state.csv.ignored-<date>` and imports nothing, so there is no need to move it aside first. A backup made
+before the import holds `sample-state.csv` and `sample-change.csv` in `authored/` and a store with an empty
+`sample_state`: put both back together (step 3), and the next boot imports the snapshot into the restored store. The
+machine's own `sample-change.csv` is not kept in place of the archive's in either case.
 
 **On a new or lost volume, put the archive's journal back.** If the machine has no
 `sample-journal.csv` at all (a new volume, or the volume was lost), restore the archive's
@@ -964,19 +987,18 @@ none the next boot writes a new one from the store alone, which is complete for 
 has but has lost what a restore took out of it. The archive's is older than the machine's would
 have been, and the boot's check (below) adds the rows the store has after it.
 
-**Restoring a backup from before this release leaves the frozen log out of step with the store.**
-The backup's store has no `sample_change` rows, but the machine's `data/sample-change.csv`
-(frozen) is whatever it was when the release went on, and it may hold entries for changes the
-restored store no longer has, filed under ids the restored store draws again. The first pass after
-such a restore writes the `ids_restart` row below, which hides them from the History panel; the file
-itself is not edited. Expect the panel to be missing the changes made since the backup, and nothing else.
+**Restoring a backup from before this release.** Put back the archive's `sample-change.csv` and `sample-state.csv` as
+a pair (step 3). The machine's frozen `sample-change.csv` may hold entries for changes the restored store no longer
+has, under ids the restored store draws again, so it is not kept: the archive's copy matches the archive's snapshot.
+The first pass after such a restore writes the `ids_restart` row below where the archive's file still files ids above
+the store's.
 
 **Never put an archive's `sample-journal.csv` over the machine's.** The journal
 is the one record that is outside the store: it keeps the entries a restore
 takes out of the store. The machine's journal is newer than any archive's, so
-leave it where it is and do not restore the archive's (do restore the frozen
-`sample-change.csv` if the machine has none, since that is the old part of every
-sample's history, and it never changes).
+leave it where it is and do not restore the archive's. The frozen `sample-change.csv` is
+put back from the archive as step 3 says; it never changes after the import, so the archive's copy is the
+machine's.
 
 **What a restore shows.** At boot, and at the first pass of every command-line
 run, the journal is checked against the store by content: is the journal's last

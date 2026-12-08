@@ -217,11 +217,12 @@ async function recordChange(
     const recorded = await recordSampleChanges(kyselyReader(deps.db), deps.samplePaths, {
       source: sourceOf(actor),
       author: actor.login,
+      authorPersonId: actor.signedInPersonId,
       reason,
       where: `s.entity_id = ${sampleId}`,
     });
-    // The routes refuse a save while sample history is held (sampleHistoryHold), so this is a hold that began
-    // after the save: the change stands, unrecorded, and the next pass that runs says it was made.
+    // A refused import of the snapshot file is the one thing that stops a pass: the change stands, unrecorded, and
+    // the next pass that runs says it was made.
     if (recorded.refused !== null) {
       console.warn(`the ${what} to sample ${sampleId} by '${actor.login}' was not recorded: ${recorded.refused}`);
       return false;
@@ -243,12 +244,13 @@ export async function recordTrapChange(
   deps: Pick<CorrectionDeps, "db" | "samplePaths">,
   login: string,
   sampleId: number,
-  { source = "app", created = false, reason }: { source?: SampleChangeSource; created?: boolean; reason?: string } = {},
+  { source = "app", created = false, reason, authorPersonId }: { source?: SampleChangeSource; created?: boolean; reason?: string; authorPersonId?: number } = {},
 ): Promise<void> {
   try {
     const recorded = await recordSampleChanges(kyselyReader(deps.db), deps.samplePaths, {
       source,
       author: login,
+      authorPersonId,
       reason,
       where: `s.entity_id = ${sampleId}`,
       created,
@@ -357,6 +359,7 @@ export function editSample(deps: CorrectionDeps, actor: Actor, sampleId: number,
         const recorded = await recordSampleChanges(kyselyReader(deps.db), deps.samplePaths, {
           source: sourceOf(actor),
           author: actor.login,
+          authorPersonId: actor.signedInPersonId,
           reason: form.note?.trim() || undefined,
           where: `s.entity_id = ${sample.entity_id}`,
         });
@@ -511,7 +514,7 @@ export function setPlace(deps: CorrectionDeps, actor: Actor, sampleId: number, i
       // Blank clears it, as on the form.
       if (name === (sample.locality ?? "")) return { ok: true, outcome: "unchanged" };
       if ((await setTrapSampleLocality(printWriter, sample.sample_id, name)) === "printed") return refused("printed");
-      await recordTrapChange(deps, actor.login, sample.sample_id, { source: sourceOf(actor), reason: form.note?.trim() || undefined });
+      await recordTrapChange(deps, actor.login, sample.sample_id, { source: sourceOf(actor), reason: form.note?.trim() || undefined, authorPersonId: actor.signedInPersonId });
       return { ok: true, outcome: "saved" };
     }
     const writeDeps = { db, conn, sampleOverlayPath: deps.sampleOverlayPath, correctionsPath: deps.correctionsPath };

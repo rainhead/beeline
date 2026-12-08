@@ -50,7 +50,7 @@ export interface Bench {
   volunteer: Subject;
   /** Somebody with a person_admin row — granted on the copy if the store has none. */
   staff: Subject;
-  paths: { corrections: string; sampleLog: string; sampleState: string; personChanges: string; sampleOverlay: string };
+  paths: { corrections: string; sampleLog: string; sampleJournal: string; sampleState: string; personChanges: string; sampleOverlay: string };
   /** The sample history's paths as the app has them: the snapshot is in the store, the file only what was imported. */
   samplePaths: SampleLogPaths;
   close(): Promise<void>;
@@ -169,6 +169,7 @@ async function build(
   const paths = {
     corrections: join(dir, "corrections.csv"),
     sampleLog: join(dir, "sample-change.csv"),
+    sampleJournal: join(dir, "sample-journal.csv"),
     sampleState: join(dir, "sample-state.csv"),
     personChanges: join(dir, "person-change.csv"),
     sampleOverlay: join(dir, "sample-overlay.csv"),
@@ -191,24 +192,25 @@ async function build(
     sampleOverlayPath: paths.sampleOverlay,
     personChangesPath: paths.personChanges,
     sampleChangesPath: paths.sampleLog,
+    sampleJournalPath: paths.sampleJournal,
     sampleStatePath: paths.sampleState,
     conn: jobConn,
     printRunsDir: join(dir, "print-runs"),
     uploadsDir: join(dir, "uploads"),
   });
 
-  const samplePaths: SampleLogPaths = { log: paths.sampleLog, state: paths.sampleState, table: true };
+  const samplePaths: SampleLogPaths = { log: paths.sampleLog, journal: paths.sampleJournal, state: paths.sampleState, table: true };
   // Open it as boot does: the snapshot file is taken into the copy's table before anything is measured, or the
   // benches would measure an empty table and a first pass that baselines.
   if (opts.authored !== undefined) {
     const started = performance.now();
     const boot = await bootSampleHistory(duckdbReader(jobConn), samplePaths, { source: "reconcile" });
     console.error(
-      `opened as boot does: ${boot.imported.imported ? `${boot.imported.rows} snapshot rows imported, ${boot.imported.appended} entries appended` : "no snapshot file to import"}; ` +
-        `${boot.restore.behind} samples behind the log; the pass appended ${boot.pass.appended}; ${Math.round(performance.now() - started)} ms`,
+      `opened as boot does: ${boot.imported.imported ? `${boot.imported.rows} snapshot rows imported, ${boot.imported.appended} entries written` : "no snapshot file to import"}; ` +
+        `the pass wrote ${boot.pass.appended}; ${Math.round(performance.now() - started)} ms`,
     );
     // Every timing after a refusal would be of a pass that does nothing: stop before measuring, with the reason.
-    const reason = boot.imported.refused ?? boot.pass.refused ?? boot.restore.problem;
+    const reason = boot.imported.refused ?? boot.pass.refused;
     if (reason !== null) throw new Error(`the copy's sample history is held, so nothing here would measure a recording: ${reason}`);
   }
   return {

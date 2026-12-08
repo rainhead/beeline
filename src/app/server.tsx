@@ -26,7 +26,7 @@ import { parseOrcid } from "../orcid.js";
 import { messagesFor, type Messages } from "./messages/index.js";
 import type { AppConfig } from "./config.js";
 import { deleteSession, endSessionsFor, type AppEnv, type Session, type SessionResolver } from "./session.js";
-import { apiError, createApi, refuseStrayCredentials, type ApiDeps } from "./api.js";
+import { createApi, refuseStrayCredentials, type ApiDeps } from "./api.js";
 import type { PeopleDeps } from "./api-people.js";
 import { createKey, listKeys, offeredScopes, revokeKey, revokeKeysFor, type CreateKeyProblem } from "./api-keys.js";
 import { describeApi } from "./api-description.js";
@@ -231,7 +231,7 @@ import { standingLocalityAuthor } from "./locality-override.js";
 import { isWriteConflict } from "../write-conflict.js";
 import type { HostTaxonReader } from "./host-override.js";
 import { hostProblemFor } from "./correction-reasons.js";
-import { recordSampleChanges, sampleHistoryHold, SAMPLE_CHANGE_LOG, SAMPLE_STATE_SNAPSHOT } from "../sample-change.js";
+import { recordSampleChanges, SAMPLE_CHANGE_LOG, SAMPLE_JOURNAL, SAMPLE_STATE_SNAPSHOT } from "../sample-change.js";
 import {
   checkTrapSample,
   collectorChoices,
@@ -339,6 +339,7 @@ export interface AppDeps {
   personChangesPath?: string;
   /** Sample history: the append-only log and its snapshot baseline (beeline-ewl). */
   sampleChangesPath?: string;
+  sampleJournalPath?: string;
   sampleStatePath?: string;
   /**
    * A raw connection, for the overlay applier. Kysely cannot run the applier's
@@ -434,6 +435,7 @@ export function createApp({
   sampleOverlayPath,
   personChangesPath,
   sampleChangesPath,
+  sampleJournalPath,
   sampleStatePath,
   conn,
   printConn,
@@ -472,6 +474,7 @@ export function createApp({
   const changesPath = personChangesPath ?? deploymentPath(CHANGE_LOG);
   const samplePaths = {
     log: sampleChangesPath ?? deploymentPath(SAMPLE_CHANGE_LOG),
+    journal: sampleJournalPath ?? deploymentPath(SAMPLE_JOURNAL),
     state: sampleStatePath ?? deploymentPath(SAMPLE_STATE_SNAPSHOT),
     // The snapshot is in the store; the file is only what it is imported from (ADR 0009).
     table: true as const,
@@ -688,25 +691,6 @@ export function createApp({
     // HEAD carry no body, so the method and headers are all the API reads.
     apiApp.fetch(new Request(new URL("/", c.req.url), { method: c.req.method, headers: c.req.raw.headers, signal: c.req.raw.signal })),
   );
-  // --- A hold on sample history refuses the writes that record it, before anything is saved. ---
-  // The routes that record a sample's history after saving its change: the sample's own edits, the staff
-  // corrections (the API's too), trap samples, uploads applied to samples, and additional specimens.
-  const RECORDS_SAMPLE_HISTORY = /^(\/api\/v1)?\/(samples|trap-samples|additional-specimens)(\/|$)|^\/uploads\/\d+\/(apply-samples|delete-samples)/;
-  app.use(async (c, next) => {
-    const writes = c.req.method !== "GET" && c.req.method !== "HEAD" && c.req.method !== "OPTIONS";
-    if (writes && RECORDS_SAMPLE_HISTORY.test(new URL(c.req.url).pathname)) {
-      const hold = sampleHistoryHold(samplePaths);
-      if (hold !== null) {
-        const message = c.get("m").errors.sampleHistoryHeld;
-        console.warn(`refused ${c.req.method} ${new URL(c.req.url).pathname}: ${hold}`);
-        c.header("Retry-After", "300");
-        if (new URL(c.req.url).pathname.startsWith("/api/")) return apiError(c, 503, "sample_history_held", message);
-        return c.text(message, 503);
-      }
-    }
-    await next();
-  });
-
   app.route("/api/v1", apiApp);
 
   // The old Beeline's addresses, until it closes (src/app/old-beeline.ts).

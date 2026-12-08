@@ -2323,8 +2323,6 @@ export const en = {
     readOnlyImpersonating: "nothing can be changed while viewing Beeline as somebody else",
     /** The trace could not be written, so the switch was not turned on (beeline-jjt). */
     impersonationNotRecorded: "could not record that you are viewing as somebody else, so it was not started",
-    /** Sample edits are refused while the app cannot record their history, so that no change is made that the history would miss. */
-    sampleHistoryHeld: "Changes to samples are paused for now, because their history cannot be recorded. Nothing was saved. Staff have been told; please try again later.",
   },
 
   /**
@@ -3531,10 +3529,6 @@ export const en = {
         "Reads what the machine used in the last day and an hour — processor, memory, swap and disk — from Fly's metrics, and fails when it came close to a limit, so somebody looks before the machine is throttled, killed or its disk grows.",
       "apply-uploads":
         "Makes the trap samples that a staff member applied from an uploaded samples file, one row at a time in file order, and records what became of each row. It starts when a file is applied, and again after a restart if rows are still waiting. It does not run while the nightly or the weekly sweep runs.",
-      "county-stamp-backfill-dry-run":
-        "Reads a file of samples and the counties they had before the county stamp of 2 December 2026, and writes a file to read before anything is filed: for each sample, the old county, the county now, the county the gazetteer gives for its point, and what is wrong, if anything. Writes nothing to the change history. Started from here by an administrator, never by the clock.",
-      "county-stamp-backfill-apply":
-        "Files in each sample's change history the county change that the stamp of 2 December 2026 made and the history did not record, credited to that stamp and marked as filed afterwards. Refuses unless the dry run's file says the same. Files each change once. Started from here by an administrator, never by the clock.",
       "weekly-sweep":
         "Re-fetches the full trailing year from each project as a presence proof — the run that detects deletions and anything the incremental pulls missed — then promotes and derives elevations.",
     } as Record<string, string>,

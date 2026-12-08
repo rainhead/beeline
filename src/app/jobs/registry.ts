@@ -30,7 +30,6 @@ import { recordSampleChanges, type SampleLogPaths } from "../../sample-change.js
 import { promoteObservations } from "../../promote-observations.js";
 import { checkObservationFields, checkObservationLocalities, checkObservationPlaces } from "../../refresh-observation-fields.js";
 import { checkSampleMethods } from "../../check-sample-methods.js";
-import { applyBackfill, backfillPaths, BACKFILL_INPUT, dryRunBackfill } from "../../county-stamp-backfill.js";
 import { fetchObservationsById, pruneSightings, syncINat, type FetchByIdOptions } from "../../sync-inat.js";
 import { DEFAULT_QUERY_COPY_PATH, type AppConfig } from "../config.js";
 import { deploymentPath } from "../../deployment-path.js";
@@ -459,14 +458,16 @@ export function storeFiles(
 }
 
 /**
- * The authored files the nightly backup carries. The sample snapshot is in the
- * store and goes with it (ADR 0009, beeline-j5bd); the file it is imported from
- * is carried as well, live and as `.imported`, wherever it exists: a backup made
- * while an import is refused, or before one has run, must still hold the snapshot.
+ * The authored files the nightly backup carries. The sample snapshot and the
+ * sample entries are in the store and go with it (ADR 0009, beeline-j5bd). The
+ * frozen old log and the journal are files outside it and are carried too, and
+ * the file the snapshot is imported from, live and as `.imported`, wherever it
+ * exists: a backup made while an import is refused, or before one has run, must
+ * still hold the snapshot.
  */
 export function authoredFiles(
   config: Pick<AppConfig, "personChangesPath" | "sampleChangesPath" | "sampleStatePath"> &
-    Partial<Pick<AppConfig, "correctionsPath" | "personOverlayPath" | "sampleOverlayPath" | "programContactsPath">>,
+    Partial<Pick<AppConfig, "sampleJournalPath" | "correctionsPath" | "personOverlayPath" | "sampleOverlayPath" | "programContactsPath">>,
 ): string[] {
   return [
     config.correctionsPath ?? deploymentPath("data/corrections.csv"),
@@ -475,6 +476,7 @@ export function authoredFiles(
     config.programContactsPath ?? deploymentPath("data/program-contacts.csv"),
     config.personChangesPath,
     config.sampleChangesPath,
+    ...(config.sampleJournalPath === undefined ? [] : [config.sampleJournalPath]),
     config.sampleStatePath,
     `${config.sampleStatePath}.imported`,
   ];
@@ -568,7 +570,7 @@ export async function pipelineTail(
   // never have recorded any of it; the adversarial review of PR #32 caught it
   // before the first nightly ran.
   const samples = await ctx.step("record sample changes", () =>
-    recordSampleChanges(duckdbReader(ctx.conn), samplePaths, { source: "observation_promotion" }),
+    recordSampleChanges(duckdbReader(ctx.conn), samplePaths, { source: "observation_promotion", jobRunId: ctx.runId }),
   );
   if (samples.baselined) parts.push("sample change log baselined");
   else if (samples.appended > 0) parts.push(`${samples.appended} sample changes recorded`);
@@ -596,7 +598,7 @@ export async function pipelineTail(
   let refused = samples.refused;
   if (areas.countiesStamped > 0 && refused === null) {
     const stamped = await ctx.step("record county changes", () =>
-      recordSampleChanges(duckdbReader(ctx.conn), samplePaths, { source: "coordinates" }),
+      recordSampleChanges(duckdbReader(ctx.conn), samplePaths, { source: "coordinates", jobRunId: ctx.runId }),
     );
     if (stamped.appended > 0) parts.push(`${stamped.appended} county change(s) recorded`);
     if (stamped.seeded > 0) parts.push(`${stamped.seeded} colliding samples given a row, none recorded`);
@@ -676,6 +678,7 @@ export function buildJobs(
     Partial<
       Pick<
         AppConfig,
+        | "sampleJournalPath"
         | "sampleOverlayPath"
         | "exportsDir"
         | "flyMetrics"
@@ -697,7 +700,7 @@ export function buildJobs(
   /** What a job needs that is not configuration: the print runs' connection, which the app opens (src/app/main.ts). */
   extras: { printConn?: DuckDBConnection } = {},
 ): Job[] {
-  const samplePaths: SampleLogPaths = { log: config.sampleChangesPath, state: config.sampleStatePath, table: true };
+  const samplePaths: SampleLogPaths = { log: config.sampleChangesPath, journal: config.sampleJournalPath, state: config.sampleStatePath, table: true };
   return [
     {
       // Once a night, at midnight, ahead of the other night jobs (Peter,
@@ -1067,31 +1070,6 @@ export function buildJobs(
           writeChanges(ctx.conn, path, rulings, changesDir(dir), config.sampleChangesPath),
         );
         return describeChanges(summary);
-      },
-    },
-    {
-      // The county changes of the 2 December 2026 stamp that the sample change log did not record, because the samples
-      // shared a collector, number and date (beeline-vdd3). A dry run that writes a file for review beside its input,
-      // and an apply that files the entries the file listed, in two jobs started by an administrator and never by
-      // anything else: no schedule, no waiting work (so the scheduler's tick does not start them), no deploy hook.
-      // Both run here, since the app is the log's one writer. The input is a file put on the machine
-      // (src/county-stamp-backfill.ts says what it holds). Night window: a long read of the log and the gazetteer is
-      // exempt from the write budget, and the jobs write only the log.
-      name: "county-stamp-backfill-dry-run",
-      schedule: { kind: "onDemand" },
-      window: "night",
-      async run(ctx) {
-        const paths = backfillPaths(config.sampleChangesPath, deploymentPath(GAZETTEER_PATH), deploymentPath(BACKFILL_INPUT));
-        return ctx.step("plan the backfill", () => dryRunBackfill(ctx.conn, paths));
-      },
-    },
-    {
-      name: "county-stamp-backfill-apply",
-      schedule: { kind: "onDemand" },
-      window: "night",
-      async run(ctx) {
-        const paths = backfillPaths(config.sampleChangesPath, deploymentPath(GAZETTEER_PATH), deploymentPath(BACKFILL_INPUT));
-        return ctx.step("file the entries", () => applyBackfill(ctx.conn, paths));
       },
     },
     {

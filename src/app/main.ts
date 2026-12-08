@@ -126,14 +126,14 @@ try {
 try {
   const boot = await bootSampleHistory(
     kyselyReader(db),
-    { log: config.sampleChangesPath, state: config.sampleStatePath, table: true },
+    { log: config.sampleChangesPath, journal: config.sampleJournalPath, state: config.sampleStatePath, table: true },
     { source: "reconcile" },
   );
   const samples = boot.pass;
   if (boot.imported.imported) {
     console.log(
       `sample snapshot imported from ${config.sampleStatePath} into the store: ${boot.imported.rows} row(s), ` +
-        `${boot.imported.appended} entr${boot.imported.appended === 1 ? "y" : "ies"} appended to the log; the file is now ${config.sampleStatePath}.imported`,
+        `${boot.imported.appended} entr${boot.imported.appended === 1 ? "y" : "ies"} written to sample_change with them; the file is now ${config.sampleStatePath}.imported`,
     );
   }
   // The imported file's own pass seeds too, and is counted apart from the table pass below.
@@ -142,15 +142,6 @@ try {
       `${boot.imported.seeded} samples that share a collector, number and date with another were given a row by the import ` +
         `from the snapshot file, from their state as it stands; nothing was recorded for them`,
     );
-  }
-  if (boot.restore.behind > 0 && !boot.restore.held) {
-    console.warn(
-      `the store looks put back to an earlier copy: ${boot.restore.behind} sample(s) were behind the sample change log, ` +
-        `so their snapshot rows were set to what the log last said and the pass that follows records the reversals`,
-    );
-  }
-  if (boot.restore.repaired > 0) {
-    console.log(`${boot.restore.repaired} sample snapshot row(s) were behind the log and the store agreed with it: repaired, nothing recorded`);
   }
   if (samples.baselined) {
     console.log("sample change log baselined: the snapshot was written to the store");
@@ -183,9 +174,8 @@ try {
 } catch (err) {
   console.warn(`could not reconcile the sample change log: ${(err as Error).message}`);
 }
-// Parse the log now rather than on the first sample page after a deploy,
-// which paid for it (~1.5 s on the sandbox). The nightly's appends then
-// extend this parse instead of discarding it (readSampleLog).
+// Parse the old, frozen file now rather than on the first sample page after a deploy, which paid for it (~1.5 s on
+// the sandbox). It never changes, so the parse and its index are kept for good (readSampleLog).
 await readSampleChanges(config.sampleChangesPath).catch((err: Error) =>
   console.warn(`could not read the sample change log: ${err.message}`),
 );

@@ -1609,11 +1609,27 @@ export interface SampleHoldTable {
   held_by: number | null;
 }
 
-/** schema/178: how far into the sample change log `sample_state` reflects, and a fingerprint of the log. One row, `id` always 1. */
-export interface SampleStatePositionTable {
-  id: number;
-  log_bytes: BigIntCol;
-  log_fingerprint: string;
+/**
+ * schema/178: the sample change log's entries from the release that kept them in the store (beeline-j5bd), written by
+ * the passes in src/sample-change.ts in the transaction of the `sample_state` rows. Append-only, no foreign keys. A row
+ * with a null `sample_id` is a `shared_reference` or `ids_restart` line, not an entry about a sample.
+ */
+export interface SampleChangeTable {
+  change_id: number;
+  seq: number;
+  changed_at: Timestamped;
+  sample_id: number | null;
+  collector: string;
+  sample_number: string;
+  date_start: string;
+  field: string;
+  old_value: string;
+  new_value: string;
+  author: string | null;
+  author_person_id: number | null;
+  source: string;
+  reason: string | null;
+  job_run_id: number | null;
 }
 
 /**
@@ -2537,7 +2553,7 @@ export interface Database {
   sample_promotion_finding: SamplePromotionFindingTable;
   sample_hold: SampleHoldTable;
   sample_state: SampleStateTable;
-  sample_state_position: SampleStatePositionTable;
+  sample_change: SampleChangeTable;
   sample_print_release_event: SamplePrintReleaseEventTable;
   sample_place_stamped: SamplePlaceStampedTable;
   sample_print_release: SamplePrintReleaseView;

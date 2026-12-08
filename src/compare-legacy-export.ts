@@ -6,7 +6,7 @@ import { openDuckDb } from "./db.js";
 import { LEGACY_EXPORT_COLUMNS, writeLegacyExport } from "./legacy-export.js";
 import { OUTCOMES, readRulings, RECORD_COLUMN, type Ruling } from "./legacy-export-rulings.js";
 import { duckdbReader } from "./person-change.js";
-import { readSampleLog, sampleHistory, sampleLogFor, SAMPLE_STATE_SQL, STORE_IDENTITY_SQL, type SampleChangeSource } from "./sample-change.js";
+import { historyIsEmpty, readSampleHistoryParts, sampleHistory, sampleLogFor, SAMPLE_STATE_SQL, STORE_IDENTITY_SQL, type SampleChangeSource } from "./sample-change.js";
 import { PROGRAM_CTES, regionProgramSql, SPECIMEN_PROGRAM_SELECT } from "./legacy-program.js";
 
 /**
@@ -971,9 +971,9 @@ const EDITABLE_COLUMNS: Readonly<Record<string, { field: string; sample: string 
 async function loadEdits(conn: DuckDBConnection, sampleChangesPath: string | null): Promise<void> {
   await conn.run(`CREATE OR REPLACE TEMP TABLE cmp_edit (sample_id INTEGER, field VARCHAR, new_value VARCHAR)`);
   if (sampleChangesPath === null) return;
-  const log = await readSampleLog(sampleChangesPath);
-  if (log.changes.length === 0) return;
   const read = duckdbReader(conn);
+  const parts = await readSampleHistoryParts(read, sampleChangesPath);
+  if (historyIsEmpty(parts)) return;
   const store = String((await read(STORE_IDENTITY_SQL))[0]?.identity ?? "");
   // As the export reads the history (src/legacy-export-history.ts): a sample is shown the entries filed under its id,
   // and, for older ones, under its reference, unless another sample stands on that reference.
@@ -986,9 +986,10 @@ async function loadEdits(conn: DuckDBConnection, sampleChangesPath: string | nul
   try {
     for (const st of states) {
       const history = sampleHistory(
-        log,
+        parts.log,
         { store, id: String(st.sample_id), collector: st.collector == null ? null : String(st.collector), sample_number: String(st.sample_number), date_start: String(st.date_start) },
         Number(st.stands) > 1,
+        parts.fresh,
       );
       // The history is newest first, so the first entry seen for a field is its newest change.
       const newest = new Map<string, (typeof history)[number]>();

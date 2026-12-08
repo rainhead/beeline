@@ -418,7 +418,7 @@ async function createRow(deps: ApplyDeps, p: Pending): Promise<{ outcome: "creat
     return { outcome: "refused" };
   }
   // Entered in the sample's history as arriving, under whoever applied the file, in its own turn of the queue, as the trap form does.
-  await onSample(made, () => recordTrapChange(deps, p.login ?? "", made, { source: "upload", created: true, reason: historyReason(p.upload_id) }));
+  await onSample(made, () => recordTrapChange(deps, p.login ?? "", made, { source: "upload", created: true, reason: historyReason(p.upload_id), authorPersonId: p.applied_by }));
   return { outcome: "created", id: made };
 }
 

@@ -129,6 +129,7 @@ export async function scratchPaths() {
     sampleOverlayPath: join(dir, "sample-overlay.csv"),
     personChangesPath: join(dir, "person-change.csv"),
     sampleChangesPath: join(dir, "sample-change.csv"),
+    sampleJournalPath: join(dir, "sample-journal.csv"),
     sampleStatePath: join(dir, "sample-state.csv"),
     programContactsPath: join(dir, "program-contacts.csv"),
     printRunsDir: join(dir, "print-runs"),

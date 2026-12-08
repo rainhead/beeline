@@ -10,7 +10,7 @@ import { parseCsv } from "../src/corrections.js";
 import { refreshObservationPlaces } from "../src/refresh-observation-fields.js";
 import { readSampleOverlay } from "../src/sample-overlay.js";
 import { en } from "../src/app/messages/en.js";
-import { createMemoryDb, insertCleanSample, rows, scratchPaths } from "./helpers.js";
+import { createMemoryDb, insertCleanSample, rows, scratchPaths, storedSampleChangesText } from "./helpers.js";
 import { promotedStore } from "./promoted-store.js";
 
 /**
@@ -126,7 +126,7 @@ describe("staff writing a locality from the sample page's place editor", () => {
     // store with no snapshot baselines rather than records, so the edit
     // lands in the log only from the second write on: make one and check.
     await post(app, `/samples/${sampleId}/place`, { locality: "Fitton Green", back });
-    const log = parseCsv(await readFile(sampleChangesPath, "utf8"));
+    const log = parseCsv(await storedSampleChangesText(conn));
     const entry = log.find((r) => r.includes("locality") && r.includes("Fitton Green"));
     expect(entry, log.map((r) => r.join(",")).join("\n")).toBeDefined();
     expect(entry).toContain("samstaff");

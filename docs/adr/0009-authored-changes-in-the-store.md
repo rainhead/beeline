@@ -176,56 +176,17 @@ rules derive from the versions it names is a fault to report.
 
 ### After a store is put back
 
-With the snapshot in the store, a store restored to an earlier copy no longer
-records the reversals the way today's pass does when the file is ahead. A
-check by the highest sample id would miss a restore that only undid changes
-to existing samples, so the check compares values. At boot, for each sample
-and field, the latest value the log states is compared with `sample_state`.
-Where they differ, the store is behind the log: the pass writes a marker line
-naming the restore and records the reversals, as today's pass does, so the
-history does not describe changes the store no longer has. Once the log is in
-the store (step 5) it is restored with the store, and the journal's highest
-change id, compared with the store's, does this job instead.
+The sample entries and the snapshot are both in the store, so a store restored to an earlier copy has an earlier copy of both, and they agree with each other. A check that compares them is not needed: a pass writes the entries and the `sample_state` rows in one transaction, so neither exists without the other.
 
-**Addendum (2026-12-08, beeline-j5bd): a recorded position, not a comparison
-of every value.** Comparing every value of every sample at each boot did not
-say whether a difference was a restore or only a table write lost after its log
-append (a crash between the two, or a write the store refused), and it flagged
-rows the import had seeded without entries. Peter decided instead that the
-table records how far into the log it reflects.
+**Addendum (2026-12-08, beeline-j5bd): the sample entries move into the store, the old file is frozen, and a journal follows the store.** An earlier draft of this step kept the entries in the file and recorded a position in the file in the store (a byte offset and a fingerprint), a boot check against the file, and a hold that refused edits when the two disagreed. Reviews of that design found thirteen faults, all in the machinery that existed to make two files agree that a single transaction makes agree. Peter decided instead:
 
-- **The position.** The one-row table `sample_state_position` holds the log's
-  size in bytes, written in the same transaction as every write to
-  `sample_state`. It also holds a fingerprint (SHA-256) of the up to 4,096 bytes
-  just before that offset, which says which log the position belongs to. A log
-  that is missing, shorter, does not end a line at the position, or whose bytes
-  there differ is another store's or was rewritten: nothing is checked or
-  recorded, and the process is put on hold (below). An operator who knows the
-  log is right deletes the row, and the next boot takes the log's end as the
-  position.
-- **The boot check** reads only the log after the position. For each sample and
-  field it states, it compares the latest value with the table's cell. Where
-  the store already says what the log says, a table write was lost: the cell is
-  set to the log's value and nothing is recorded. Where the store does not, the
-  store is behind the log, which is a restore: the cell is set to the log's
-  value, one `restore_found` line is filed, and the full pass records the
-  reversal. The tail is folded in file order with `ids_restart` as a cutoff and
-  from each sample's last arrival, as the history is read.
-- **Closing the gap before every pass.** At the start of every pass over the
-  table, the log's end is compared with the position. The first pass of a
-  process (the app's boot, or a command-line run) runs the full check, so a
-  command-line run on a restored store cannot move the position past a restore.
-  Later passes repair the gap quietly as lost writes, since a running process
-  cannot have had its store put back. The position a pass writes is the end of
-  the range it accounted for, not the log's size afterwards, so an append by
-  something that is not a pass lands in the next pass's gap and is not skipped.
-- **A hold.** More than 50 samples looking restored, a log that is not the
-  table's, or a check that failed puts a hold on the process: every pass is
-  refused, and the routes that record sample history answer 503 before saving.
-  A restore over the limit is accepted for one boot by setting
-  `BEELINE_ACCEPT_RESTORE` to the number of samples found.
-- **A snapshot file beside a filled table** no longer wins. It is renamed
-  aside, and what an older release logged meanwhile is repaired from the log.
+- **Entries from now on are rows of `sample_change`** (`schema/178_sample_change.sql`), written in the same transaction as the pass's `sample_state` rows. It is a table of the sample log's own, not the first piece of `change` and `entity_change`: those commit to columns (the request reference, the act that caused another) that belong to the person log's step. The fold later is mechanical, because `change_id` is already an act's id (one `change` row for each distinct id, one `entity_change` row for each entry, the two kinds of marker row to a table of their own). Each row also has `author_person_id` and `job_run_id`, both nullable, beside the login as it then was.
+- **The old file is frozen, and not imported now.** `data/sample-change.csv` is parsed as before and read as the older part of every sample's history; nothing writes it after this release's first boot. Importing it verbatim waits for the person log's step, where the importer is written once for both.
+- **A journal file outside the store** (`data/sample-journal.csv`, with its own header and the store's identity, `change_id` and `seq` on each record) is written from the store after each commit. This is the "journal file" of the section above, for this log only. Before a process's first pass, in the app's boot and in every command-line run, it is checked against the store by content: the last record is cut back to the last whole record if it was cut off; another store's journal is set aside and written again; and the last `(change_id, seq)` is looked up in the store with its instant. Found, the rows after it are appended (which completes a pass whose append stopped half way). Not found, the store was put back, and a restore record names the store's highest pair; from there the journal follows the store, and a reader takes the stretches between restore records, since a restored store draws the change ids it had not reached again.
+- **What a restore costs.** After a store is put back, the History panel no longer shows the edits made since the backup (the journal keeps them above a restore record), and there is in practice no rollback to a release before this one. The panel does not show restores in this change (Peter). The edit's own transaction is still apart from its pass: a crash between the two leaves the edit to be recorded under the next pass's name, as before, and ADR 0009's step 6 closes it.
+- **Ids drawn again.** A store put back draws the sample ids it had not reached again, so the old file's entries under those ids would be shown to new samples. A pass over the table writes one `ids_restart` row first when the file files ids above the sequence's last value that no restart hides. Passes no longer write `ids_restart` rows otherwise, because the table goes back with the store.
+- **The snapshot file** is imported once, in one transaction with the entries its pass finds, and a failure rolls everything back. A refusal remains only for a foreign snapshot file.
+- **The county backfill is retired** (its apply ran on production on 2026-12-03; a rerun found every entry already filed), and its code removed, since it wrote to the old file.
 
 ## Consequences
 
@@ -265,12 +226,13 @@ table records how far into the log it reflects.
 Each step is useful alone, and each later one gets a review before code.
 
 1. A benchmark of a correction's cost and the stall it causes.
-2. The snapshot as a table, matched by id, with the marker after a restore.
-   The slow correction ends here.
+2. The snapshot as a table, matched by id. The slow correction ends here. (The
+   marker after a restore, and the position that replaced it, are gone: see the
+   addendum of 2026-12-08.)
 3. `change` and the short turn around its id; the journal begins, before any
    file stops being written.
 4. The person log moved and imported, as a pilot (3,381 entries).
-5. The sample log moved and imported; readers switched.
+5. The sample log moved and imported; readers switched. *Done in part (beeline-j5bd, 2026-12-08): the entries from now on are in the store and the readers switched; the old file is frozen and its verbatim import waits for the person log's step.*
 6. Sample decisions written with their effects in one transaction; the
    nightly replay of the overlay file removed.
 7. Printed labels name the load and decisions they read.

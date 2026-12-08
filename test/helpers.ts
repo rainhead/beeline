@@ -6,6 +6,8 @@ import { applySchema } from "../src/build-db.js";
 import { loadSpatial, openDuckDb } from "../src/db.js";
 import { fillEffortFromStored } from "../src/sample-method-row.js";
 import type { PromotionInputs } from "../src/promote-legacy.js";
+import { duckdbReader } from "../src/person-change.js";
+import { formatSampleChanges, readNewPart, type SampleChange } from "../src/sample-change.js";
 
 /**
  * A fresh in-memory store with the real schema applied, of the caller's own: a
@@ -309,4 +311,21 @@ export async function setMethodText(conn: DuckDBConnection, where: string, proto
      FROM sample s JOIN method_text t ON t.text = s.protocol
      WHERE ${where.replaceAll(/\b(sample_number|entity_id)\b/g, "s.$1")}`,
   );
+}
+
+/**
+ * The sample change entries the store holds (`sample_change`), in the order the passes wrote them and in the shape the
+ * old file's rows had. Where a test used to read `data/sample-change.csv` after the app recorded a change, it reads
+ * this (ADR 0009, beeline-j5bd).
+ */
+export async function storedSampleChanges(conn: DuckDBConnection): Promise<SampleChange[]> {
+  const part = await readNewPart(duckdbReader(conn));
+  return [...part.byId.values()].flat().sort((a, b) => a.change_id! - b.change_id! || a.seq! - b.seq!);
+}
+
+const LOG_HEADER_FOR_TESTS = "at,collector,sample_number,date_start,field,old_value,new_value,author,source,reason,store,sample_id";
+
+/** The same entries as the lines the old file held, for a test that looks for a value in the text. */
+export async function storedSampleChangesText(conn: DuckDBConnection): Promise<string> {
+  return `${LOG_HEADER_FOR_TESTS}\n${formatSampleChanges(await storedSampleChanges(conn))}`;
 }

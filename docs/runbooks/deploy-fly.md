@@ -198,10 +198,13 @@ fly ssh sftp shell --app beeline-production
 #   put beeline.duckdb                       -> /app/data/beeline.duckdb
 #   put data/corrections.csv                 -> /app/data/corrections.csv
 #   put data/person-overlay.csv              (and sample-overlay, person-change and
-#                                             sample-change — the files a rebuild cannot
-#                                             reconstruct; the sample snapshot is in the
-#                                             store, and a copy's data/sample-state.csv, if
-#                                             it has one, is put beside it as it is)
+#                                             sample-change, the frozen old log — the files a
+#                                             rebuild cannot reconstruct; the sample snapshot
+#                                             and the newer entries are in the store, and a
+#                                             copy's data/sample-state.csv, if it has one, is
+#                                             put beside it as it is. NEVER put an archive's
+#                                             sample-journal.csv over the machine's: see
+#                                             "Restoring and the drill")
 #   put data/secrets/inat-oauth-token        -> /app/data/secrets/
 fly machine update --env BEELINE_MAINTENANCE= <id> --app beeline-production
 ```
@@ -309,34 +312,12 @@ grew: ordinary changes made while the app was down land at that boot too. Rollin
 one makes the next boot re-baseline the snapshot and lose the changes made
 since.
 
-The 198 counties of 2 December that the log lacks are filed afterwards, by
-two jobs that run only when someone starts them (no schedule, no deploy hook):
-`county-stamp-backfill-dry-run` and `county-stamp-backfill-apply`. Start them
-when Peter asks, through `POST /api/v1/jobs/<name>` (see "Beeline API key" in
-the agent notes), so that they run in the app, the log's one writer. Their
-input is a CSV, `sample_id,old_county`, made from the backup of 2 December
-11:00 UTC, with optional `# reason=...` and `# expect rows=N active=N settled=N`
-lines above the header. Store it first with `pnpm received:store` (its
-provenance), then put it on the machine at `data/county-stamp-backfill/input.csv`
-with `fly ssh sftp put`; it names no one but is not for git. The dry run writes
-`data/county-stamp-backfill/dry-run.csv` for Peter to read (each sample's old
-county, county now, the gazetteer's county for its point, and any problem) and
-fails the run if anything is wrong. The apply plans again, refuses unless the
-dry run's file lists exactly what it is about to file, copies the log to
-`data/county-stamp-backfill/sample-change.before-apply.csv`, appends one entry
-for each, at the instant the stamp's own entries carry, credited to the
-`coordinates` source, with a reason that says it was filed afterwards, and
-prints the log's line count before and after. Running it again files nothing.
-What the jobs cannot check is a county staff edited between the backup and the
-stamp; after migration 0133 such an edit is refused, so the window is the hours
-between the backup and that deploy. Whoever makes the input file checks against
-the backup that nothing but the county changed on those samples between the
-backup and the stamp, since the stamp wrote the state and country of a sample
-that follows its point too (the dry run refuses such a sample). The input names
-the stamp's instant (`# expect at=<instant>`), read from the log, and the job
-refuses an instant the log has no county entry from the coordinates at. After the
-apply, the changed-since download dates these entries at 2 December: a download
-asked for a later day does not list them.
+The 198 counties of 2 December that the log lacked were filed afterwards, by two
+jobs that ran only when someone started them, `county-stamp-backfill-dry-run`
+and `county-stamp-backfill-apply`. The apply ran on production on 2026-12-03
+(198 samples, 3,880 entries; a rerun found all of them already filed), and the
+jobs and their code were removed with the release that moved the entries into
+the store (beeline-j5bd), because they wrote to a file that is now frozen.
 
 ## Running a CLI against the store
 
@@ -379,12 +360,12 @@ after rainhead was made its manager, so that its obscured observations arrive
 with their true coordinates — is:
 
 ```sh
-wc -l data/sample-change.csv                    # before: expect hundreds to low thousands appended, never ~1M (beeline-hrw)
+wc -l data/sample-journal.csv                   # before: expect hundreds to low thousands appended, never ~1M (beeline-hrw)
 INAT_JWT=<minted> pnpm inat:sync 99706 --db data/beeline.duckdb   # the CLI reads INAT_JWT or data/secrets/inat-jwt; the machine
                                                                   # holds only the OAuth token — mint from it as mintJwt does (src/app/jobs/registry.ts)
 pnpm inat:fetch-places data/beeline.duckdb
 pnpm inat:promote data/beeline.duckdb
-wc -l data/sample-change.csv
+wc -l data/sample-journal.csv
 ```
 
 ## Asking the store a question while the app runs
@@ -867,8 +848,11 @@ to the copy, if that ever changes. Inside:
   server is in Peter's password manager.
 - `authored/` — the overlays and change logs a rebuild cannot reconstruct. The
   sample snapshot is not among them as a live file: since beeline-j5bd it is the
-  `sample_state` table in the store and is restored with it. The file it was
-  imported from, `sample-state.csv.imported`, is carried while it exists.
+  `sample_state` table in the store and is restored with it, and so are the
+  sample entries from that release on (`sample_change`). The frozen old log,
+  `sample-change.csv`, and the journal, `sample-journal.csv`, are carried as
+  files, and so is the file the snapshot was imported from,
+  `sample-state.csv.imported`, while it exists.
 - `manifest.json` — what each store held, table by table and in the rest of
   its schema, the DuckDB version that wrote the copies, and the SHA-256 of
   every file.
@@ -949,8 +933,9 @@ than passing it. What it leaves in `dir` is what a restore puts back.
 5. `fly machine update --env BEELINE_MAINTENANCE= <id> --app beeline-production`. Boot applies any
    migration newer than the copy, as it does for every deploy.
 
-**The sample snapshot comes back with the store.** The restored store holds
-`sample_state` and `sample_state_position` as they were. A live
+**The sample snapshot and the newer sample entries come back with the store.**
+The restored store holds `sample_state` and `sample_change` as they were, and
+the two agree, because a pass writes them in one transaction. A live
 `/app/data/sample-state.csv` beside the restored table no longer wins: boot
 warns, renames it to `sample-state.csv.ignored-<date>` and imports nothing, so
 there is no need to move it aside first. Do not put `sample-state.csv.imported`
@@ -958,59 +943,63 @@ at that path by hand. A backup made before the import holds `sample-state.csv`
 in `authored/`: put it where step 3 says, and the next boot imports it into the
 restored store, which is then one from before the import as well.
 
-Two different recoveries need telling apart.
+**Never put an archive's `sample-journal.csv` over the machine's.** The journal
+is the one record that is outside the store: it keeps the entries a restore
+takes out of the store. The machine's journal is newer than any archive's, so
+leave it where it is and do not restore the archive's (do restore the frozen
+`sample-change.csv` if the machine has none, since that is the old part of every
+sample's history, and it never changes).
 
-- **Putting the store back on its own**, keeping the log. Leave the newer live
-  `/app/data/sample-change.csv` where it is and do not restore the archive's.
-  `sample_state_position` says how many bytes of the log the table reflected,
-  and holds a fingerprint of the bytes just before that point. At boot, before
-  its full pass, the app reads only the log after that position (ADR 0009,
-  "After a store is put back"). Where the store already says what the log says,
-  a table write had been lost after its log append: the row is repaired and
-  nothing is recorded. Where the store is behind the log, it is a restore: the
-  app sets those rows to what the log last said, files one `restore_found`
-  line naming how many samples, and the full pass records the reversals as
-  entries, so the history does not describe changes the store no longer has.
-  Read the boot log for `the store looks put back to an earlier copy`; the
-  count is the number of samples whose changes were undone. **A `restore_found`
-  line in the log means a store was put back.** The same check runs at the
-  first pass of a command-line run, so `promote-legacy` and the other CLIs on a
-  restored store find the restore too and cannot lose it.
-- **If more than 50 samples look restored**, the app applies nothing and puts
-  itself on hold: it warns `sample history is held back` with the count, records
-  no sample history, and refuses sample edits with a 503 until it is restarted.
-  First check that the log belongs to the store (an old log beside a new store
-  looks like this). If the count is right, restart with
-  `fly machine update --env BEELINE_ACCEPT_RESTORE=<the count the warning gave> <id> --app beeline-production`.
-  It is accepted only when the number equals what that boot found, so a number
-  left set cannot switch the limit off for a later restore, but **remove the
-  variable after that boot** all the same
-  (`fly machine update --env BEELINE_ACCEPT_RESTORE= <id> --app beeline-production`).
-  Expect to need it: on the log of 2026-12-07, the samples with a logged
-  change on a day numbered 28, 114, 85, 96, 206, 4,283 and 5 for 7 down to 1
-  December, so a restore to a nightly copy a few days old would usually be
-  over the limit, and one to last night's copy often (the nightly's day of
-  bulk changes more so).
-- **If the log is not the one the position belongs to** (it is missing, shorter
-  than the position, does not end a line there, or differs from the fingerprint),
-  the app also holds, with the reason in the warning, checks and records nothing
-  and leaves the position alone. This is what a whole archive restored with its
-  log looks like: the log is as old as the store but older than the position
-  the store's table was last written with, or another store's log was put in
-  place. If the log is the right one, or the store has replaced the one the
-  position was written for, stop the app (maintenance mode), delete the row of
-  `sample_state_position` in the store, and start it again: the boot takes the
-  log's end as the position and checks nothing. Whatever was logged after the
-  archive was taken is gone with it, and nothing says it was.
+**What a restore shows.** At boot, and at the first pass of every command-line
+run, the journal is checked against the store by content: is the journal's last
+`(change_id, seq)` in the store, with the same instant? If not, the store was
+put back. The boot appends a `store_restored` record to the journal (naming the
+store's highest change id) and warns
+`<path> ends at change N, seq M, which this store does not have as the journal says`.
+From that record on the journal follows the restored store. The entries between
+the restored store's highest change id and the restore record are the acts the
+restore lost: a person goes through them and repeats each act that a person made,
+through the API, and the acts of a job (the nightly) are not repeated, since the
+next run derives them again. **The History panel does not show the restore**:
+after it, the edits made since the backup are simply missing from the panel,
+along with the changes they describe (Peter's decision; showing restores comes
+with ADR 0009's person log). A `store_restored` record in the journal is how to
+tell that a store was put back. Another store's journal (a new volume with an
+old journal on it) is not overwritten: the boot renames it to
+`sample-journal.csv.other-store` (with a counter where that name exists) and
+writes a new one from the store.
 
-**Going back to a release older than the import.** The older release finds no
-`sample-state.csv`, takes the store as its baseline, records nothing for the
-changes made since, and files one `ids_restart` line. That is harmless to the
-log, and it loses little: the newer release's own passes had already recorded
-everything up to the day it was rolled back, so only changes made after that,
-and before the older release's first pass, are not recorded. Put the file back
-and the release before the import reads it as it always did, but only with the
-store it came from.
+**The frozen old log and sample ids.** A store put back draws the sample ids it
+had not reached again, and `sample-change.csv` has entries under those ids for
+samples that are gone. The first pass after such a restore writes one
+`ids_restart` row to `sample_change`, naming the last id that is the store's
+own, and the history panel stops showing the file's entries above it. Nothing
+is to be done by hand.
+
+**Going back to a release older than this one is not practical.** The older
+release finds no `sample-state.csv`, takes the store as its baseline, records
+nothing for the changes made since, appends to the old log (which the newer
+release treats as frozen) and files one `ids_restart` line. To go back anyway:
+rename `sample-state.csv.imported` back to `sample-state.csv` first, if the
+store it came from is the one being run, and expect the sample history from the
+newer release's passes (the rows of `sample_change`) not to show on the older
+release's pages. Sample history restarts from a fresh baseline there, and a
+later move forward again finds the older release's appended lines in the old
+log, which the newer release reads as old entries. Do not do it for a change you
+could fix forward.
+
+**The two deploys of this release.** Deploy the migration alone first
+(`0142-sample-change.sql`, new and empty, about two minutes of downtime with the
+copy-aside that boot makes before migrating), as 0139 was, so that the migration
+is not in the same boot as the first import and first pass. Then deploy the code.
+Its first boot imports `data/sample-state.csv` (about 13 MB) into the
+`sample_state` table, which production has not had filled before, writing any
+entries that pass finds to `sample_change` in the same transaction (the backup of
+2026-12-07 held none), renames the file to `sample-state.csv.imported`, checks the
+journal, makes the full pass, and writes `data/sample-journal.csv` from the first
+row on. The
+journal starts empty: nothing before this release is in it, and the frozen
+`sample-change.csv` is the history until then.
 
 **`store-backup` then reads as failing on `/jobs` and `/healthz/jobs`, and
 that is expected.** The copy was taken while that run was in progress, so the

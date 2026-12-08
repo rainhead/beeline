@@ -10,7 +10,7 @@ import { en } from "../src/app/messages/en.js";
 import { readSampleOverlay } from "../src/sample-overlay.js";
 import { duckdbReader } from "../src/person-change.js";
 import { recordSampleChanges } from "../src/sample-change.js";
-import { createMemoryDb, insertCleanSample, rows, scratchPaths } from "./helpers.js";
+import { createMemoryDb, insertCleanSample, rows, scratchPaths, storedSampleChangesText } from "./helpers.js";
 
 /**
  * "Use this locality" (beeline-7i6): a collector makes the locality Beeline
@@ -138,7 +138,7 @@ describe("Use this locality", () => {
     await recordSampleChanges(duckdbReader(conn), { log: sampleChangesPath, state: sampleStatePath, table: true }, { source: "observation_promotion" });
     const alice = appFor("alice");
     await post(alice, `/samples/${sampleId}/suggested-locality`, { locality: "Finley NWR" });
-    expect(await readFile(sampleChangesPath, "utf8")).toContain(en.suggestedLocality.reason(en.suggestedLocality.basis.refuge));
+    expect(await storedSampleChangesText(conn)).toContain(en.suggestedLocality.reason(en.suggestedLocality.basis.refuge));
     // The place editor, emptied, follows iNaturalist again; there is no undo button any more.
     const back = await post(alice, `/samples/${sampleId}/place`, { locality: "", back: `/samples/${sampleId}` });
     expect(back.status).toBe(302);

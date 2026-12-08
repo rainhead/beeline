@@ -853,8 +853,9 @@ describe("what a reason, a hold and a name may say", () => {
   it("drops it where staff made the change as a coordinate correction", async () => {
     // The change log as setCoordinates writes it: the note on the point's entries and on the county and elevation it moved.
     const w = await world();
-    const { appendSampleChanges, readSampleChanges } = await import("../src/sample-change.js");
-    const base = (await readSampleChanges(w.paths.sampleChangesPath)).find((c) => c.field === "county")!;
+    const { appendSampleChanges } = await import("../src/sample-change.js");
+    const { storedSampleChanges } = await import("./helpers.js");
+    const base = (await storedSampleChanges(w.conn)).find((c) => c.field === "county")!;
     await appendSampleChanges(
       w.paths.sampleChangesPath,
       ["location", "county", "elevation_m"].map((field, i) => ({

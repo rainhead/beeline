@@ -8,9 +8,9 @@ import { createApp } from "../src/app/server.js";
 import { IMPERSONATING_COOKIE } from "../src/app/acting.js";
 import { en } from "../src/app/messages/en.js";
 import { duckdbReader } from "../src/person-change.js";
-import { readSampleChanges, recordSampleChanges } from "../src/sample-change.js";
+import { recordSampleChanges } from "../src/sample-change.js";
 import { readSampleOverlay, upsertSampleOverlay } from "../src/sample-overlay.js";
-import { createMemoryDb, insertCleanSample, rows, scratchPaths } from "./helpers.js";
+import { createMemoryDb, insertCleanSample, rows, scratchPaths, storedSampleChanges } from "./helpers.js";
 
 /**
  * The floral host on the sample page and in the API (beeline-hlay): Bonnie's
@@ -149,7 +149,7 @@ describe("the sample page's floral host", () => {
       host_inat_taxon_id: 53439, host_name_as_observed: "Eriophyllum lanatum",
       host_override: { set_by: "Sam Staff", reason: "the bees are on the woolly sunflower", observation_now: null },
     });
-    const logged = (await readSampleChanges(w.paths.sampleChangesPath)).filter((c) => c.field === "host" && c.source !== "observation_promotion");
+    const logged = (await storedSampleChanges(w.conn)).filter((c) => c.field === "host" && c.source !== "observation_promotion");
     expect(logged.map((c) => [c.new_value, c.author, c.source, c.reason])).toEqual([
       ["53439 Eriophyllum lanatum", "samstaff", "app", "the bees are on the woolly sunflower"],
     ]);
@@ -244,7 +244,7 @@ describe("the host through the API", () => {
     const removed = await w.send(w.keys.sam, path, { remove: true });
     expect(await removed.json()).toEqual({ sample_id: w.sampleId, outcome: "removed", dry_run: false, host: null });
     expect(await w.hostOf()).toEqual([47604n, "Rubus", "genus"]);
-    const entries = (await readSampleChanges(w.paths.sampleChangesPath)).filter((c) => c.field === "host" && c.source !== "observation_promotion");
+    const entries = (await storedSampleChanges(w.conn)).filter((c) => c.field === "host" && c.source !== "observation_promotion");
     expect(entries.map((c) => [c.new_value, c.author, c.source, c.reason])).toEqual([
       ["53439 Eriophyllum lanatum", "samstaff", "api", "the bees are on the woolly sunflower"],
       ["", "samstaff", "api", "no flower"],

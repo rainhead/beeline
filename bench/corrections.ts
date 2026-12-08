@@ -14,16 +14,19 @@ import { args, environment, openBench, rows, sessionFor, summarize, table, timed
  *   pnpm bench:corrections [store.duckdb] [--n=10] [--authored=<dir>] [--out=file.json] [--compare=baseline.json]
  *
  * Every correction ends by recording the change in the sample's history
- * (`recordSampleChanges`, src/sample-change.ts), which reads and rewrites the
- * snapshot file of every sample on the Node event loop. So the cost has two
+ * (`recordSampleChanges`, src/sample-change.ts). Before beeline-j5bd that read
+ * and rewrote the snapshot file of every sample on the Node event loop; now it
+ * writes the changed rows and the entries in one transaction, and then appends
+ * to the journal file. So the cost has two
  * parts: how long the correction takes, and how long the whole app stops
  * answering. A cost that only slows the correction hides behind an idle machine,
  * so each case reports both: the event loop's own delay, and a pinger that
  * asks `/healthz` every 100 ms through the same in-process app, standing in for
  * every other visitor.
  *
- * It needs the authored files of the store being copied, because the cost is
- * the size of the snapshot. By default they are taken from `authored/` beside
+ * It needs the authored files of the store being copied, because the cost was
+ * the size of the snapshot and the frozen old log is what a sample's history
+ * reads first. By default they are taken from `authored/` beside
  * the store, where an extracted backup keeps them (bench/README.md); `--authored`
  * names another folder. Without them the snapshot starts empty and the first
  * pass writes a baseline, which is a different and much cheaper job, so this

@@ -10,9 +10,9 @@ import { ACTING_COOKIE, IMPERSONATING_COOKIE } from "../src/app/acting.js";
 import { en } from "../src/app/messages/en.js";
 import { parseCsv } from "../src/corrections.js";
 import { duckdbReader } from "../src/person-change.js";
-import { readSampleChanges, recordSampleChanges } from "../src/sample-change.js";
+import { recordSampleChanges } from "../src/sample-change.js";
 import { readSampleOverlay, upsertSampleOverlay } from "../src/sample-overlay.js";
-import { createMemoryDb, insertCleanSample, rows, scratchPaths } from "./helpers.js";
+import { createMemoryDb, insertCleanSample, rows, scratchPaths, storedSampleChanges } from "./helpers.js";
 import { promotedStore } from "./promoted-store.js";
 
 /**
@@ -100,7 +100,7 @@ describe("acting for somebody under a delegation", () => {
     expect((await h.send(path, init)).status).toBe(302);
     expect(await rows(h.conn, `SELECT locality FROM sample WHERE entity_id = ${h.linked}`)).toEqual([["Finley NWR"]]);
     expect((await readSampleOverlay(h.sampleOverlayPath)).map((r) => [r.field, r.value, r.author])).toEqual([["locality", "Finley NWR", "pandg"]]);
-    const logged = (await readSampleChanges(h.sampleChangesPath)).filter((c) => c.source === "app");
+    const logged = (await storedSampleChanges(h.conn)).filter((c) => c.source === "app");
     expect(logged.map((c) => [c.field, c.author])).toContainEqual(["locality", "pandg"]);
     // Without the switch Gretchen has no reach: the sample is not hers.
     const again = form(`/samples/${h.linked}/place`, { locality: "Somewhere" });
@@ -131,7 +131,7 @@ describe("acting for somebody under a delegation", () => {
     expect(await rows(conn, `SELECT locality FROM sample WHERE entity_id = ${sampleId}`)).toEqual([["Walla Walla"]]);
     const events = parseCsv(await readFile(correctionsPath, "utf8")).slice(1);
     expect(events.find((r) => r[0] === "bbbb2222" && r[1] === "locality")?.[4]).toBe("pandg");
-    const logged = (await readSampleChanges(base.sampleChangesPath)).filter((c) => c.source === "app");
+    const logged = (await storedSampleChanges(conn)).filter((c) => c.source === "app");
     expect(logged.map((c) => [c.field, c.author])).toContainEqual(["locality", "pandg"]);
   });
 

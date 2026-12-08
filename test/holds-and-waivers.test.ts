@@ -11,7 +11,7 @@ import { applyPersonOverlay } from "../src/apply-person-overlay.js";
 import { findingText } from "../src/app/qc-decisions.js";
 import { prepareRun } from "../src/print-run.js";
 import { parseSampleOverlay, readSampleOverlay, type SampleOverlayRow } from "../src/sample-overlay.js";
-import { createMemoryDb, CURRENT_SEASON, currentSeasonDate, insertCleanSample, rows, scratchPaths } from "./helpers.js";
+import { createMemoryDb, CURRENT_SEASON, currentSeasonDate, insertCleanSample, rows, scratchPaths, storedSampleChangesText } from "./helpers.js";
 
 /**
  * Staff holds and waivers (beeline-plu, beeline-1kb.9). A hold keeps a sample
@@ -270,7 +270,7 @@ describe("the sample page's staff forms", () => {
     // The History panel says who lifted it, and when. A first pass over a
     // store with no snapshot baselines rather than records, so it is the
     // lift, the second decision, that lands in the log.
-    expect(await readFile(sampleChangesPath, "utf8")).toMatch(/,hold,date looks a year off,,samstaff,/);
+    expect(await storedSampleChangesText(conn)).toMatch(/,hold,date looks a year off,,samstaff,/);
   });
 
   it("waive a firing flag, list the waiver for everyone, and refuse what may not be waived", async () => {

@@ -13,6 +13,7 @@ import {
   parseSampleChanges,
   readSampleChanges,
   readSampleLog,
+  readSampleHistoryParts,
   readSnapshot,
   readSnapshotFile,
   readStoreOrigin,
@@ -2229,7 +2230,7 @@ describe("a sample that shares its reference is recorded by its id", () => {
       await record();
       await locality(pair[0], "Alsea");
       await record();
-      const loaded = await loadSampleHistory(conn, await readSampleLog(paths.log));
+      const loaded = await loadSampleHistory(conn, await readSampleHistoryParts(duckdbReader(conn), paths.log));
       expect(loaded.entries).toBe(1);
       const history = await rows(conn, `SELECT sample_id, field FROM temp.${SAMPLE_HISTORY_TABLE}`);
       expect(history).toEqual([[pair[0], "locality"]]);

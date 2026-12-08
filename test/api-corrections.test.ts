@@ -10,14 +10,14 @@ import { createApi } from "../src/app/api.js";
 import { createKey, hashKey, KEY_SCOPES, offeredScopes } from "../src/app/api-keys.js";
 import { createApp } from "../src/app/server.js";
 import { duckdbReader } from "../src/person-change.js";
-import { readSampleChanges, recordSampleChanges } from "../src/sample-change.js";
+import { recordSampleChanges } from "../src/sample-change.js";
 import { readSampleOverlay, type SampleOverlayRow } from "../src/sample-overlay.js";
 import { en } from "../src/app/messages/en.js";
 import type { Database } from "../src/model.js";
 import { approveRun, cancelRun, markPrinted, prepareRun } from "../src/print-run.js";
 import { refreshObservationFields } from "../src/refresh-observation-fields.js";
 import { canonicalJson } from "../src/sync-inat.js";
-import { buildTestGazetteer, createMemoryDb, currentSeasonDate, insertCleanSample, rows, scratchPaths, SETTLED_SEASON } from "./helpers.js";
+import { buildTestGazetteer, createMemoryDb, currentSeasonDate, insertCleanSample, rows, scratchPaths, SETTLED_SEASON, storedSampleChanges } from "./helpers.js";
 import { promotedStore } from "./promoted-store.js";
 
 /**
@@ -125,7 +125,7 @@ async function world() {
     setRunning: (job: string | null) => (running = job),
     /** The history entries a correction made, without the baseline: what, who, why and which door. */
     entries: async (sampleNumber: string) =>
-      (await readSampleChanges(paths.sampleChangesPath))
+      (await storedSampleChanges(conn))
         .filter((c) => c.sample_number === sampleNumber && c.source !== "observation_promotion")
         .map((c) => ({ field: c.field, to: c.new_value, author: c.author, reason: c.reason, source: c.source })),
     uses: async () =>
@@ -914,7 +914,8 @@ describe("a reference to the request behind a change", () => {
     expect(JSON.stringify(await overlay(w))).not.toContain("msg-18c2f");
     expect(await correctionsFile(w)).not.toContain("msg-18c2f");
     expect(JSON.stringify([await w.entries("A-1"), await w.entries("OBAS-00657")])).not.toContain("msg-18c2f");
-    expect(await readFile(w.paths.sampleChangesPath, "utf8")).not.toContain("msg-18c2f");
+    expect(JSON.stringify(await storedSampleChanges(w.conn))).not.toContain("msg-18c2f");
+    expect(await readFile(w.paths.sampleJournalPath, "utf8").catch(() => "")).not.toContain("msg-18c2f");
   });
 
   it("is refused with 400 naming the field when it is too long, not a string or has a control character, and nothing is written", async () => {
@@ -1148,7 +1149,7 @@ describe("taking the observation's location", () => {
       point: (await rows(w.conn, `SELECT round(latitude, 6), round(longitude, 6), source FROM sample_location WHERE sample_id = ${w.sampleId}`))[0],
       county: (await rows(w.conn, `SELECT county FROM sample WHERE entity_id = ${w.sampleId}`))[0],
       overlay: (await readSampleOverlay(w.paths.sampleOverlayPath)).map((r) => [r.field, r.value, r.author, r.reason]),
-      history: (await readSampleChanges(w.paths.sampleChangesPath))
+      history: (await storedSampleChanges(w.conn))
         .filter((c) => c.source !== "observation_promotion")
         .map((c) => ({ field: c.field, to: c.new_value, author: c.author, reason: c.reason, source: c.source })),
     });
@@ -1215,7 +1216,7 @@ describe("taking the observation's location", () => {
     expect(again.status).toBe(200);
     expect(await readSampleOverlay(w.paths.sampleOverlayPath)).toHaveLength(1);
     expect(await rows(w.conn, `SELECT round(latitude, 6), source FROM sample_location WHERE sample_id = ${w.sampleId}`)).toEqual([[OREGON.lat, "staff_entry"]]);
-    const mine = (await readSampleChanges(w.paths.sampleChangesPath)).filter((c) => c.source === "api" && c.field === "location");
+    const mine = (await storedSampleChanges(w.conn)).filter((c) => c.source === "api" && c.field === "location");
     expect(mine.map((c) => c.author)).toEqual(["samstaff"]);
   });
 

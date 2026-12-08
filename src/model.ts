@@ -1609,18 +1609,18 @@ export interface SampleHoldTable {
   held_by: number | null;
 }
 
-/**
- * What the sample change log last said about a sample (beeline-j5bd), as text. Not yet read or written. No foreign
- * key to sample; null means the log has never stated the field, and a value that is empty is an empty string. The
- * columns after sample_id are STATE_COLUMNS (src/sample-change.ts), in order.
- */
-/** schema/178: how far into the sample change log `sample_state` reflects. One row, `id` always 1. */
+/** schema/178: how far into the sample change log `sample_state` reflects, and a fingerprint of the log. One row, `id` always 1. */
 export interface SampleStatePositionTable {
   id: number;
   log_bytes: BigIntCol;
   log_fingerprint: string;
 }
 
+/**
+ * What the sample change log last said about a sample (beeline-j5bd), as text. Read and written by the passes in
+ * src/sample-change.ts. No foreign key to sample; null means the log has never stated the field, and a value that is
+ * empty is an empty string. The columns after sample_id are STATE_COLUMNS (src/sample-change.ts), in order.
+ */
 export interface SampleStateTable {
   sample_id: number;
   collector: string | null;

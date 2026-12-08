@@ -207,6 +207,9 @@ async function build(
       `opened as boot does: ${boot.imported.imported ? `${boot.imported.rows} snapshot rows imported, ${boot.imported.appended} entries appended` : "no snapshot file to import"}; ` +
         `${boot.restore.behind} samples behind the log; the pass appended ${boot.pass.appended}; ${Math.round(performance.now() - started)} ms`,
     );
+    // Every timing after a refusal would be of a pass that does nothing: stop before measuring, with the reason.
+    const reason = boot.imported.refused ?? boot.pass.refused ?? boot.restore.problem;
+    if (reason !== null) throw new Error(`the copy's sample history is held, so nothing here would measure a recording: ${reason}`);
   }
   return {
     dir,

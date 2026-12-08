@@ -962,26 +962,45 @@ Two different recoveries need telling apart.
 
 - **Putting the store back on its own**, keeping the log. Leave the newer live
   `/app/data/sample-change.csv` where it is and do not restore the archive's.
-  `sample_state_position` says how many bytes of the log the table reflected.
-  At boot, before its full pass, the app reads only the log after that position
-  (ADR 0009, "After a store is put back"). Where the store already says what
-  the log says, a table write had been lost after its log append: the row is
-  repaired and nothing is recorded. Where the store is behind the log, it is a
-  restore: the app sets those rows to what the log last said, files one
-  `restore_found` line naming how many samples, and the full pass records the
-  reversals as entries, so the history does not describe changes the store no
-  longer has. Read the boot log for `the store looks put back to an earlier
-  copy`; the count is the number of samples whose changes were undone. A
-  `restore_found` line in the log therefore means a store was put back.
-  **If more than 50 samples look restored**, the app applies nothing, warns
-  `sample history is held back` with the count, and records no sample history
-  until it is restarted. Check that the log belongs to the store; if the count
-  is right, set `BEELINE_ACCEPT_RESTORE=1` for that boot
-  (`fly machine update --env BEELINE_ACCEPT_RESTORE=1 <id>`), and remove it
-  afterwards.
-- **Recovering a whole archive**, log included. The log is then as old as the
-  store. If the log is shorter than the recorded position, boot warns, sets the
-  position to the log's end and files nothing. Whatever was logged after the
+  `sample_state_position` says how many bytes of the log the table reflected,
+  and holds a fingerprint of the bytes just before that point. At boot, before
+  its full pass, the app reads only the log after that position (ADR 0009,
+  "After a store is put back"). Where the store already says what the log says,
+  a table write had been lost after its log append: the row is repaired and
+  nothing is recorded. Where the store is behind the log, it is a restore: the
+  app sets those rows to what the log last said, files one `restore_found`
+  line naming how many samples, and the full pass records the reversals as
+  entries, so the history does not describe changes the store no longer has.
+  Read the boot log for `the store looks put back to an earlier copy`; the
+  count is the number of samples whose changes were undone. **A `restore_found`
+  line in the log means a store was put back.** The same check runs at the
+  first pass of a command-line run, so `promote-legacy` and the other CLIs on a
+  restored store find the restore too and cannot lose it.
+- **If more than 50 samples look restored**, the app applies nothing and puts
+  itself on hold: it warns `sample history is held back` with the count, records
+  no sample history, and refuses sample edits with a 503 until it is restarted.
+  First check that the log belongs to the store (an old log beside a new store
+  looks like this). If the count is right, restart with
+  `fly machine update --env BEELINE_ACCEPT_RESTORE=<the count the warning gave> <id> --app beeline-production`.
+  It is accepted only when the number equals what that boot found, so a number
+  left set cannot switch the limit off for a later restore, but **remove the
+  variable after that boot** all the same
+  (`fly machine update --env BEELINE_ACCEPT_RESTORE= <id> --app beeline-production`).
+  Expect to need it: on the log of 2026-12-07, the samples with a logged
+  change on a day numbered 28, 114, 85, 96, 206, 4,283 and 5 for 7 down to 1
+  December, so a restore to a nightly copy a few days old would usually be
+  over the limit, and one to last night's copy often (the nightly's day of
+  bulk changes more so).
+- **If the log is not the one the position belongs to** (it is missing, shorter
+  than the position, does not end a line there, or differs from the fingerprint),
+  the app also holds, with the reason in the warning, checks and records nothing
+  and leaves the position alone. This is what a whole archive restored with its
+  log looks like: the log is as old as the store but older than the position
+  the store's table was last written with, or another store's log was put in
+  place. If the log is the right one, or the store has replaced the one the
+  position was written for, stop the app (maintenance mode), delete the row of
+  `sample_state_position` in the store, and start it again: the boot takes the
+  log's end as the position and checks nothing. Whatever was logged after the
   archive was taken is gone with it, and nothing says it was.
 
 **Going back to a release older than the import.** The older release finds no

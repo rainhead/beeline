@@ -187,6 +187,46 @@ history does not describe changes the store no longer has. Once the log is in
 the store (step 5) it is restored with the store, and the journal's highest
 change id, compared with the store's, does this job instead.
 
+**Addendum (2026-12-08, beeline-j5bd): a recorded position, not a comparison
+of every value.** Comparing every value of every sample at each boot did not
+say whether a difference was a restore or only a table write lost after its log
+append (a crash between the two, or a write the store refused), and it flagged
+rows the import had seeded without entries. Peter decided instead that the
+table records how far into the log it reflects.
+
+- **The position.** The one-row table `sample_state_position` holds the log's
+  size in bytes, written in the same transaction as every write to
+  `sample_state`. It also holds a fingerprint (SHA-256) of the up to 4,096 bytes
+  just before that offset, which says which log the position belongs to. A log
+  that is missing, shorter, does not end a line at the position, or whose bytes
+  there differ is another store's or was rewritten: nothing is checked or
+  recorded, and the process is put on hold (below). An operator who knows the
+  log is right deletes the row, and the next boot takes the log's end as the
+  position.
+- **The boot check** reads only the log after the position. For each sample and
+  field it states, it compares the latest value with the table's cell. Where
+  the store already says what the log says, a table write was lost: the cell is
+  set to the log's value and nothing is recorded. Where the store does not, the
+  store is behind the log, which is a restore: the cell is set to the log's
+  value, one `restore_found` line is filed, and the full pass records the
+  reversal. The tail is folded in file order with `ids_restart` as a cutoff and
+  from each sample's last arrival, as the history is read.
+- **Closing the gap before every pass.** At the start of every pass over the
+  table, the log's end is compared with the position. The first pass of a
+  process (the app's boot, or a command-line run) runs the full check, so a
+  command-line run on a restored store cannot move the position past a restore.
+  Later passes repair the gap quietly as lost writes, since a running process
+  cannot have had its store put back. The position a pass writes is the end of
+  the range it accounted for, not the log's size afterwards, so an append by
+  something that is not a pass lands in the next pass's gap and is not skipped.
+- **A hold.** More than 50 samples looking restored, a log that is not the
+  table's, or a check that failed puts a hold on the process: every pass is
+  refused, and the routes that record sample history answer 503 before saving.
+  A restore over the limit is accepted for one boot by setting
+  `BEELINE_ACCEPT_RESTORE` to the number of samples found.
+- **A snapshot file beside a filled table** no longer wins. It is renamed
+  aside, and what an older release logged meanwhile is repaired from the log.
+
 ## Consequences
 
 - The slow correction ends with the snapshot table, before any history moves.

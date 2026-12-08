@@ -225,8 +225,9 @@ try {
   results.push(
     await measure(bench, "full pass of recordSampleChanges", "recordSampleChanges (no narrowing)", n, async () => {
       const t0 = performance.now();
-      await recordSampleChanges(duckdbReader(bench.jobConn), paths, { source: "reconcile" });
-      return { ms: performance.now() - t0, status: 200 };
+      const recorded = await recordSampleChanges(duckdbReader(bench.jobConn), paths, { source: "reconcile" });
+      // A refused pass does nothing, and its time is not a recording's: count it as a failure.
+      return { ms: performance.now() - t0, status: recorded.refused === null ? 200 : 503 };
     }),
   );
 

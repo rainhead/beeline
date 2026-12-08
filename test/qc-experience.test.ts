@@ -282,7 +282,7 @@ describe("the front page", () => {
     expect(body.match(/collected with/g)?.length).toBe(2);
   });
 
-  it("offers the locality named from the coordinates on the Place column's pencil, until labels print (beeline-7i6)", async () => {
+  it("offers the locality named from the coordinates in the Place column's pencil (beeline-7i6)", async () => {
     const { app, conn } = await qcApp();
     await conn.run(`UPDATE sample SET locality = '5th St, Corvallis' WHERE sample_number = 'A-8'`);
     await conn.run(
@@ -292,11 +292,7 @@ describe("the front page", () => {
     );
     const offered = section(await (await app.request("/")).text(), "Locality won't fit on the label");
     expect(offered).toMatch(/<datalist id="place-\d+-choices">.*<option value="Corvallis" label="town"/);
-    // Once a label is on paper the locality stops following iNaturalist, so the page no longer offers to change it.
-    await conn.run(
-      `INSERT INTO specimen (sample_id, specimen_number) SELECT entity_id, 1 FROM sample WHERE sample_number = 'A-8'`,
-    );
-    expect(await (await app.request("/")).text()).not.toContain('<option value="Corvallis" label="town"');
+    // That a printed sample's pencil goes is the Samples table's rule, held in samples-table-columns.test.ts.
   });
 
   it("never leaves a value cell empty", async () => {

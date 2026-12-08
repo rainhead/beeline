@@ -339,27 +339,26 @@ describe("the print-run screens", () => {
     // demonstration, 2026-09-18).
     const { appFor, post } = await printApp();
     const home = async () => (await appFor("ash").request("/")).text();
-    expect(await home()).toContain("3 labels to print");
+    const waiting = (page: string) => /<h2>Labels on their way · 1<\/h2>/.test(page);
+    expect(await home()).toContain("3 ready to print");
+    expect(waiting(await home())).toBe(true);
 
     const runPath = (await post("/print-runs", { atlas_id: "" })).headers.get("location")!;
-    let page = await home();
-    expect(page).toContain("3 labels are being printed");
-    expect(page).not.toContain("labels to print");
-    expect(page).toContain("1 sample is waiting on labels");
+    expect(waiting(await home())).toBe(true);
 
     await post(`${runPath}/approve`);
-    expect(await home()).toContain("3 labels are being printed");
+    expect(waiting(await home())).toBe(true);
 
+    // On paper, and still listed: the labels are not in the collector's hands yet.
     await post(`${runPath}/printed`);
-    page = await home();
-    expect(page).toMatch(/3 labels printed [A-Z][a-z]{2} \d{1,2}, \d{4}, not mailed yet/);
-    expect(page).toContain("1 sample is waiting on labels");
+    let page = await home();
+    expect(waiting(page)).toBe(true);
+    expect(page).toContain("3 printed, not identified");
 
     await post(`${runPath}/mailed`);
     page = await home();
-    expect(page).not.toContain("labels printed");
-    // The lede and the all-clear both say the words; the summary must not.
-    expect(page).not.toContain("sample is waiting on labels");
+    expect(waiting(page)).toBe(false);
+    expect(page).not.toContain("Labels on their way");
     expect(page).toContain("none are waiting on labels");
   });
 

@@ -87,8 +87,8 @@ describe("Use this locality", () => {
   it("makes the suggestion the sample's locality, credited to the collector, and clears the flag", async () => {
     const { appFor, conn, sampleId, sampleOverlayPath } = await setup();
     const alice = appFor("alice");
-    // The front page offers it on the locality flag.
-    expect(await (await alice.request("/")).text()).toContain(en.suggestedLocality.use);
+    // The front page offers it in the Place column's pencil.
+    expect(await (await alice.request("/")).text()).toMatch(/<datalist id="place-\d+-choices">[^]*<option value="Finley NWR"/);
     const res = await post(alice, `/samples/${sampleId}/suggested-locality`, { locality: "Finley NWR", return: "home" });
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/");

@@ -67,11 +67,13 @@ const post = async (
 ) => app.request(path, { method: "POST", body: new URLSearchParams(body) });
 
 describe("in-app editing of non-iNat samples", () => {
-  it("offers the edit form from the QC home, prefilled with current values", async () => {
+  it("offers the edit form, prefilled with current values, to a sample the QC home lists", async () => {
     const { app, beaSample } = await editApp();
+    // The front page lists the sample with the Samples table's place pencil. Its Edit button is only for a sample
+    // entered in Beeline (beeline-kkzd), and this one came from the old system.
     const home = await (await app.request("/")).text();
-    expect(home).toContain(`/samples/${beaSample}/edit`);
-    expect(home).toContain("Edit this sample");
+    expect(home).toContain(`action="/samples/${beaSample}/place"`);
+    expect(home).not.toContain("Edit this sample");
 
     const form = await (await app.request(`/samples/${beaSample}/edit`)).text();
     expect(form).toContain("Edit sample OBAS-00657");

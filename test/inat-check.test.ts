@@ -196,7 +196,8 @@ describe("Check iNaturalist now", () => {
          WHERE g.rank = 1 ORDER BY a.inat_user_id`,
       ),
     ).toEqual([["Finley NWR"]]);
-    expect(await (await app.request("/")).text()).toContain(en.suggestedLocality.use);
+    // The front page offers it in the Place column's pencil, among the names the sample's point has.
+    expect(await (await app.request("/")).text()).toMatch(/<datalist id="place-\d+-choices">[^]*<option value="Finley NWR"/);
     // Its areas are worked out too, and only Ada's (beeline-9jd4).
     expect(await count(conn, "SELECT count(*) FROM sample_area_derivation")).toBe(1);
   });

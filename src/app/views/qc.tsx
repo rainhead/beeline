@@ -297,6 +297,70 @@ export function numberRuns(numbers: readonly number[]): string[] {
   return runs;
 }
 
+type SampleTableProps = NonNullable<Parameters<typeof QcHome>[0]["sampleTable"]>;
+
+/**
+ * The samples grouped by issue (mockup, 2026-12-08): one section for each rule, a missing required field split by
+ * the field, each saying what the issue is and what to do, then a table of the samples that have it. A sample with two
+ * issues is in both. Sections that block printing come first, then heads-ups, then the samples only waiting on labels.
+ */
+function IssueSections({ m, rows, sampleTable }: { m: Messages; rows: DashboardRow[]; sampleTable: SampleTableProps }) {
+  interface Section {
+    key: string;
+    rule: string;
+    heading: string;
+    severity: QcSeverity;
+    ids: Set<number>;
+  }
+  const sections = new Map<string, Section>();
+  const waiting = new Set<number>();
+  for (const row of rows) {
+    if (row.sample_id === null) continue;
+    if (row.findings.length === 0) waiting.add(row.sample_id);
+    for (const f of row.findings) {
+      const fields = f.rule_name === "missing_required_field" ? (f.details ?? "").split(", ").filter((x) => x !== "") : [null];
+      for (const field of fields.length === 0 ? [null] : fields) {
+        const key = field === null ? f.rule_name : `${f.rule_name}:${field}`;
+        const heading = field === null ? ((m.listings.status.flag as Record<string, string>)[f.rule_name] ?? f.rule_name) : (m.listings.status.flagMissing[field] ?? field);
+        const section = sections.get(key) ?? { key, rule: f.rule_name, heading, severity: f.severity, ids: new Set<number>() };
+        section.ids.add(row.sample_id);
+        sections.set(key, section);
+      }
+    }
+  }
+  const ruleOrder = [...DASHBOARD_RULES.keys()];
+  const ordered = [...sections.values()].sort(
+    (a, b) =>
+      (a.severity === b.severity ? 0 : a.severity === "blocking" ? -1 : 1) ||
+      ruleOrder.indexOf(a.rule) - ruleOrder.indexOf(b.rule),
+  );
+  const table = (ids: Set<number>) => (
+    <SampleTable m={m} query={EMPTY_QUERY} {...sampleTable} page={{ ...sampleTable.page, rows: sampleTable.page.rows.filter((r) => ids.has(r.sample_id)) }} back="/" plainHeaders />
+  );
+  return (
+    <>
+      {ordered.map((section) => (
+        <section>
+          <h3>
+            {section.heading}{" "}
+            <Chip tone={section.severity === "blocking" ? "blocking" : "warning"}>
+              {section.severity === "blocking" ? m.qc.blocksPrinting : m.qc.headsUp}
+            </Chip>
+          </h3>
+          <p>{m.qcInstructions[section.rule] ?? section.rule}</p>
+          {table(section.ids)}
+        </section>
+      ))}
+      {waiting.size > 0 && (
+        <section>
+          <h3>{m.qc.waitingHeading}</h3>
+          {table(waiting)}
+        </section>
+      )}
+    </>
+  );
+}
+
 function Row({ m, row, others }: { m: Messages; row: DashboardRow; others: string[] }) {
   const marks = flaggedColumns(row);
   const placeholder = isPlaceholder(row);
@@ -559,9 +623,7 @@ export function QcHome(props: {
       ) : (
         <>
           <h2>{m.qc.summary(flagged, blocking, waiting, placeholders, unnumbered)}</h2>
-          {props.sampleTable !== undefined && props.sampleTable.page.rows.length > 0 && (
-            <SampleTable m={m} query={EMPTY_QUERY} {...props.sampleTable} back="/" plainHeaders />
-          )}
+          {props.sampleTable !== undefined && <IssueSections m={m} rows={rows} sampleTable={props.sampleTable} />}
           {ownTableRows.length > 0 && (
             <DataTable columns={[m.qc.col.sample, m.qc.col.place, m.qc.col.coordinates, m.qc.col.host, m.qc.col.specimens]}>
               {ownTableRows.map((row) => (

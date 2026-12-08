@@ -595,6 +595,8 @@ export const en = {
     hostUnnamed: (taxonId: number) => `iNaturalist taxon ${taxonId}`,
     fixOnInat: "Fix on iNaturalist",
     editSample: "Edit this sample",
+    /** The heading over the samples that have no issue and are only waiting on labels. */
+    waitingHeading: "Waiting on labels",
     blocksPrinting: "blocks printing",
     headsUp: "heads-up",
     /**

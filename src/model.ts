@@ -1614,6 +1614,12 @@ export interface SampleHoldTable {
  * key to sample; null means the log has never stated the field, and a value that is empty is an empty string. The
  * columns after sample_id are STATE_COLUMNS (src/sample-change.ts), in order.
  */
+/** schema/178: how far into the sample change log `sample_state` reflects. One row, `id` always 1. */
+export interface SampleStatePositionTable {
+  id: number;
+  log_bytes: BigIntCol;
+}
+
 export interface SampleStateTable {
   sample_id: number;
   collector: string | null;
@@ -2530,6 +2536,7 @@ export interface Database {
   sample_promotion_finding: SamplePromotionFindingTable;
   sample_hold: SampleHoldTable;
   sample_state: SampleStateTable;
+  sample_state_position: SampleStatePositionTable;
   sample_print_release_event: SamplePrintReleaseEventTable;
   sample_place_stamped: SamplePlaceStampedTable;
   sample_print_release: SamplePrintReleaseView;

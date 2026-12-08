@@ -61,4 +61,30 @@ describe("sample_state", () => {
     expect(await constraints(conn)).toEqual(built.constraints);
     expect(await schemaDrift(conn)).toEqual([]);
   });
+
+  it("has a position table of one row, brought to a deployed store by migration 0142", async () => {
+    const { conn } = await createMemoryDb();
+    const position = () =>
+      rows(
+        conn,
+        `SELECT c.column_name, c.data_type, c.is_nullable, d.comment FROM information_schema.columns c
+         LEFT JOIN duckdb_columns() d ON d.table_name = c.table_name AND d.column_name = c.column_name
+         WHERE c.table_name = 'sample_state_position' ORDER BY c.ordinal_position`,
+      );
+    const built = await position();
+    expect(built.map((c) => [c[0], c[1], c[2]])).toEqual([["id", "INTEGER", "NO"], ["log_bytes", "BIGINT", "NO"]]);
+    for (const c of built) expect(typeof c[3]).toBe("string");
+    expect(await rows(conn, "SELECT comment FROM duckdb_tables() WHERE table_name = 'sample_state_position'")).toEqual([[expect.any(String)]]);
+    // One row at most, and no negative position.
+    await conn.run("INSERT INTO sample_state_position (id, log_bytes) VALUES (1, 10)");
+    await expect(conn.run("INSERT INTO sample_state_position (id, log_bytes) VALUES (2, 10)")).rejects.toThrow();
+    await expect(conn.run("UPDATE sample_state_position SET log_bytes = -1")).rejects.toThrow();
+    await conn.run("DROP TABLE sample_state_position");
+
+    const dir = await mkdtemp(join(tmpdir(), "migration-0142-"));
+    await copyFile(join(MIGRATIONS_DIR, "0142-sample-state-position.sql"), join(dir, "9999-under-test.sql"));
+    expect(await migrate(conn, { dir })).toEqual(["9999-under-test.sql"]);
+    expect(await position()).toEqual(built);
+    expect(await schemaDrift(conn)).toEqual([]);
+  });
 });

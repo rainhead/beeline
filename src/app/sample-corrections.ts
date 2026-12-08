@@ -214,12 +214,18 @@ async function recordChange(
   what: string,
 ): Promise<boolean> {
   try {
-    await recordSampleChanges(kyselyReader(deps.db), deps.samplePaths, {
+    const recorded = await recordSampleChanges(kyselyReader(deps.db), deps.samplePaths, {
       source: sourceOf(actor),
       author: actor.login,
       reason,
       where: `s.entity_id = ${sampleId}`,
     });
+    // The routes refuse a save while sample history is held (sampleHistoryHold), so this is a hold that began
+    // after the save: the change stands, unrecorded, and the next pass that runs says it was made.
+    if (recorded.refused !== null) {
+      console.warn(`the ${what} to sample ${sampleId} by '${actor.login}' was not recorded: ${recorded.refused}`);
+      return false;
+    }
     return true;
   } catch (err) {
     console.warn(`could not record the ${what}: ${(err as Error).message}`);
@@ -240,13 +246,14 @@ export async function recordTrapChange(
   { source = "app", created = false, reason }: { source?: SampleChangeSource; created?: boolean; reason?: string } = {},
 ): Promise<void> {
   try {
-    await recordSampleChanges(kyselyReader(deps.db), deps.samplePaths, {
+    const recorded = await recordSampleChanges(kyselyReader(deps.db), deps.samplePaths, {
       source,
       author: login,
       reason,
       where: `s.entity_id = ${sampleId}`,
       created,
     });
+    if (recorded.refused !== null) console.warn(`the change to trap sample ${sampleId} by '${login}' was not recorded: ${recorded.refused}`);
   } catch (err) {
     console.warn(`could not record the change to trap sample ${sampleId}: ${(err as Error).message}`);
   }
@@ -358,7 +365,9 @@ export function editSample(deps: CorrectionDeps, actor: Actor, sampleId: number,
         // no author. Say so: silence here would hide that the one fact no
         // later pass can recover went unrecorded (the corrections overlay
         // still holds it, durably, from applySampleEdit).
-        if (recorded.baselined) {
+        if (recorded.refused !== null) {
+          console.warn(`sample edit by '${actor.login}' on sample ${sample.entity_id} was not recorded: ${recorded.refused}`);
+        } else if (recorded.baselined) {
           console.warn(
             `sample edit by '${actor.login}' fell on a missing snapshot and was baselined, not recorded; ` +
               `the corrections overlay carries the attribution`,

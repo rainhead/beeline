@@ -459,9 +459,10 @@ export function storeFiles(
 }
 
 /**
- * The authored files the nightly backup carries. The sample snapshot is not
- * among them as a live file: it is in the store and goes with it (ADR 0009,
- * beeline-j5bd). The file it was imported from is kept if there is one.
+ * The authored files the nightly backup carries. The sample snapshot is in the
+ * store and goes with it (ADR 0009, beeline-j5bd); the file it is imported from
+ * is carried as well, live and as `.imported`, wherever it exists: a backup made
+ * while an import is refused, or before one has run, must still hold the snapshot.
  */
 export function authoredFiles(
   config: Pick<AppConfig, "personChangesPath" | "sampleChangesPath" | "sampleStatePath"> &
@@ -474,6 +475,7 @@ export function authoredFiles(
     config.programContactsPath ?? deploymentPath("data/program-contacts.csv"),
     config.personChangesPath,
     config.sampleChangesPath,
+    config.sampleStatePath,
     `${config.sampleStatePath}.imported`,
   ];
 }

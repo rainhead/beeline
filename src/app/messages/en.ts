@@ -2323,6 +2323,8 @@ export const en = {
     readOnlyImpersonating: "nothing can be changed while viewing Beeline as somebody else",
     /** The trace could not be written, so the switch was not turned on (beeline-jjt). */
     impersonationNotRecorded: "could not record that you are viewing as somebody else, so it was not started",
+    /** Sample edits are refused while the app cannot record their history, so that no change is made that the history would miss. */
+    sampleHistoryHeld: "Changes to samples are paused for now, because their history cannot be recorded. Nothing was saved. Staff have been told; please try again later.",
   },
 
   /**

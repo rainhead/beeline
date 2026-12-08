@@ -1335,12 +1335,13 @@ const positionStatement = (logBytes: number): string =>
   `INSERT INTO sample_state_position (id, log_bytes) VALUES (1, ${Math.max(0, Math.trunc(logBytes))})
    ON CONFLICT (id) DO UPDATE SET log_bytes = excluded.log_bytes`;
 
-/** The log's size in bytes, 0 where there is no file yet. */
+/** The log's size in bytes. A log not yet written is the size of its header, which is what the first append makes it,
+ * so that a position recorded before any entry is never 0 (0 means no position was ever recorded). */
 async function logSize(path: string): Promise<number> {
   try {
     return (await stat(path)).size;
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return 0;
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return Buffer.byteLength(`${LOG_HEADER}\n`);
     throw err;
   }
 }

@@ -218,7 +218,7 @@ describe("importing the snapshot file", () => {
     expect(await stateRows()).toBe(0n);
   });
 
-  it("repeats harmlessly after a crash between the table's commit and the rename", async () => {
+  it("sets a file aside that appears beside a filled table, after a crash before the rename or from an older release, and imports nothing", async () => {
     await believedFile();
     const paths = { ...table, state: file.state, log: file.log };
     await bootSampleHistory(read(), paths, { source: "reconcile", at: AT });
@@ -226,21 +226,10 @@ describe("importing the snapshot file", () => {
     // The rename did not happen: the file is at the live path again beside a filled table.
     await copyFile(`${file.state}.imported`, file.state);
     const again = await bootSampleHistory(read(), paths, { source: "reconcile", at: AT });
-    expect(again.imported).toMatchObject({ imported: true, tableWasFilled: true, appended: 0 });
+    expect(again.imported).toMatchObject({ imported: false, tableWasFilled: true, appended: 0 });
     expect(await rows(conn, "SELECT * FROM sample_state ORDER BY sample_id")).toEqual(before);
     expect(await exists(file.state)).toBe(false);
-  });
-
-  it("lets a file that appears beside a filled table win, and says so", async () => {
-    await believedFile();
-    const paths = { ...table, state: file.state, log: file.log };
-    await bootSampleHistory(read(), paths, { source: "reconcile", at: AT });
-    // An older release ran, changed a sample's row in its own file, and left it.
-    await copyFile(`${file.state}.imported`, file.state);
-    await conn.run("DELETE FROM sample_state WHERE sample_id = (SELECT max(sample_id) FROM sample_state)");
-    const again = await bootSampleHistory(read(), paths, { source: "reconcile", at: AT });
-    expect(again.imported.tableWasFilled).toBe(true);
-    expect(await stateRows()).toBe(2n);
+    expect(await exists(`${file.state}.ignored-${new Date().toISOString().slice(0, 10)}`)).toBe(true);
   });
 
   it("is also made by the first pass of a process that did not boot (a command-line run)", async () => {
@@ -289,42 +278,202 @@ describe("the guard for a store that was put back", () => {
   });
 });
 
-describe("after a store is put back", () => {
-  it("sets the rows to what the log last said, says so once, and records the reversals", async () => {
+const bytesOfLog = async (path: string) => (await stat(path).catch(() => ({ size: 0 }))).size;
+const position = async () => (await rows(conn, "SELECT log_bytes FROM sample_state_position"))[0]?.[0] as bigint | undefined;
+
+describe("the position in the log", () => {
+  it("advances with a narrowed pass, a full pass and an import, in the transaction of the rows", async () => {
     const a = await sample("1");
-    const b = await sample("2");
+    await sample("2");
+    // The import: a file from before the table, and the log it was made with.
+    const old = { log: table.log, state: join(dir, "old-state.csv") };
+    await recordSampleChanges(read(), old, { source: "reconcile", at: AT });
+    await setLocality(a, "Alsea");
+    const boot = await bootSampleHistory(read(), { ...table, state: old.state }, { source: "reconcile", at: AT });
+    expect(boot.imported.appended).toBe(1);
+    expect(await position()).toBe(BigInt(await bytesOfLog(table.log)));
+    // A full pass that appends.
+    await setLocality(a, "Adair");
     await recordSampleChanges(read(), table, { source: "reconcile", at: AT });
+    expect(await position()).toBe(BigInt(await bytesOfLog(table.log)));
+    // A narrowed pass, in one call with its row.
+    await setLocality(a, "Philomath");
+    const { ran, reader } = spy();
+    await recordSampleChanges(reader, table, { source: "app", author: "ada", where: `s.entity_id = ${a}`, at: AT });
+    expect(ran.filter(touchesSnapshot)).toHaveLength(1);
+    expect(ran.filter(touchesSnapshot)[0]).toMatch(/^BEGIN TRANSACTION;[\s\S]*INSERT INTO sample_state \([\s\S]*INSERT INTO sample_state_position[\s\S]*COMMIT$/);
+    expect(await position()).toBe(BigInt(await bytesOfLog(table.log)));
+    // A full pass after no change writes neither a row nor a position.
+    const quiet = spy();
+    await recordSampleChanges(quiet.reader, table, { source: "reconcile", at: AT });
+    expect(quiet.ran.filter(touchesSnapshot)).toEqual([]);
+  });
+
+  it("is not moved by a failed write, which is how a table write is lost after its log append", async () => {
+    const a = await sample("1");
+    await recordSampleChanges(read(), table, { source: "reconcile", at: AT });
+    const was = await position();
+    await setLocality(a, "Alsea");
+    const failing: StateReader = async (sql) => {
+      if (touchesSnapshot(sql)) throw new Error("the process died here");
+      return read()(sql);
+    };
+    await expect(recordSampleChanges(failing, table, { source: "app", author: "ada", where: `s.entity_id = ${a}`, at: AT })).rejects.toThrow();
+    expect(await position()).toBe(was);
+    expect((await entries(table.log)).at(-1)).toMatchObject({ field: "locality", new_value: "Alsea" });
+  });
+});
+
+describe("after a store is put back", () => {
+  const savedState = async () => ({
+    rows: await rows(conn, "SELECT * FROM sample_state ORDER BY sample_id"),
+    position: await position(),
+  });
+  const putTableBack = async (saved: Awaited<ReturnType<typeof savedState>>) => {
+    await conn.run("DELETE FROM sample_state");
+    for (const r of saved.rows) {
+      await conn.run(`INSERT INTO sample_state VALUES (${r.map((v) => (v === null ? "NULL" : typeof v === "number" ? v : `'${String(v).replaceAll("'", "''")}'`)).join(", ")})`);
+    }
+    await conn.run(`UPDATE sample_state_position SET log_bytes = ${saved.position}`);
+  };
+
+  it("repairs a table write lost after its log append quietly: no line, no entry", async () => {
+    const a = await sample("1");
+    await recordSampleChanges(read(), table, { source: "reconcile", at: AT });
+    await setLocality(a, "Alsea");
+    const failing: StateReader = async (sql) => {
+      if (touchesSnapshot(sql)) throw new Error("the process died here");
+      return read()(sql);
+    };
+    await expect(recordSampleChanges(failing, table, { source: "app", author: "ada", where: `s.entity_id = ${a}`, at: AT })).rejects.toThrow();
+    const lines = await bytesOfLog(table.log);
+    const boot = await bootSampleHistory(read(), table, { source: "reconcile", at: AT });
+    expect(boot.restore).toMatchObject({ behind: 0, repaired: 1, marked: false, held: false });
+    expect(boot.pass.appended).toBe(0);
+    expect(await bytesOfLog(table.log)).toBe(lines);
+    expect((await readSampleLog(table.log)).restores).toEqual([]);
+    expect(await rows(conn, `SELECT locality FROM sample_state WHERE sample_id = ${a}`)).toEqual([["Alsea"]]);
+    expect(await position()).toBe(BigInt(lines));
+  });
+
+  it("records a real restore: one line, and the reversal as an entry", async () => {
+    const a = await sample("1");
+    await sample("2");
+    await recordSampleChanges(read(), table, { source: "reconcile", at: AT });
+    const saved = await savedState();
     await setLocality(a, "Alsea");
     await recordSampleChanges(read(), table, { source: "app", author: "ada", where: `s.entity_id = ${a}`, at: AT });
     // The store and its table go back to before the correction; the log keeps its entry.
     await setLocality(a, "Corvallis");
-    await conn.run(`UPDATE sample_state SET locality = 'Corvallis' WHERE sample_id = ${a}`);
+    await putTableBack(saved);
     const dry = await checkStoreRestored(read(), table, { source: "reconcile", apply: false });
-    expect(dry).toEqual({ behind: 1, byField: { locality: 1 }, marked: false });
-    expect(await logText(table.log)).not.toMatch(/restore_found/);
+    expect(dry).toMatchObject({ behind: 1, byField: { locality: 1 }, checked: 1, marked: false });
+    expect((await readSampleLog(table.log)).restores).toEqual([]);
 
     const boot = await bootSampleHistory(read(), table, { source: "reconcile", at: AT });
-    expect(boot.restore).toEqual({ behind: 1, byField: { locality: 1 }, marked: true });
+    expect(boot.restore).toMatchObject({ behind: 1, repaired: 0, marked: true });
     const log = await readSampleLog(table.log);
     expect(log.restores).toEqual([expect.objectContaining({ samples: 1 })]);
-    // The marker is not an entry, and no reader counts it as unreadable.
     expect(parseSampleChanges(await readFile(table.log, "utf8")).malformed).toBe(0);
     const last = log.changes.at(-1)!;
     expect([last.field, last.old_value, last.new_value, last.sample_id]).toEqual(["locality", "Alsea", "Corvallis", String(a)]);
     expect(boot.pass.appended).toBe(1);
-    // The other sample was never behind, and the next boot finds nothing.
-    expect((await bootSampleHistory(read(), table, { source: "reconcile", at: AT })).restore.behind).toBe(0);
-    void b;
+    expect(await position()).toBe(BigInt(await bytesOfLog(table.log)));
+    // The next boot has nothing to check.
+    expect(await bootSampleHistory(read(), table, { source: "reconcile", at: AT })).toMatchObject({ restore: { checked: 0, behind: 0, marked: false } });
   });
 
-  it("finds a store that has moved on normally to be in step with its log", async () => {
+  it("applies nothing for more than 50 samples unless told to, and holds the pass back", async () => {
+    const ids: number[] = [];
+    for (let i = 0; i < 51; i++) ids.push(await sample(String(i + 1)));
+    await recordSampleChanges(read(), table, { source: "reconcile", at: AT });
+    const saved = await savedState();
+    await conn.run("UPDATE sample SET locality = 'Alsea'");
+    await recordSampleChanges(read(), table, { source: "reconcile", at: AT });
+    await conn.run("UPDATE sample SET locality = 'Corvallis'");
+    await putTableBack(saved);
+    const lines = await bytesOfLog(table.log);
+    const held = await bootSampleHistory(read(), table, { source: "reconcile", at: AT });
+    expect(held.restore).toMatchObject({ behind: 51, held: true, marked: false });
+    expect(held.pass.refused).toMatch(/BEELINE_ACCEPT_RESTORE=1/);
+    expect(await bytesOfLog(table.log)).toBe(lines);
+    expect(await rows(conn, `SELECT count(*) FROM sample_state WHERE locality = 'Corvallis'`)).toEqual([[51n]]);
+    // Every pass of the process is held, not only the boot's.
+    expect((await recordSampleChanges(read(), table, { source: "reconcile", at: AT })).refused).toMatch(/BEELINE_ACCEPT_RESTORE=1/);
+    expect(await bytesOfLog(table.log)).toBe(lines);
+
+    process.env.BEELINE_ACCEPT_RESTORE = "1";
+    try {
+      const accepted = await bootSampleHistory(read(), table, { source: "reconcile", at: AT });
+      expect(accepted.restore).toMatchObject({ behind: 51, marked: true, held: false });
+      expect(accepted.pass.appended).toBe(51);
+    } finally {
+      delete process.env.BEELINE_ACCEPT_RESTORE;
+    }
+    void ids;
+  }, 120_000);
+
+  it("takes a log shorter than the position for a whole archive: the position follows the log, and no line is filed", async () => {
     const a = await sample("1");
     await recordSampleChanges(read(), table, { source: "reconcile", at: AT });
     await setLocality(a, "Alsea");
     await recordSampleChanges(read(), table, { source: "reconcile", at: AT });
-    await conn.run(`UPDATE sample SET sample_number = '8' WHERE entity_id = ${a}`);
-    await recordSampleChanges(read(), table, { source: "app", where: `s.entity_id = ${a}`, at: AT });
-    expect((await bootSampleHistory(read(), table, { source: "reconcile", at: AT })).restore.behind).toBe(0);
+    const text = await readFile(table.log, "utf8");
+    // The log as it was before its last entries, beside a table that went on.
+    const shorter = text.split("\n").slice(0, 2).join("\n") + "\n";
+    await writeFile(table.log, shorter);
+    const boot = await bootSampleHistory(read(), table, { source: "reconcile", at: AT });
+    expect(boot.restore).toMatchObject({ behind: 0, marked: false });
+    expect((await readSampleLog(table.log)).restores).toEqual([]);
+    expect(await position()).toBe(BigInt(await bytesOfLog(table.log)));
+  });
+
+  it("checks nothing where a table with rows has no position, and sets one", async () => {
+    const a = await sample("1");
+    await recordSampleChanges(read(), table, { source: "reconcile", at: AT });
+    await setLocality(a, "Alsea");
+    await recordSampleChanges(read(), table, { source: "reconcile", at: AT });
+    await conn.run("DELETE FROM sample_state_position");
+    const boot = await bootSampleHistory(read(), table, { source: "reconcile", at: AT });
+    expect(boot.restore).toMatchObject({ checked: 0, behind: 0, marked: false });
+    expect(await position()).toBe(BigInt(await bytesOfLog(table.log)));
+  });
+
+  it("finds nothing in the boot that imports, even for rows seeded with no entries", async () => {
+    await sample("1");
+    await sample("2", { collector_id: "(SELECT min(entity_id) FROM person)" });
+    await sample("2");
+    const old = { log: table.log, state: join(dir, "old-state.csv") };
+    await recordSampleChanges(read(), old, { source: "reconcile", at: AT });
+    // A file from before colliding samples had rows: the import seeds them with no entries.
+    const text = await readFile(old.state, "utf8");
+    await writeFile(old.state, text.replace(",colliding_by_id", ""));
+    const boot = await bootSampleHistory(read(), { ...table, state: old.state }, { source: "reconcile", at: AT });
+    expect(boot.imported.imported).toBe(true);
+    expect(boot.restore).toMatchObject({ checked: 0, behind: 0, repaired: 0, marked: false });
+    expect(await position()).toBe(BigInt(await bytesOfLog(table.log)));
+  });
+
+  it("is quiet after going back to an older release and forward again: the older release's entries match the store", async () => {
+    const a = await sample("1");
+    await sample("2");
+    const old = { log: table.log, state: join(dir, "old-state.csv") };
+    await recordSampleChanges(read(), old, { source: "reconcile", at: AT });
+    const paths = { ...table, state: old.state };
+    await bootSampleHistory(read(), paths, { source: "reconcile", at: AT });
+    // The older release runs on the store: it changes a sample, logs its own entry, and writes its file.
+    await copyFile(`${old.state}.imported`, old.state);
+    await setLocality(a, "Alsea");
+    await recordSampleChanges(read(), old, { source: "app", author: "ada", where: `s.entity_id = ${a}`, at: AT });
+    const lines = await bytesOfLog(table.log);
+    // The newer release comes back.
+    const boot = await bootSampleHistory(read(), paths, { source: "reconcile", at: AT });
+    expect(boot.imported).toMatchObject({ imported: false, tableWasFilled: true });
+    expect(boot.restore).toMatchObject({ behind: 0, repaired: 1, marked: false });
+    expect(boot.pass.appended).toBe(0);
+    expect(await bytesOfLog(table.log)).toBe(lines);
+    expect((await readSampleLog(table.log)).restores).toEqual([]);
+    expect(await rows(conn, `SELECT locality FROM sample_state WHERE sample_id = ${a}`)).toEqual([["Alsea"]]);
   });
 });
 

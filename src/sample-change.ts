@@ -1657,6 +1657,10 @@ async function recordPass(
       // The entries already filed under the new sample's id are that gone
       // sample's too.
       await appendLines(paths.log, formatRestart(at, store.identity, beforeMade(), opts.source));
+    } else if (backend.kind === "table" && (await wentBack())) {
+      // The table's ids are always believed, so the file's way into the branch below (ids not believed because the
+      // store is behind the snapshot) is closed: ask the log, as a full pass does.
+      await appendLines(paths.log, formatRestart(at, store.identity, beforeMade(), opts.source));
     }
   }
   // A sample made in a store that has gone back, before any full pass has

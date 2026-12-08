@@ -597,6 +597,10 @@ export const en = {
     editSample: "Edit this sample",
     /** The heading over the samples that have no issue and are only waiting on labels. */
     waitingHeading: "Waiting on labels",
+    /** A sentence after a dashboard section's instruction, saying how to fix it from the table itself. */
+    sectionFix: {
+      locality_format: "Use the pencil in the Place column to choose a suggested locality.",
+    } as Record<string, string>,
     blocksPrinting: "blocks printing",
     headsUp: "heads-up",
     /**

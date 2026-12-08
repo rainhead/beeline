@@ -347,7 +347,10 @@ function IssueSections({ m, rows, sampleTable }: { m: Messages; rows: DashboardR
               {section.severity === "blocking" ? m.qc.blocksPrinting : m.qc.headsUp}
             </Chip>
           </h3>
-          <p>{m.qcInstructions[section.rule] ?? section.rule}</p>
+          <p>
+            {m.qcInstructions[section.rule] ?? section.rule}
+            {m.qc.sectionFix[section.rule] !== undefined && <> {m.qc.sectionFix[section.rule]}</>}
+          </p>
           {table(section.ids)}
         </>
       ))}

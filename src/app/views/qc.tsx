@@ -330,7 +330,7 @@ function IssueSections({ m, rows, sampleTable }: { m: Messages; rows: DashboardR
     }
   }
   const ruleOrder = [...DASHBOARD_RULES.keys()];
-  const fixOf = (rule: string) => m.qc.sectionFix[rule];
+  const fixOf = (section: { key: string; rule: string }) => m.qc.sectionFix[section.key] ?? m.qc.sectionFix[section.rule];
   const ordered = [...sections.values()].sort(
     (a, b) =>
       (a.severity === b.severity ? 0 : a.severity === "blocking" ? -1 : 1) ||
@@ -350,11 +350,11 @@ function IssueSections({ m, rows, sampleTable }: { m: Messages; rows: DashboardR
             </Chip>
           </h3>
           <p>
-            {m.qc.sectionInstruction[section.rule] ?? m.qcInstructions[section.rule] ?? section.rule}
-            {fixOf(section.rule) !== undefined && (
+            {m.qc.sectionInstruction[section.key] ?? m.qc.sectionInstruction[section.rule] ?? m.qcInstructions[section.rule] ?? section.rule}
+            {fixOf(section) !== undefined && (
               <>
                 {" "}
-                {fixOf(section.rule)!(
+                {fixOf(section)!(
                   <>
                     <PencilIcon />
                     <span class="visually-hidden">{m.qc.pencilName}</span>

@@ -608,11 +608,14 @@ export const en = {
     sectionInstruction: {
       coordinate_uncertainty:
         "Beeline prints a location only when the observation places it within 100 m. Edit the observation on iNaturalist and make the location area as small as you can.",
+      // A missing field's section is keyed by the rule and the field.
+      "missing_required_field:locality": "The label needs a locality.",
     } as Record<string, string>,
     /** The pencil icon's name, read aloud where the icon sits in a sentence. */
     pencilName: "pencil",
     sectionFix: {
       locality_format: (pencil: Child): Child => ["Use the ", pencil, " in the Place column to choose a suggested locality."],
+      "missing_required_field:locality": (pencil: Child): Child => ["Use the ", pencil, " in the Place column to choose a suggested one."],
     } as Record<string, (pencil: Child) => Child>,
     blocksPrinting: "blocks printing",
     headsUp: "heads-up",

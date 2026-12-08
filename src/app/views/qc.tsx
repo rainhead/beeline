@@ -1,5 +1,6 @@
 import { EMPTY_QUERY, listingHref, MINE, type AtlasOption, type Page, type SampleRow } from "../listings.js";
 import { SampleTable } from "./listings.js";
+import { PencilIcon } from "./icons.js";
 import { sampleHref, suggestedLocalityHref } from "../record.js";
 import type { Batches } from "../your-bees.js";
 import { BatchList } from "./your-bees.js";
@@ -329,6 +330,7 @@ function IssueSections({ m, rows, sampleTable }: { m: Messages; rows: DashboardR
     }
   }
   const ruleOrder = [...DASHBOARD_RULES.keys()];
+  const fixOf = (rule: string) => m.qc.sectionFix[rule];
   const ordered = [...sections.values()].sort(
     (a, b) =>
       (a.severity === b.severity ? 0 : a.severity === "blocking" ? -1 : 1) ||
@@ -349,7 +351,17 @@ function IssueSections({ m, rows, sampleTable }: { m: Messages; rows: DashboardR
           </h3>
           <p>
             {m.qcInstructions[section.rule] ?? section.rule}
-            {m.qc.sectionFix[section.rule] !== undefined && <> {m.qc.sectionFix[section.rule]}</>}
+            {fixOf(section.rule) !== undefined && (
+              <>
+                {" "}
+                {fixOf(section.rule)!(
+                  <>
+                    <PencilIcon />
+                    <span class="visually-hidden">{m.qc.pencilName}</span>
+                  </>,
+                )}
+              </>
+            )}
           </p>
           {table(section.ids)}
         </>

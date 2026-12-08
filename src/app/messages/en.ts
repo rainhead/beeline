@@ -597,10 +597,15 @@ export const en = {
     editSample: "Edit this sample",
     /** The heading over the samples that have no issue and are only waiting on labels. */
     waitingHeading: "Waiting on labels",
-    /** A sentence after a dashboard section's instruction, saying how to fix it from the table itself. */
+    /**
+     * A sentence after a dashboard section's instruction, saying how to fix it from the table itself. `pencil` is the
+     * pencil icon as the table draws it, with the word "pencil" for a screen reader.
+     */
+    /** The pencil icon's name, read aloud where the icon sits in a sentence. */
+    pencilName: "pencil",
     sectionFix: {
-      locality_format: "Use the pencil in the Place column to choose a suggested locality.",
-    } as Record<string, string>,
+      locality_format: (pencil: Child): Child => ["Use the ", pencil, " in the Place column to choose a suggested locality."],
+    } as Record<string, (pencil: Child) => Child>,
     blocksPrinting: "blocks printing",
     headsUp: "heads-up",
     /**

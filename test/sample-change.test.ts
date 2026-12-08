@@ -1381,10 +1381,11 @@ describe("a sample that shares its reference is recorded by its id", () => {
       (await read()("SELECT sample_number FROM sample_change WHERE field = 'shared_reference' ORDER BY change_id, seq")).map((r) => ({ sample_number: String(r.sample_number) }));
 
     it("a sample alone on a reference with older entries moves onto another's: no line for the one it left, and it is shown them when it comes back", async () => {
-      await oldEntry(day);
       const a = await unlinked("1");
       const b = await unlinked("2");
       await record();
+      // The frozen file's older entries, written after the first pass so that the table is not empty beside them.
+      await oldEntry(day);
       await renumber(a, "2"); // onto B's reference
       await record();
       // Only the reference that two samples stand on is said to be shared.
@@ -1418,10 +1419,10 @@ describe("a sample that shares its reference is recorded by its id", () => {
     });
 
     it("a narrowed pass that renumbers a sample alone on a reference onto another's files one line, for the new reference only", async () => {
-      await oldEntry(day);
       const a = await unlinked("1");
       await unlinked("2");
       await record();
+      await oldEntry(day);
       await renumber(a, "2");
       expect((await narrowed(a)).appended).toBe(1);
       expect(await sharedNumbers()).toEqual(["2"]);
@@ -1432,9 +1433,10 @@ describe("a sample that shares its reference is recorded by its id", () => {
     });
 
     it("a first entry filed on a reference that was not shared still joins the older entries", async () => {
-      await oldEntry(day);
       const only = await unlinked("1");
       await record();
+      // The frozen file's older entries, written after the first pass so that the table is not empty beside them.
+      await oldEntry(day);
       await renumber(only, "2");
       await record();
       expect(await page(only, "2", false)).toEqual([["sample_number", "1", "2"], ["locality", "Alsea", "Corvallis"]]);
@@ -1519,13 +1521,13 @@ describe("a sample that shares its reference is recorded by its id", () => {
     });
 
     it("a colliding sample whose older entries sit under its reference is shown none of them, even after the other has gone", async () => {
+      const [a, b] = [await unlinked("1"), await unlinked("1")] as [number, number];
+      await record();
       await appendFile(
         paths.log,
         `at,collector,sample_number,date_start,field,old_value,new_value,author,source,reason\n` +
           `2026-09-01T00:00:00Z,${ada},1,${day},locality,Alsea,Corvallis,,reconcile,\n`,
       );
-      const [a, b] = [await unlinked("1"), await unlinked("1")] as [number, number];
-      await record();
       await locality(a, "Adair");
       await record();
       // Its own entry, and none of what was filed by reference before ids.
@@ -1539,13 +1541,13 @@ describe("a sample that shares its reference is recorded by its id", () => {
 
     it("of a pair seeded together with no entries, the survivor of a deletion is not shown the older entries under the reference", async () => {
       // The line the seed filed says the reference was shared, whose older entries they were not being known.
+      const [a, b] = [await unlinked("1"), await unlinked("1")] as [number, number];
+      await record();
       await appendFile(
         paths.log,
         `at,collector,sample_number,date_start,field,old_value,new_value,author,source,reason\n` +
           `2026-09-01T00:00:00Z,${ada},1,${day},locality,Alsea,Corvallis,,reconcile,\n`,
       );
-      const [a, b] = [await unlinked("1"), await unlinked("1")] as [number, number];
-      await record();
       expect(await page(a, "1")).toEqual([]);
       await remove(b);
       await record();

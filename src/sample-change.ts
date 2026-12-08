@@ -661,6 +661,8 @@ export interface SnapshotFile {
   origin: SnapshotOrigin;
   /** The rows as the file has them, to tell whether a restatement would differ. */
   body: string;
+  /** Rows of the file that could not be parsed and were left out. */
+  malformed: number;
 }
 
 export async function readSnapshotFile(path: string): Promise<SnapshotFile | null> {
@@ -719,7 +721,7 @@ export async function readSnapshotFile(path: string): Promise<SnapshotFile | nul
   if (malformed > 0) console.warn(`${path}: skipped ${malformed} unreadable snapshot row(s)`);
   // What follows the header line, where the file is one this code writes.
   const body = withIds ? text.slice(text.indexOf("\n", text.indexOf("\n") + 1) + 1) : "";
-  return { rows: states, origin, body };
+  return { rows: states, origin, body, malformed };
 }
 
 /** The snapshot's rows as text: sorted by triple and then id, so that two
@@ -1266,7 +1268,7 @@ const tableBackend = (read: StateReader): SnapshotBackend => ({
       }
       rows.push({ id, collector: fields.collector, sample_number: fields.sample_number, date_start: fields.date_start, fields });
     }
-    return { rows, origin: NO_ORIGIN, body: "", empty, filled };
+    return { rows, origin: NO_ORIGIN, body: "", malformed: 0, empty, filled };
   },
   async baseline(all) {
     const rows = all.filter((s) => s.id !== "");
@@ -2374,6 +2376,11 @@ async function setAsideOrWarn(path: string, suffix: string): Promise<void> {
   }
 }
 
+/** Whether the frozen log holds any entry: the history a snapshot has to be reconciled with. */
+async function frozenLogHasEntries(paths: SampleLogPaths): Promise<boolean> {
+  return (await readSampleLog(paths.log)).changes.length > 0;
+}
+
 /** Rename a file whose contents are already in the store. A failure is reported and does not undo or refuse anything. */
 async function renameOrWarn(from: string, to: string): Promise<void> {
   try {
@@ -2422,7 +2429,14 @@ async function importFile(read: StateReader, paths: SampleLogPaths, source: Samp
   try {
     await stat(paths.state);
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return NOT_IMPORTED;
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+      // No file, an empty table and a frozen log that has entries: the snapshot was lost (a new volume, a file moved
+      // away). A fresh baseline would take the store as it stands and record nothing for what changed since.
+      if ((await read("SELECT 1 AS present FROM sample_state LIMIT 1")).length === 0 && (await frozenLogHasEntries(paths))) {
+        return { ...NOT_IMPORTED, refused: `${paths.state} is missing, sample_state is empty and ${paths.log} holds entries: put the snapshot file back (the archive's, or ${paths.state}.imported), or the changes made since would be recorded as nothing` };
+      }
+      return NOT_IMPORTED;
+    }
     throw err;
   }
   const tableWasFilled = (await read("SELECT 1 AS present FROM sample_state LIMIT 1")).length > 0;
@@ -2459,9 +2473,18 @@ async function importFile(read: StateReader, paths: SampleLogPaths, source: Samp
   const pass = await recordPass(read, paths, { source, at }, backend, out);
   if (pass.refused !== null) return { ...NOT_IMPORTED, tableWasFilled, refused: pass.refused };
   if (held === null) {
-    // The file's header is not one this code wrote (readSnapshotFile said so). Nothing to import; move it out of the way.
+    // The file's header is not one this code wrote (readSnapshotFile said so). Where the frozen log has entries, a
+    // fresh baseline would record nothing for what changed since: refuse, and leave the file where it is. A store with
+    // no history (a development one) takes the baseline, with the file moved out of the way.
+    if (await frozenLogHasEntries(paths)) {
+      return { ...NOT_IMPORTED, tableWasFilled, refused: `${paths.state} has a header this code cannot read, sample_state is empty and ${paths.log} holds entries: nothing was imported` };
+    }
     await rename(paths.state, await asideName(paths.state, "unreadable"));
     return { ...NOT_IMPORTED, tableWasFilled };
+  }
+  if ((held as PassSnapshot).malformed > 0) {
+    // A skipped row's sample would be entered as newly arriving, and what the file said of it lost.
+    return { ...NOT_IMPORTED, tableWasFilled, refused: `${paths.state} has ${(held as PassSnapshot).malformed} row(s) that could not be read: nothing was imported` };
   }
   const final = captured ?? (held as PassSnapshot).rows;
   const byId = new Map<string, SampleState>();

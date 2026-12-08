@@ -592,6 +592,58 @@ describe("the import's edges", () => {
     expect(await stateRows()).toBe(2n);
   });
 
+  const someHistory = () =>
+    writeFrozenLog(file.log, [
+      { at: "2026-09-01T00:00:00.000Z", collector: "name:Ada Collector", sample_number: "1", date_start: currentSeasonDate(7, 14), field: "locality", old_value: "A", new_value: "B", author: "", source: "reconcile", reason: "", store: "", sample_id: "" },
+    ]);
+  const nothingWritten = async () => {
+    expect(await stateRows()).toBe(0n);
+    expect(await changeRows()).toBe(0n);
+  };
+
+  it("refuses a file with a header this code cannot read when the frozen log has entries: the boot stops, nothing is written, the file stays", async () => {
+    await believed();
+    await someHistory();
+    await writeFile(file.state, "not,the,columns\n1,2,3\n");
+    const boot = await bootSampleHistory(read(), paths(), { source: "reconcile", at: AT });
+    expect(boot.imported.refused).toMatch(/header this code cannot read/);
+    expect(bootStopReason(boot)).not.toBeNull();
+    await nothingWritten();
+    expect(await readFile(file.state, "utf8")).toBe("not,the,columns\n1,2,3\n");
+    expect((await readdir(dir)).some((f) => f.includes("unreadable"))).toBe(false);
+  });
+
+  it("takes a fresh baseline, with the file moved aside, for a store whose frozen log has no entries", async () => {
+    await believed();
+    await writeFile(file.state, "not,the,columns\n1,2,3\n");
+    const boot = await bootSampleHistory(read(), paths(), { source: "reconcile", at: AT });
+    expect(bootStopReason(boot)).toBeNull();
+    expect(await stateRows()).toBe(2n);
+    expect((await readdir(dir)).some((f) => f.includes("unreadable"))).toBe(true);
+  });
+
+  it("refuses when the file is missing, the table is empty and the frozen log has entries, and takes a baseline when it has none", async () => {
+    await sample("1");
+    await someHistory();
+    const boot = await bootSampleHistory(read(), paths(), { source: "reconcile", at: AT });
+    expect(boot.imported.refused).toMatch(/is missing/);
+    expect(bootStopReason(boot)).not.toBeNull();
+    await nothingWritten();
+    await rm(file.log);
+    expect(bootStopReason(await bootSampleHistory(read(), paths(), { source: "reconcile", at: AT }))).toBeNull();
+    expect(await stateRows()).toBe(1n);
+  });
+
+  it("refuses a file with a row that could not be read, so that the sample is not entered as arriving", async () => {
+    await believed();
+    await writeFile(file.state, `${await readFile(file.state, "utf8")}1,2\n`);
+    const boot = await bootSampleHistory(read(), paths(), { source: "reconcile", at: AT });
+    expect(boot.imported.refused).toMatch(/1 row\(s\) that could not be read/);
+    expect(bootStopReason(boot)).not.toBeNull();
+    await nothingWritten();
+    expect(await exists(file.state)).toBe(true);
+  });
+
   it("says the app must not start after a refused or failed import, and not otherwise", async () => {
     await believed();
     expect(bootStopReason(await bootSampleHistory(read(), paths(), { source: "reconcile", at: AT }))).toBeNull();

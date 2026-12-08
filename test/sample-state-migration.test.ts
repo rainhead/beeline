@@ -8,8 +8,9 @@ import { STATE_COLUMNS } from "../src/sample-change.js";
 import { createMemoryDb, rows } from "./helpers.js";
 
 /**
- * The sample_state table (beeline-j5bd) is created empty and unused, for the snapshot the change log compares the
- * store against. The migration is checked by making the store as it was, without the table, and migrating it.
+ * The sample_state and sample_change tables (beeline-j5bd) are created empty by their migrations, for the snapshot the
+ * change log compares the store against and the entries it finds. Nothing reads or writes them until the release that
+ * moves the passes onto them. Each migration is checked by making the store without the table and migrating it.
  */
 
 const FILE = "0139-sample-state.sql";
@@ -59,6 +60,47 @@ describe("sample_state", () => {
     expect(await columns(conn)).toEqual(built.columns);
     expect(await tableComment(conn)).toEqual(built.comment);
     expect(await constraints(conn)).toEqual(built.constraints);
+    expect(await schemaDrift(conn)).toEqual([]);
+  });
+
+  it("has a table of sample change entries, brought to a deployed store by migration 0142", async () => {
+    const { conn } = await createMemoryDb();
+    const entries = () =>
+      rows(
+        conn,
+        `SELECT c.column_name, c.data_type, c.is_nullable, d.comment FROM information_schema.columns c
+         LEFT JOIN duckdb_columns() d ON d.table_name = c.table_name AND d.column_name = c.column_name
+         WHERE c.table_name = 'sample_change' ORDER BY c.ordinal_position`,
+      );
+    const built = await entries();
+    expect(built.map((c) => [c[0], c[1], c[2]])).toEqual([
+      ["change_id", "INTEGER", "NO"],
+      ["seq", "INTEGER", "NO"],
+      ["changed_at", "TIMESTAMP", "NO"],
+      ["sample_id", "INTEGER", "YES"],
+      ["collector", "VARCHAR", "NO"],
+      ["sample_number", "VARCHAR", "NO"],
+      ["date_start", "VARCHAR", "NO"],
+      ["field", "VARCHAR", "NO"],
+      ["old_value", "VARCHAR", "NO"],
+      ["new_value", "VARCHAR", "NO"],
+      ["author", "VARCHAR", "YES"],
+      ["author_person_id", "INTEGER", "YES"],
+      ["source", "VARCHAR", "NO"],
+      ["reason", "VARCHAR", "YES"],
+      ["job_run_id", "INTEGER", "YES"],
+    ]);
+    for (const c of built) expect(typeof c[3], `comment on ${String(c[0])}`).toBe("string");
+    expect(await rows(conn, "SELECT comment FROM duckdb_tables() WHERE table_name = 'sample_change'")).toEqual([[expect.any(String)]]);
+    // One row for each (change_id, seq).
+    await conn.run("INSERT INTO sample_change (change_id, seq, changed_at, collector, sample_number, date_start, field, old_value, new_value, source) VALUES (1, 1, current_timestamp, '', '', '', 'f', '', '', 'app')");
+    await expect(conn.run("INSERT INTO sample_change (change_id, seq, changed_at, collector, sample_number, date_start, field, old_value, new_value, source) VALUES (1, 1, current_timestamp, '', '', '', 'f', '', '', 'app')")).rejects.toThrow();
+    await conn.run("DROP TABLE sample_change");
+
+    const dir = await mkdtemp(join(tmpdir(), "migration-0142-"));
+    await copyFile(join(MIGRATIONS_DIR, "0142-sample-change.sql"), join(dir, "9999-under-test.sql"));
+    expect(await migrate(conn, { dir })).toEqual(["9999-under-test.sql"]);
+    expect(await entries()).toEqual(built);
     expect(await schemaDrift(conn)).toEqual([]);
   });
 });

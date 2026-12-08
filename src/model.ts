@@ -10,6 +10,8 @@ import type { LocalityBasis } from "./locality-rule.js";
 type BigIntCol = ColumnType<bigint, bigint | number, bigint | number>;
 /** TIMESTAMPTZ with DEFAULT now(). */
 type Timestamped = ColumnType<Date, Date | string | undefined, Date | string>;
+/** A timestamp the writer must give: the column has no default (schema/178's `changed_at`). */
+type RequiredTimestamp = ColumnType<Date, Date | string, Date | string>;
 
 // schema/010_people_atlases.sql
 
@@ -1610,9 +1612,31 @@ export interface SampleHoldTable {
 }
 
 /**
- * What the sample change log last said about a sample (beeline-j5bd), as text. Not yet read or written. No foreign
- * key to sample; null means the log has never stated the field, and a value that is empty is an empty string. The
- * columns after sample_id are STATE_COLUMNS (src/sample-change.ts), in order.
+ * schema/178: the sample change log's entries, kept in the store (beeline-j5bd). Not yet read or written; the passes in
+ * src/sample-change.ts are to write it in the transaction of the `sample_state` rows. Append-only, no foreign keys. A row
+ * with a null `sample_id` is a `shared_reference` or `ids_restart` line, not an entry about a sample.
+ */
+export interface SampleChangeTable {
+  change_id: number;
+  seq: number;
+  changed_at: RequiredTimestamp;
+  sample_id: number | null;
+  collector: string;
+  sample_number: string;
+  date_start: string;
+  field: string;
+  old_value: string;
+  new_value: string;
+  author: string | null;
+  author_person_id: number | null;
+  source: string;
+  reason: string | null;
+  job_run_id: number | null;
+}
+
+/**
+ * What the sample change log last said about a sample (beeline-j5bd), as text. Not yet read or written. No foreign key to sample; null means the log has never stated the field, and a value that is
+ * empty is an empty string. The columns after sample_id are STATE_COLUMNS (src/sample-change.ts), in order.
  */
 export interface SampleStateTable {
   sample_id: number;
@@ -2530,6 +2554,7 @@ export interface Database {
   sample_promotion_finding: SamplePromotionFindingTable;
   sample_hold: SampleHoldTable;
   sample_state: SampleStateTable;
+  sample_change: SampleChangeTable;
   sample_print_release_event: SamplePrintReleaseEventTable;
   sample_place_stamped: SamplePlaceStampedTable;
   sample_print_release: SamplePrintReleaseView;

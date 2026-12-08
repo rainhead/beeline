@@ -1014,14 +1014,27 @@ function Intro({ copy, href }: { copy: { before: string; link: string; after: st
  * (beeline-wcc6: a link would open a page that is not there). Only the source, upstream; where the sample's records
  * went downstream is another question (beeline-8jj2).
  */
-function SampleCell({ m, row, inatEdit = false, collectedWith = [] }: { m: Messages; row: SampleRow; inatEdit?: boolean; collectedWith?: readonly string[] }) {
+function SampleCell({
+  m,
+  row,
+  inatEdit = false,
+  collectedWith = [],
+}: {
+  m: Messages;
+  row: SampleRow;
+  /** Link to the observation's edit page on iNaturalist, where the row is there to be fixed. */
+  inatEdit?: boolean;
+  /** The other collectors, named under the number where the page has no Collectors column. */
+  collectedWith?: readonly string[];
+}) {
   const name = m.listings.samples.sourceInaturalist;
+  const observationUrl = inatEdit ? inatObservationEditUrl : inatObservationUrl;
   return (
     <>
       {row.sample_number}
       {row.inat_observation_id !== null && (
         <p class="fn-label links-out">
-          {row.observation_gone ? <s>{name}</s> : <a href={(inatEdit ? inatObservationEditUrl : inatObservationUrl)(row.inat_observation_id)}>{name}</a>}
+          {row.observation_gone ? <s>{name}</s> : <a href={observationUrl(row.inat_observation_id)}>{name}</a>}
         </p>
       )}
       {collectedWith.length > 0 && <p class="fn-label">{m.qc.collectedWith(m.format.list([...collectedWith]))}</p>}
@@ -1111,8 +1124,8 @@ function SampleAction({ m, row, admin }: { m: Messages; row: SampleRow; admin: b
 
 /**
  * The Samples table: the one set of columns and cells the Samples listing and the front page both draw
- * (Peter, 2026-12-08, a mockup of the front page on it). `plainHeaders` draws the headings without their sort and
- * filter menus, for a list that is fixed (a menu there would act on /samples); `back` is where saving a place edit returns.
+ * (beeline-kkzd). `plainHeaders` draws the headings without their sort and filter menus, for a list that is fixed (a
+ * menu there would act on /samples); `back` is where saving a place edit returns.
  */
 export function SampleTable(props: {
   m: Messages;
@@ -1136,22 +1149,30 @@ export function SampleTable(props: {
   const path = props.path ?? "/samples";
   const col = { m, path, query, homeAtlasCode: props.homeAtlas?.code, area: page.area };
   const dashboard = props.dashboard;
+  // The front page names the other collectors under the number and has an Edit button only for a sample entered here.
+  const shown = (c: CellColumn<SampleRow>) =>
+    dashboard === undefined ||
+    (c.label !== copy.colCollectors && (c.label !== copy.colActions || page.rows.some((r) => r.entered)));
   const withHeaders = (columns: CellColumn<SampleRow>[]): CellColumn<SampleRow>[] =>
-    (props.plainHeaders === true ? columns.map(({ menu: _menu, ...rest }) => rest) : columns).filter(
-      (c) =>
-        dashboard === undefined || (c.label !== copy.colCollectors && (c.label !== copy.colActions || page.rows.some((r) => r.entered))),
-    );
+    (props.plainHeaders === true ? columns.map(({ menu: _menu, ...rest }) => rest) : columns).filter(shown);
   return (
     <DataTable
       rows={page.rows}
       columns={withHeaders([
         // Read aloud, never drawn: the Edit or View button, first so a table wider than the window does not hide it.
-        { label: copy.colActions, hidden: true, cellClass: "actions", cell: (row) => (dashboard !== undefined && !row.entered ? null : <SampleAction m={m} row={row} admin={admin} />) },
+        {
+          label: copy.colActions,
+          hidden: true,
+          cellClass: "actions",
+          cell: (row) => (dashboard !== undefined && !row.entered ? null : <SampleAction m={m} row={row} admin={admin} />),
+        },
         {
           ...column({ ...col, label: copy.colSample, sort: "number" }),
           // Text such as OBAS-00657, not a number, whatever the sort menu calls it.
           align: "code",
-          cell: (row) => <SampleCell m={m} row={row} inatEdit={props.inatEdit} collectedWith={dashboard?.collectedWith.get(row.sample_id)} />,
+          cell: (row) => (
+            <SampleCell m={m} row={row} inatEdit={props.inatEdit} collectedWith={dashboard?.collectedWith.get(row.sample_id)} />
+          ),
         },
         {
           ...dateColumn({ ...col, label: copy.colDate }),
@@ -1277,7 +1298,16 @@ export function SampleTable(props: {
           // then one line per stage (SpecimensCell). The flags' two filters are in this menu, since the cell
           // says what holds labels back and the Flags column is gone (beeline-8jj2.4).
           align: "number",
-          cell: (row) => <SpecimensCell m={m} row={row} stages={page.stages?.get(row.sample_id)} flags={page.findings?.get(row.sample_id) ?? []} query={query} reasons={dashboard === undefined} />,
+          cell: (row) => (
+            <SpecimensCell
+              m={m}
+              row={row}
+              stages={page.stages?.get(row.sample_id)}
+              flags={page.findings?.get(row.sample_id) ?? []}
+              query={query}
+              reasons={dashboard === undefined}
+            />
+          ),
         },
       ])}
     />

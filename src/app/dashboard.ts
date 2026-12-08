@@ -1,5 +1,4 @@
 import { sql, type Kysely } from "kysely";
-import type { LocalityBasis } from "../locality-rule.js";
 import type { Database, Geoprivacy, QcSeverity } from "../model.js";
 import { identificationBatches, type Batches } from "./your-bees.js";
 import { entrySeasons } from "./determine.js";
@@ -76,8 +75,6 @@ interface RawSampleRow {
   printed_count: unknown;
   printed_at: Date | null;
   settled: boolean;
-  suggested_locality: string | null;
-  suggested_basis: LocalityBasis | null;
 }
 
 /** An observation row on the page, before its locality and place are looked up. */
@@ -134,17 +131,9 @@ export async function loadDashboard(db: Kysely<Database>, personId: number, dete
              -- else is no envelope on its way to them (sample_label_in_progress).
              coalesce(lp.collector_printing_count, 0) AS printing_count,
              coalesce(lp.collector_printed_count, 0) AS printed_count, lp.collector_printed_at AS printed_at,
-             st.sample_id IS NOT NULL AS settled,
-             -- Offered to adopt (beeline-7i6) only where the locality can
-             -- still change and nobody set it: a printed sample's is what its
-             -- labels say, and one somebody set stands until they change it.
-             CASE WHEN ps.sample_id IS NULL AND lo.sample_id IS NULL THEN lsg.locality END AS suggested_locality,
-             CASE WHEN ps.sample_id IS NULL AND lo.sample_id IS NULL THEN lsg.basis END AS suggested_basis
+             st.sample_id IS NOT NULL AS settled
       FROM sample s
       LEFT JOIN sample_location loc ON loc.sample_id = s.entity_id
-      LEFT JOIN sample_locality_suggestion_current lsg ON lsg.sample_id = s.entity_id
-      LEFT JOIN printed_sample ps ON ps.sample_id = s.entity_id
-      LEFT JOIN sample_locality_override lo ON lo.sample_id = s.entity_id
       LEFT JOIN pending_print_sample p ON p.sample_id = s.entity_id
       LEFT JOIN sample_awaiting_place_pending aw ON aw.sample_id = s.entity_id
       LEFT JOIN sample_label_in_progress lp ON lp.sample_id = s.entity_id
@@ -341,10 +330,6 @@ export async function loadDashboard(db: Kysely<Database>, personId: number, dete
       printed_count: printed,
       printed_at: s.printed_at === null ? null : new Date(s.printed_at),
       findings: findingsHere,
-      locality_suggestion:
-        s.suggested_locality === null || s.suggested_basis === null
-          ? null
-          : { locality: s.suggested_locality, basis: s.suggested_basis },
     });
   }
   for (const u of unnumbered.rows) {

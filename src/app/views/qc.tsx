@@ -2,13 +2,11 @@ import type { Child } from "hono/jsx";
 import { EMPTY_QUERY, listingHref, MINE, type AtlasOption, type Page, type SampleRow } from "../listings.js";
 import { SampleTable } from "./listings.js";
 import { PencilIcon } from "./icons.js";
-import { sampleHref, suggestedLocalityHref } from "../record.js";
 import type { Batches } from "../your-bees.js";
 import { BatchList } from "./your-bees.js";
 import { determineHref } from "./determine.js";
 import type { Geoprivacy, QcSeverity } from "../../model.js";
-import type { LocalityBasis } from "../../locality-rule.js";
-import { inatObservationEditUrl, inatObservationUrl } from "../inat-link.js";
+import { inatObservationEditUrl } from "../inat-link.js";
 import type { Messages } from "../messages/index.js";
 import { dayHref, type IssueSummary, type Newsletter } from "../newsletters.js";
 import { dayText } from "./newsletters.js";
@@ -21,23 +19,18 @@ import {
   DataTable,
   type CellColumn,
   EmptyState,
-  FindingDetail,
   Meta,
   OrAbsent,
   PageHeader,
-  SuggestedLocality,
   TaxonName,
 } from "./components/index.js";
 
 /**
- * The front page: one table of the active seasons' samples that want something —
- * a flag to fix, labels still to print, or a count still at zero — and a
- * link to the rest. Reimagined as a table with Peter and Nora on the sandbox
- * (2026-09-16): the cards said the same things at three times the length,
- * and a volunteer reading down a column can see at once *where* a sample
- * is wrong. So a flag names a column — place, coordinates, host plant,
- * specimens, or the sample itself — and that cell is marked, with the
- * flag's own words on a full-width line under the row.
+ * The front page: the person's samples from the active seasons that want something, grouped by what is wrong
+ * (beeline-kkzd). Each issue is a section with its count, what to do about it once, and the Samples listing's own
+ * table of the samples that have it (`SampleTable`), so a volunteer sees the same columns here as on /samples. After
+ * the issues come the samples only waiting on labels, then the observations that are not samples yet. Reshaped from
+ * one table with the flag under each row (Peter and Nora, 2026-09-16, and again 2026-12-08).
  *
  * Findings are derived views: fixing the observation makes one vanish on
  * the next nightly read, so the page states the schedule instead of
@@ -46,32 +39,24 @@ import {
  * (beeline-yso, src/app/inat-check.ts).
  */
 
-/** Which column a rule is about, so the table can mark the cell. */
-export type FlagColumn = "sample" | "place" | "coordinates" | "host" | "specimens";
-
 /**
- * The rules a volunteer sees here, and the column each is about. A rule
- * absent from this map is not a volunteer's problem on this page — a count
- * that fell after labels printed just means labels to discard, a legacy
- * disagreement is staff residue, a recommended field is not worth a row —
- * and beeline-69t is the review of where each of those belongs instead.
- * Two rules block printing and name no single column: a required field
- * marks whichever column the missing field belongs to (columnsOf), and an
- * observation gone missing upstream is about the record as a whole.
+ * The rules a volunteer sees here, in the order their sections come within a severity. A rule absent from this set
+ * is not a volunteer's problem on this page — a count that fell after labels printed just means labels to discard,
+ * a legacy disagreement is staff residue, a recommended field is not worth a section — and beeline-69t is the review
+ * of where each of those belongs instead. A required field is split into a section for each missing field.
  */
-export const DASHBOARD_RULES: ReadonlyMap<string, FlagColumn | null> = new Map([
-  ["duplicate_sample_number", "sample"],
-  ["locality_format", "place"],
-  ["place_unabbreviated", "place"],
-  ["place_unrecognised", "place"],
-  ["obscured_no_true_coordinates", "coordinates"],
-  ["coordinate_uncertainty", "coordinates"],
-  ["coordinate_out_of_region", "coordinates"],
-  ["non_tracheophyte_host", "host"],
-  ["missing_required_field", null],
-  ["observation_missing_upstream", null],
-  // A staff hold names no column: its note says what is wrong (beeline-plu).
-  ["staff_hold", null],
+export const DASHBOARD_RULES: ReadonlySet<string> = new Set([
+  "duplicate_sample_number",
+  "locality_format",
+  "place_unabbreviated",
+  "place_unrecognised",
+  "obscured_no_true_coordinates",
+  "coordinate_uncertainty",
+  "coordinate_out_of_region",
+  "non_tracheophyte_host",
+  "missing_required_field",
+  "observation_missing_upstream",
+  "staff_hold",
 ]);
 
 export interface Finding {
@@ -127,16 +112,6 @@ export interface DashboardRow {
   printed_count: number;
   printed_at: Date | null;
   findings: Finding[];
-  /** A locality named from the coordinates (beeline-7i6), offered on the row's locality flags; samples only. */
-  locality_suggestion?: { locality: string; basis: LocalityBasis } | null;
-}
-
-/** Whether a finding is about the locality, so the row's suggested locality belongs on its line. */
-function aboutLocality(f: Finding): boolean {
-  return (
-    f.rule_name === "locality_format" ||
-    (f.rule_name === "missing_required_field" && (f.details ?? "").split(", ").includes("locality"))
-  );
 }
 
 /** sample_id → the other people who collected it, in recordedBy order. */
@@ -159,55 +134,6 @@ export interface SkippedDay {
   numbers: number[];
   /** iNaturalist's list of the volunteer's observations that day, every one — in the project or not. */
   observationsHref: string | null;
-}
-
-/**
- * The required-field rule names the fields it found empty (schema/120), and
- * most of them are a column here: the place fields mark the place, and
- * "location" — no believed-true coordinates on an unobscured sample — marks
- * the coordinates. Protocol has no column and marks nothing.
- */
-const REQUIRED_FIELD_COLUMN: ReadonlyMap<string, FlagColumn> = new Map([
-  ["country", "place"],
-  ["state_province", "place"],
-  ["locality", "place"],
-  ["location", "coordinates"],
-]);
-
-function columnsOf(f: Finding): FlagColumn[] {
-  if (f.rule_name === "missing_required_field") {
-    const columns = new Set<FlagColumn>();
-    for (const field of (f.details ?? "").split(", ")) {
-      const column = REQUIRED_FIELD_COLUMN.get(field);
-      if (column !== undefined) columns.add(column);
-    }
-    return [...columns];
-  }
-  const column = DASHBOARD_RULES.get(f.rule_name);
-  return column === undefined || column === null ? [] : [column];
-}
-
-/** The columns a row's flags mark, with the strongest severity for each. */
-export function flaggedColumns(row: DashboardRow): Map<FlagColumn, QcSeverity> {
-  const out = new Map<FlagColumn, QcSeverity>();
-  for (const f of row.findings) {
-    for (const column of columnsOf(f)) {
-      if (out.get(column) !== "blocking") out.set(column, f.severity);
-    }
-  }
-  if (isPlaceholder(row)) out.set("specimens", "warning");
-  if (isUnnumbered(row) && out.get("sample") !== "blocking") out.set("sample", "warning");
-  return out;
-}
-
-/** Blocking first, then in the order the rules were reported. */
-export function sortFindings(findings: Finding[]): Finding[] {
-  return [...findings].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === "blocking" ? -1 : 1));
-}
-
-function cellClass(marks: Map<FlagColumn, QcSeverity>, column: FlagColumn): string | undefined {
-  const severity = marks.get(column);
-  return severity === undefined ? undefined : `flagged ${severity}`;
 }
 
 function Coordinates({ m, row }: { m: Messages; row: DashboardRow }) {
@@ -300,76 +226,119 @@ export function numberRuns(numbers: readonly number[]): string[] {
   return runs;
 }
 
-type SampleTableProps = NonNullable<Parameters<typeof QcHome>[0]["sampleTable"]>;
+/** The Samples listing's table with what it needs, drawn once for each section (beeline-kkzd). */
+export interface SampleTableData {
+  page: Page<SampleRow>;
+  atlases: readonly AtlasOption[];
+  programs: readonly AtlasOption[];
+  admin: boolean;
+}
+
+interface Section {
+  key: string;
+  rule: string;
+  heading: string;
+  severity: QcSeverity;
+  ids: Set<number>;
+}
+
+/** The rule's words in the Flags filter, or the rule's own name where the catalog has none. */
+function ruleName(m: Messages, rule: string): string {
+  return (m.listings.status.flag as Readonly<Record<string, string>>)[rule] ?? rule;
+}
 
 /**
- * The samples grouped by issue (mockup, 2026-12-08): one section for each rule, a missing required field split by
- * the field, each saying what the issue is and what to do, then a table of the samples that have it. A sample with two
- * issues is in both. Sections that block printing come first, then heads-ups, then the samples only waiting on labels.
+ * The sections the samples fall into: one for each rule, a missing required field split by the field, so a sample
+ * with two issues is in both. Blocking sections first, then heads-ups, each in the order of `DASHBOARD_RULES`. Also
+ * the samples with no issue, which are only waiting on labels.
  */
-function IssueSections({ m, rows, sampleTable, withOthers, afterWaiting }: { m: Messages; rows: DashboardRow[]; sampleTable: SampleTableProps; withOthers: CoCollectors; afterWaiting?: Child }) {
-  interface Section {
-    key: string;
-    rule: string;
-    heading: string;
-    severity: QcSeverity;
-    ids: Set<number>;
-  }
+function groupByIssue(m: Messages, rows: DashboardRow[]): { sections: Section[]; waiting: Set<number> } {
   const sections = new Map<string, Section>();
   const waiting = new Set<number>();
   for (const row of rows) {
     if (row.sample_id === null) continue;
     if (row.findings.length === 0) waiting.add(row.sample_id);
     for (const f of row.findings) {
-      const fields = f.rule_name === "missing_required_field" ? (f.details ?? "").split(", ").filter((x) => x !== "") : [null];
-      for (const field of fields.length === 0 ? [null] : fields) {
+      const missing = f.rule_name === "missing_required_field" ? (f.details ?? "").split(", ").filter((x) => x !== "") : [];
+      for (const field of missing.length === 0 ? [null] : missing) {
         const key = field === null ? f.rule_name : `${f.rule_name}:${field}`;
-        const heading = field === null ? ((m.listings.status.flag as Record<string, string>)[f.rule_name] ?? f.rule_name) : (m.listings.status.flagMissing[field] ?? field);
+        const heading = field === null ? ruleName(m, f.rule_name) : (m.listings.status.flagMissing[field] ?? field);
         const section = sections.get(key) ?? { key, rule: f.rule_name, heading, severity: f.severity, ids: new Set<number>() };
         section.ids.add(row.sample_id);
         sections.set(key, section);
       }
     }
   }
-  const ruleOrder = [...DASHBOARD_RULES.keys()];
-  const fixOf = (section: { key: string; rule: string }) => m.qc.sectionFix[section.key] ?? m.qc.sectionFix[section.rule];
+  const ruleOrder = [...DASHBOARD_RULES];
+  const severityRank = (s: Section) => (s.severity === "blocking" ? 0 : 1);
   const ordered = [...sections.values()].sort(
-    (a, b) =>
-      (a.severity === b.severity ? 0 : a.severity === "blocking" ? -1 : 1) ||
-      ruleOrder.indexOf(a.rule) - ruleOrder.indexOf(b.rule),
+    (a, b) => severityRank(a) - severityRank(b) || ruleOrder.indexOf(a.rule) - ruleOrder.indexOf(b.rule),
   );
+  return { sections: ordered, waiting };
+}
+
+/**
+ * The samples grouped by issue (beeline-kkzd): a heading with the count and how serious it is, what the issue is and
+ * what to do about it once, then the Samples listing's table of the samples that have it. Then the samples that wait
+ * only on labels, which are listed until the labels are mailed.
+ */
+function IssueSections({
+  m,
+  rows,
+  sampleTable,
+  withOthers,
+  children,
+}: {
+  m: Messages;
+  rows: DashboardRow[];
+  sampleTable: SampleTableData;
+  withOthers: CoCollectors;
+  children?: Child;
+}) {
+  const { sections, waiting } = groupByIssue(m, rows);
   // Each row is there to be fixed, so its observation opens on iNaturalist's edit page, except where the fix is
   // identifying the host plant, which is done on the observation's own page.
-  const table = (ids: Set<number>, inatEdit = true) => (
-    <SampleTable m={m} query={EMPTY_QUERY} {...sampleTable} page={{ ...sampleTable.page, rows: sampleTable.page.rows.filter((r) => ids.has(r.sample_id)) }} back="/" plainHeaders inatEdit={inatEdit} dashboard={{ collectedWith: withOthers }} />
+  const table = (ids: Set<number>, inatEdit: boolean) => (
+    <SampleTable
+      m={m}
+      query={EMPTY_QUERY}
+      {...sampleTable}
+      page={{ ...sampleTable.page, rows: sampleTable.page.rows.filter((r) => ids.has(r.sample_id)) }}
+      back="/"
+      plainHeaders
+      inatEdit={inatEdit}
+      dashboard={{ collectedWith: withOthers }}
+    />
+  );
+  const pencil = (
+    <>
+      <PencilIcon />
+      <span class="visually-hidden">{m.qc.pencilName}</span>
+    </>
   );
   return (
     <>
-      {ordered.map((section) => (
-        <>
-          <h2>
-            {m.qc.sectionHeading[section.key] ?? section.heading} · {m.format.number(section.ids.size)}{" "}
-            <Chip tone={section.severity === "blocking" ? "blocking" : "warning"}>
-              {section.severity === "blocking" ? m.qc.blocksPrinting : m.qc.headsUp}
-            </Chip>
-          </h2>
-          <p>
-            {m.qc.sectionInstruction[section.key] ?? m.qc.sectionInstruction[section.rule] ?? m.qcInstructions[section.rule] ?? section.rule}
-            {fixOf(section) !== undefined && (
-              <>
-                {" "}
-                {fixOf(section)!(
-                  <>
-                    <PencilIcon />
-                    <span class="visually-hidden">{m.qc.pencilName}</span>
-                  </>,
-                )}
-              </>
-            )}
-          </p>
-          {table(section.ids, section.rule !== "non_tracheophyte_host")}
-        </>
-      ))}
+      {sections.map((section) => {
+        const fix = m.qc.sectionFix[section.key] ?? m.qc.sectionFix[section.rule];
+        return (
+          <>
+            <h2>
+              {m.qc.sectionHeading[section.key] ?? section.heading} · {m.format.number(section.ids.size)}{" "}
+              <Chip tone={section.severity === "blocking" ? "blocking" : "warning"}>
+                {section.severity === "blocking" ? m.qc.blocksPrinting : m.qc.headsUp}
+              </Chip>
+            </h2>
+            <p>
+              {m.qc.sectionInstruction[section.key] ??
+                m.qc.sectionInstruction[section.rule] ??
+                m.qcInstructions[section.rule] ??
+                section.rule}
+              {fix !== undefined && <> {fix(pencil)}</>}
+            </p>
+            {table(section.ids, section.rule !== "non_tracheophyte_host")}
+          </>
+        );
+      })}
       {waiting.size > 0 && (
         <>
           <h2>
@@ -379,17 +348,17 @@ function IssueSections({ m, rows, sampleTable, withOthers, afterWaiting }: { m: 
           {table(waiting, false)}
         </>
       )}
-      {afterWaiting}
+      {children}
     </>
   );
 }
 
 /**
- * Observations that are not samples yet (still 0 specimens, or no sample number), as a section like an issue's
- * (mockup, 2026-12-08): the short heading with its count, the note said once, then a table drawn like the Samples
- * table's, plain cells under the Samples listing's column names, since there is no sample row to draw them with.
+ * Observations that are not samples yet (still 0 specimens, or no sample number), as a section like an issue's: the
+ * heading with its count, the note said once, then a table with the Samples listing's column names, drawn plainly
+ * since there is no sample row for its cells to read (beeline-kkzd).
  */
-function ObservationSection({ m, rows, kind, copy }: { m: Messages; rows: DashboardRow[]; kind: "stillZero" | "noNumber"; copy: { chip: string; note: string } }) {
+function ObservationSection({ m, rows, kind }: { m: Messages; rows: DashboardRow[]; kind: "stillZero" | "noNumber" }) {
   if (rows.length === 0) return null;
   const c = m.listings.samples;
   const columns: CellColumn<DashboardRow>[] = [
@@ -401,7 +370,11 @@ function ObservationSection({ m, rows, kind, copy }: { m: Messages; rows: Dashbo
           {row.sample_number ?? <Absent label={m.qc.unnumberedTitle(row.date_start)} />}
           {row.inat_observation_id !== null && (
             <p class="fn-label links-out">
-              {row.observation_gone ? <s>{c.sourceInaturalist}</s> : <a href={inatObservationEditUrl(row.inat_observation_id)}>{c.sourceInaturalist}</a>}
+              {row.observation_gone ? (
+                <s>{c.sourceInaturalist}</s>
+              ) : (
+                <a href={inatObservationEditUrl(row.inat_observation_id)}>{c.sourceInaturalist}</a>
+              )}
             </p>
           )}
           {row.notes != null && <Meta block>{m.qc.unnumbered.notesSay(excerpt(row.notes))}</Meta>}
@@ -409,7 +382,10 @@ function ObservationSection({ m, rows, kind, copy }: { m: Messages; rows: Dashbo
       ),
     },
     { label: c.colDate, align: "date", cell: (row) => m.format.dateRange(row.date_start, row.date_start) },
-    { label: m.qc.col.place, cell: (row) => <OrAbsent value={m.format.place([row.locality, row.county, row.state_province])} label={m.absence.notRecorded} /> },
+    {
+      label: m.qc.col.place,
+      cell: (row) => <OrAbsent value={m.format.place([row.locality, row.county, row.state_province])} label={m.absence.notRecorded} />,
+    },
     {
       label: m.qc.col.coordinates,
       cell: (row) =>
@@ -440,160 +416,19 @@ function ObservationSection({ m, rows, kind, copy }: { m: Messages; rows: Dashbo
           {
             label: c.colSpecimens,
             align: "number" as const,
-            cell: (row: DashboardRow) => <OrAbsent value={row.specimen_count === null ? null : m.format.number(row.specimen_count)} label={m.absence.notRecorded} />,
+            cell: (row: DashboardRow) => (
+              <OrAbsent value={row.specimen_count === null ? null : m.format.number(row.specimen_count)} label={m.absence.notRecorded} />
+            ),
           },
         ]),
   ];
   return (
     <>
       <h2>
-        {m.qc.sectionHeading[kind]} · {m.format.number(rows.length)} <Chip tone="warning">{m.qc.headsUp}</Chip>
+        {m.qc.observationsHeading[kind]} · {m.format.number(rows.length)} <Chip tone="warning">{m.qc.headsUp}</Chip>
       </h2>
       <p>{m.qc.observationsNote[kind]}</p>
       <DataTable rows={rows} columns={columns} />
-    </>
-  );
-}
-
-/**
- * One row of the dashboard's own table. `bare` (mockup, 2026-12-08) draws the row alone, for a section whose heading
- * already says what is wrong: no chip and note under it, and the title opens the observation's edit page.
- */
-function Row({ m, row, others, bare = false }: { m: Messages; row: DashboardRow; others: string[]; bare?: boolean }) {
-  const marks = flaggedColumns(row);
-  const placeholder = isPlaceholder(row);
-  const unnumbered = isUnnumbered(row);
-  const title =
-    row.sample_number === null ? m.qc.unnumberedTitle(row.date_start) : m.qc.sampleTitle(row.sample_number, row.date_start);
-  const observationHref =
-    row.inat_observation_id === null ? null : inatObservationUrl(row.inat_observation_id);
-  const editHref = row.inat_observation_id === null ? null : inatObservationEditUrl(row.inat_observation_id);
-  const fixHref = (f: Finding) =>
-    row.observation_gone
-      ? null
-      : ((f.rule_name === "non_tracheophyte_host" ? observationHref : editHref) ??
-        (row.sample_id === null ? null : `/samples/${row.sample_id}/edit`));
-  const fixLabel = observationHref !== null ? m.qc.fixOnInat : m.qc.editSample;
-  const findings = sortFindings(row.findings);
-  return (
-    <>
-      <tr>
-        <td class={cellClass(marks, "sample")}>
-          {/* A sample links to its record; a placeholder has none yet and
-              links to the observation it will be made from. */}
-          {row.sample_id !== null ? (
-            <a href={sampleHref(row.sample_id)}>{title}</a>
-          ) : (
-            <a href={(bare ? editHref : null) ?? observationHref ?? "#"}>{title}</a>
-          )}
-          {bare && unnumbered && row.notes != null && <Meta block>{m.qc.unnumbered.notesSay(excerpt(row.notes))}</Meta>}
-          {others.length > 0 && <Meta block>{m.qc.collectedWith(m.format.list(others))}</Meta>}
-        </td>
-        <td class={cellClass(marks, "place")}>
-          <OrAbsent value={m.format.place([row.locality, row.county, row.state_province])} label={m.absence.notRecorded} />
-        </td>
-        <td class={cellClass(marks, "coordinates")}>
-          <Coordinates m={m} row={row} />
-        </td>
-        <td class={cellClass(marks, "host")}>
-          {row.host_name !== null ? (
-            <TaxonName rank={row.host_rank ?? ""} scientificName={row.host_name} />
-          ) : row.host_taxon_id !== null ? (
-            // Identified, to a taxon Beeline has no name for: say so, rather
-            // than "none" beside a flag about the host (gh-250).
-            <a href={`https://www.inaturalist.org/taxa/${row.host_taxon_id}`}>{m.qc.hostUnnamed(row.host_taxon_id)}</a>
-          ) : (
-            <Absent label={m.qc.hostNone} />
-          )}
-        </td>
-        <td class={cellClass(marks, "specimens")}>
-          <OrAbsent
-            value={row.specimen_count === null ? null : m.format.number(row.specimen_count)}
-            label={m.absence.notRecorded}
-          />
-          {row.pending_count > 0 && <Meta block>{m.qc.labelsWaiting(row.pending_count)}</Meta>}
-          {row.printing_count > 0 && <Meta block>{m.qc.labelsPrinting(row.printing_count)}</Meta>}
-          {row.printed_count > 0 && row.printed_at !== null && (
-            <Meta block>{m.qc.labelsPrinted(row.printed_count, m.format.day(row.printed_at))}</Meta>
-          )}
-        </td>
-      </tr>
-      {!bare && placeholder && (
-        <tr class="flag">
-          <td colspan={5}>
-            <div class="flag-body">
-              <Chip tone="warning">{m.qc.placeholder.chip}</Chip> {m.qc.placeholder.note}
-              {observationHref !== null && (
-                <>
-                  {" "}
-                  <a href={editHref ?? observationHref}>{m.qc.fixOnInat}</a>
-                </>
-              )}
-            </div>
-          </td>
-        </tr>
-      )}
-      {!bare && unnumbered && (
-        <tr class="flag">
-          <td colspan={5}>
-            <div class="flag-body">
-              <Chip tone="warning">{m.qc.unnumbered.chip}</Chip> {m.qc.unnumbered.note}
-              {row.notes != null && <> {m.qc.unnumbered.notesSay(excerpt(row.notes))}</>}
-              {observationHref !== null && (
-                <>
-                  {" "}
-                  <a href={editHref ?? observationHref}>{m.qc.fixOnInat}</a>
-                </>
-              )}
-            </div>
-          </td>
-        </tr>
-      )}
-      {!bare && findings.map((f) => (
-        <tr class="flag">
-          <td colspan={5}>
-            <div class="flag-body">
-              <Chip tone={f.severity === "blocking" ? "blocking" : "warning"}>
-                {f.severity === "blocking" ? m.qc.blocksPrinting : m.qc.headsUp}
-              </Chip>{" "}
-              {m.qcInstructions[f.rule_name] ?? f.rule_name}
-              {(f.details || f.detail_taxon_name) && (
-                <>
-                  {" "}
-                  <FindingDetail
-                    details={f.details}
-                    taxonName={f.detail_taxon_name}
-                    taxonRank={f.detail_taxon_rank}
-                    taxonLead={m.qc.identifiedAs}
-                    ruleName={f.rule_name}
-                  />
-                </>
-              )}
-              {row.locality_suggestion != null && aboutLocality(f) && (
-                <>
-                  {" "}
-                  <SuggestedLocality
-                    m={m}
-                    locality={row.locality_suggestion.locality}
-                    basis={row.locality_suggestion.basis}
-                    action={
-                      row.sample_id === null
-                        ? { kind: "none" }
-                        : { kind: "use", action: suggestedLocalityHref(row.sample_id), returnTo: "home" }
-                    }
-                  />
-                </>
-              )}
-              {fixHref(f) !== null && (
-                <>
-                  {" "}
-                  <a href={fixHref(f) ?? undefined}>{fixLabel}</a>
-                </>
-              )}
-            </div>
-          </td>
-        </tr>
-      ))}
     </>
   );
 }
@@ -619,11 +454,8 @@ function checkNoticeText(m: Messages, notice: CheckNotice): string {
 export function QcHome(props: {
   m: Messages;
   rows: DashboardRow[];
-  /**
-   * The Samples listing's table, for the rows that are samples (mockup, 2026-12-08). Absent, the page draws every
-   * row in its own table as before.
-   */
-  sampleTable?: { page: Page<SampleRow>; atlases: readonly AtlasOption[]; programs: readonly AtlasOption[]; admin: boolean };
+  /** What the Samples listing's table needs to draw the rows that are samples (beeline-kkzd). */
+  sampleTable: SampleTableData;
   /** Absent on proofing surfaces that render no shared samples. */
   withOthers?: CoCollectors;
   /** Whether this store has ever read from iNaturalist — a fresh instance says so instead of promising a schedule it has never kept. */
@@ -656,20 +488,10 @@ export function QcHome(props: {
 }) {
   const { m, rows } = props;
   const withOthers: CoCollectors = props.withOthers ?? new Map();
-  const flagged = rows.filter((r) => r.findings.length > 0).length;
-  const blocking = rows.filter((r) => r.findings.some((f) => f.severity === "blocking")).length;
-  // Waiting on labels lasts until they are mailed, not until a run is prepared.
-  const waiting = rows.filter((r) => r.pending_count + r.printing_count + r.printed_count > 0).length;
-  const placeholders = rows.filter(isPlaceholder).length;
-  const unnumbered = rows.filter(isUnnumbered).length;
-  // With the listing's table, only the rows that are not samples keep the page's own.
   const skipped = props.skipped ?? [];
   const settledFlagged = props.settledFlagged ?? 0;
 
-  // The summary is the page's second heading, not a meta line: "2 samples
-  // need attention" is the thing a volunteer came for, and it was carrying
-  // less weight than the note about when the data is read (Peter on #66).
-  // That note now sits under the table, where the flags it explains are.
+  // The note about when the data is read sits under the sections, where the issues it explains are.
   return (
     <>
       <PageHeader
@@ -722,28 +544,10 @@ export function QcHome(props: {
       {rows.length === 0 ? (
         <EmptyState>{m.qc.allClear}</EmptyState>
       ) : (
-        <>
-          {props.sampleTable !== undefined ? (
-            <IssueSections
-              m={m}
-              rows={rows}
-              sampleTable={props.sampleTable}
-              withOthers={withOthers}
-              afterWaiting={
-                <>
-                  <ObservationSection m={m} rows={rows.filter(isPlaceholder)} kind="stillZero" copy={m.qc.placeholder} />
-                  <ObservationSection m={m} rows={rows.filter(isUnnumbered)} kind="noNumber" copy={m.qc.unnumbered} />
-                </>
-              }
-            />
-          ) : (
-            <DataTable columns={[m.qc.col.sample, m.qc.col.place, m.qc.col.coordinates, m.qc.col.host, m.qc.col.specimens]}>
-              {rows.map((row) => (
-                <Row m={m} row={row} others={row.sample_id === null ? [] : (withOthers.get(row.sample_id) ?? [])} />
-              ))}
-            </DataTable>
-          )}
-        </>
+        <IssueSections m={m} rows={rows} sampleTable={props.sampleTable} withOthers={withOthers}>
+          <ObservationSection m={m} rows={rows.filter(isPlaceholder)} kind="stillZero" />
+          <ObservationSection m={m} rows={rows.filter(isUnnumbered)} kind="noNumber" />
+        </IssueSections>
       )}
       {skipped.length > 0 && <Skipped m={m} days={skipped} />}
       <Meta block>{props.everSynced ? m.qc.refreshNote : m.qc.neverSynced}</Meta>

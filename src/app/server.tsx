@@ -1003,8 +1003,8 @@ export function createApp({
     // them even while acting for someone, as the identify screen does.
     const dashboard = await loadDashboard(db, personId, c.get("session").personId);
     const account = await accountOf(personId);
-    // Mockup (2026-12-08): the samples on the page are drawn by the Samples listing's own table, so they are read
-    // the way the listing reads them, by id, and put back in the order the page chose.
+    // The samples on the page are drawn by the Samples listing's own table (beeline-kkzd), so they are read the way
+    // the listing reads them, by id, and put back in the order the page chose.
     const sampleIds = dashboard.rows.flatMap((r) => (r.sample_id === null ? [] : [r.sample_id]));
     const listed = await listSamples(db, { ...EMPTY_QUERY, scope: ALL }, personId, readerOf(c), {
       ids: sampleIds,
@@ -1033,7 +1033,12 @@ export function createApp({
         <QcHome
           m={m}
           rows={dashboard.rows}
-          sampleTable={{ page: samples, atlases: await atlasOptions(db), programs: await scopePrograms(db), admin: c.get("admin") }}
+          sampleTable={{
+            page: samples,
+            atlases: await atlasOptions(db),
+            programs: await scopePrograms(db),
+            admin: c.get("admin"),
+          }}
           withOthers={dashboard.withOthers}
           everSynced={dashboard.everSynced}
           settledFlagged={dashboard.settledFlagged}

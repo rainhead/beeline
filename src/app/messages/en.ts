@@ -505,42 +505,10 @@ export const en = {
       "as well as samples from last season until 1 March.",
     /** After the lede: the whole process, for someone who has just arrived (beeline-kgwd). */
     howItWorksLink: "How Beeline works, step by step.",
-    /** Positional so the proofing page can call it with placeholders (messages-proof.tsx). */
-    summary: (flagged: number, blocking: number, waiting: number, placeholders: number, unnumbered = 0) => {
-      const parts: string[] = [];
-      if (flagged > 0) {
-        parts.push(
-          `${n(flagged)} ${flagged === 1 ? "sample needs" : "samples need"} attention` +
-            (blocking > 0 ? ` (${n(blocking)} cannot print until fixed)` : ""),
-        );
-      }
-      // The first clause names its subject; a later one borrows it. With
-      // nothing flagged this is the first, and "3 are waiting" has none.
-      if (waiting > 0) {
-        parts.push(
-          parts.length === 0
-            ? `${n(waiting)} ${waiting === 1 ? "sample is" : "samples are"} waiting on labels`
-            : `${n(waiting)} ${waiting === 1 ? "is" : "are"} waiting on labels`,
-        );
-      }
-      if (placeholders > 0) {
-        parts.push(
-          `${n(placeholders)} ${placeholders === 1 ? "observation still says" : "observations still say"} 0 specimens`,
-        );
-      }
-      if (unnumbered > 0) {
-        parts.push(
-          `${n(unnumbered)} ${unnumbered === 1 ? "observation has" : "observations have"} no sample number`,
-        );
-      }
-      return parts.join(" · ");
-    },
+    /** The headings of the columns the Samples table has no cell for, over the observations that are not samples yet. */
     col: {
-      sample: "Sample",
       place: "Place",
       coordinates: "Coordinates",
-      host: "Host plant",
-      specimens: "Specimens",
     },
     allClear: "None of your recent samples need attention, and none are waiting on labels. Thank you!",
     /**
@@ -578,12 +546,6 @@ export const en = {
     sampleTitle: (sampleNumber: string, when: Date | string) => `Sample ${sampleNumber} · ${date(when)}`,
     /** An observation whose sample number was left blank: it has no number to be titled by. */
     unnumberedTitle: (when: Date | string) => `No number · ${date(when)}`,
-    specimens: (count: number) => `${n(count)} ${count === 1 ? "specimen" : "specimens"}`,
-    labelsWaiting: (count: number) => `${n(count)} ${count === 1 ? "label" : "labels"} to print`,
-    /** In a print run that is not on paper yet. Still on the page: waiting ends when the envelope goes. */
-    labelsPrinting: (count: number) => `${n(count)} ${count === 1 ? "label is" : "labels are"} being printed`,
-    labelsPrinted: (count: number, when: string) =>
-      `${n(count)} ${count === 1 ? "label" : "labels"} printed ${when}, not mailed yet`,
     /** Already formatted to four places by the view: a coordinate's precision is a fact about the reading, not the locale. */
     coordinates: (latitude: string, longitude: string) => `${latitude}, ${longitude}`,
     accuracy: (metres: number) => `within ${n(metres)} m`,
@@ -593,13 +555,15 @@ export const en = {
     hostNone: "none",
     /** A host identified on iNaturalist to a taxon Beeline has no name for (gh-250): the taxon, linked, never "none". */
     hostUnnamed: (taxonId: number) => `iNaturalist taxon ${taxonId}`,
-    fixOnInat: "Fix on iNaturalist",
-    editSample: "Edit this sample",
-    /** The heading over the samples that have no issue and are only waiting on labels. */
-    // Until the labels are mailed, so a sample whose labels have printed is still here.
+    /** The heading over the samples that have no issue and are only waiting on labels. They are listed until the labels are mailed, so a sample whose labels have printed is still here. */
     waitingHeading: "Labels on their way",
     waitingNote: "Labels usually print every one to two weeks, and are then mailed to you.",
-    /** The notes over a dashboard section of observations that are not samples yet, said of them all at once. */
+    /** The heading over the observations that are not samples yet, one section for each kind. */
+    observationsHeading: {
+      stillZero: "Still at 0 specimens",
+      noNumber: "No sample number",
+    },
+    /** The note over those observations, said of them all at once. */
     observationsNote: {
       stillZero:
         "These observations still say 0 specimens, so they are not samples yet and have nothing to print. " +
@@ -609,14 +573,9 @@ export const en = {
         "If you collected bees from the plant, enter the sample number on the observation.",
     },
     /**
-     * A sentence after a dashboard section's instruction, saying how to fix it from the table itself. `pencil` is the
-     * pencil icon as the table draws it, with the word "pencil" for a screen reader.
+     * The headings of the sections of samples, keyed by the rule, and for a missing required field by the rule and the
+     * field (`missing_required_field:locality`). A rule not here is headed with its name in the Flags filter.
      */
-    /**
-     * What a dashboard section says in place of the rule's instruction (m.qcInstructions), where the dashboard says it
-     * differently: it shows only the active seasons, so it leaves out what a settled season changes.
-     */
-    /** A dashboard section's heading, keyed like sectionInstruction; any rule not here is headed with the chip's words. `stillZero` and `noNumber` head the observations that are not samples yet. */
     sectionHeading: {
       locality_format: "Locality won't fit on the label",
       place_unabbreviated: "Country or state not abbreviated",
@@ -633,21 +592,26 @@ export const en = {
       "missing_required_field:state_province": "No state",
       "missing_required_field:locality": "No locality",
       "missing_required_field:protocol": "No method",
-      stillZero: "Still at 0 specimens",
-      noNumber: "No sample number",
-    } as Record<string, string>,
+    } as Readonly<Record<string, string>>,
+    /**
+     * What a section says in place of the rule's instruction (`m.qcInstructions`), where the front page says it
+     * differently: it shows only the active seasons, so it leaves out what a settled season changes.
+     */
     sectionInstruction: {
       coordinate_uncertainty:
         "Beeline prints a location only when the observation places it within 100 m. Edit the observation on iNaturalist and make the location area as small as you can.",
-      // A missing field's section is keyed by the rule and the field.
       "missing_required_field:locality": "The label needs a locality.",
-    } as Record<string, string>,
+    } as Readonly<Record<string, string>>,
     /** The pencil icon's name, read aloud where the icon sits in a sentence. */
     pencilName: "pencil",
+    /**
+     * A sentence after a section's instruction, saying how to fix it from the table itself. `pencil` is the pencil
+     * icon as the table draws it, with the word "pencil" for a screen reader.
+     */
     sectionFix: {
       locality_format: (pencil: Child): Child => ["Use the ", pencil, " in the Place column to choose a suggested locality."],
       "missing_required_field:locality": (pencil: Child): Child => ["Use the ", pencil, " in the Place column to choose a suggested one."],
-    } as Record<string, (pencil: Child) => Child>,
+    } as Readonly<Record<string, (pencil: Child) => Child>>,
     blocksPrinting: "blocks printing",
     headsUp: "heads-up",
     /**
@@ -659,18 +623,6 @@ export const en = {
      */
     identifiedAs: "It is currently identified as",
     /**
-     * An observation numbered as a sample and left at 0 specimens: the
-     * placeholder a volunteer makes in the field and fills in once the catch
-     * is counted — or forgets to (Peter, 2026-09-16). Not a sample yet, so
-     * not a finding; it is on this page so it is not forgotten.
-     */
-    placeholder: {
-      chip: "still 0",
-      note:
-        "This observation still says 0 specimens, so it is not a sample yet and has nothing to print. " +
-        "Once you have checked the place, coordinates, and count, enter how many you collected.",
-    },
-    /**
      * An observation in the atlas's iNaturalist project with its sample
      * number left blank (beeline-a04). The project lets an observation in
      * with the field empty, and nothing becomes a sample without a number,
@@ -679,10 +631,6 @@ export const en = {
      * quoted, never read for one.
      */
     unnumbered: {
-      chip: "no number",
-      note:
-        "This observation is in your atlas's iNaturalist project with its sample number left blank, so it is not a sample yet. " +
-        "If you collected bees from this plant, enter the sample number on the observation.",
       notesSay: (notes: string) => `Your notes say: “${notes}”.`,
     },
     /**

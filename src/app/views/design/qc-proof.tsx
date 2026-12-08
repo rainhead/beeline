@@ -1,10 +1,11 @@
 import type { Messages } from "../../messages/index.js";
-import { QcHome, type CoCollectors, type DashboardRow, type Finding, type SkippedDay } from "../qc.js";
+import { QcHome, type CoCollectors, type DashboardRow, type Finding, type SampleTableData, type SkippedDay } from "../qc.js";
+import type { SampleRow } from "../../listings.js";
 import { DesignPage, Specimen } from "./shell.js";
 
 /**
  * QC-state proofing: QcHome rendered from fixture data, one panel per state
- * — the component is a pure function of (messages, rows, everSynced), so
+ * — the component is a pure function of (messages, rows, the Samples table's rows, everSynced), so
  * every state is reachable without data gymnastics. This is also the
  * regression check for any change to the component library: the real page at
  * / runs through exactly this code path.
@@ -55,6 +56,79 @@ const row = (over: Partial<DashboardRow>): DashboardRow => ({
   findings: [],
   ...over,
 });
+
+/**
+ * What the Samples table needs to draw a fixture's samples (beeline-kkzd): a listing row for each fixture row that
+ * is a sample, with the fixture's own place, host and counts and everything else at a plain default.
+ */
+function sampleTableOf(rows: DashboardRow[]): SampleTableData {
+  const samples: SampleRow[] = rows.flatMap((r) =>
+    r.sample_id === null
+      ? []
+      : [
+          {
+            sample_id: r.sample_id,
+            sample_number: r.sample_number ?? "",
+            kind: "net",
+            date_start: r.date_start,
+            date_end: r.date_start,
+            locality: r.locality,
+            county: r.county,
+            state_province: r.state_province,
+            country: "USA",
+            protocol: null,
+            near_trap: false,
+            trap_count: null,
+            specimen_count: r.specimen_count ?? 0,
+            specimen_total: r.specimen_count ?? 0,
+            specimens_pending: 0,
+            inat_observation_id: r.inat_observation_id,
+            observation_gone: r.observation_gone,
+            atlas_abbreviation: null,
+            host_name: r.host_name,
+            host_rank: r.host_rank,
+            host_inat_taxon_id: r.host_taxon_id === null ? null : BigInt(r.host_taxon_id),
+            host_name_taxon_id: null,
+            host_current_name: null,
+            host_family: null,
+            host_common_name: null,
+            latitude: r.latitude,
+            longitude: r.longitude,
+            coordinate_uncertainty_m: r.coordinate_uncertainty_m,
+            elevation_m: null,
+            location_source: null,
+            geoprivacy: r.geoprivacy,
+            taxon_geoprivacy: r.taxon_geoprivacy,
+            location_withheld: false,
+            blocking: r.findings.filter((f) => f.severity === "blocking").length,
+            warning: r.findings.filter((f) => f.severity === "warning").length,
+            mine: true,
+            printed: r.printed_count > 0,
+            labels_in_run: r.printing_count > 0,
+            locality_choices: null,
+            observed_locality: null,
+            locality_set_by_other: false,
+            // Entered here when there is no observation, so the table shows its Edit button.
+            entered: r.inat_observation_id === null,
+            entered_by_me: r.inat_observation_id === null,
+            entered_settled: false,
+          },
+        ],
+  );
+  return {
+    page: {
+      rows: samples,
+      total: samples.length,
+      collectors: new Map(),
+      programNames: new Map(),
+      stages: new Map(),
+      findings: new Map(),
+    },
+    atlases: [],
+    programs: [],
+    admin: false,
+  };
+}
 
 const WAITING: DashboardRow[] = [
   row({ pending_count: 3 }),
@@ -193,8 +267,6 @@ const FIXTURES: Array<{
         findings: [
           finding("locality_format", "longer than 18 chars (55); contains comma", "blocking"),
         ],
-        // The locality named from the coordinates, offered on the flag's line (beeline-7i6).
-        locality_suggestion: { locality: "Corvallis", basis: "town_limits" },
       }),
       row({
         sample_id: 5,
@@ -293,13 +365,13 @@ export function QcProof({ m }: { m: Messages }) {
     <DesignPage
       current="/design/qc"
       title="QC states"
-      lede="The dashboard rendered from fixture data, one panel per state it can be in. A flag marks the column it is about and states itself on the line under the row. Proof layout and copy here; the real page at / shows only your own samples."
+      lede="The dashboard rendered from fixture data, one panel per state it can be in. Each issue is a section with the Samples table of the samples that have it. Proof layout and copy here; the real page at / shows only your own samples."
     >
       {FIXTURES.map((state) => (
         <>
           <h2>{state.label}</h2>
           <Specimen>
-            <QcHome m={m} rows={state.rows} withOthers={state.withOthers} everSynced={state.everSynced} skipped={state.skipped} />
+            <QcHome m={m} rows={state.rows} sampleTable={sampleTableOf(state.rows)} withOthers={state.withOthers} everSynced={state.everSynced} skipped={state.skipped} />
           </Specimen>
         </>
       ))}

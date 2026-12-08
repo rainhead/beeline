@@ -253,7 +253,7 @@ describe("app scaffold", () => {
     const res = await app.request("/design/messages");
     expect(res.status).toBe(200);
     const body = await res.text();
-    expect(body).toContain("qc.summary");
+    expect(body).toContain("qc.waitingHeading");
     expect(body).toContain("qcInstructions.locality_format");
     expect(body).toContain("glossary.entries.sample.definition");
   });

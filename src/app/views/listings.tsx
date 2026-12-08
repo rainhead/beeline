@@ -112,10 +112,14 @@ function PlaceCell({ m, row }: { m: Messages; row: SampleRow | SpecimenRow }) {
 function HostCell({ m, row }: { m: Messages; row: SampleRow | SpecimenRow }) {
   if (row.host_name === null) {
     // iNaturalist gave the host an id Beeline has no name for (gh-250): say which taxon, linked, rather than "none".
-    return row.host_inat_taxon_id === null ? (
-      <Absent label={m.absence.none} />
-    ) : (
-      <a href={`https://www.inaturalist.org/taxa/${row.host_inat_taxon_id}`}>{m.qc.hostUnnamed(Number(row.host_inat_taxon_id))}</a>
+    if (row.host_inat_taxon_id === null) return <Absent label={m.absence.none} />;
+    return (
+      <>
+        <a href={`https://www.inaturalist.org/taxa/${row.host_inat_taxon_id}`}>
+          {row.host_current_name ?? m.qc.hostUnnamed(Number(row.host_inat_taxon_id))}
+        </a>
+        {row.near_trap && <Meta block>{m.listings.filters.nearTrap}</Meta>}
+      </>
     );
   }
   return (
@@ -486,15 +490,15 @@ function SpecimensCell({
   stages,
   flags,
   query,
-  reasons = true,
+  leaveOut = [],
 }: {
   m: Messages;
   row: SampleRow;
   stages: SampleStages | undefined;
   flags: readonly ListedFlag[];
   query: ListingQuery;
-  /** False where the page already says why the specimens are held back (a section of the front page). */
-  reasons?: boolean;
+  /** Rules the held-back line leaves out, because the page already says them (the front page's section for that rule). */
+  leaveOut?: readonly string[];
 }) {
   const f = m.listings.filters;
   const lines: Child[] = [];
@@ -517,10 +521,10 @@ function SpecimensCell({
       lines.push(
         <>
           <span class="nowrap">{f.labelsHeldBackCount(stages.held_back)}</span>
-          {reasons && blocking.length > 0 && (
+          {blocking.some((x) => !leaveOut.includes(x.rule)) && (
             <>
               {" "}
-              <Quiet>({flagNames(blocking)})</Quiet>
+              <Quiet>({flagNames(blocking.filter((x) => !leaveOut.includes(x.rule)))})</Quiet>
             </>
           )}
         </>,
@@ -1027,6 +1031,7 @@ function SampleCell({
   inatEdit = false,
   collectedWith = [],
   detail,
+  numberHref,
 }: {
   m: Messages;
   row: SampleRow;
@@ -1036,12 +1041,14 @@ function SampleCell({
   collectedWith?: readonly string[];
   /** What the finding the page's section is about says of this sample, where the section's heading does not. */
   detail?: Child;
+  /** Where the number links to, the sample's own page, where the page has no other way to it. */
+  numberHref?: string;
 }) {
   const name = m.listings.samples.sourceInaturalist;
   const observationUrl = inatEdit ? inatObservationEditUrl : inatObservationUrl;
   return (
     <>
-      {row.sample_number}
+      {numberHref === undefined ? row.sample_number : <a href={numberHref}>{row.sample_number}</a>}
       {row.inat_observation_id !== null && (
         <p class="fn-label links-out">
           {row.observation_gone ? <s>{name}</s> : <a href={observationUrl(row.inat_observation_id)}>{name}</a>}
@@ -1112,16 +1119,19 @@ function PlaceLine({ m, row, pencil }: { m: Messages; row: SampleRow; pencil: Ch
  * sample's collectors and its enterer (beeline-3vs.5), whatever an observation linked to it later says, and for an old
  * Beeline record with no observation to fix upstream, its collectors' own form (ADR 0004, beeline-2c3.8).
  */
+function editTarget(row: SampleRow, admin: boolean): string | null {
+  return row.entered && !row.printed && !row.labels_in_run && (admin || row.entered_by_me || (row.mine && !row.entered_settled))
+    ? `/samples/${row.sample_id}/trap`
+    : admin
+      ? sampleHref(row.sample_id)
+      : row.inat_observation_id === null && !row.entered && row.mine
+        ? `/samples/${row.sample_id}/edit`
+        : null;
+}
+
 function SampleAction({ m, row, admin }: { m: Messages; row: SampleRow; admin: boolean }) {
   const copy = m.listings.samples;
-  const edit =
-    row.entered && !row.printed && !row.labels_in_run && (admin || row.entered_by_me || (row.mine && !row.entered_settled))
-      ? `/samples/${row.sample_id}/trap`
-      : admin
-        ? sampleHref(row.sample_id)
-        : row.inat_observation_id === null && !row.entered && row.mine
-          ? `/samples/${row.sample_id}/edit`
-          : null;
+  const edit = editTarget(row, admin);
   return edit !== null ? (
     <LinkButton href={edit} variant="tonal" label={copy.editSample(row.sample_number)}>
       {copy.edit}
@@ -1149,13 +1159,17 @@ export function SampleTable(props: {
   path?: string;
   back?: string;
   plainHeaders?: boolean;
-  /** Link each observation to its edit page on iNaturalist, where the rows are there to be fixed. */
-  inatEdit?: boolean;
-  /** The front page's: no Collectors column (the others are named under the number), the Edit button only where the collector may correct the sample, a finding's detail under the number, no reasons after "held back". */
+  /** Link an observation to its edit page on iNaturalist where this says so: the rows are there to be fixed, but only by the observer. */
+  inatEdit?: (row: SampleRow) => boolean;
+  /** The front page's: no Collectors column (the others are named under the number), the Edit button only where the collector may correct the sample, a finding's detail under the number, after "held back" not the reason the section is about. */
   dashboard?: {
     collectedWith: ReadonlyMap<number, readonly string[]>;
     /** What the section's finding says of one sample, drawn under its number. */
     detail: (sampleId: number) => Child;
+    /** The rules the section is about: the held-back line does not name them again. */
+    leaveOut: readonly string[];
+    /** Added to the place editor's element ids, so a sample in two sections has each id once. */
+    idSuffix: string;
   };
 }) {
   const { m, query, page, atlases, admin, back } = props;
@@ -1165,8 +1179,8 @@ export function SampleTable(props: {
   const col = { m, path, query, homeAtlasCode: props.homeAtlas?.code, area: page.area };
   const dashboard = props.dashboard;
   // The front page names the other collectors under the number, and has the button only for a sample its collector
-  // may correct: one entered in Beeline, or an old record with no observation (SampleAction, ADR 0004).
-  const hasButton = (r: SampleRow) => r.entered || (r.inat_observation_id === null && r.mine);
+  // may correct, by SampleAction's rule: where it would say View, the cell is empty instead.
+  const hasButton = (r: SampleRow) => editTarget(r, admin) !== null;
   const shown = (c: CellColumn<SampleRow>) =>
     dashboard === undefined ||
     (c.label !== copy.colCollectors && (c.label !== copy.colActions || page.rows.some(hasButton)));
@@ -1188,7 +1202,7 @@ export function SampleTable(props: {
           // Text such as OBAS-00657, not a number, whatever the sort menu calls it.
           align: "code",
           cell: (row) => (
-            <SampleCell m={m} row={row} inatEdit={props.inatEdit} collectedWith={dashboard?.collectedWith.get(row.sample_id)} detail={dashboard?.detail(row.sample_id)} />
+            <SampleCell m={m} row={row} inatEdit={props.inatEdit?.(row) ?? false} collectedWith={dashboard?.collectedWith.get(row.sample_id)} detail={dashboard?.detail(row.sample_id)} numberHref={dashboard === undefined ? undefined : sampleHref(row.sample_id)} />
           ),
         },
         {
@@ -1220,6 +1234,7 @@ export function SampleTable(props: {
                 printed={row.printed}
                 back={back ?? listingHref(path, query)}
                 popover
+                idSuffix={dashboard?.idSuffix}
               />
             ) : null;
             return (
@@ -1322,7 +1337,7 @@ export function SampleTable(props: {
               stages={page.stages?.get(row.sample_id)}
               flags={page.findings?.get(row.sample_id) ?? []}
               query={query}
-              reasons={dashboard === undefined}
+              leaveOut={dashboard?.leaveOut}
             />
           ),
         },

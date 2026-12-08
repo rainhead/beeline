@@ -1286,6 +1286,18 @@ export interface ListingPageOptions {
    */
   withTableCells?: boolean;
   /**
+   * False skips reading each sample's collectors (`Page.collectors` is then empty), for a page whose table draws no
+   * Collectors column: the front page names the other collectors from its own read (beeline-kkzd).
+   */
+  withCollectors?: boolean;
+  /**
+   * Each sample's flags, where the caller has read them already (the front page, beeline-kkzd). The page then does
+   * not read the flag roll-up, which computes every rule over every sample in the store (about 150 ms on the
+   * production store, whatever the page's size): `Page.findings` and the stages' blocked samples come from this, and
+   * the rows' own `blocking` and `warning` counts are 0.
+   */
+  flags?: ReadonlyMap<number, readonly ListedFlag[]>;
+  /**
    * How to read a host's names (nameHosts). `all`, the default, reads the
    * current name, family and common name of the hosts on the page from the
    * view; `common`, for the pages, only the common name, which is cheaper;
@@ -1509,9 +1521,10 @@ async function nameHosts(db: Kysely<Database>, rows: HostNames[], detail: "commo
           .where(({ not, exists, selectFrom }) =>
             not(exists(selectFrom("inat_taxon_absent as a").select("a.inat_taxon_id").whereRef("a.inat_taxon_id", "=", "t.inat_taxon_id"))),
           )
-          .select(["t.inat_taxon_id", "n.common_name"])
+          .select(["t.inat_taxon_id", "t.name", "n.common_name"])
           .execute();
-        for (const d of direct) byId.set(BigInt(d.inat_taxon_id), { name: null, family: null, common: d.common_name });
+        // Its own current taxon, so its name is the taxon's: the Host plant cell names a host Beeline holds no name for by it.
+        for (const d of direct) byId.set(BigInt(d.inat_taxon_id), { name: d.name, family: null, common: d.common_name });
         // What is left is retired or absent, whose current taxon needs working out. A taxon the cache does not
         // hold has no row in the view, so asking for it finds nothing.
         viaView = ids.filter((id) => !byId.has(id));
@@ -2537,6 +2550,15 @@ export async function listSamples(
     .orderBy("s.entity_id")
     .limit(limit)
     .offset(offset);
+  // Where the caller named the samples and said which are blocked, what the rows' cells read besides the rows
+  // (stages, program names) needs nothing from the rows, so it is read while they are (beeline-kkzd).
+  const early =
+    opts.ids !== undefined && opts.flags !== undefined
+      ? {
+          stages: opts.withStages === true ? sampleStages(db, new Map(opts.ids.map((id) => [id, blockedBy(opts.flags!, id)] as const))) : undefined,
+          programNames: opts.withTableCells === true ? nameSamplePrograms(db, opts.ids) : undefined,
+        }
+      : undefined;
   const [rows, count] = await Promise.all([
     db
       .with("pg", () => pageKeys)
@@ -2558,7 +2580,7 @@ export async function listSamples(
       .leftJoin("method as mth", "mth.code", "smt.method_code")
       // The flag roll-up, as `qc`: the page's own copy of it where the page was chosen by it, else computed here.
       .$if(rolled, (qb) => qb.leftJoin("pg as qc", "qc.sample_id", "s.entity_id"))
-      .$if(!rolled, (qb) =>
+      .$if(!rolled && opts.flags === undefined, (qb) =>
         qb.leftJoin(
           (eb) =>
             eb
@@ -2606,9 +2628,9 @@ export async function listSamples(
         "s.geoprivacy",
         "s.taxon_geoprivacy",
         hidden.as("location_withheld"),
-        blockingCount.as("blocking"),
-        warningCount.as("warning"),
-        sql<string | null>`qc.flag_list`.as("flag_list"),
+        opts.flags !== undefined && !rolled ? sql<number>`0`.as("blocking") : blockingCount.as("blocking"),
+        opts.flags !== undefined && !rolled ? sql<number>`0`.as("warning") : warningCount.as("warning"),
+        opts.flags !== undefined && !rolled ? sql<string | null>`CAST(NULL AS TEXT)`.as("flag_list") : sql<string | null>`qc.flag_list`.as("flag_list"),
         sql<boolean>`EXISTS (SELECT 1 FROM sample_collector mine
                              WHERE mine.sample_id = s.entity_id AND mine.person_id = ${personId})`.as("mine"),
         sql<boolean>`EXISTS (SELECT 1 FROM printed_sample ps WHERE ps.sample_id = s.entity_id)`.as("printed"),
@@ -2639,13 +2661,18 @@ export async function listSamples(
   const ids = sampleRows.map((r) => r.sample_id);
   if (opts.withLocalityChoices === true) await nameLocalityChoices(db, sampleRows);
   else for (const r of sampleRows) r.locality_choices = null;
-  const findings = new Map(sampleRows.map((r) => [r.sample_id, parseFlags(r.flag_list)] as const));
+  const findings = new Map(
+    sampleRows.map((r) => [r.sample_id, opts.flags !== undefined ? [...(opts.flags.get(r.sample_id) ?? [])] : parseFlags(r.flag_list)] as const),
+  );
   const cells = opts.withTableCells === true;
   const [collectors, stages, programNames] = await Promise.all([
-    collectorsOf(db, ids, { withPrograms: cells }),
+    opts.withCollectors === false ? Promise.resolve(new Map<number, ListedCollector[]>()) : collectorsOf(db, ids, { withPrograms: cells }),
     // A sample is blocked where its flags, which this page has read already, include a blocking one.
-    opts.withStages === true ? sampleStages(db, new Map(sampleRows.map((r) => [r.sample_id, Number(r.blocking) > 0] as const))) : undefined,
-    cells ? nameSamplePrograms(db, ids) : Promise.resolve(undefined),
+    early?.stages ??
+      (opts.withStages === true
+        ? sampleStages(db, new Map(sampleRows.map((r) => [r.sample_id, opts.flags !== undefined ? blockedBy(opts.flags, r.sample_id) : Number(r.blocking) > 0] as const)))
+        : undefined),
+    early?.programNames ?? (cells ? nameSamplePrograms(db, ids) : Promise.resolve(undefined)),
   ]);
   return {
     rows: sampleRows,
@@ -2686,6 +2713,10 @@ export async function samplesCountQuery(
  * printing, and, on the sample page, what its findings say (the listing leaves
  * `details` empty).
  */
+/** Whether a flag among these blocks the sample from printing. */
+const blockedBy = (flags: ReadonlyMap<number, readonly ListedFlag[]>, id: number): boolean =>
+  (flags.get(id) ?? []).some((f) => f.severity === "blocking");
+
 export interface ListedFlag {
   rule: QcRuleName;
   severity: "blocking" | "warning";

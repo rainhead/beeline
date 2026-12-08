@@ -33,6 +33,7 @@ const row = (over: Partial<DashboardRow>): DashboardRow => ({
   sample_id: 1,
   inat_observation_id: 123456789n,
   observation_gone: false,
+  observed_by_person: true,
   sample_number: "3",
   date_start: new Date("2026-07-14T12:00:00"),
   locality: "Corvallis",

@@ -88,7 +88,7 @@ describe("Use this locality", () => {
     const { appFor, conn, sampleId, sampleOverlayPath } = await setup();
     const alice = appFor("alice");
     // The front page offers it in the Place column's pencil.
-    expect(await (await alice.request("/")).text()).toMatch(/<datalist id="place-\d+-choices">[^]*<option value="Finley NWR"/);
+    expect(await (await alice.request("/")).text()).toMatch(/<datalist id="place-\d+[-\w]*-choices">[^]*<option value="Finley NWR"/);
     const res = await post(alice, `/samples/${sampleId}/suggested-locality`, { locality: "Finley NWR" });
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe(`/samples/${sampleId}`);

@@ -1,6 +1,6 @@
 import type { Child } from "hono/jsx";
 import { EMPTY_QUERY, listingHref, MINE, type AtlasOption, type Page, type SampleRow } from "../listings.js";
-import { SampleTable } from "./listings.js";
+import { placeEditable, SampleTable } from "./listings.js";
 import { PencilIcon } from "./icons.js";
 import type { Batches } from "../your-bees.js";
 import { BatchList } from "./your-bees.js";
@@ -86,6 +86,8 @@ export interface DashboardRow {
    * form corrects only a sample that cites no observation.
    */
   observation_gone: boolean;
+  /** The person the page is for made the observation, so its edit page on iNaturalist is theirs to open; samples only. */
+  observed_by_person: boolean;
   /** Null only for an observation whose sample number was left blank. */
   sample_number: string | null;
   date_start: Date;
@@ -241,6 +243,8 @@ interface Section {
   heading: string;
   severity: QcSeverity;
   ids: Set<number>;
+  /** The missing field a section is for, null for the rule's other sections. */
+  field: string | null;
   /** What each sample's finding says of it, where that is more than the heading does. */
   findings: Map<number, Finding>;
 }
@@ -266,7 +270,7 @@ function groupByIssue(m: Messages, rows: DashboardRow[]): { sections: Section[];
       for (const field of missing.length === 0 ? [null] : missing) {
         const key = field === null ? f.rule_name : `${f.rule_name}:${field}`;
         const heading = field === null ? ruleName(m, f.rule_name) : (m.listings.status.flagMissing[field] ?? field);
-        const section = sections.get(key) ?? { key, rule: f.rule_name, heading, severity: f.severity, ids: new Set<number>(), findings: new Map<number, Finding>() };
+        const section = sections.get(key) ?? { key, rule: f.rule_name, heading, severity: f.severity, ids: new Set<number>(), field, findings: new Map<number, Finding>() };
         section.ids.add(row.sample_id);
         section.findings.set(row.sample_id, f);
         sections.set(key, section);
@@ -275,8 +279,13 @@ function groupByIssue(m: Messages, rows: DashboardRow[]): { sections: Section[];
   }
   const ruleOrder = [...DASHBOARD_RULES];
   const severityRank = (s: Section) => (s.severity === "blocking" ? 0 : 1);
+  // Within a rule, the sections for a missing field keep the catalog's order of the fields, not the order the
+  // samples were met in, which follows whichever is newest.
+  const fieldOrder = Object.keys(m.listings.status.flagMissing);
+  const fieldRank = (s: Section) => (s.field === null ? -1 : fieldOrder.indexOf(s.field));
   const ordered = [...sections.values()].sort(
-    (a, b) => severityRank(a) - severityRank(b) || ruleOrder.indexOf(a.rule) - ruleOrder.indexOf(b.rule),
+    (a, b) =>
+      severityRank(a) - severityRank(b) || ruleOrder.indexOf(a.rule) - ruleOrder.indexOf(b.rule) || fieldRank(a) - fieldRank(b),
   );
   return { sections: ordered, waiting };
 }
@@ -302,7 +311,12 @@ function IssueSections({
   const { sections, waiting } = groupByIssue(m, rows);
   // Each row is there to be fixed, so its observation opens on iNaturalist's edit page, except where the fix is
   // identifying the host plant, which is done on the observation's own page.
-  const table = (ids: Set<number>, inatEdit: boolean, detail: (sampleId: number) => Child = () => null) => (
+  // Only the observer can open it, so a collector who did not make the observation is sent to its page instead.
+  const observer = new Set(rows.flatMap((r) => (r.sample_id !== null && r.observed_by_person ? [r.sample_id] : [])));
+  const table = (
+    ids: Set<number>,
+    how: { inatEdit: boolean; detail?: (sampleId: number) => Child; leaveOut?: readonly string[]; idSuffix: string },
+  ) => (
     <SampleTable
       m={m}
       query={EMPTY_QUERY}
@@ -310,15 +324,15 @@ function IssueSections({
       page={{ ...sampleTable.page, rows: sampleTable.page.rows.filter((r) => ids.has(r.sample_id)) }}
       back="/"
       plainHeaders
-      inatEdit={inatEdit}
-      dashboard={{ collectedWith: withOthers, detail }}
+      inatEdit={how.inatEdit ? (r) => observer.has(r.sample_id) : undefined}
+      dashboard={{ collectedWith: withOthers, detail: how.detail ?? (() => null), leaveOut: how.leaveOut ?? [], idSuffix: how.idSuffix }}
     />
   );
   // A required field's heading names the field already, so nothing is added; any other finding's own words go under the number.
   const detailOf = (section: Section) => (sampleId: number) => {
     const f = section.findings.get(sampleId);
     if (f === undefined || section.rule === "missing_required_field") return null;
-    if (f.details === null && f.detail_taxon_name === null) return null;
+    if (!f.details && !f.detail_taxon_name) return null;
     return (
       <FindingDetail
         details={f.details}
@@ -337,8 +351,10 @@ function IssueSections({
   );
   return (
     <>
-      {sections.map((section) => {
-        const fix = m.qc.sectionFix[section.key] ?? m.qc.sectionFix[section.rule];
+      {sections.map((section, i) => {
+        // The sentence sends the reader to a pencil, so it is said only where a row in the section has one.
+        const pencilShown = sampleTable.page.rows.some((r) => section.ids.has(r.sample_id) && placeEditable(r, sampleTable.admin));
+        const fix = pencilShown ? (m.qc.sectionFix[section.key] ?? m.qc.sectionFix[section.rule]) : undefined;
         return (
           <>
             <h2>
@@ -354,7 +370,12 @@ function IssueSections({
                 section.rule}
               {fix !== undefined && <> {fix(pencil)}</>}
             </p>
-            {table(section.ids, section.rule !== "non_tracheophyte_host", detailOf(section))}
+            {table(section.ids, {
+              inatEdit: section.rule !== "non_tracheophyte_host",
+              detail: detailOf(section),
+              leaveOut: [section.rule],
+              idSuffix: `-s${i}`,
+            })}
           </>
         );
       })}
@@ -364,7 +385,7 @@ function IssueSections({
             {m.qc.waitingHeading} · {m.format.number(waiting.size)}
           </h2>
           <p>{m.qc.waitingNote}</p>
-          {table(waiting, false)}
+          {table(waiting, { inatEdit: false, idSuffix: "-waiting" })}
         </>
       )}
       {children}

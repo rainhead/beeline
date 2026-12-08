@@ -97,7 +97,7 @@ function section(body: string, heading: string): string {
 
 /** The sample numbers a part of the page lists, in order: the first cell of each row. */
 function listed(html: string): string[] {
-  return [...html.matchAll(/<td class="align-code">([^<]+)/g)].map((m) => m[1]!);
+  return [...html.matchAll(/<td class="align-code">(?:<a href="[^"]*">)?([^<]+)/g)].map((m) => m[1]!);
 }
 
 /** Every sample number on the page, whatever its section. */
@@ -204,8 +204,8 @@ describe("the front page", () => {
     await conn.run(`UPDATE sample SET state_province = NULL WHERE sample_number = 'A-8'`);
     const body = await (await app.request("/")).text();
     expect(headings(body).map((h) => h.replace(/ · \d+/, ""))).toEqual([
-      "No locality blocks printing",
       "No state blocks printing",
+      "No locality blocks printing",
       "Unknown state heads-up",
       "Labels on their way",
       "Still at 0 specimens heads-up",
@@ -223,6 +223,11 @@ describe("the front page", () => {
        VALUES (123999, DATE '${currentSeasonDate(7, 14)}', 501, 'alice', '30', '3', 47219, 'Apis mellifera', 'species', false)`,
     );
     await conn.run(`UPDATE sample SET inat_observation_id = 123400 WHERE sample_number = 'A-8'`);
+    // Alice made the observation behind A-7, so its edit page is hers to open (the volunteer who did not: test/front-page-reader.test.ts).
+    await conn.run(
+      `INSERT INTO observation_field (inat_id, observed_on, user_id, user_login, sample_number_raw, specimen_count_raw)
+       VALUES (123456, DATE '${currentSeasonDate(7, 14)}', 501, 'alice', '7', '3')`,
+    );
     const body = await (await app.request("/")).text();
     // To fix the sample's place, the edit page.
     expect(section(body, "No locality")).toContain('<a href="https://www.inaturalist.org/observations/123456/edit">iNaturalist</a>');
@@ -248,10 +253,10 @@ describe("the front page", () => {
     expect(body).not.toContain("https://www.inaturalist.org/observations/123456");
   });
 
-  it("shows the Edit button on samples entered in Beeline and on old records the collector may correct, not on the rest", async () => {
+  it("shows the Edit button on samples entered in Beeline and on old records the collector may correct", async () => {
     const { app, conn, alice } = await qcApp();
     const before = await (await app.request("/")).text();
-    // A-7 is backed by an observation and B-12 is Bob's with no observation: B-12 is Alice's to correct too.
+    // B-12 is Bob's with no observation: Alice's to correct too. Who may use which button is in test/front-page-reader.test.ts.
     const rowOf = (html: string, n: string) => {
       const at = html.indexOf(`>${n}<`);
       return html.slice(html.lastIndexOf("<tr>", at), html.indexOf("</tr>", at));
@@ -259,7 +264,6 @@ describe("the front page", () => {
     const missing = section(before, "No locality");
     // (The test app is in development, where everyone is staff, so the button goes to the sample page.)
     expect(rowOf(missing, "B-12")).toContain('aria-label="Edit sample B-12"');
-    expect(rowOf(missing, "A-7")).toContain('<td class="actions"></td>');
     // A trap sample Alice entered herself, with no observation behind it, and a flaw in it.
     const entered = await insertCleanSample(conn, {
       collector_id: String(alice),
@@ -270,10 +274,9 @@ describe("the front page", () => {
     await conn.run(`INSERT INTO sample_entry (sample_id, entered_by) VALUES (${entered}, ${alice})`);
     const after = section(await (await app.request("/")).text(), "No locality");
     expect(rowOf(after, "T-1")).toContain(`<a class="button tonal" href="/samples/${entered}/trap" aria-label="Edit sample T-1">Edit</a>`);
-    expect(rowOf(after, "A-7")).toContain('<td class="actions"></td>');
   });
 
-  it("says under the number what a finding says of that sample: the accuracy, the host taxon, a staff note", async () => {
+  it("says under the number what a finding says of that sample: the accuracy and the host taxon (a staff hold's note is in test/holds-and-waivers.test.ts)", async () => {
     const { app, conn, alice } = await qcApp();
     await conn.run(`INSERT INTO inat_account (person_id, inat_user_id, login) VALUES (${alice}, 501, 'alice')`);
     await conn.run(`UPDATE sample_location SET coordinate_uncertainty_m = 3200 WHERE sample_id = (SELECT entity_id FROM sample WHERE sample_number = 'A-8')`);
@@ -291,7 +294,8 @@ describe("the front page", () => {
     // The accuracy is the section's own detail, not its heading.
     const accuracy = headings(body).find((h) => h.startsWith("Location not precise enough"));
     expect(accuracy, "a section for the accuracy").toBeDefined();
-    expect(section(body, "Location not precise enough")).toContain("3200");
+    const accuracyRow = section(body, "Location not precise enough");
+    expect(accuracyRow.slice(accuracyRow.indexOf("A-8"))).toContain("3200");
   });
 
   it("names the other collectors under the number, in place of the Collectors column", async () => {
@@ -299,8 +303,8 @@ describe("the front page", () => {
     const body = await (await app.request("/")).text();
     expect(body).not.toContain("Collectors</th>");
     // Bob's trap line, which Alice ran with him: one sample needs fixing, one only waits on labels.
-    expect(section(body, "No locality")).toContain('B-12<p class="fn-label">collected with Bob</p>');
-    expect(section(body, "Labels on their way")).toContain('B-11<p class="fn-label">collected with Bob</p>');
+    expect(section(body, "No locality")).toContain('B-12</a><p class="fn-label">collected with Bob</p>');
+    expect(section(body, "Labels on their way")).toContain('B-11</a><p class="fn-label">collected with Bob</p>');
     // Her own samples say nothing of the kind.
     expect(body.match(/collected with/g)?.length).toBe(2);
   });
@@ -314,7 +318,7 @@ describe("the front page", () => {
        FROM sample_location l JOIN sample s ON s.entity_id = l.sample_id WHERE s.sample_number = 'A-8'`,
     );
     const offered = section(await (await app.request("/")).text(), "Locality won't fit on the label");
-    expect(offered).toMatch(/<datalist id="place-\d+-choices">.*<option value="Corvallis" label="town"/);
+    expect(offered).toMatch(/<datalist id="place-\d+[-\w]*-choices">.*<option value="Corvallis" label="town"/);
     // That a printed sample's pencil goes is the Samples table's rule, held in samples-table-columns.test.ts.
   });
 

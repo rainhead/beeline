@@ -30,6 +30,7 @@ export function PlaceEdit({
   printed = false,
   back,
   popover = false,
+  idSuffix = "",
 }: {
   m: Messages;
   sampleId: number;
@@ -50,6 +51,8 @@ export function PlaceEdit({
   back: string;
   /** Drawn in a table cell: the editor floats over the rows below rather than reflowing the table. */
   popover?: boolean;
+  /** Added to the element ids, where the same sample is drawn twice on a page. */
+  idSuffix?: string;
 }) {
   const t = m.listings.samples.placeEdit;
   // iNaturalist's own name first, then Beeline's, best first, then what the
@@ -67,7 +70,7 @@ export function PlaceEdit({
   add(observed, t.noteInaturalist);
   suggestions.forEach((s) => add(s.locality, t.noteBasis[s.basis]));
   add(locality, t.noteCurrent);
-  const id = `place-${sampleId}`;
+  const id = `place-${sampleId}${idSuffix}`;
   return (
     <InlineEdit label={t.open(sampleNumber)} action={`/samples/${sampleId}/place`} back={back} save={t.save} cancel={t.cancel} popover={popover}>
       <Combobox id={id} name="locality" label={t.label} labelHidden value={locality} choices={choices} free={free} />

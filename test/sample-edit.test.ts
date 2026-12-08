@@ -67,7 +67,7 @@ const post = async (
 ) => app.request(path, { method: "POST", body: new URLSearchParams(body) });
 
 describe("in-app editing of non-iNat samples", () => {
-  it("offers the edit form, prefilled with current values, to a sample the QC home lists", async () => {
+  it("offers an Edit button on the front page, and the edit form, prefilled with current values, for a sample the front page lists", async () => {
     const { app, beaSample } = await editApp();
     // The front page lists the sample, with the Samples table's Edit button: it has no observation to fix upstream.
     const home = await (await app.request("/")).text();

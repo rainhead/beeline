@@ -256,6 +256,7 @@ import {
   atlasOptions,
   scopePrograms,
   BY_SAMPLE_NUMBER,
+  type ListedFlag,
   CSV_ROW_LIMIT,
   ALL,
   EMPTY_QUERY,
@@ -990,6 +991,37 @@ export function createApp({
       .where("person_id", "=", personId)
       .executeTakeFirst()) ?? null;
 
+  // The samples on the front page, read the way the Samples listing reads them, by id (beeline-kkzd). Everything
+  // the page's table does not draw is left unread: the total, the collectors (the other collectors come from the
+  // dashboard's own read) and the menus' options, since the headings carry no menus.
+  const dashboardSampleTable = async (
+    c: Context<AppEnv>,
+    sampleIds: number[],
+    personId: number,
+    flags: ReadonlyMap<number, ListedFlag[]>,
+  ) => {
+    const admin = c.get("admin");
+    if (sampleIds.length === 0) {
+      return { page: { rows: [], total: 0, collectors: new Map() }, atlases: [], programs: [], admin };
+    }
+    const listed = await listSamples(db, { ...EMPTY_QUERY, scope: ALL }, personId, readerOf(c), {
+      ids: sampleIds,
+      limit: sampleIds.length,
+      offset: 0,
+      withTotal: false,
+      hostNames: "common",
+      withLocalityChoices: true,
+      withTableCells: true,
+      withCollectors: false,
+      flags,
+      withStages: true,
+    });
+    // Put back in the order the dashboard chose.
+    const byId = new Map(listed.rows.map((r) => [r.sample_id, r] as const));
+    const page = { ...listed, rows: sampleIds.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])) };
+    return { page, atlases: [], programs: [], admin };
+  };
+
   // The front page: your samples that want something this season, in sections
   // by issue (src/app/dashboard.ts, beeline-kkzd), and after a check of
   // iNaturalist, what it found.
@@ -1006,18 +1038,7 @@ export function createApp({
     // The samples on the page are drawn by the Samples listing's own table (beeline-kkzd), so they are read the way
     // the listing reads them, by id, and put back in the order the page chose.
     const sampleIds = dashboard.rows.flatMap((r) => (r.sample_id === null ? [] : [r.sample_id]));
-    const listed = await listSamples(db, { ...EMPTY_QUERY, scope: ALL }, personId, readerOf(c), {
-      ids: sampleIds,
-      limit: Math.max(sampleIds.length, 1),
-      offset: 0,
-      withTotal: false,
-      hostNames: "common",
-      withLocalityChoices: true,
-      withTableCells: true,
-      withStages: true,
-    });
-    const byId = new Map(listed.rows.map((r) => [r.sample_id, r] as const));
-    const samples = { ...listed, rows: sampleIds.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])) };
+    const sampleTable = await dashboardSampleTable(c, sampleIds, personId, dashboard.flags);
     const check =
       inatCheck === undefined || mintConn === undefined
         ? undefined
@@ -1033,12 +1054,7 @@ export function createApp({
         <QcHome
           m={m}
           rows={dashboard.rows}
-          sampleTable={{
-            page: samples,
-            atlases: await atlasOptions(db),
-            programs: await scopePrograms(db),
-            admin: c.get("admin"),
-          }}
+          sampleTable={sampleTable}
           withOthers={dashboard.withOthers}
           everSynced={dashboard.everSynced}
           settledFlagged={dashboard.settledFlagged}

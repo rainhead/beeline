@@ -320,7 +320,7 @@ describe("importing the snapshot file", () => {
     expect(await readFile(file.log, "utf8").catch(() => "")).toBe(logBefore);
     const writes = ran.filter((s) => touches("sample_state")(s) || touches("sample_change")(s));
     expect(writes).toHaveLength(1);
-    expect(writes[0]).toMatch(/INSERT INTO sample_change[\s\S]*MERGE INTO sample_state/);
+    expect(writes[0]).toMatch(/INSERT INTO sample_change[\s\S]*INSERT INTO sample_state/);
   });
 
   it("does not believe ids a file from another store holds, and still ends with a row for each sample", async () => {
@@ -394,7 +394,7 @@ describe("importing the snapshot file", () => {
     await setLocality(id, "Alsea");
     const logBefore = await readFile(file.log, "utf8").catch(() => "");
     const failing: StateReader = async (sql) => {
-      if (/MERGE INTO sample_state/.test(sql)) throw new Error("the disk is full");
+      if (/(MERGE|INSERT) INTO sample_state\b/.test(sql)) throw new Error("the disk is full");
       return read()(sql);
     };
     const first = await recordSampleChanges(failing, paths(), { source: "reconcile", at: AT });
@@ -409,6 +409,47 @@ describe("importing the snapshot file", () => {
     const boot = await bootSampleHistory(read(), paths(), { source: "reconcile", at: AT });
     expect(boot.imported).toMatchObject({ imported: true, appended: 1 });
     expect(await changeRows()).toBe(1n);
+  });
+});
+
+describe("the import's staging table", () => {
+  const paths = () => ({ ...table, state: file.state, log: file.log });
+  const tablesNamed = async () => (await rows(conn, "SELECT table_name FROM information_schema.tables WHERE table_name = 'sample_state_import'")).length;
+
+  it("takes the rows in through an appender, leaves no staging table, and writes what the statement-only path writes", async () => {
+    await sample("1");
+    await sample("2");
+    await recordSampleChanges(read(), file, { source: "reconcile", at: AT });
+    const { ran, reader } = spy();
+    const viaAppender = Object.assign(reader, { append: read().append });
+    const boot = await bootSampleHistory(viaAppender, paths(), { source: "reconcile", at: AT });
+    expect(boot.imported).toMatchObject({ imported: true, rows: 2 });
+    expect(ran.some((s) => /INSERT INTO sample_state \(.*SELECT .* FROM sample_state_import/s.test(s))).toBe(true);
+    expect(await tablesNamed()).toBe(0);
+    expect(await stateRows()).toBe(2n);
+    // The skipped pass after the import leaves a second boot with nothing to do.
+    expect(boot.pass).toMatchObject({ appended: 0, refused: null });
+    expect((await bootSampleHistory(read(), paths(), { source: "reconcile", at: AT })).imported.imported).toBe(false);
+  });
+
+  it("a failure in the transaction leaves no rows, no entries and no staging table", async () => {
+    await sample("1");
+    const id = (await rows(conn, "SELECT min(entity_id) FROM sample"))[0]![0] as number;
+    await recordSampleChanges(read(), file, { source: "reconcile", at: AT });
+    await setLocality(id, "Alsea");
+    const failing = Object.assign(
+      async (sql: string) => {
+        if (/^\s*BEGIN TRANSACTION/.test(sql)) throw new Error("the disk is full");
+        return read()(sql);
+      },
+      { append: read().append },
+    ) as StateReader;
+    const result = await bootSampleHistory(failing, paths(), { source: "reconcile", at: AT });
+    expect(result.imported.refused).toMatch(/could not be imported.*the disk is full/);
+    expect(await tablesNamed()).toBe(0);
+    expect(await stateRows()).toBe(0n);
+    expect(await changeRows()).toBe(0n);
+    expect(await exists(file.state)).toBe(true);
   });
 });
 

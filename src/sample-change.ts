@@ -1349,6 +1349,10 @@ const mergeStatement = (rows: readonly SampleState[]): string =>
      THEN UPDATE SET ${STATE_COLUMNS.map((c) => `${c} = s.${c}`).join(", ")}
    WHEN NOT MATCHED THEN INSERT (${TABLE_COLUMNS.join(", ")}) VALUES (${TABLE_COLUMNS.map((c) => `s.${c}`).join(", ")})`;
 
+/** Rows into `sample_state` that are known not to be there (the import into an empty table). */
+const stateInsertStatement = (rows: readonly SampleState[]): string =>
+  `INSERT INTO sample_state (${TABLE_COLUMNS.join(", ")}) VALUES ${rows.map(valuesRow).join(",\n  ")}`;
+
 const upsertStatement = (rows: readonly SampleState[]): string =>
   `INSERT INTO sample_state (${TABLE_COLUMNS.join(", ")}) VALUES ${rows.map(valuesRow).join(", ")}
    ON CONFLICT (sample_id) DO UPDATE SET ${STATE_COLUMNS.map((c) => `${c} = excluded.${c}`).join(", ")}`;
@@ -1391,7 +1395,10 @@ const tableBackend = (read: StateReader): SnapshotBackend => ({
   async read(ids, current) {
     const wanted = ids === null ? null : numericIds(ids);
     const where = wanted === null ? "" : wanted.length === 0 ? "WHERE false" : `WHERE sample_id IN (${wanted.join(", ")})`;
-    const raw = await read(`SELECT ${READ_COLUMNS} FROM sample_state ${where}`);
+    // As one JSON text, parsed here: 71,000 rows handed back as objects by the driver took four times as long to read
+    // at 12% of a core as the same rows as text (measured on the backup of 2026-12-07).
+    const [packed] = await read(`SELECT to_json(list(t)) AS rows FROM (SELECT ${READ_COLUMNS} FROM sample_state ${where}) t`);
+    const raw: Record<string, unknown>[] = packed?.rows == null ? [] : JSON.parse(String(packed.rows));
     // A narrowed pass reads only its own samples' rows; none found is not the same as an empty snapshot.
     const empty = raw.length > 0 ? false : wanted === null ? true : (await read("SELECT 1 AS present FROM sample_state LIMIT 1")).length === 0;
     const filled = new Set<string>();
@@ -2357,12 +2364,14 @@ export interface SnapshotImport {
   seeded: number;
   /** Rows of the file that had no id once the pass was done with them, which a table cannot hold. */
   dropped: number;
+  /** The pass over the file that the import ran, when it imported: what a full pass over the table would find straight after is nothing. */
+  pass: SampleRecordResult | null;
   /** The table already held rows, so the file was set aside as `<file>.ignored-<date>` and nothing was imported. */
   tableWasFilled: boolean;
   refused: string | null;
 }
 
-const NOT_IMPORTED: SnapshotImport = { imported: false, rows: 0, appended: 0, seeded: 0, dropped: 0, tableWasFilled: false, refused: null };
+const NOT_IMPORTED: SnapshotImport = { imported: false, pass: null, rows: 0, appended: 0, seeded: 0, dropped: 0, tableWasFilled: false, refused: null };
 
 /**
  * Per snapshot file: what the process decided about it, and the file's size and modification time when it did. An
@@ -2522,18 +2531,34 @@ async function importFile(read: StateReader, paths: SampleLogPaths, source: Samp
         `Move the file aside and the next pass takes the store as its baseline.`,
     };
   }
-  // The entries the pass found and the rows it ends with, in one transaction.
-  await commitPass(
-    read,
-    paths,
-    { at: at ?? new Date().toISOString(), source },
-    (await readStoreOrigin(read)).identity,
-    out.markers,
-    out.rows,
-    chunks([...byId.values()], WRITE_CHUNK).map(mergeStatement),
-  );
+  // The entries the pass found and the rows it ends with, in one transaction. The rows go in through a staging table
+  // that an appender fills, where the reader has one: 71,000 rows as SQL text took 20 s to parse at full speed
+  // and about six minutes at 12% of a core (measured on the backup of 2026-12-07).
+  const imported = [...byId.values()];
+  const staging = "sample_state_import";
+  const staged = read.append !== undefined;
+  if (staged) {
+    await read(`DROP TABLE IF EXISTS ${staging}`);
+    await read(`CREATE TABLE ${staging} AS SELECT ${TABLE_COLUMNS.join(", ")} FROM sample_state LIMIT 0`);
+  }
+  try {
+    if (staged) await read.append!(staging, imported.map((s) => [Number(s.id), ...STATE_COLUMNS.map((c) => s.fields[c as SampleField] ?? "")]));
+    await commitPass(
+      read,
+      paths,
+      { at: at ?? new Date().toISOString(), source },
+      (await readStoreOrigin(read)).identity,
+      out.markers,
+      out.rows,
+      staged
+        ? [`INSERT INTO sample_state (${TABLE_COLUMNS.join(", ")}) SELECT ${TABLE_COLUMNS.join(", ")} FROM ${staging}`, `DROP TABLE ${staging}`]
+        : chunks(imported, WRITE_CHUNK).map(stateInsertStatement),
+    );
+  } finally {
+    if (staged) await read(`DROP TABLE IF EXISTS ${staging}`).catch(() => {});
+  }
   await rename(paths.state, `${paths.state}.imported`);
-  return { imported: true, rows: byId.size, appended: out.rows.length, seeded: pass.seeded, dropped: 0, tableWasFilled, refused: null };
+  return { imported: true, pass, rows: byId.size, appended: out.rows.length, seeded: pass.seeded, dropped: 0, tableWasFilled, refused: null };
 }
 
 export interface BootSampleHistory {
@@ -2553,6 +2578,13 @@ export function bootSampleHistory(read: StateReader, paths: SampleLogPaths, opts
     await journalBeforePass(read, paths);
     const imported = await tryImport(read, paths, opts.source, opts.at);
     if (imported.refused !== null) return { imported, pass: refusedResult(imported.refused) };
+    // The import's own pass has just compared the store with the file and written the result, so a pass over the table
+    // would find nothing: it is skipped, since it costs as much again as the import. The one thing that pass would
+    // add is a restart row, for a store put back to before the file's last ids, and that is asked for here.
+    if (imported.imported && imported.pass !== null) {
+      const origin = await readStoreOrigin(read);
+      if ((await restartRow(read, paths, origin, origin.highestId)) === null) return { imported, pass: { ...imported.pass, appended: 0, seeded: 0 } };
+    }
     return { imported, pass: await recordPass(read, paths, opts, backendFor(read, paths)) };
   });
 }

@@ -1,3 +1,4 @@
+import type { Child } from "hono/jsx";
 import { EMPTY_QUERY, listingHref, MINE, type AtlasOption, type Page, type SampleRow } from "../listings.js";
 import { SampleTable } from "./listings.js";
 import { PencilIcon } from "./icons.js";
@@ -305,7 +306,7 @@ type SampleTableProps = NonNullable<Parameters<typeof QcHome>[0]["sampleTable"]>
  * the field, each saying what the issue is and what to do, then a table of the samples that have it. A sample with two
  * issues is in both. Sections that block printing come first, then heads-ups, then the samples only waiting on labels.
  */
-function IssueSections({ m, rows, sampleTable }: { m: Messages; rows: DashboardRow[]; sampleTable: SampleTableProps }) {
+function IssueSections({ m, rows, sampleTable, beforeWaiting }: { m: Messages; rows: DashboardRow[]; sampleTable: SampleTableProps; beforeWaiting?: Child }) {
   interface Section {
     key: string;
     rule: string;
@@ -368,6 +369,7 @@ function IssueSections({ m, rows, sampleTable }: { m: Messages; rows: DashboardR
           {table(section.ids, section.rule !== "non_tracheophyte_host")}
         </>
       ))}
+      {beforeWaiting}
       {waiting.size > 0 && (
         <>
           <h3>{m.qc.waitingHeading}</h3>
@@ -379,7 +381,33 @@ function IssueSections({ m, rows, sampleTable }: { m: Messages; rows: DashboardR
   );
 }
 
-function Row({ m, row, others }: { m: Messages; row: DashboardRow; others: string[] }) {
+/**
+ * Observations that are not samples yet (still 0 specimens, or no sample number), as a section like an issue's
+ * (mockup, 2026-12-08): the chip's words as the heading, the note said once, then the dashboard's own table of them,
+ * since there is no sample row to draw them with the Samples table.
+ */
+function ObservationSection({ m, rows, copy }: { m: Messages; rows: DashboardRow[]; copy: { chip: string; note: string } }) {
+  if (rows.length === 0) return null;
+  return (
+    <>
+      <h3>
+        {copy.chip} <Chip tone="warning">{m.qc.headsUp}</Chip>
+      </h3>
+      <p>{copy.note}</p>
+      <DataTable columns={[m.qc.col.sample, m.qc.col.place, m.qc.col.coordinates, m.qc.col.host, m.qc.col.specimens]}>
+        {rows.map((row) => (
+          <Row m={m} row={row} others={[]} bare />
+        ))}
+      </DataTable>
+    </>
+  );
+}
+
+/**
+ * One row of the dashboard's own table. `bare` (mockup, 2026-12-08) draws the row alone, for a section whose heading
+ * already says what is wrong: no chip and note under it, and the title opens the observation's edit page.
+ */
+function Row({ m, row, others, bare = false }: { m: Messages; row: DashboardRow; others: string[]; bare?: boolean }) {
   const marks = flaggedColumns(row);
   const placeholder = isPlaceholder(row);
   const unnumbered = isUnnumbered(row);
@@ -404,8 +432,9 @@ function Row({ m, row, others }: { m: Messages; row: DashboardRow; others: strin
           {row.sample_id !== null ? (
             <a href={sampleHref(row.sample_id)}>{title}</a>
           ) : (
-            <a href={observationHref ?? "#"}>{title}</a>
+            <a href={(bare ? editHref : null) ?? observationHref ?? "#"}>{title}</a>
           )}
+          {bare && unnumbered && row.notes != null && <Meta block>{m.qc.unnumbered.notesSay(excerpt(row.notes))}</Meta>}
           {others.length > 0 && <Meta block>{m.qc.collectedWith(m.format.list(others))}</Meta>}
         </td>
         <td class={cellClass(marks, "place")}>
@@ -437,7 +466,7 @@ function Row({ m, row, others }: { m: Messages; row: DashboardRow; others: strin
           )}
         </td>
       </tr>
-      {placeholder && (
+      {!bare && placeholder && (
         <tr class="flag">
           <td colspan={5}>
             <div class="flag-body">
@@ -452,7 +481,7 @@ function Row({ m, row, others }: { m: Messages; row: DashboardRow; others: strin
           </td>
         </tr>
       )}
-      {unnumbered && (
+      {!bare && unnumbered && (
         <tr class="flag">
           <td colspan={5}>
             <div class="flag-body">
@@ -468,7 +497,7 @@ function Row({ m, row, others }: { m: Messages; row: DashboardRow; others: strin
           </td>
         </tr>
       )}
-      {findings.map((f) => (
+      {!bare && findings.map((f) => (
         <tr class="flag">
           <td colspan={5}>
             <div class="flag-body">
@@ -582,7 +611,6 @@ export function QcHome(props: {
   const placeholders = rows.filter(isPlaceholder).length;
   const unnumbered = rows.filter(isUnnumbered).length;
   // With the listing's table, only the rows that are not samples keep the page's own.
-  const ownTableRows = props.sampleTable === undefined ? rows : rows.filter((r) => r.sample_id === null);
   const skipped = props.skipped ?? [];
   const settledFlagged = props.settledFlagged ?? 0;
 
@@ -644,10 +672,21 @@ export function QcHome(props: {
       ) : (
         <>
           <h2>{m.qc.summary(flagged, blocking, waiting, placeholders, unnumbered)}</h2>
-          {props.sampleTable !== undefined && <IssueSections m={m} rows={rows} sampleTable={props.sampleTable} />}
-          {ownTableRows.length > 0 && (
+          {props.sampleTable !== undefined ? (
+            <IssueSections
+              m={m}
+              rows={rows}
+              sampleTable={props.sampleTable}
+              beforeWaiting={
+                <>
+                  <ObservationSection m={m} rows={rows.filter(isPlaceholder)} copy={m.qc.placeholder} />
+                  <ObservationSection m={m} rows={rows.filter(isUnnumbered)} copy={m.qc.unnumbered} />
+                </>
+              }
+            />
+          ) : (
             <DataTable columns={[m.qc.col.sample, m.qc.col.place, m.qc.col.coordinates, m.qc.col.host, m.qc.col.specimens]}>
-              {ownTableRows.map((row) => (
+              {rows.map((row) => (
                 <Row m={m} row={row} others={row.sample_id === null ? [] : (withOthers.get(row.sample_id) ?? [])} />
               ))}
             </DataTable>

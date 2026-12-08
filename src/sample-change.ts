@@ -1541,16 +1541,18 @@ const journalLine = (store: string, r: Record<string, unknown>, columns: readonl
 };
 
 /**
- * The end of the last whole record of `text`: after a newline that is outside any quoted value. A record cut off
+ * The end, in bytes, of the last whole record of `bytes`: after a newline that is outside any quoted value. A record cut off
  * mid-way, or in a quoted value that holds a newline, ends before it.
  */
-function wholeLength(text: string): number {
+function wholeLength(bytes: Uint8Array): number {
+  // Counted in bytes: a quote and a newline are single bytes that no longer UTF-8 sequence contains, and a file that
+  // stops inside a multibyte letter must not have that letter decoded (it would grow to three bytes) before it is measured.
   let inQuotes = false;
   let end = 0;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (c === '"') inQuotes = !inQuotes;
-    else if (c === "\n" && !inQuotes) end = i + 1;
+  for (let i = 0; i < bytes.length; i++) {
+    const c = bytes[i];
+    if (c === 0x22) inQuotes = !inQuotes;
+    else if (c === 0x0a && !inQuotes) end = i + 1;
   }
   return end;
 }
@@ -1578,6 +1580,105 @@ export interface JournalSync {
   restored: boolean;
   /** The journal was another store's, and was set aside under this name. */
   setAside: string | null;
+}
+
+/** How much of the journal's end is read first, to check it against the store. */
+const JOURNAL_TAIL_BYTES = 64 * 1024;
+
+export interface JournalReadOptions {
+  /** Read the whole file, as every case the end of it cannot settle does. For tests that compare the two ways. */
+  whole?: boolean;
+  /** How many bytes of the end to read first (tests make it small). */
+  tailBytes?: number;
+  /** Filled in: the bytes read from the file, and whether the whole file had to be read. */
+  stats?: { bytesRead: number; wholeFile: boolean };
+}
+
+/** The records of a journal's rows, found by the names in its header; a row of the wrong width is not a record. */
+function journalRecordsOf(rows: readonly string[][], header: readonly string[]): JournalRecord[] {
+  const at = (name: string) => header.indexOf(name);
+  const parsed: JournalRecord[] = [];
+  for (const r of rows) {
+    if (r.length !== header.length) continue;
+    const field = r[at("field")]!;
+    const cellOf = (name: string) => (at(name) === -1 ? "" : r[at(name)]!);
+    parsed.push({
+      store: r[at("store")]!,
+      change_id: Number(r[at("change_id")]),
+      seq: Number(r[at("seq")]),
+      at: r[at("at")]!,
+      field,
+      old_value: r[at("old_value")]!,
+      // A restore record keeps the print of the row it names in its reason cell; any other record is a copy of its row.
+      print:
+        field === STORE_RESTORED
+          ? cellOf("reason")
+          : rowPrint({ at: r[at("at")], sample_id: cellOf("sample_id"), collector: cellOf("collector"), sample_number: cellOf("sample_number"), date_start: cellOf("date_start"), field, old_value: r[at("old_value")], new_value: cellOf("new_value"), source: cellOf("source") }),
+    });
+  }
+  return parsed;
+}
+
+/**
+ * The header and the last whole records of a journal, read from the end of the file without reading the rest. Null
+ * where the end cannot settle what the file says, and the caller reads the whole file: a file no longer than the end
+ * block, a header that is quoted or lacks a column the check needs, or an end in which no start of a record can be
+ * proved.
+ *
+ * A quoted value can hold a newline, so a newline in the middle of the file does not show a record begins after it,
+ * and the file's quotes before that point are not counted. A start is taken as proved when the text from it, parsed
+ * with the quotes closed at that point, gives at least two whole records, each as wide as the header with whole
+ * numbers for `change_id` and `seq`. A newline inside a quoted value would need the rest of that value to look like
+ * such records, with its quotes doubled, which the writer of the journal never makes. If none of the newlines in the
+ * block proves a start, the block is made four times longer, until it reaches the header.
+ */
+async function readJournalTail(
+  path: string,
+  tailBytes: number,
+  stats: { bytesRead: number },
+): Promise<{ header: string[]; rows: string[][]; cutOffBytes: number; size: number } | null> {
+  let fh;
+  try {
+    fh = await open(path, "r");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw err;
+  }
+  try {
+    const size = (await fh.stat()).size;
+    if (size <= tailBytes) return null;
+    const read = async (from: number, to: number): Promise<Buffer> => {
+      const buf = Buffer.alloc(to - from);
+      const { bytesRead } = await fh.read(buf, 0, buf.length, from);
+      stats.bytesRead += bytesRead;
+      return buf.subarray(0, bytesRead);
+    };
+    const head = await read(0, tailBytes);
+    const newline = head.indexOf(10);
+    if (newline === -1) return null;
+    const headerText = head.subarray(0, newline).toString("utf8");
+    if (headerText.includes('"')) return null;
+    const header = parseCsv(`${headerText}\n`)[0] ?? [];
+    for (const n of ["store", "change_id", "seq", "at", "field", "old_value"]) if (!header.includes(n)) return null;
+    const ids = [header.indexOf("change_id"), header.indexOf("seq")];
+    for (let want = tailBytes; ; want *= 4) {
+      const start = size - want;
+      // The block must begin after the header, and the newline that ends the header is not a candidate.
+      if (start <= newline) return null;
+      const buf = await read(start, size);
+      let nl = buf.indexOf(10);
+      for (let tries = 0; nl !== -1 && tries < 50; tries++, nl = buf.indexOf(10, nl + 1)) {
+        const rest = buf.subarray(nl + 1);
+        const whole = wholeLength(rest);
+        if (whole === 0) continue;
+        const rows = parseCsv(rest.subarray(0, whole).toString("utf8"));
+        if (rows.length < 2 || !rows.every((r) => r.length === header.length && ids.every((i) => /^\d+$/.test(r[i]!)))) continue;
+        return { header, rows, cutOffBytes: rest.length - whole, size };
+      }
+    }
+  } finally {
+    await fh.close();
+  }
 }
 
 /**
@@ -1619,57 +1720,74 @@ async function lastShared(read: StateReader, records: readonly JournalRecord[]):
  *   Not found, or found with another instant: the store was put back to an earlier copy, and a `store_restored`
  *   record names the highest (change_id, seq) the store has; from there the journal follows the store.
  */
-export async function syncJournal(read: StateReader, journal: string): Promise<JournalSync> {
+export async function syncJournal(read: StateReader, journal: string, options: JournalReadOptions = {}): Promise<JournalSync> {
   const result: JournalSync = { cutOff: 0, appended: 0, restored: false, setAside: null };
   const state: JournalState = { verified: false, columns: JOURNAL_COLUMNS, last: null, lastPrint: null };
   journals.set(journal, state);
+  const stats = options.stats ?? { bytesRead: 0, wholeFile: false };
   const store = String((await read(STORE_IDENTITY_SQL))[0]?.identity ?? "");
   await mkdir(dirname(journal), { recursive: true });
-  let text = "";
-  try {
-    text = await readFile(journal, "utf8");
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+  let present = false;
+  let header: string[] = [];
+  let parsed: JournalRecord[] = [];
+  // The ordinary case reads only the end of the file: where its last record is in the store, the journal is level
+  // with the store or behind it, and nothing before the end matters. Anything else is read from the start.
+  let settled: Awaited<ReturnType<typeof lastShared>> | undefined;
+  let cutOffBytes = 0;
+  let keepBytes = -1;
+  if (options.whole !== true) {
+    const tail = await readJournalTail(journal, options.tailBytes ?? JOURNAL_TAIL_BYTES, stats);
+    // The end settles the check by itself in one case only: its last record is whole and the store holds that record,
+    // with the same content. The store's word is what makes the proved start safe to rely on. A journal of another
+    // store, an end that looks cut off and anything that looks like a restore are all read from the start of the file,
+    // since a wrong start must never set a journal aside or cut a record off.
+    if (tail !== null && tail.cutOffBytes === 0) {
+      const tailRecords = journalRecordsOf(tail.rows, tail.header);
+      const newest = tailRecords[tailRecords.length - 1];
+      const found = newest === undefined || newest.store !== store ? null : await lastShared(read, tailRecords);
+      if (found !== null && found.end) {
+        present = true;
+        header = tail.header;
+        parsed = tailRecords;
+        settled = found;
+      }
+    }
   }
-  const whole = wholeLength(text);
-  if (whole < text.length) {
-    // Cut the file back to the end of the last whole record, by its length in bytes: nothing before it is rewritten.
-    const keep = Buffer.byteLength(text.slice(0, whole));
-    result.cutOff = Buffer.byteLength(text) - keep;
-    await truncate(journal, keep);
-    text = text.slice(0, whole);
+  if (!present) {
+    stats.wholeFile = true;
+    let bytes: Buffer = Buffer.alloc(0);
+    try {
+      bytes = await readFile(journal);
+      stats.bytesRead += bytes.length;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+    }
+    const whole = wholeLength(bytes);
+    if (whole < bytes.length) {
+      // Cut the file back to the end of the last whole record, by its length in bytes: nothing before it is rewritten.
+      cutOffBytes = bytes.length - whole;
+      keepBytes = whole;
+    }
+    const text = bytes.subarray(0, whole).toString("utf8");
+    present = text !== "";
+    const table = text === "" ? [] : parseCsv(text);
+    header = table[0] ?? [];
+    parsed = journalRecordsOf(table.slice(1), header);
   }
-  const table = text === "" ? [] : parseCsv(text);
+  if (keepBytes >= 0 && cutOffBytes > 0) {
+    result.cutOff = cutOffBytes;
+    await truncate(journal, keepBytes);
+  }
   // The cells are found by the names in the file's own header, so a journal with its columns in another order, or
   // with one more, is still read as what it says.
-  const header = table[0] ?? [];
-  const at = (name: string) => header.indexOf(name);
   const needed = ["store", "change_id", "seq", "at", "field", "old_value"];
-  if (text !== "" && needed.some((n) => at(n) === -1)) {
+  if (present && needed.some((n) => !header.includes(n))) {
     result.setAside = await asideName(journal, "unreadable");
     await rename(journal, result.setAside);
     console.warn(`${journal} has a header this code cannot read: set aside as ${result.setAside}, and written again from this store`);
-    text = "";
-  } else if (text !== "") state.columns = header;
-  const parsed: JournalRecord[] = [];
-  for (const r of text === "" ? [] : table.slice(1)) {
-    if (r.length !== header.length) continue;
-    const field = r[at("field")]!;
-    const cellOf = (name: string) => (at(name) === -1 ? "" : r[at(name)]!);
-    parsed.push({
-      store: r[at("store")]!,
-      change_id: Number(r[at("change_id")]),
-      seq: Number(r[at("seq")]),
-      at: r[at("at")]!,
-      field,
-      old_value: r[at("old_value")]!,
-      // A restore record keeps the print of the row it names in its reason cell; any other record is a copy of its row.
-      print:
-        field === STORE_RESTORED
-          ? cellOf("reason")
-          : rowPrint({ at: r[at("at")], sample_id: cellOf("sample_id"), collector: cellOf("collector"), sample_number: cellOf("sample_number"), date_start: cellOf("date_start"), field, old_value: r[at("old_value")], new_value: cellOf("new_value"), source: cellOf("source") }),
-    });
-  }
+    present = false;
+    parsed = [];
+  } else if (present) state.columns = header;
   const last = parsed[parsed.length - 1];
   let from: [number, number] = [0, 0];
   if (last !== undefined && last.store !== store && store !== "") {
@@ -1677,10 +1795,10 @@ export async function syncJournal(read: StateReader, journal: string): Promise<J
     result.setAside = await asideName(journal, "other-store");
     await rename(journal, result.setAside);
     console.warn(`${journal} is another store's journal: set aside as ${result.setAside}, and written again from this store`);
-    text = "";
+    present = false;
     state.columns = JOURNAL_COLUMNS;
   } else if (last !== undefined) {
-    const sharedPlace = await lastShared(read, parsed);
+    const sharedPlace = settled !== undefined ? settled : await lastShared(read, parsed);
     if (sharedPlace !== null && sharedPlace.end) {
       from = sharedPlace.place;
       state.lastPrint = sharedPlace.print;
@@ -1723,7 +1841,7 @@ export async function syncJournal(read: StateReader, journal: string): Promise<J
     }
   }
   // No journal at all, an empty one, or another store's that was just set aside: it begins with the header.
-  if (text === "") await writeFile(journal, `${JOURNAL_HEADER}\n`);
+  if (!present) await writeFile(journal, `${JOURNAL_HEADER}\n`);
   state.last = from;
   state.verified = true;
   result.appended = await appendMissing(read, journal, store);

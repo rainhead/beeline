@@ -950,25 +950,39 @@ than passing it. What it leaves in `dir` is what a restore puts back.
    migration newer than the copy, as it does for every deploy.
 
 **The sample snapshot comes back with the store.** The restored store holds
-`sample_state` as it was, and the restored `sample-change.csv` may hold entries
-made after that copy. At boot, before its full pass, the app compares the two
-(ADR 0009, "After a store is put back"): where the log is ahead it sets those
-rows to what the log last said, files one `restore_found` line naming how many
-samples, and records the reversals as entries. Read the boot log for `the store
-looks put back to an earlier copy`; the count is the number of samples whose
-changes were undone. **Do not put `sample-state.csv.imported` at
-`/app/data/sample-state.csv` by hand** unless the store is also put back to
-before the import: a file beside a filled table wins, and records every change
-made since the file as if it were new. An archive from before the import holds
-`sample-state.csv` instead: put it where the older archives say, and the next
-boot imports it into the restored store, which should then be one from before
-the import as well.
+`sample_state` as it was. Before step 3, with the app stopped, **move any live
+`/app/data/sample-state.csv` aside** when the backup is one made after the
+import: a file beside a filled table wins, and boot would import it over the
+restored rows and record every change made since the file as if it were new.
+Do not put `sample-state.csv.imported` at that path by hand either, unless the
+store is also put back to before the import. A backup made before the import
+holds `sample-state.csv` in `authored/`: put it where step 3 says, and the next
+boot imports it into the restored store, which is then one from before the
+import as well.
+
+Two different recoveries need telling apart.
+
+- **Putting the store back on its own**, keeping the log. Leave the newer live
+  `/app/data/sample-change.csv` where it is and do not restore the archive's.
+  At boot, before its full pass, the app compares the log with `sample_state`
+  (ADR 0009, "After a store is put back"): where the log is ahead it sets those
+  rows to what the log last said, files one `restore_found` line naming how many
+  samples, and then records the reversals as entries, so the history does not
+  describe changes the store no longer has. Read the boot log for `the store
+  looks put back to an earlier copy`; the count is the number of samples whose
+  changes were undone.
+- **Recovering a whole archive**, log included. The log is then as old as the
+  store, and boot can only reconcile entries in the restored log; whatever was
+  logged after the archive was taken is gone with it, and nothing says it was.
 
 **Going back to a release older than the import.** The older release finds no
 `sample-state.csv`, takes the store as its baseline, records nothing for the
 changes made since, and files one `ids_restart` line. That is harmless to the
-log; the cost is the lost entries. Put the file back and the release before
-the import reads it as it always did, but only with the store it came from.
+log, and it loses little: the newer release's own passes had already recorded
+everything up to the day it was rolled back, so only changes made after that,
+and before the older release's first pass, are not recorded. Put the file back
+and the release before the import reads it as it always did, but only with the
+store it came from.
 
 **`store-backup` then reads as failing on `/jobs` and `/healthz/jobs`, and
 that is expected.** The copy was taken while that run was in progress, so the

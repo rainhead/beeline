@@ -73,7 +73,7 @@ import {
  * (src/load-ecdysis-taxonomy.ts, beeline-7gob), keyed by Ecdysis's own id,
  * and nothing in the store could rebuild it — a reseed that dropped it would
  * leave every animal node reading "not loaded" until somebody fetched it
- * again. A store from before beeline-7gob holds ITIS instead, which is not
+ * again. discoverlife_name (beeline-pcno) is carried on the same terms. A store from before beeline-7gob holds ITIS instead, which is not
  * carried: nothing reads it any more.
  *
  * This list is DECLARATIVE — carryStaging copies each table by hand, because
@@ -102,6 +102,7 @@ export const CARRIED_TABLES = [
   "observation_absent",
   "inat_user_orcid",
   "ecdysis_taxon",
+  "discoverlife_name",
   "inat_sign_in",
   "session",
   "api_key",
@@ -277,6 +278,13 @@ export async function carryStaging(
       await count("ecdysis_taxon");
       // Derived from it, so rebuilt rather than carried (beeline-4wx3).
       await rebuildEcdysisAdoptable(conn);
+    }
+    // Discover Life's checklist, on the same terms: fetched from Zenodo and
+    // keyed by its own line number, so promotion cannot recompute it
+    // (beeline-pcno).
+    if (await has("discoverlife_name")) {
+      await conn.run(`INSERT INTO discoverlife_name BY NAME SELECT * FROM old.discoverlife_name`);
+      await count("discoverlife_name");
     }
     // Who has signed in, their sessions, API keys, when they were last here and
     // who viewed Beeline as them (schema/012). Keyed by iNat user id and by

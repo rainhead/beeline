@@ -39,6 +39,7 @@ import { revokeOrphanedKeys } from "../api-keys.js";
 import { forgetEntryTaxa } from "../determine.js";
 import { describeRefresh, refreshEcdysisTaxonomy } from "../../load-ecdysis-taxonomy.js";
 import { basename, join } from "node:path";
+import { describeDiscoverLife, refreshDiscoverLife } from "../../load-discoverlife.js";
 import { fetchEcdysisTaxonomyInChild } from "../../fetch-ecdysis-taxonomy-child.js";
 import type { Job, JobContext } from "./framework.js";
 import type { DuckDBConnection } from "@duckdb/node-api";
@@ -747,6 +748,26 @@ export function buildJobs(
           fetchTaxonomy: fetchEcdysisTaxonomyInChild,
         });
         return describeRefresh(result);
+      },
+    },
+    {
+      // Discover Life's checklist of bees (beeline-pcno): fetched from Zenodo
+      // and loaded into discoverlife_name, then a report of what filing the
+      // tree's species under its subgenera would do, which moves nothing.
+      // Never by the clock: the checklist changes with a new draft, so this
+      // is started by hand, POST /api/v1/jobs/discoverlife. The file goes in a
+      // folder inside the Ecdysis archive's, which the store is allowed to
+      // read (storeFiles), as the ecdysis-taxonomy job's does.
+      name: "discoverlife",
+      schedule: { kind: "onDemand" },
+      window: "night",
+      async run(ctx) {
+        const result = await refreshDiscoverLife(ctx.conn, {
+          dir: join(config.ecdysisDir ?? deploymentPath("data/ecdysis"), "discoverlife"),
+          signal: ctx.signal,
+          step: ctx.step,
+        });
+        return describeDiscoverLife(result);
       },
     },
     {

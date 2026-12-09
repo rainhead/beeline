@@ -23,6 +23,7 @@ import {
 } from "../sample-overlay.js";
 import { withPrintRunLock } from "../print-run.js";
 import { isWriteConflict } from "../write-conflict.js";
+import { noteStep, timeStep } from "../step-timing.js";
 import { applySampleEdit, loadSampleForStaff } from "./sample-edit.js";
 
 /**
@@ -271,7 +272,7 @@ export async function setStaffCoordinates(
   sample: StaffLocalityTarget,
   input: StaffCoordinatesInput,
 ): Promise<StaffPointResult> {
-  const anchor = await pointAnchor(deps, sample);
+  const anchor = await timeStep("coords: pointAnchor", () => pointAnchor(deps, sample));
   if (anchor === null) return { outcome: "unchanged" };
   if (input.remove && sample.inat_observation_id === null) {
     return { outcome: "invalid", problem: NO_POINT_TO_TAKE_AWAY };
@@ -296,26 +297,28 @@ export async function setStaffCoordinates(
     return { outcome };
   }
   if (sample.inat_observation_id !== null) {
-    const resolved = await resolveObservationSample(conn, sample.inat_observation_id);
+    const resolved = await timeStep("coords: resolveObservationSample", () => resolveObservationSample(conn, sample.inat_observation_id!));
     if ("problem" in resolved) return { outcome: "unresolved", reason: resolved.problem };
     if (resolved.sampleId !== sample.entity_id) {
       return { outcome: "unresolved", reason: `observation ${sample.inat_observation_id} is on another sample` };
     }
   }
-  const setBy = await personOfLogin(conn, input.author);
+  const setBy = await timeStep("coords: personOfLogin", () => personOfLogin(conn, input.author));
   const writer = deps.printWriter ?? conn;
+  const lockAsked = performance.now();
   const written = await withPrintRunLock(async (): Promise<{ frozen: true } | { conflict: true } | { problem: string } | null> => {
-    if (await heldByUnprintedRun(writer, sample.entity_id)) return { frozen: true };
+    noteStep("coords: print-run lock wait", performance.now() - lockAsked);
+    if (await timeStep("coords: heldByUnprintedRun", () => heldByUnprintedRun(writer, sample.entity_id))) return { frozen: true };
     // The point being replaced, read under the lock: a trap form save that
     // held it may have committed another point since the page was read.
-    const row = { base_value: await currentLocationOf(writer, sample.entity_id), value, reason };
+    const row = { base_value: await timeStep("coords: currentLocationOf", () => currentLocationOf(writer, sample.entity_id)), value, reason };
     // Durability before immediacy: if the file write fails, nothing applied.
     if (anchor.kind === "ref") {
-      await upsertSampleOverlay(deps.sampleOverlayPath, [{ sample_ref: anchor.ref, field: "coordinates", author: input.author, ...row }]);
+      await timeStep("coords: upsertSampleOverlay", () => upsertSampleOverlay(deps.sampleOverlayPath, [{ sample_ref: anchor.ref, field: "coordinates", author: input.author, ...row }]));
     }
     let problem: string | null;
     try {
-      problem = await applyStaffPoint(writer, sample.entity_id, row, setBy, { transactional: true, settleFinding: true });
+      problem = await timeStep("coords: applyStaffPoint", () => applyStaffPoint(writer, sample.entity_id, row, setBy, { transactional: true, settleFinding: true }));
     } catch (err) {
       // An entered sample has no file row: a lost conflict recorded nothing,
       // and the caller is told so rather than that it was recorded.
@@ -329,7 +332,7 @@ export async function setStaffCoordinates(
   if (written !== null) return { outcome: "unresolved", reason: written.problem };
   // Slow, and a point's own write does not need it: the flags a waiver was
   // made against may have changed with the point.
-  await refreshWaivers(conn);
+  await timeStep("coords: refreshWaivers", () => refreshWaivers(conn));
   return { outcome };
 }
 

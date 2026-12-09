@@ -1,3 +1,4 @@
+import { noteStep, timeStep } from "../step-timing.js";
 import { en } from "./messages/en.js";
 import type { DuckDBConnection } from "@duckdb/node-api";
 import { sql, type Kysely } from "kysely";
@@ -590,8 +591,10 @@ export async function deriveMovedPoint(deps: CorrectionDeps, sampleId: number, l
     await sql<{ inat_user_id: bigint | null }>`SELECT a.inat_user_id FROM sample_primary_collector pc
         JOIN inat_account a ON a.person_id = pc.person_id WHERE pc.sample_id = ${sampleId}`.execute(deps.db)
   ).rows;
-  const derived = await withPromotionLock(() =>
-    deriveForObserver(connection, {
+  const lockAsked = performance.now();
+  const derived = await withPromotionLock(() => {
+    noteStep("derive: promotion lock wait", performance.now() - lockAsked);
+    return deriveForObserver(connection, {
       // For the locality names only; the areas are found for this sample
       // whoever collected it.
       observerUserId: collector?.inat_user_id == null ? null : Number(collector.inat_user_id),
@@ -601,8 +604,8 @@ export async function deriveMovedPoint(deps: CorrectionDeps, sampleId: number, l
       // Asked inside the lock: the nightly may have started while this waited.
       jobRunning: deps.syncJobRunning,
       logTag,
-    }),
-  );
+    });
+  });
   return derived.placeSettled;
 }
 
@@ -675,9 +678,9 @@ export function setCoordinates(
       // county that follow to the same person, and writes nothing if nothing
       // more changed.
       const note = form.note.trim() || undefined;
-      await recordChange(deps, sample.sample_id, actor, note, "coordinate change");
-      settled = await deriveMovedPoint(deps, sample.sample_id, "staff coordinates");
-      await recordChange(deps, sample.sample_id, actor, note, "coordinate change");
+      await timeStep("coords: recordChange 1", () => recordChange(deps, sample.sample_id, actor, note, "coordinate change"));
+      settled = await timeStep("coords: deriveMovedPoint", () => deriveMovedPoint(deps, sample.sample_id, "staff coordinates"));
+      await timeStep("coords: recordChange 2", () => recordChange(deps, sample.sample_id, actor, note, "coordinate change"));
     }
     return { ok: true, outcome: outcomeOf(result), settled };
   });

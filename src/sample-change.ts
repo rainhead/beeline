@@ -1,3 +1,4 @@
+import { timeStep } from "./step-timing.js";
 import { mkdir, readFile, rename, stat, writeFile, appendFile, open, truncate } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { parseCsv } from "./corrections.js";
@@ -1983,10 +1984,10 @@ export async function recordSampleChanges(
   return queuedPass(paths, async () => {
     // The first pass of a process over a store whose snapshot may still be a
     // file: the CLIs and the jobs come here without the boot having run.
-    await journalBeforePass(read, paths);
-    const gate = await settleImport(read, paths, opts.source);
+    await timeStep("record: journalBeforePass", () => journalBeforePass(read, paths));
+    const gate = await timeStep("record: settleImport", () => settleImport(read, paths, opts.source));
     if (gate.refused !== null) return refusedResult(gate.refused);
-    return recordPass(read, paths, opts, tableBackend(read));
+    return timeStep("record: recordPass", () => recordPass(read, paths, opts, tableBackend(read)));
   });
 }
 
@@ -2022,9 +2023,9 @@ async function recordPass(
   /** The importer's: the entries are handed back, to be written in its own transaction. */
   collect?: PassOutput,
 ): Promise<SampleRecordResult> {
-  const found = await readSampleStates(read, opts.where ?? "");
+  const found = await timeStep("record: readSampleStates", () => readSampleStates(read, opts.where ?? ""));
   const { states, collidingStates, suppressedKeys, suppressedObservations, carriedObservations, liveCollectors, liveIds, unreferenceable } = found;
-  const store = await readStoreOrigin(read);
+  const store = await timeStep("record: readStoreOrigin", () => readStoreOrigin(read));
   const at = opts.at ?? new Date().toISOString();
   const markers: Marker[] = [];
   let { colliding } = found;

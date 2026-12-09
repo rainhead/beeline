@@ -1,3 +1,4 @@
+import { noteStep, timeStep } from "./step-timing.js";
 import type { DuckDBConnection } from "@duckdb/node-api";
 import { access } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -151,9 +152,9 @@ export async function deriveAreas(conn: Conn, gazetteerPath: string, opts: Deriv
   } catch {
     return result;
   }
-  await loadSpatial(conn);
+  await timeStep("areas: loadSpatial", () => loadSpatial(conn));
   const G = `gazetteer_area_${++attachments}`;
-  await conn.run(`ATTACH '${gazetteerPath.replaceAll("'", "''")}' AS ${G} (READ_ONLY)`);
+  await timeStep("areas: ATTACH gazetteer", () => conn.run(`ATTACH '${gazetteerPath.replaceAll("'", "''")}' AS ${G} (READ_ONLY)`));
   try {
     const [build] = await rows<{ build_id: string }>(conn, `SELECT build_id FROM ${G}.gazetteer_build`);
     if (build === undefined) throw new Error(`${gazetteerPath} has no gazetteer_build row: rebuild it`);
@@ -196,7 +197,7 @@ export async function deriveAreas(conn: Conn, gazetteerPath: string, opts: Deriv
       opts.stampSampleIds === undefined || opts.stampCounties
         ? ""
         : `AND l.sample_id IN (${[...opts.stampSampleIds, -1].map((id) => Number(id)).join(", ")})`;
-    const pending = await rows<{ sample_id: number; lat: number; lon: number }>(
+    const pending = await timeStep("areas: pending query", () => rows<{ sample_id: number; lat: number; lon: number }>(
       conn,
       `SELECT l.sample_id, l.latitude AS lat, l.longitude AS lon
          FROM sample_location l
@@ -210,12 +211,13 @@ export async function deriveAreas(conn: Conn, gazetteerPath: string, opts: Deriv
           ${narrowTo}
         ORDER BY l.sample_id`,
       [build.build_id, opts.observerUserId ?? null, AREA_RULE_VERSION],
-    );
+    ));
+    noteStep(`areas: pending rows (count, not ms) ${pending.length}`, 0);
     result.pending = pending.length;
     const size = opts.batchSize ?? 5000;
     for (let i = 0; i < pending.length; i += size) {
       opts.signal?.throwIfAborted();
-      const found = await testBatch(conn, pending.slice(i, i + size), G, build.build_id, layers);
+      const found = await timeStep("areas: testBatch", () => testBatch(conn, pending.slice(i, i + size), G, build.build_id, layers));
       result.inWilderness += found.wilderness;
       result.inPlace += found.place;
       result.inCounty += found.county;
@@ -224,11 +226,11 @@ export async function deriveAreas(conn: Conn, gazetteerPath: string, opts: Deriv
     }
     // An area no sample lies inside any more goes: the store keeps only the
     // areas somebody collected in.
-    await conn.run(`DELETE FROM area a WHERE NOT EXISTS (
-      SELECT 1 FROM sample_area sa WHERE sa.area_source = a.source AND sa.area_source_id = a.source_id)`);
+    await timeStep("areas: DELETE unused areas", () => conn.run(`DELETE FROM area a WHERE NOT EXISTS (
+      SELECT 1 FROM sample_area sa WHERE sa.area_source = a.source AND sa.area_source_id = a.source_id)`));
     if (opts.stampCounties) result.countiesStamped = (await stampCounties(conn, G)).stamped.length;
     else if (opts.stampSampleIds !== undefined && opts.stampSampleIds.length > 0) {
-      const stamp = await stampCounties(conn, G, opts.stampSampleIds);
+      const stamp = await timeStep("areas: stampCounties", () => stampCounties(conn, G, opts.stampSampleIds!));
       result.countiesStamped = stamp.stamped.length;
       result.unsettled = stamp.unsettled;
     }

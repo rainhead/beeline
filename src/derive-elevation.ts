@@ -1,9 +1,11 @@
 import { DuckDBConnection } from "@duckdb/node-api";
 import { openDuckDb } from "./db.js";
 import { createHash } from "node:crypto";
-import { access, readFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import type { FileHandle } from "node:fs/promises";
+import { access, open, stat } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-import { fromArrayBuffer } from "geotiff";
+import { GeoTIFF } from "geotiff";
 
 /**
  * Derive missing elevations for believed-true coordinates (beeline-bqz).
@@ -103,7 +105,9 @@ export async function locateTile(
 /**
  * `sampleIds` narrows the work to those samples (a print run reads again only
  * the ones it is about to print, beeline-trl9); absent, every pending sample
- * is read, as the nightly and the staff coordinates routes do.
+ * is read, as the nightly and the observer's "Check iNaturalist now" do. A
+ * staff coordinates write names its own sample, so it reads one pixel of one
+ * tile and nothing else.
  */
 export async function deriveElevations(
   conn: DuckDBConnection,
@@ -112,9 +116,9 @@ export async function deriveElevations(
 ): Promise<ElevationResult> {
   const only = sampleIds === undefined ? null : new Set(sampleIds.map(Number));
   const gaps = (
-    (await (
-      await conn.run(`SELECT sample_id, latitude, longitude FROM sample_elevation_pending`)
-    ).getRows()) as Array<[number, number, number]>
+    (await (await conn.run(`SELECT sample_id, latitude, longitude FROM sample_elevation_pending`)).getRows()) as Array<
+      [number, number, number]
+    >
   ).filter((row) => only === null || only.has(Number(row[0])));
 
   const byTile = new Map<string, Array<[number, number, number]>>();
@@ -148,45 +152,51 @@ export async function deriveElevations(
         continue;
       }
       const { dataset, fileName } = found;
-      const bytes = await readFile(`${demDir}/${fileName}`);
-      const hash = createHash("sha256").update(bytes).digest("hex");
-      const arrayBuffer = new ArrayBuffer(bytes.byteLength);
-      new Uint8Array(arrayBuffer).set(bytes);
-      const tiff = await fromArrayBuffer(arrayBuffer);
-      const image = await tiff.getImage();
-      const rasters = await image.readRasters();
-      const data = rasters[0] as ArrayLike<number>;
-      const { width, height } = rasters;
-
+      const path = `${demDir}/${fileName}`;
+      const hash = await tileHash(path);
       const sourceId = await findOrCreateSource(conn, fileName, hash, dataset.description);
-      for (const [sampleId, latitude, longitude] of rows) {
-        // Reference semantics: nearest pixel by floor, rows from the bottom.
-        // Deliberately the legacy ElevationService's arithmetic, so re-derived
-        // SRTM values stay comparable with the ones it produced. Both datasets
-        // are point-registered, but GLO-30 spans the degree in 3600 rows where
-        // SRTM uses 3601, so on a GLO-30 tile this lands one row (~30 m) north
-        // of centre — immaterial for an elevation, and not worth two dialects
-        // of the same lookup.
-        const row = height - Math.floor((latitude - Math.floor(latitude)) * height) - 1;
-        const column = Math.floor((longitude - Math.floor(longitude)) * width);
-        const elevation = data[column + width * row];
-        // GLO-30 samples are floats, so a no-data cell can also arrive as NaN,
-        // which no comparison would catch.
-        if (elevation === undefined || !Number.isFinite(elevation) || elevation < -10) {
-          result.voids += 1;
-          continue;
-        }
-        // The coordinates go down with the elevation, not the ones the row
-        // happens to hold when someone next reads it: those are the same
-        // today and the whole point of the column tomorrow.
-        await conn.run(
-          `UPDATE sample_location
+      // A file-backed reader fetches byte ranges, so each sample costs one
+      // pixel's strip or tile and the 14-20 MB raster is never decoded whole.
+      // Opened here, not by geotiff's fromFile, so the handle is closed even when the header does not parse.
+      const handle = await open(path, "r");
+      try {
+        const tiff = await GeoTIFF.fromSource(fileHandleSource(handle, (await handle.stat()).size));
+        const image = await tiff.getImage();
+        const width = image.getWidth();
+        const height = image.getHeight();
+        // Past this many samples on one tile, decoding it once is cheaper than a read each.
+        const whole =
+          rows.length > readTuning.wholeRasterAbove ? ((await image.readRasters())[0] as ArrayLike<number>) : null;
+        for (const [sampleId, latitude, longitude] of rows) {
+          const { row, column } = pixelOf(latitude, longitude, width, height);
+          let elevation: number | undefined;
+          if (whole !== null) elevation = whole[column + width * row];
+          else if (column >= 0 && column < width && row >= 0 && row < height) {
+            const window = (await image.readRasters({ window: [column, row, column + 1, row + 1] })) as ArrayLike<
+              ArrayLike<number>
+            >;
+            elevation = window[0]?.[0];
+          }
+          // GLO-30 samples are floats, so a no-data cell can also arrive as NaN,
+          // which no comparison would catch.
+          if (elevation === undefined || !Number.isFinite(elevation) || elevation < -10) {
+            result.voids += 1;
+            continue;
+          }
+          // The coordinates go down with the elevation, not the ones the row
+          // happens to hold when someone next reads it: those are the same
+          // today and the whole point of the column tomorrow.
+          await conn.run(
+            `UPDATE sample_location
               SET elevation_m = $1, elevation_source_id = $2,
                   elevation_latitude = $3, elevation_longitude = $4
             WHERE sample_id = $5`,
-          [Math.round(elevation), sourceId, latitude, longitude, sampleId],
-        );
-        result.filled += 1;
+            [Math.round(elevation), sourceId, latitude, longitude, sampleId],
+          );
+          result.filled += 1;
+        }
+      } finally {
+        await handle.close();
       }
     }
     await conn.run("COMMIT");
@@ -198,6 +208,67 @@ export async function deriveElevations(
   }
 }
 
+/** A geotiff source that reads byte ranges from a file handle the caller owns, so closing it is a no-op. */
+function fileHandleSource(handle: FileHandle, size: number) {
+  const read = async ({ offset, length }: { offset: number; length: number }): Promise<ArrayBuffer> => {
+    const bytes = new Uint8Array(length);
+    const { bytesRead } = await handle.read(bytes, 0, length, offset);
+    return bytes.buffer.slice(0, bytesRead) as ArrayBuffer;
+  };
+  return {
+    fetch: (slices: Array<{ offset: number; length: number }>) => Promise.all(slices.map(read)),
+    async fetchSlice(slice: { offset: number; length: number }) {
+      return { ...slice, data: await read(slice) };
+    },
+    get fileSize() {
+      return size;
+    },
+    async close() {},
+  };
+}
+
+/** Reference semantics: nearest pixel by floor, rows from the bottom.
+ * Deliberately the legacy ElevationService's arithmetic, so re-derived
+ * SRTM values stay comparable with the ones it produced. Both datasets
+ * are point-registered, but GLO-30 spans the degree in 3600 rows where
+ * SRTM uses 3601, so on a GLO-30 tile this lands one row (~30 m) north
+ * of centre — immaterial for an elevation, and not worth two dialects
+ * of the same lookup. */
+function pixelOf(latitude: number, longitude: number, width: number, height: number): { row: number; column: number } {
+  return {
+    row: height - Math.floor((latitude - Math.floor(latitude)) * height) - 1,
+    column: Math.floor((longitude - Math.floor(longitude)) * width),
+  };
+}
+
+/** A tile with more pending samples than `wholeRasterAbove` is decoded once;
+ * fewer are read one pixel at a time. Measured on a 3601x3601 SRTM tile
+ * (512-pixel blocks): a whole decode 480 ms, a one-pixel read 3.8 ms, so the
+ * two cost the same at about 125 samples. Exported so a test can force a path. */
+export const readTuning = { wholeRasterAbove: 100 };
+
+/** The sha256 of each tile file, by path, size and modification time, so a
+ * tile is read through a hash once per process and again only if it changed.
+ * `reads` counts the files actually hashed (for the tests). */
+const tileHashes = new Map<string, string>();
+export const tileHashStats = { reads: 0 };
+export function clearTileHashCache(): void {
+  tileHashes.clear();
+}
+
+async function tileHash(path: string): Promise<string> {
+  const { size, mtimeMs } = await stat(path);
+  const cacheKey = `${path}\0${size}\0${mtimeMs}`;
+  const known = tileHashes.get(cacheKey);
+  if (known !== undefined) return known;
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
+  tileHashStats.reads += 1;
+  const digest = hash.digest("hex");
+  tileHashes.set(cacheKey, digest);
+  return digest;
+}
+
 async function findOrCreateSource(
   conn: DuckDBConnection,
   fileName: string,
@@ -205,10 +276,10 @@ async function findOrCreateSource(
   description: string,
 ): Promise<number> {
   const existing = (await (
-    await conn.run(
-      `SELECT entity_id FROM elevation_source WHERE file_name = $1 AND file_hash = $2`,
-      [fileName, fileHash],
-    )
+    await conn.run(`SELECT entity_id FROM elevation_source WHERE file_name = $1 AND file_hash = $2`, [
+      fileName,
+      fileHash,
+    ])
   ).getRows()) as Array<[number]>;
   if (existing[0]) return Number(existing[0][0]);
   const [[id]] = (await (

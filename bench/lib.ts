@@ -98,13 +98,14 @@ export async function openBench(sourcePath: string, opts: OpenOptions = {}): Pro
   const base = process.env.BENCH_TMP ?? tmpdir();
   await mkdir(base, { recursive: true });
   const dir = await mkdtemp(join(base, "beeline-bench-"));
-  const opened: { instance?: DuckDBInstance; db?: Kysely<Database>; jobConn?: DuckDBConnection } = {};
+  const opened: { instance?: DuckDBInstance; db?: Kysely<Database>; jobConn?: DuckDBConnection; conns?: DuckDBConnection[] } = {};
   try {
     return await build(sourcePath, opts, dir, opened);
   } catch (err) {
     // The caller never got a Bench to close: release what was opened and remove the scratch folder.
     try {
       opened.jobConn?.closeSync();
+      for (const c of opened.conns ?? []) c.closeSync();
       await opened.db?.destroy();
       opened.instance?.closeSync();
     } catch {
@@ -119,7 +120,7 @@ async function build(
   sourcePath: string,
   opts: OpenOptions,
   dir: string,
-  opened: { instance?: DuckDBInstance; db?: Kysely<Database>; jobConn?: DuckDBConnection },
+  opened: { instance?: DuckDBInstance; db?: Kysely<Database>; jobConn?: DuckDBConnection; conns?: DuckDBConnection[] },
 ): Promise<Bench> {
   const dbPath = join(dir, "beeline.duckdb");
   await copyFile(sourcePath, dbPath);
@@ -182,6 +183,14 @@ async function build(
     }
     await copyFile(join(opts.authored, "person-overlay.csv"), join(dir, "person-overlay.csv"));
   }
+  // Recorded as each is made, so a failure further on closes them too.
+  const extra = (opened.conns ??= []);
+  const appConn = await instance.connect();
+  extra.push(appConn);
+  const printConn = await instance.connect();
+  extra.push(printConn);
+  const mintConn = await instance.connect();
+  extra.push(mintConn);
   const app = createApp({
     db,
     config: { environment: "sandbox", origin: ORIGIN },
@@ -194,7 +203,16 @@ async function build(
     sampleChangesPath: paths.sampleLog,
     sampleJournalPath: paths.sampleJournal,
     sampleStatePath: paths.sampleState,
-    conn: jobConn,
+    // As production wires them (src/app/main.ts): the app's own writes, the print runs' and the place derivation's
+    // each on a connection of their own, so a transaction on one does not take the others' statements.
+    conn: appConn,
+    printConn,
+    mintConn,
+    // Elevation and areas are derived only where the app is given the files; BENCH_DEM_DIR / BENCH_GAZETTEER name them.
+    derivePaths:
+      process.env.BENCH_GAZETTEER === undefined && process.env.BENCH_DEM_DIR === undefined
+        ? undefined
+        : { demDir: process.env.BENCH_DEM_DIR, gazetteerPath: process.env.BENCH_GAZETTEER },
     printRunsDir: join(dir, "print-runs"),
     uploadsDir: join(dir, "uploads"),
   });
@@ -224,7 +242,7 @@ async function build(
     staff: await subject(staffRow),
     paths,
     async close() {
-      jobConn.closeSync();
+      for (const c of [jobConn, appConn, printConn, mintConn]) c.closeSync();
       await db.destroy();
       instance.closeSync();
       if (process.env.BENCH_KEEP !== "1") await rm(dir, { recursive: true, force: true });

@@ -4,6 +4,7 @@ import { monitorEventLoopDelay } from "node:perf_hooks";
 import { setTimeout as sleep } from "node:timers/promises";
 import { KEY_SCOPES, createKey } from "../src/app/api-keys.js";
 import { duckdbReader } from "../src/person-change.js";
+import { drainSteps } from "../src/step-timing.js";
 import { recordSampleChanges } from "../src/sample-change.js";
 import { args, environment, openBench, rows, sessionFor, summarize, table, timed, writeResult, ORIGIN, type Bench, type Summary } from "./lib.js";
 
@@ -222,6 +223,73 @@ try {
   // The pages come after all the writes in a run of this script, not between them, so the second case measures the
   // sample page with the history of its own correction, which is the page a correcting member of staff opens next.
   results.push(await measure(bench, "sample page after its correction", "GET /samples/:id", n, async (i) => page(ids[i]!)));
+
+  // (a2) a staff coordinates correction on a sample the old Beeline printed that has an observation: each is set to
+  // its observation's own point, as staff do through "take the observation's location", sent as the API's coordinates
+  // correction (beeline-j5kx). Chosen by the rule sample_location_label_diverged states: a label on paper, no staff
+  // point yet, an observation more than 100 m away; and the only sample on its observation. With BEELINE_TIME_STEPS=1
+  // each step inside the write is timed (src/step-timing.ts) and summarized below the table.
+  const pickDiverged = (view: string, moved: number) =>
+    rows<{ id: number; lat: number; lon: number; unc: number | null }>(
+      bench.jobConn,
+      `SELECT d.sample_id AS id, d.observation_latitude + ${moved} AS lat, d.observation_longitude - ${moved} AS lon, d.observation_uncertainty_m AS unc
+         FROM ${view} d JOIN sample s ON s.entity_id = d.sample_id
+        WHERE (SELECT count(*) FROM sample o WHERE o.inat_observation_id = s.inat_observation_id) = 1
+          AND NOT EXISTS (SELECT 1 FROM sample_location_override o WHERE o.sample_id = d.sample_id)
+          AND NOT EXISTS (SELECT 1 FROM sample_label_in_progress p WHERE p.sample_id = d.sample_id)
+          AND NOT EXISTS (SELECT 1 FROM specimen_on_paper sp JOIN printed_label pl ON pl.specimen_id = sp.specimen_id WHERE sp.sample_id = d.sample_id)
+        ORDER BY hash(d.sample_id) LIMIT ${n + 1}`,
+    );
+  let diverged = await pickDiverged("sample_location_label_diverged", 0);
+  if (diverged.length < n + 1) {
+    // Too few for the view to offer: a store from before migration 0145, whose view counted only labels Beeline
+    // printed, or one where staff have taken most of them already. Printed samples with an observation and no staff
+    // point are then sent a point 0.2 degrees from their observation's, which is a different county often enough, so
+    // the write does what it does for a real one.
+    console.error(`only ${diverged.length} printed samples whose observation is over 100 m away: using printed old-system samples with an observation, moved 0.2 degrees from its point`);
+    diverged = await pickDiverged(
+      `(SELECT s.entity_id AS sample_id, ol.latitude AS observation_latitude, ol.longitude AS observation_longitude, ol.coordinate_uncertainty_m AS observation_uncertainty_m
+          FROM sample s JOIN observation_location ol ON ol.inat_id = s.inat_observation_id
+         WHERE EXISTS (SELECT 1 FROM printed_sample ps WHERE ps.sample_id = s.entity_id))`,
+      0.2,
+    );
+  }
+  if (diverged.length >= 2) {
+    const setPoint = (c: (typeof diverged)[number]) =>
+      timed(bench, bench.staff, `/api/v1/samples/${c.id}/coordinates`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${staffKey}`, "content-type": "application/json", cookie: "" },
+        body: JSON.stringify({ latitude: String(c.lat), longitude: String(c.lon), ...(c.unc === null ? {} : { uncertainty: String(c.unc) }), note: "bench" }),
+      });
+    const warmed = await setPoint(diverged[0]!);
+    if (warmed.status !== 200) throw new Error(`the coordinates correction answered ${warmed.status}: ${warmed.error ?? "no detail"}`);
+    drainSteps();
+    const rest = diverged.slice(1);
+    const stepsAt: { name: string; ms: number }[][] = [];
+    results.push(
+      await measure(bench, "staff coordinates correction, printed old-system sample with observation", "POST /api/v1/samples/:id/coordinates", rest.length, async (i) => {
+        const t = await setPoint(rest[i]!);
+        stepsAt.push(drainSteps());
+        return t;
+      }),
+    );
+    const byName = new Map<string, number[]>();
+    for (const run of stepsAt) for (const s of run) byName.set(s.name, [...(byName.get(s.name) ?? []), s.ms]);
+    if (byName.size > 0) {
+      console.log("\nsteps inside the coordinates correction (ms):");
+      console.log(
+        table(
+          ["step", "runs", "p50", "max"],
+          [...byName].map(([name, ms]) => {
+            const sm = summarize(ms);
+            return [name, ms.length, sm.p50, sm.max];
+          }),
+        ),
+      );
+    }
+  } else {
+    console.error(`only ${diverged.length} printed old-system samples whose observation is over 100 m away: the coordinates case is skipped`);
+  }
 
   // (c) a full pass, as the boot and the nightly make it: no `where`, so every sample is read, compared and the
   // snapshot restated.

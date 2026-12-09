@@ -47,8 +47,8 @@ async function cases(bench: Bench): Promise<Case[]> {
   const busiestSpecimen = await one(`SELECT specimen_id FROM determination GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1`);
   const genus = await one(
     `SELECT g.scientific_name FROM determination_of_record d
-       JOIN animal_tree a ON a.entity_id = d.animal_id
-       JOIN animal g ON g.entity_id = a.filed_under_id AND g.rank = 'genus'
+       JOIN animal_anchor a ON a.entity_id = d.animal_id
+       JOIN animal g ON g.entity_id = a.anchor_id AND g.rank = 'genus'
       GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1`,
   );
   // Hosts (beeline-rfkj.4): the genus most samples name as observed, and the common name most samples' hosts have.
@@ -93,6 +93,10 @@ async function cases(bench: Bench): Promise<Case[]> {
     { name: "specimens.xlsx, all", who: "staff", path: "/specimens.xlsx?scope=all", onlyWhenNamed: true },
     { name: "specimens, all", who: "staff", path: "/specimens?scope=all" },
     genus ? { name: "specimens, all, by genus", who: "staff", path: `/specimens?scope=all&taxon=${enc(genus)}` } : null,
+    genus ? { name: "samples, all, by genus", who: "staff", path: `/samples?scope=all&taxon=${enc(genus)}` } : null,
+    // The genus picked from the box's suggestions: the node and everything filed under it, subgenera included (beeline-2zst).
+    genus ? { name: "specimens, all, by genus picked", who: "staff", path: `/specimens?scope=all&taxon=${enc(genus)}&taxon_rank=genus` } : null,
+    genus ? { name: "samples, all, by genus picked", who: "staff", path: `/samples?scope=all&taxon=${enc(genus)}&taxon_rank=genus` } : null,
     { name: "specimens, all, undetermined", who: "staff", path: "/specimens?scope=all&det=undetermined" },
     { name: "specimens, all, named only above genus", who: "staff", path: "/specimens?scope=all&det=coarse" },
     { name: "specimens, all, named to genus only", who: "staff", path: "/specimens?scope=all&det=genus" },

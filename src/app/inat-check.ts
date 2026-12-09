@@ -1,3 +1,4 @@
+import { timeStep } from "../step-timing.js";
 import type { DuckDBConnection } from "@duckdb/node-api";
 import type { Kysely } from "kysely";
 import type { Database } from "../model.js";
@@ -210,7 +211,8 @@ export async function deriveForObserver(
   if (opts.jobRunning?.()) return { placeSettled: false };
   if (opts.demDir !== undefined) {
     try {
-      await deriveElevations(conn, opts.demDir);
+      const demDir = opts.demDir;
+      await timeStep("derive: deriveElevations", () => deriveElevations(conn, demDir));
     } catch (err) {
       console.warn(`[${opts.logTag}] elevations not derived: ${(err as Error).message}`);
     }
@@ -220,10 +222,13 @@ export async function deriveForObserver(
     const narrowed = opts.stampSampleIds !== undefined || opts.observerUserId !== null;
     if (narrowed) {
       try {
-        const found = await deriveAreas(conn, opts.gazetteerPath, {
-          observerUserId: opts.stampSampleIds === undefined ? (opts.observerUserId ?? undefined) : undefined,
-          stampSampleIds: opts.stampSampleIds,
-        });
+        const gazetteerPath = opts.gazetteerPath;
+        const found = await timeStep("derive: deriveAreas", () =>
+          deriveAreas(conn, gazetteerPath, {
+            observerUserId: opts.stampSampleIds === undefined ? (opts.observerUserId ?? undefined) : undefined,
+            stampSampleIds: opts.stampSampleIds,
+          }),
+        );
         if (opts.stampSampleIds !== undefined) {
           placeSettled = found.gazetteerBuild !== null && !found.outdated && (found.unsettled ?? []).length === 0;
         }
@@ -233,7 +238,9 @@ export async function deriveForObserver(
     }
     if (opts.observerUserId !== null) {
       try {
-        await deriveLocalities(conn, opts.gazetteerPath, { observerUserId: opts.observerUserId });
+        const gazetteerPath = opts.gazetteerPath;
+        const observerUserId = opts.observerUserId;
+        await timeStep("derive: deriveLocalities", () => deriveLocalities(conn, gazetteerPath, { observerUserId }));
       } catch (err) {
         console.warn(`[${opts.logTag}] localities not named: ${(err as Error).message}`);
       }

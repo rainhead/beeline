@@ -182,6 +182,9 @@ async function build(
     }
     await copyFile(join(opts.authored, "person-overlay.csv"), join(dir, "person-overlay.csv"));
   }
+  const appConn = await instance.connect();
+  const printConn = await instance.connect();
+  const mintConn = await instance.connect();
   const app = createApp({
     db,
     config: { environment: "sandbox", origin: ORIGIN },
@@ -194,7 +197,16 @@ async function build(
     sampleChangesPath: paths.sampleLog,
     sampleJournalPath: paths.sampleJournal,
     sampleStatePath: paths.sampleState,
-    conn: jobConn,
+    // As production wires them (src/app/main.ts): the app's own writes, the print runs' and the place derivation's
+    // each on a connection of their own, so a transaction on one does not take the others' statements.
+    conn: appConn,
+    printConn,
+    mintConn,
+    // Elevation and areas are derived only where the app is given the files; BENCH_DEM_DIR / BENCH_GAZETTEER name them.
+    derivePaths:
+      process.env.BENCH_GAZETTEER === undefined && process.env.BENCH_DEM_DIR === undefined
+        ? undefined
+        : { demDir: process.env.BENCH_DEM_DIR, gazetteerPath: process.env.BENCH_GAZETTEER },
     printRunsDir: join(dir, "print-runs"),
     uploadsDir: join(dir, "uploads"),
   });
@@ -224,7 +236,7 @@ async function build(
     staff: await subject(staffRow),
     paths,
     async close() {
-      jobConn.closeSync();
+      for (const c of [jobConn, appConn, printConn, mintConn]) c.closeSync();
       await db.destroy();
       instance.closeSync();
       if (process.env.BENCH_KEEP !== "1") await rm(dir, { recursive: true, force: true });

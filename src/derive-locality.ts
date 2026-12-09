@@ -1,3 +1,4 @@
+import { noteStep, timeStep } from "./step-timing.js";
 import type { DuckDBConnection } from "@duckdb/node-api";
 import { access } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -92,15 +93,15 @@ export async function deriveLocalities(
   } catch {
     return result;
   }
-  await loadSpatial(conn);
+  await timeStep("localities: loadSpatial", () => loadSpatial(conn));
   const G = `gazetteer_${++attachments}`;
-  await conn.run(`ATTACH '${gazetteerPath.replaceAll("'", "''")}' AS ${G} (READ_ONLY)`);
+  await timeStep("localities: ATTACH gazetteer", () => conn.run(`ATTACH '${gazetteerPath.replaceAll("'", "''")}' AS ${G} (READ_ONLY)`));
   try {
     const [build] = await rows<{ build_id: string }>(conn, `SELECT build_id FROM ${G}.gazetteer_build`);
     if (build === undefined) throw new Error(`${gazetteerPath} has no gazetteer_build row: rebuild it`);
     result.gazetteerBuild = build.build_id;
-    await createMacros(conn);
-    const pending = await rows<{ sample_id: number; lat: number; lon: number }>(
+    await timeStep("localities: createMacros", () => createMacros(conn));
+    const pending = await timeStep("localities: pending query", () => rows<{ sample_id: number; lat: number; lon: number }>(
       conn,
       `SELECT l.sample_id, l.latitude AS lat, l.longitude AS lon
          FROM sample_location l
@@ -113,16 +114,17 @@ export async function deriveLocalities(
                 WHERE a.inat_user_id = $2::BIGINT))
         ORDER BY l.sample_id`,
       [build.build_id, opts.observerUserId ?? null, LOCALITY_RULE_VERSION],
-    );
+    ));
+    noteStep(`localities: pending rows (count, not ms) ${pending.length}`, 0);
     result.pending = pending.length;
     if (pending.length === 0) return result;
-    await usedFeatures(conn, G);
+    await timeStep("localities: usedFeatures", () => usedFeatures(conn, G));
     // A few points, as "Check iNaturalist now" brings, are named from the
     // samples and gazetteer names around them, as the form names one; that
     // narrowing is what keeps the check from spending seconds comparing
     // every locality in the store with the gazetteer (beeline-fiyy). A
     // whole run needs them all.
-    await usedLocalities(conn, G, pending.length <= (opts.narrowUpTo ?? NARROW_RUN_POINTS) ? pending.map(({ lat, lon }) => ({ latitude: lat, longitude: lon })) : undefined);
+    await timeStep("localities: usedLocalities", () => usedLocalities(conn, G, pending.length <= (opts.narrowUpTo ?? NARROW_RUN_POINTS) ? pending.map(({ lat, lon }) => ({ latitude: lat, longitude: lon })) : undefined));
     const size = opts.batchSize ?? 5000;
     for (let i = 0; i < pending.length; i += size) {
       opts.signal?.throwIfAborted();
@@ -133,7 +135,7 @@ export async function deriveLocalities(
         CREATE OR REPLACE TEMP TABLE locality_batch_person AS
         SELECT sc.sample_id, sc.person_id FROM sample_collector sc
         WHERE sc.sample_id IN (SELECT sample_id FROM locality_batch)`);
-      const evidence = await gather(conn, batch, G);
+      const evidence = await timeStep("localities: gather", () => gather(conn, batch, G));
       const now = new Date().toISOString();
       const named: unknown[][] = [];
       for (const p of batch) {
@@ -148,7 +150,7 @@ export async function deriveLocalities(
         result.named += 1;
         result.byBasis[cands[0]!.basis] = (result.byBasis[cands[0]!.basis] ?? 0) + 1;
       }
-      await write(conn, named);
+      await timeStep("localities: write", () => write(conn, named));
     }
     return result;
   } finally {

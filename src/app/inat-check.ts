@@ -212,7 +212,7 @@ export async function deriveForObserver(
   if (opts.demDir !== undefined) {
     try {
       const demDir = opts.demDir;
-      await timeStep("derive: deriveElevations", () => deriveElevations(conn, demDir));
+      await timeStep("derive: deriveElevations", () => deriveElevations(conn, demDir, opts.stampSampleIds));
     } catch (err) {
       console.warn(`[${opts.logTag}] elevations not derived: ${(err as Error).message}`);
     }

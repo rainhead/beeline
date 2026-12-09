@@ -7,7 +7,9 @@ import { DuckDBInstance } from "@duckdb/node-api";
 import { readFile } from "node:fs/promises";
 import { createMemoryDb, insertCleanSample, rows } from "./helpers.js";
 import { tinyTiff } from "./tiff.js";
-import { deriveElevations, tileKeyFor } from "../src/derive-elevation.js";
+import { clearTileHashCache, deriveElevations, tileHashStats, tileKeyFor } from "../src/derive-elevation.js";
+import { deriveForObserver } from "../src/app/inat-check.js";
+import { fromArrayBuffer } from "geotiff";
 import { glo30Url, neededTileKeys, srtmUrl } from "../src/fetch-dem.js";
 
 let conn: DuckDBConnection;
@@ -296,5 +298,100 @@ describe("neededTileKeys (beeline-67x)", () => {
     // And a sample already derived, which wants nothing either.
     await insertCleanSample(conn, { sample_number: "'3'" }, { latitude: "29.5", longitude: "-95.5" });
     expect(await neededTileKeys(conn)).toEqual(["n44_w124"]);
+  });
+});
+
+describe("reading one pixel of a tile (beeline-j5kx)", () => {
+  /** What the whole-raster read gave before: decode everything, index it. */
+  async function wholeRasterElevation(file: string, latitude: number, longitude: number): Promise<number | null> {
+    const bytes = await readFile(file);
+    const buffer = new ArrayBuffer(bytes.byteLength);
+    new Uint8Array(buffer).set(bytes);
+    const image = await (await fromArrayBuffer(buffer)).getImage();
+    const rasters = await image.readRasters();
+    const { width, height } = rasters;
+    const row = height - Math.floor((latitude - Math.floor(latitude)) * height) - 1;
+    const column = Math.floor((longitude - Math.floor(longitude)) * width);
+    const value = (rasters[0] as ArrayLike<number>)[column + width * row];
+    if (value === undefined || !Number.isFinite(value) || value < -10) return null;
+    return Math.round(value);
+  }
+
+  test("gives the same elevations as decoding the whole raster, at the edges and across the tile", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "beeline-dem-window-"));
+    // A tall SRTM-style tile and a wide GLO-30-style float tile, neither
+    // square, every cell distinct.
+    const srtm = new Int16Array(7 * 5);
+    srtm.forEach((_, i) => (srtm[i] = i * 3 + 1));
+    await writeFile(join(dir, "n40_w100_1arc_v3.tif"), tinyTiff(srtm, 7, 5));
+    const glo = new Float32Array(6 * 12);
+    glo.forEach((_, i) => (glo[i] = i * 7 + 0.4));
+    await writeFile(join(dir, "n61_w100_glo30.tif"), tinyTiff(glo, 6, 12));
+
+    const points: Array<[number, number]> = [];
+    for (const [tileLat, tileLon] of [
+      [40, -100],
+      [61, -100],
+    ] as const) {
+      // lat frac 0 is the last row, .9999 row 0; lon frac 0 column 0, .9999 the last column.
+      for (const latFrac of [0, 0.0001, 0.3, 0.5, 0.77, 0.9999]) {
+        for (const lonFrac of [0, 0.0001, 0.41, 0.5, 0.93, 0.9999]) {
+          points.push([tileLat + latFrac, tileLon + lonFrac]);
+        }
+      }
+    }
+    const ids: number[] = [];
+    for (const [latitude, longitude] of points) ids.push(await gapAt(String(latitude), String(longitude)));
+
+    await deriveElevations(conn, dir);
+    const stored = new Map(
+      (await rows(conn, `SELECT sample_id, elevation_m FROM sample_location WHERE sample_id IN (${ids.join(",")})`)).map(
+        (r) => [r[0] as number, r[1] as number | null],
+      ),
+    );
+    for (const [i, [latitude, longitude]] of points.entries()) {
+      const file = join(dir, latitude < 50 ? "n40_w100_1arc_v3.tif" : "n61_w100_glo30.tif");
+      expect(stored.get(ids[i]!), `${latitude}, ${longitude}`).toBe(await wholeRasterElevation(file, latitude, longitude));
+    }
+    expect(points.length).toBe(72);
+  });
+
+  test("hashes a tile file once per process, and again when the file changes", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "beeline-dem-hash-"));
+    const file = join(dir, "n44_w124_1arc_v3.tif");
+    await writeFile(file, tinyTiff(new Int16Array(100).fill(50), 10, 10));
+    clearTileHashCache();
+    const start = tileHashStats.reads;
+
+    await gapAt("44.55", "-123.85");
+    await deriveElevations(conn, dir);
+    expect(tileHashStats.reads).toBe(start + 1);
+
+    await gapAt("44.65", "-123.75");
+    await deriveElevations(conn, dir);
+    expect(tileHashStats.reads).toBe(start + 1);
+
+    // A different file under the same name (different size) is hashed again,
+    // and recorded as a source of its own.
+    await writeFile(file, tinyTiff(new Int16Array(400).fill(60), 20, 20));
+    await gapAt("44.75", "-123.65");
+    await deriveElevations(conn, dir);
+    expect(tileHashStats.reads).toBe(start + 2);
+    expect(
+      await rows(conn, "SELECT count(*) FROM elevation_source WHERE file_name = 'n44_w124_1arc_v3.tif'"),
+    ).toEqual([[2n]]);
+  });
+
+  test("a staff write that names its sample derives that sample's elevation only", async () => {
+    const mine = await gapAt("44.55", "-123.85");
+    const other = await gapAt("44.65", "-123.75");
+    await deriveForObserver(conn, { observerUserId: null, demDir, stampSampleIds: [mine], logTag: "test" });
+    expect(await rows(conn, `SELECT sample_id, elevation_m FROM sample_location WHERE sample_id IN (${mine}, ${other}) ORDER BY sample_id`)).toEqual([
+      [mine, 401],
+      [other, null],
+    ]);
+    // Unnarrowed (the observer's check, the nightly), the other is read too.
+    await deriveForObserver(conn, { observerUserId: null, demDir, logTag: "test" });
+    expect(await rows(conn, `SELECT elevation_m FROM sample_location WHERE sample_id = ${other}`)).toEqual([[302]]);
   });
 });

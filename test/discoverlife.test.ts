@@ -236,6 +236,19 @@ describe("where Discover Life would file each species", () => {
     ]);
   });
 
+  test("reads Ecdysis's subgenus through the accepted name when the species holds a synonym's id", async () => {
+    await conn.run(
+      `INSERT INTO ecdysis_taxon (tid, rank, name, status, accepted_tid, parent_tid, fetched_on) VALUES
+         (30, 'subgenus', 'Bombus (Pyrobombus)', 'accepted', 30, NULL, DATE '2026-12-01'),
+         (31, 'species', 'Bombus bifarius', 'accepted', 31, 30, DATE '2026-12-01'),
+         (32, 'species', 'Bombus bifarius old', 'synonym', 31, NULL, DATE '2026-12-01')`,
+    );
+    await conn.run("UPDATE animal SET ecdysis_tid = 32 WHERE scientific_name = 'Bombus bifarius'");
+    expect(await rows(conn, "SELECT ecdysis_subgenus FROM animal_discoverlife_subgenus WHERE species_name = 'Bombus bifarius'")).toEqual([
+      ["Bombus (Pyrobombus)"],
+    ]);
+  });
+
   test("the report counts nodes and the reasons, and says what Ecdysis files differently", async () => {
     await conn.run(
       `INSERT INTO ecdysis_taxon (tid, rank, name, status, accepted_tid, fetched_on) VALUES
@@ -278,6 +291,16 @@ describe("fetching", () => {
     const result = await fetchDiscoverLife({ dir, fetch: never, expectedMd5: FIXTURE_MD5, now: new Date("2027-01-01") });
     expect(result.skipped).toBe(true);
     expect(await readFile(join(dir, "manifest.json"), "utf8")).toBe(before);
+  });
+});
+
+describe("fetching with a damaged cache", () => {
+  test("a manifest that does not parse is a cache miss: the file is fetched again and the manifest repaired", async () => {
+    await writeFile(join(dir, "manifest.json"), "{ not json");
+    const body = await readFile(FIXTURE);
+    const result = await fetchDiscoverLife({ dir, fetch: (async () => new Response(body as BodyInit)) as unknown as typeof fetch, expectedMd5: FIXTURE_MD5 });
+    expect(result.skipped).toBe(false);
+    expect(JSON.parse(await readFile(join(dir, "manifest.json"), "utf8")).md5).toBe(FIXTURE_MD5);
   });
 });
 

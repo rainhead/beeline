@@ -62,8 +62,16 @@ export async function fetchDiscoverLife(options: FetchDiscoverLifeOptions = {}):
   const onDisk = join(dir, DISCOVERLIFE_FILE);
   const manifestPath = join(dir, DISCOVERLIFE_MANIFEST);
   if (existsSync(onDisk) && existsSync(manifestPath) && (await md5OfFile(onDisk)) === expected) {
-    const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as { fetchedAt?: string };
-    return { path: onDisk, fetchedAt: manifest.fetchedAt ?? "", bytes: (await readFile(onDisk)).length, md5: expected, skipped: true };
+    // A manifest that does not parse is a cache miss, not an error: fetching again repairs it.
+    let fetchedAt: unknown;
+    try {
+      fetchedAt = (JSON.parse(await readFile(manifestPath, "utf8")) as { fetchedAt?: unknown }).fetchedAt;
+    } catch {
+      fetchedAt = undefined;
+    }
+    if (typeof fetchedAt === "string" && /^\d{4}-\d{2}-\d{2}/.test(fetchedAt)) {
+      return { path: onDisk, fetchedAt, bytes: (await readFile(onDisk)).length, md5: expected, skipped: true };
+    }
   }
   const response = await (options.fetch ?? fetch)(options.url ?? DISCOVERLIFE_URL, {
     headers: { "user-agent": USER_AGENT },
@@ -85,10 +93,17 @@ export async function fetchDiscoverLife(options: FetchDiscoverLifeOptions = {}):
   } finally {
     await rm(partial, { force: true });
   }
-  await writeFile(
-    join(dir, DISCOVERLIFE_MANIFEST),
-    JSON.stringify({ fetchedAt, url: options.url ?? DISCOVERLIFE_URL, md5, release: DISCOVERLIFE_RELEASE, citation: DISCOVERLIFE_CITATION }, null, 2) + "\n",
-  );
+  // Written beside and renamed into place, so a crash never leaves half a manifest.
+  const partialManifest = `${manifestPath}.part`;
+  try {
+    await writeFile(
+      partialManifest,
+      JSON.stringify({ fetchedAt, url: options.url ?? DISCOVERLIFE_URL, md5, release: DISCOVERLIFE_RELEASE, citation: DISCOVERLIFE_CITATION }, null, 2) + "\n",
+    );
+    await rename(partialManifest, manifestPath);
+  } finally {
+    await rm(partialManifest, { force: true });
+  }
   return { path, fetchedAt, bytes: bytes.length, md5, skipped: false };
 }
 

@@ -161,21 +161,17 @@ export async function deriveElevations(
         const image = await tiff.getImage();
         const width = image.getWidth();
         const height = image.getHeight();
+        // Past this many samples on one tile, decoding it once is cheaper than a read each.
+        const whole =
+          rows.length > readTuning.wholeRasterAbove ? ((await image.readRasters())[0] as ArrayLike<number>) : null;
         for (const [sampleId, latitude, longitude] of rows) {
-          // Reference semantics: nearest pixel by floor, rows from the bottom.
-          // Deliberately the legacy ElevationService's arithmetic, so re-derived
-          // SRTM values stay comparable with the ones it produced. Both datasets
-          // are point-registered, but GLO-30 spans the degree in 3600 rows where
-          // SRTM uses 3601, so on a GLO-30 tile this lands one row (~30 m) north
-          // of centre — immaterial for an elevation, and not worth two dialects
-          // of the same lookup.
-          const row = height - Math.floor((latitude - Math.floor(latitude)) * height) - 1;
-          const column = Math.floor((longitude - Math.floor(longitude)) * width);
+          const { row, column } = pixelOf(latitude, longitude, width, height);
           let elevation: number | undefined;
-          if (column >= 0 && column < width && row >= 0 && row < height) {
-            const window = (await image.readRasters({
-              window: [column, row, column + 1, row + 1],
-            })) as ArrayLike<ArrayLike<number>>;
+          if (whole !== null) elevation = whole[column + width * row];
+          else if (column >= 0 && column < width && row >= 0 && row < height) {
+            const window = (await image.readRasters({ window: [column, row, column + 1, row + 1] })) as ArrayLike<
+              ArrayLike<number>
+            >;
             elevation = window[0]?.[0];
           }
           // GLO-30 samples are floats, so a no-data cell can also arrive as NaN,
@@ -209,6 +205,26 @@ export async function deriveElevations(
     throw err;
   }
 }
+
+/** Reference semantics: nearest pixel by floor, rows from the bottom.
+ * Deliberately the legacy ElevationService's arithmetic, so re-derived
+ * SRTM values stay comparable with the ones it produced. Both datasets
+ * are point-registered, but GLO-30 spans the degree in 3600 rows where
+ * SRTM uses 3601, so on a GLO-30 tile this lands one row (~30 m) north
+ * of centre — immaterial for an elevation, and not worth two dialects
+ * of the same lookup. */
+function pixelOf(latitude: number, longitude: number, width: number, height: number): { row: number; column: number } {
+  return {
+    row: height - Math.floor((latitude - Math.floor(latitude)) * height) - 1,
+    column: Math.floor((longitude - Math.floor(longitude)) * width),
+  };
+}
+
+/** A tile with more pending samples than `wholeRasterAbove` is decoded once;
+ * fewer are read one pixel at a time. Measured on a 3601x3601 SRTM tile
+ * (512-pixel blocks): a whole decode 480 ms, a one-pixel read 3.8 ms, so the
+ * two cost the same at about 125 samples. Exported so a test can force a path. */
+export const readTuning = { wholeRasterAbove: 100 };
 
 /** The sha256 of each tile file, by path, size and modification time, so a
  * tile is read through a hash once per process and again only if it changed.

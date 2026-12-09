@@ -7,7 +7,7 @@ import { DuckDBInstance } from "@duckdb/node-api";
 import { readFile } from "node:fs/promises";
 import { createMemoryDb, insertCleanSample, rows } from "./helpers.js";
 import { tinyTiff } from "./tiff.js";
-import { clearTileHashCache, deriveElevations, tileHashStats, tileKeyFor } from "../src/derive-elevation.js";
+import { clearTileHashCache, deriveElevations, readTuning, tileHashStats, tileKeyFor } from "../src/derive-elevation.js";
 import { deriveForObserver } from "../src/app/inat-check.js";
 import { fromArrayBuffer } from "geotiff";
 import { glo30Url, neededTileKeys, srtmUrl } from "../src/fetch-dem.js";
@@ -317,7 +317,13 @@ describe("reading one pixel of a tile (beeline-j5kx)", () => {
     return Math.round(value);
   }
 
-  test("gives the same elevations as decoding the whole raster, at the edges and across the tile", async () => {
+  test.each([
+    ["one pixel at a time", Infinity],
+    ["decoding the tile once", 0],
+  ])("gives the same elevations as decoding the whole raster, %s, at the edges and across the tile", async (_name, above) => {
+    const saved = readTuning.wholeRasterAbove;
+    readTuning.wholeRasterAbove = above;
+    try {
     const dir = await mkdtemp(join(tmpdir(), "beeline-dem-window-"));
     // A tall SRTM-style tile and a wide GLO-30-style float tile, neither
     // square, every cell distinct.
@@ -354,6 +360,9 @@ describe("reading one pixel of a tile (beeline-j5kx)", () => {
       expect(stored.get(ids[i]!), `${latitude}, ${longitude}`).toBe(await wholeRasterElevation(file, latitude, longitude));
     }
     expect(points.length).toBe(72);
+      } finally {
+      readTuning.wholeRasterAbove = saved;
+    }
   });
 
   test("hashes a tile file once per process, and again when the file changes", async () => {

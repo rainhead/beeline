@@ -1048,7 +1048,14 @@ function SampleCell({
   const observationUrl = inatEdit ? inatObservationEditUrl : inatObservationUrl;
   return (
     <>
-      {numberHref === undefined ? row.sample_number : <a href={numberHref}>{row.sample_number}</a>}
+      {/* data-record-number: the number that moves into the record's heading (islands/record-transition.ts), where the record is /samples/<id> as the View button links to it. */}
+      {numberHref === undefined ? (
+        <span data-record-number={sampleHref(row.sample_id)}>{row.sample_number}</span>
+      ) : (
+        <a href={numberHref} data-record-number={sampleHref(row.sample_id)}>
+          {row.sample_number}
+        </a>
+      )}
       {row.inat_observation_id !== null && (
         <p class="fn-label links-out">
           {row.observation_gone ? <s>{name}</s> : <a href={observationUrl(row.inat_observation_id)}>{name}</a>}
@@ -1519,9 +1526,11 @@ function FieldNumberCell({ m, row, line, marking }: { m: Messages; row: Specimen
   return (
     <>
       {row.field_number !== null ? (
-        <a href={specimenHref(row.specimen_id)}>{row.field_number}</a>
+        <a href={specimenHref(row.specimen_id)} data-record-number={specimenHref(row.specimen_id)}>
+          {row.field_number}
+        </a>
       ) : (
-        <a href={specimenHref(row.specimen_id)} class="fn-words">
+        <a href={specimenHref(row.specimen_id)} class="fn-words" data-record-number={specimenHref(row.specimen_id)}>
           {row.awaiting_number ? copy.awaitingNumber : copy.noFieldNumber}
         </a>
       )}

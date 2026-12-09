@@ -12,3 +12,6 @@ import "./combobox.js";
 import "./place-filter.js";
 import "./taxon-filter.js";
 import "./determine/grid.js";
+import { installRecordTransition } from "./record-transition.js";
+
+installRecordTransition();

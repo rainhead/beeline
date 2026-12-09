@@ -107,7 +107,7 @@ function section(body: string, heading: string): string {
 
 /** The sample numbers a part of the page lists, in order: the first cell of each row. */
 function listed(html: string): string[] {
-  return [...html.matchAll(/<td class="align-code">(?:<a href="[^"]*">)?([^<]+)/g)].map((m) => m[1]!);
+  return [...html.matchAll(/<td class="align-code">(?:<a href="[^"]*">|<span[^>]*>)?([^<]+)/g)].map((m) => m[1]!);
 }
 
 /** Every sample number on the page, whatever its section. */

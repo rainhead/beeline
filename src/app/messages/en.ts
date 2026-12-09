@@ -2205,7 +2205,8 @@ export const en = {
       onHost: "on",
       /** In place of onHost where the sample was trapped: the trap was near the plant (beeline-vjqy). */
       nearHost: "in a trap near",
-      viewOnInat: "View on iNaturalist",
+      /** Ends a sample's heading row where the sample has an observation: "(via iNaturalist)" with the middle word linked. */
+      viaInat: { before: "(via ", link: "iNaturalist", after: ")" },
       addName: "Add a name",
       /** What a screen reader calls one row's name button, name box and caste buttons, so rows can be told apart by ear. */
       addNameTo: (fieldNumber: string) => `Add a name to ${fieldNumber}`,

@@ -869,8 +869,7 @@ class DetermineGrid extends LitElement {
       · ${m.format.place([s.locality, s.county])}
       ${s.host ? html` · ${s.hostNearTrap ? t.nearHost : t.onHost} <i>${s.host}</i>` : nothing}
       ${s.observation
-        ? html` <a class="inat-link" href=${`https://www.inaturalist.org/observations/${s.observation}`} title=${t.viewOnInat}>
-            <img src="/static/inat-logo.png" alt=${t.viewOnInat} width="66" height="12" /></a>`
+        ? html` ${t.viaInat.before}<a href=${`https://www.inaturalist.org/observations/${s.observation}`}>${t.viaInat.link}</a>${t.viaInat.after}`
         : nothing}`;
   }
 

@@ -60,12 +60,24 @@ determine-grid button.remove { min-height: 0; padding: 0 var(--space-1); backgro
 .determine-bulk .count { min-width: 14rem; }
 .determine-bulk .done { flex: 1; display: inline-flex; gap: var(--space-2); align-items: center; }
 
-/* The grid: fixed columns, so naming a row never reflows the table */
-.determine-grid { table-layout: fixed; }
+/* The grid: fixed columns, so naming a row never reflows the table. Every column but "Identified as" has a width of
+   its own, and that column gets what is left, so the table says how much it needs and scrolls sideways inside its
+   .table-scroll frame rather than squeeze the name column (beeline-t0pk: at 1100px it measured 12px, and "Add" ran
+   into the caste buttons). The name column never gets less than 16rem, the picker's own minimum. Of the others,
+   --other-columns is every fixed one added up (tick 2.75, field number 8, caste 16.5, entered 14); the batch view adds
+   the position (3), the remove tick (2.75) and the Sample column. Sample is the one that gives way first: it goes from
+   18rem down to 10rem as the window narrows (its text ends in an ellipsis), and only below that does the table stop
+   shrinking, at --other-columns + 10rem + 16rem. The min-width selectors name the frame too, since components.css
+   gives every `.table-scroll table` a 36rem minimum and a bare `.determine-grid` would lose to it. */
+.determine-grid { --name-min: 16rem; --other-columns: 41.25rem; table-layout: fixed; }
+.table-scroll > .determine-grid { min-width: calc(var(--other-columns) + var(--name-min)); }
+.determine-grid.batch { --other-columns: 47rem; --sample-min: 10rem; --sample-max: 18rem; }
+.table-scroll > .determine-grid.batch { min-width: calc(var(--other-columns) + var(--sample-min) + var(--name-min)); }
 .determine-grid col.tick { width: 2.75rem; }
 .determine-grid col.position { width: 3rem; }
 .determine-grid col.field-number { width: 8rem; }
-.determine-grid col.sample { width: 18rem; }
+/* The window less the other columns, the name column's floor and the page's own margins (about 4rem with a scrollbar) */
+.determine-grid col.sample { width: clamp(var(--sample-min), calc(100vw - var(--other-columns) - var(--name-min) - 4rem), var(--sample-max)); }
 .determine-grid col.sex { width: 16.5rem; }
 /* Wide enough for "Not saved" and its Try again button, which 11rem clipped (beeline-ipu5) */
 .determine-grid col.saved { width: 14rem; }
@@ -78,7 +90,6 @@ determine-grid button.remove { min-height: 0; padding: 0 var(--space-1); backgro
 .determine-grid td.sample { font: var(--md-sys-typescale-label); color: var(--md-sys-color-on-surface-variant); }
 .determine-grid:not(.batch) tbody { border-top: 3px solid var(--md-sys-color-outline); }
 .determine-grid tr.sample-heading td { background: var(--md-sys-color-surface-variant); font: var(--md-sys-typescale-label); white-space: normal; }
-.determine-grid tr.sample-heading .inat-link img { vertical-align: middle; }
 .determine-grid tr.selected td { background: color-mix(in srgb, var(--md-sys-color-secondary-container) 60%, transparent); }
 .determine-grid tr.flash td { animation: determine-flash 1.5s ease-out; }
 @keyframes determine-flash { from { background: var(--md-sys-color-tertiary-container); } }

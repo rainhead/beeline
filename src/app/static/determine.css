@@ -67,9 +67,12 @@ determine-grid button.remove { min-height: 0; padding: 0 var(--space-1); backgro
    --other-columns is every fixed one added up (tick 2.75, field number 8, caste 16.5, entered 14); the batch view adds
    the position (3), the remove tick (2.75) and the Sample column. Sample is the one that gives way first: it goes from
    18rem down to 10rem as the window narrows (its text ends in an ellipsis), and only below that does the table stop
-   shrinking, at --other-columns + 10rem + 16rem. */
-.determine-grid { --name-min: 16rem; --other-columns: 41.25rem; table-layout: fixed; min-width: calc(var(--other-columns) + var(--name-min)); }
-.determine-grid.batch { --other-columns: 47rem; --sample-min: 10rem; --sample-max: 18rem; min-width: calc(var(--other-columns) + var(--sample-min) + var(--name-min)); }
+   shrinking, at --other-columns + 10rem + 16rem. The min-width selectors name the frame too, since components.css
+   gives every `.table-scroll table` a 36rem minimum and a bare `.determine-grid` would lose to it. */
+.determine-grid { --name-min: 16rem; --other-columns: 41.25rem; table-layout: fixed; }
+.table-scroll > .determine-grid { min-width: calc(var(--other-columns) + var(--name-min)); }
+.determine-grid.batch { --other-columns: 47rem; --sample-min: 10rem; --sample-max: 18rem; }
+.table-scroll > .determine-grid.batch { min-width: calc(var(--other-columns) + var(--sample-min) + var(--name-min)); }
 .determine-grid col.tick { width: 2.75rem; }
 .determine-grid col.position { width: 3rem; }
 .determine-grid col.field-number { width: 8rem; }

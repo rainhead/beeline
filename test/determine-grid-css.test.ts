@@ -22,12 +22,14 @@ describe("the determinations grid's column widths", async () => {
   it("keeps the name column at 16rem, the picker's own minimum, by a minimum width on the table", () => {
     expect(css).toMatch(/\.determine-picker \{ min-width: 16rem; \}/);
     expect(css).toContain("--name-min: 16rem");
-    expect(css).toMatch(/table-layout: fixed; min-width: calc\(var\(--other-columns\) \+ var\(--name-min\)\)/);
+    // Named with its frame: components.css gives every `.table-scroll table` a 36rem minimum, which beat a bare
+    // `.determine-grid` and left the name column 0px wide in a 600px window on By collection year.
+    expect(css).toContain(".table-scroll > .determine-grid { min-width: calc(var(--other-columns) + var(--name-min)); }");
   });
 
   it("lets Sample give way from 18rem to 10rem before the table scrolls", () => {
     expect(css).toContain("--sample-min: 10rem; --sample-max: 18rem");
-    expect(css).toMatch(/\.batch \{[^}]*min-width: calc\(var\(--other-columns\) \+ var\(--sample-min\) \+ var\(--name-min\)\)/);
+    expect(css).toContain(".table-scroll > .determine-grid.batch { min-width: calc(var(--other-columns) + var(--sample-min) + var(--name-min)); }");
     expect(css).toMatch(/col\.sample \{ width: clamp\(var\(--sample-min\), [^;]*var\(--sample-max\)\); \}/);
   });
 });

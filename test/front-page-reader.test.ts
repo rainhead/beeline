@@ -109,8 +109,8 @@ describe("the front page for a volunteer", () => {
   it("links each sample number to the sample's own page", async () => {
     const { volunteer, text, ids } = await setup();
     const body = await text(volunteer);
-    expect(body).toContain(`<a href="/samples/${ids.mine}">OBS-1</a>`);
-    expect(body).toContain(`<a href="/samples/${ids.old}">OLD-1</a>`);
+    expect(body).toContain(`<a href="/samples/${ids.mine}" data-record-number="/samples/${ids.mine}">OBS-1</a>`);
+    expect(body).toContain(`<a href="/samples/${ids.old}" data-record-number="/samples/${ids.old}">OLD-1</a>`);
   });
 
   it("opens the observation's edit page only for the person who made the observation", async () => {

@@ -200,7 +200,7 @@ describe("the Sample cell", () => {
   it("is the number as stored in plain text, and under it iNaturalist as a link to the observation", async () => {
     const { staff, text } = await setup();
     const cell = cellsOf(rowOf(await text(staff, "/samples?scope=all"), "NET-1"))[1]!;
-    expect(cell).toMatch(/^NET-1\s*<p class="fn-label links-out"><a href="https:\/\/www\.inaturalist\.org\/observations\/7001">iNaturalist<\/a><\/p>$/);
+    expect(cell).toMatch(/^<span data-record-number="\/samples\/\d+">NET-1<\/span>\s*<p class="fn-label links-out"><a href="https:\/\/www\.inaturalist\.org\/observations\/7001">iNaturalist<\/a><\/p>$/);
     expect(cell).not.toContain("pill");
   });
 
@@ -214,7 +214,7 @@ describe("the Sample cell", () => {
   it("has one line where the sample has no observation", async () => {
     const { staff, text } = await setup();
     const cell = cellsOf(rowOf(await text(staff, "/samples?scope=all"), "OLD-1"))[1]!;
-    expect(cell.trim()).toBe("OLD-1");
+    expect(cell.trim()).toMatch(/^<span data-record-number="\/samples\/\d+">OLD-1<\/span>$/);
   });
 });
 

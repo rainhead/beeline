@@ -165,7 +165,7 @@ describe("the Field number cell", () => {
     const html = await text(staff, "/specimens?scope=all");
     const cell = cellsOf(rowOf(html, "26091203"))[0]!;
     const specimenId = await idOf(conn, `SELECT entity_id FROM specimen WHERE field_number = '26091203'`);
-    expect(cell).toContain(`<a href="/specimens/${specimenId}">26091203</a>`);
+    expect(cell).toContain(`<a href="/specimens/${specimenId}" data-record-number="/specimens/${specimenId}">26091203</a>`);
     // A trap's line prints both ends of its range; with no label it is composed from the record.
     const line = dateText({
       date_start: new Date(`${currentSeasonDate(6, 1)}T00:00:00Z`),
@@ -262,7 +262,7 @@ describe("the Field number cell", () => {
     const { staff, text, ids } = await setup();
     const html = await text(staff, "/specimens?scope=all");
     const cell = cellsOf(rowOf(html, copy.noFieldNumber))[0]!;
-    expect(cell).toContain(`class="fn-words">${copy.noFieldNumber}</a>`);
+    expect(cell).toMatch(new RegExp(`class="fn-words" data-record-number="/specimens/\\d+">${copy.noFieldNumber}</a>`));
     expect(cell).toContain(`<a href="/samples/${ids.loose}">`);
   });
 

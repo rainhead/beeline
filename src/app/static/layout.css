@@ -293,3 +293,39 @@ main > * {
   color: var(--md-sys-color-on-surface-variant);
   padding: var(--space-1) var(--space-4) var(--space-1);
 }
+
+/* View transitions between pages (beeline-fkwf, beeline-agg3). A browser that supports them draws the next page as a
+   cross-fade from the last, instead of a blank between. Whatever holds a fixed name stays where it is and is faded only
+   where it changed: the site header, and on a listing its search and filter lines and its pager, so the table is what
+   changes. A browser without them loads the page as before, and none of it applies to a reader who has asked for less
+   motion, in the stylesheet and in the scripts that name rows (islands/record-transition.ts, determine/transition.ts). */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 150ms; }
+  ::view-transition-group(*) { animation-duration: 150ms; }
+
+  /* A named element is a stacking context, which traps what it holds: the header's menu panels (z-index inside it)
+     would no longer rise above the page's own raised parts (the table's sticky headings, the bulk bar), so the
+     header takes the menu layer as a whole. The listing's search line, filters and quick filters take the raised
+     layer for the same reason, so a dropdown that hangs from them still covers the table's headings. */
+  body > header { view-transition-name: site-header; position: relative; z-index: var(--layer-menu); }
+  .search-line, .listing-toolbar, .quick-filters { position: relative; z-index: var(--layer-raised); }
+  .search-line { view-transition-name: listing-search; }
+  .listing-toolbar { view-transition-name: listing-toolbar; }
+  .quick-filters { view-transition-name: listing-quick-filters; }
+  .pager { view-transition-name: listing-pager; }
+
+  /* These parts fade where they land and never slide. A new page opens at the top, so on a page left scrolled
+     down they sat higher, and the browser would otherwise slide each one down by however far the reader had
+     scrolled, which reads as the page moving (Peter, 2026-12-09). Only the animation's name is removed: the old
+     and new pictures take their fade's length from the group, and with `animation: none` both would show at full
+     strength for the whole transition, added together, so the header blinked bright. */
+  body > header, .search-line, .listing-toolbar, .quick-filters, .pager { view-transition-class: still; }
+  ::view-transition-group(*.still) { animation-name: none; }
+
+  /* The number in a listing row and the heading of its record page share one name, so the number moves into the
+     heading and back. The record page names its heading here; a listing names only the row that was opened or left,
+     from a script, because a name may be held by one element at a time or the whole transition is skipped. */
+  .record-number { view-transition-name: record-number; }
+  .record-number, [data-record-number] { display: inline-block; }
+}

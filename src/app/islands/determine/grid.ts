@@ -22,6 +22,7 @@ import { loadTaxa, nameTemplate, type PickerTaxon } from "./picker.js";
 import "./picker.js";
 import { leavesPage, RequestQueue, sentParts, type RowWrite } from "./queue.js";
 import { failureKind, retryable, retryAfterMs, Retrier } from "./retry.js";
+import { canTransition, namedRows, rowChange, rowTransitionName } from "./transition.js";
 import { deselect, emptySelection, holdsWork, markUsed, selectAdded, selectMore, startsNew, undoUse, type Selection } from "./selection.js";
 
 const m = messagesFor(null);
@@ -65,6 +66,7 @@ class DetermineGrid extends LitElement {
     message: { state: true },
     problems: { state: true },
     flash: { state: true },
+    named: { state: true },
   };
   declare rows: EntryRow[];
   /** The ticked rows, and whether they have been named since one was last added (selection.ts). */
@@ -78,7 +80,10 @@ class DetermineGrid extends LitElement {
   /** Text, or for a number found in another year while rows are ticked, text with a button. */
   declare message: string | TemplateResult;
   declare problems: { text: string; why: string }[];
-  declare flash: number | null;
+  /** The rows to mark as just added or found: every row an addition named, so a pasted run is all marked. */
+  declare flash: ReadonlySet<number>;
+  /** The rows holding a view-transition-name while a transition runs (transition.ts), by specimen id. */
+  declare named: ReadonlySet<number>;
 
   data: DeterminePageData;
   taxa = new Map<number, TaxonInfo>();
@@ -115,7 +120,8 @@ class DetermineGrid extends LitElement {
     this.failed = new Map();
     this.message = "";
     this.problems = [];
-    this.flash = null;
+    this.flash = new Set();
+    this.named = new Set();
   }
 
   override createRenderRoot() {
@@ -557,8 +563,23 @@ class DetermineGrid extends LitElement {
       const out = await this.#batchRequest({ add: typed });
       // Unless more was typed or scanned while this waited its turn.
       if (input.value.trim() === typed) input.value = "";
-      this.rows = out.rows;
       const a = out.addition!;
+      // The rows, and what follows from them, change together: inside a transition where there is one.
+      const last = a.named[a.named.length - 1];
+      await this.#animate(
+        out.rows,
+        () => {
+          this.rows = out.rows;
+          if (last !== undefined) {
+            this.selection = selectAdded(this.selection, a.named);
+            this.flash = new Set(a.named);
+            if (this.rows.length > this.limit) this.limit = this.rows.length;
+          }
+        },
+        () => {
+          if (last !== undefined) this.querySelector(`[data-row="${last}"]`)?.scrollIntoView({ block: "nearest" });
+        },
+      );
       this.problems = [
         ...this.problems,
         ...a.entries.filter((e) => e.problem !== null).map((e) => ({ text: e.text, why: problemText(e.problem!) })),
@@ -574,14 +595,6 @@ class DetermineGrid extends LitElement {
             : a.added > 0
               ? d.batch.added(a.added)
               : "";
-      const last = a.named[a.named.length - 1];
-      if (last !== undefined) {
-        this.selection = selectAdded(this.selection, a.named);
-        this.flash = last;
-        if (this.rows.length > this.limit) this.limit = this.rows.length;
-        await this.updateComplete;
-        this.querySelector(`[data-row="${last}"]`)?.scrollIntoView({ block: "nearest" });
-      }
     } catch {
       this.message = d.batch.failed;
     }
@@ -600,13 +613,67 @@ class DetermineGrid extends LitElement {
   async #removeFromBatch(ids: number[] | "all") {
     try {
       const out = await this.#batchRequest({ remove: ids });
-      this.rows = out.rows;
       const left = new Set(out.rows.map((r) => r.id));
-      this.selection = deselect(this.selection, [...this.selected].filter((id) => !left.has(id)));
-      if (ids === "all") this.problems = [];
+      await this.#animate(out.rows, () => {
+        this.rows = out.rows;
+        this.selection = deselect(this.selection, [...this.selected].filter((id) => !left.has(id)));
+        if (ids === "all") this.problems = [];
+      });
     } catch {
       this.message = d.batch.failed;
     }
+  }
+
+  /** The transition now running, so an older one's end does not clear the names a newer one set. */
+  #transition: ViewTransition | null = null;
+
+  /**
+   * Change the rows, drawing the change as a view transition where the browser
+   * has them and the reader has not asked for less motion (transition.ts).
+   * Without that it is only `change()` and a wait for the redraw. The names go
+   * on before the old picture is taken and stay through the new one, so
+   * `change` is all that runs inside. A transition started while another
+   * runs ends the earlier one early; its promises reject then, and neither
+   * rejection matters: `change` has run either way, so no row is lost.
+   * `after` runs once the new rows are drawn, before the new picture is taken.
+   */
+  async #animate(rows: EntryRow[], change: () => void, after: () => void = () => {}) {
+    const plan = rowChange(this.rows.map((r) => r.id), rows.map((r) => r.id));
+    const changes = plan.entering.length + plan.leaving.length > 0;
+    if (!changes || !canTransition()) {
+      change();
+      await this.updateComplete;
+      after();
+      return;
+    }
+    const onScreen = (id: number) => {
+      const box = this.querySelector(`[data-row="${id}"]`)?.getBoundingClientRect();
+      return box !== undefined && box.bottom > 0 && box.top < window.innerHeight;
+    };
+    this.named = namedRows(plan, onScreen);
+    await this.updateComplete;
+    let started: ViewTransition;
+    try {
+      started = document.startViewTransition(async () => {
+        change();
+        await this.updateComplete;
+        after();
+      });
+    } catch {
+      change();
+      await this.updateComplete;
+      after();
+      return;
+    }
+    this.#transition = started;
+    started.ready.catch(() => {});
+    started.finished.catch(() => {}).then(() => {
+      if (this.#transition === started) {
+        this.#transition = null;
+        this.named = new Set();
+      }
+    });
+    await started.updateCallbackDone.catch(() => {});
   }
 
   /** Counts searches, so a lookup answered after a newer search is ignored. */
@@ -639,7 +706,7 @@ class DetermineGrid extends LitElement {
     if (index < 0) return;
     if (index >= this.limit) this.limit = index + CHUNK;
     this.message = d.jump.found(this.rows[index]!.fieldNumber ?? typed);
-    this.flash = id;
+    this.flash = new Set([id]);
     this.selection = selectMore(this.selection, [id], id);
     void this.updateComplete.then(() => this.querySelector(`[data-row="${id}"]`)?.scrollIntoView({ block: "center" }));
   }
@@ -745,8 +812,9 @@ class DetermineGrid extends LitElement {
     const number = r.fieldNumber ?? t.noNumber;
     const key = this.#nameKey(cur);
     const named = key !== null ? this.taxa.get(key) : undefined;
-    const classes = [this.selected.has(r.id) ? "selected" : "", this.flash === r.id ? "flash" : ""].join(" ");
-    return html`<tr data-row=${r.id} class=${classes}>
+    const classes = [this.selected.has(r.id) ? "selected" : "", this.flash.has(r.id) ? "flash" : ""].join(" ");
+    const name = this.named.has(r.id) ? `view-transition-name: ${rowTransitionName(r.id)}; view-transition-class: batch-row` : nothing;
+    return html`<tr data-row=${r.id} class=${classes} style=${name}>
       <td class="tick">
         <input type="checkbox" .checked=${this.selected.has(r.id)} ?disabled=${ro} aria-label=${t.tick(r.fieldNumber ?? t.noNumber)}
           @click=${(e: MouseEvent) => this.#toggle(list, index, e.shiftKey)} />

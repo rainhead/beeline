@@ -1407,7 +1407,7 @@ export function SamplePage({
         <a href="/samples">{m.record.sample.back}</a>
       </p>
       <PageHeader
-        title={m.record.sample.title(sample.sample_number)}
+        title={<span class="record-number">{m.record.sample.title(sample.sample_number)}</span>}
         meta={`${m.format.dateRange(sample.date_start, sample.date_end)} · ${m.format.place([
           sample.locality,
           sample.county,
@@ -1808,9 +1808,11 @@ export function SpecimenPage({
       </p>
       <PageHeader
         title={
-          specimen.field_number === null
-            ? c.titleUnnumbered(specimen.specimen_number, sample.sample_number)
-            : c.title(specimen.field_number)
+          <span class="record-number">
+            {specimen.field_number === null
+              ? c.titleUnnumbered(specimen.specimen_number, sample.sample_number)
+              : c.title(specimen.field_number)}
+          </span>
         }
         meta={`${m.format.dateRange(sample.date_start, sample.date_end)} · ${m.format.place([
           sample.locality,

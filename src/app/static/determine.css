@@ -82,6 +82,20 @@ determine-grid button.remove { min-height: 0; padding: 0 var(--space-1); backgro
 .determine-grid tr.selected td { background: color-mix(in srgb, var(--md-sys-color-secondary-container) 60%, transparent); }
 .determine-grid tr.flash td { animation: determine-flash 1.5s ease-out; }
 @keyframes determine-flash { from { background: var(--md-sys-color-tertiary-container); } }
+
+/* Rows arriving and leaving the batch (beeline-llz7). The grid names only the rows that change and those below them
+   (grid.ts, transition.ts), each with the class batch-row. A row seen only after the change fades in, one seen only
+   before it fades out, and the rest slide to their new places. The bulk bar is named too and kept above the rows:
+   a named row is drawn in the transition's own layer, over the page picture that holds the sticky bar. */
+@media (prefers-reduced-motion: no-preference) {
+  .determine-bulk { view-transition-name: determine-bulk; }
+  ::view-transition-group(determine-bulk) { z-index: 1; }
+  ::view-transition-group(*.batch-row) { animation-duration: 200ms; animation-timing-function: ease-out; }
+  ::view-transition-new(*.batch-row):only-child { animation: determine-row-in 200ms ease-out; }
+  ::view-transition-old(*.batch-row):only-child { animation: determine-row-out 200ms ease-in forwards; }
+  @keyframes determine-row-in { from { opacity: 0; transform: translateY(-0.5rem); } }
+  @keyframes determine-row-out { to { opacity: 0; } }
+}
 .determine-grid .name-cell { background: none; border: 1px dashed transparent; color: inherit; padding: var(--space-1); min-height: 0; text-align: left; width: 100%; border-radius: var(--radius-sm); }
 .determine-grid .name-cell:hover:not([disabled]) { border-color: var(--md-sys-color-outline); background: none; }
 .determine-toolbar .determine-hint { margin: 0; }

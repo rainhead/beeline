@@ -378,7 +378,9 @@ WITH RECURSIVE up(node_id, anc_id) AS (
 lineage AS (
   SELECT up.node_id,
          ${rank("phylum")} AS phylum, ${rank("class")} AS class_name, ${rank("order")} AS order_name,
-         ${rank("family")} AS family, ${rank("genus")} AS genus, ${rank("subgenus")} AS subgenus,
+         ${rank("family")} AS family, ${rank("genus")} AS genus,
+         -- The node is named 'Genus (Subgenus)'; the old Beeline wrote the bare subgenus ('Pyrobombus'), and so does the file.
+         regexp_replace(${rank("subgenus")}, '^[^(]*\\(([^)]*)\\)$', '\\1') AS subgenus,
          ${rank("species")} AS species
   FROM up JOIN animal a ON a.entity_id = up.anc_id
   GROUP BY up.node_id
@@ -573,11 +575,13 @@ rows AS (
     ${t(unidentified("order", "el.order_name"))} AS "order",
     ${t(unidentified("family", "el.family"))} AS "family",
     ${t(unidentified("genus", "el.genus"))} AS "genus",
-    -- The tree files a species under its genus, so a subgenus the legacy
-    -- determination stated (Lasioglossum kincaidii in Hemihalictus) is held
-    -- nowhere in the model; while that determination is still the record the
-    -- column is the legacy row's, as written (Peter, 2026-10-04), and a later
-    -- determination writes the model's.
+    -- The tree files a species under the subgenus Discover Life places it in
+    -- (beeline-2zst), and under its genus where Discover Life gives none. A
+    -- subgenus the legacy determination stated (Lasioglossum kincaidii in
+    -- Hemihalictus) may be held nowhere in the model; while that
+    -- determination is still the record the column is the legacy row's, as
+    -- written (Peter, 2026-10-04), and a later determination writes the
+    -- model's: the bare subgenus, as the old Beeline wrote it.
     ${t(`CASE WHEN (e.channel = 'legacy_import' OR e.entity_id IS NULL) AND lo._id IS NOT NULL THEN lo."subgenus" ELSE el.subgenus END`)} AS "subgenus",
     ${t(unidentified("specificEpithet", `CASE WHEN el.species IS NOT NULL THEN ${epithet("el.species")} END`))} AS "specificEpithet",
     ${t(`lo."taxonomicNotes"`)} AS "taxonomicNotes",

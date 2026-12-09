@@ -27,6 +27,8 @@ const ALLOWED: { file: string; only?: RegExp; why: string }[] = [
   { file: "src/taxon-curation.ts", only: /INSERT INTO animal \(rank, scientific_name, parent_id\)/, why: "an insert site" },
   { file: "ingest/seed-animals.sql", only: /INSERT INTO animal \(/, why: "insert sites" },
   { file: "src/model.ts", only: /^\s*(parent_id: (BigIntCol \| null|number);|\/\/.*|\*.*|\/\*\*.*)$/, why: "iNaturalist\'s taxon table and animal_filing\'s column; AnimalTable is checked on its own below" },
+  { file: "schema/119_view_animal_filing_rule.sql", only: /^\s*--|^COMMENT ON|n\.parent_id( AS created_under_id)?,/, why: "the rule view, which reads each node's creation parent to tell a node that belongs where it was made from one that has to move" },
+  { file: "migrations/0144-discoverlife-files-species.sql", only: /^\s*--|^COMMENT ON|n\.parent_id( AS created_under_id)?,/, why: "the migration that restates the rule view with Discover Life's rows, which copies schema/119" },
   { file: "migrations/0122-subfamily-tribe-and-filing.sql", only: /^\s*--|^COMMENT ON|^\s*parent_id\s+INTEGER NOT NULL|coalesce\(f\.parent_id, a\.parent_id\)|n\.parent_id AS created_under_id/, why: "the migration that made animal_filing and the views, which copies schema/020 and 117" },
 ];
 

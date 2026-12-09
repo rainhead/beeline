@@ -14,6 +14,14 @@
 -- arrives from any order and adoption (src/adopt-ecdysis.ts) and the curation
 -- layer (beeline-45v.1) look up names the store does not hold yet.
 --
+-- Ecdysis decides how the tree is filed, with one exception (beeline-2zst,
+-- ADR 0010): where a bee species sits among the subgenera of its own genus
+-- is Discover Life's decision (schema/026, schema/119), because Ecdysis files
+-- only a fifth of the species the tree holds under a subgenus. Ecdysis still
+-- decides accepted names and synonyms, where genera and everything above
+-- them are filed, the names the picker offers, and the ids sent with
+-- uploads.
+--
 -- Reference data keyed by Ecdysis's own id, not an entity (ADR 0002), and
 -- filled from outside the store: `pnpm ecdysis:taxonomy` exports the insects
 -- from Ecdysis (src/fetch-ecdysis-taxonomy.ts) and replaces these rows

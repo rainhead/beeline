@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { createMemoryDb, rows } from "./helpers.js";
 import { migrate, MIGRATIONS_DIR, schemaDrift } from "../src/migrate.js";
 import { fetchDiscoverLife, md5Of } from "../src/fetch-discoverlife.js";
+import { NO_FILING } from "../src/file-animals.js";
 import { describeDiscoverLife, discoverLifeReport, loadDiscoverLife, refreshDiscoverLife } from "../src/load-discoverlife.js";
 
 /**
@@ -149,7 +150,8 @@ describe("loading the checklist", () => {
 
 describe("where Discover Life would file each species", () => {
   beforeEach(async () => {
-    await loadDiscoverLife(conn, dir, { expectedMd5: FIXTURE_MD5 });
+    // The view alone: nothing is filed, so each case reads the tree as it stood before the load.
+    await loadDiscoverLife(conn, dir, { expectedMd5: FIXTURE_MD5, skipFiling: true });
   });
 
   test("applies each rule and moves nothing", async () => {
@@ -260,7 +262,7 @@ describe("where Discover Life would file each species", () => {
          (20, 'species', 'Osmia lignaria', 'accepted', 20, 11, DATE '2026-12-01')`,
     );
     await conn.run("UPDATE animal SET ecdysis_tid = 20 WHERE scientific_name = 'Osmia lignaria'");
-    const { report } = await loadDiscoverLife(conn, dir, { expectedMd5: FIXTURE_MD5 });
+    const { report } = await loadDiscoverLife(conn, dir, { expectedMd5: FIXTURE_MD5, skipFiling: true });
     expect(report.placed).toBe(7);
     expect(report.nodes).toEqual({ existing: 1, toCreateAcceptedInEcdysis: 1, toCreateNotAcceptedInEcdysis: 5 });
     expect(report.unusedNodes).toEqual(["Osmia (Diceratosmia)"]);
@@ -269,14 +271,14 @@ describe("where Discover Life would file each species", () => {
       count: 1,
       examples: ["Osmia lignaria: Ecdysis Osmia (Diceratosmia), Discover Life Osmia (Osmia)"],
     });
-    expect(describeDiscoverLife({ rows: 15, accepted: 9, release: "v57.0", fetchedOn: "2026-12-08", report })).toContain("moving nothing");
+    expect(report.notOffered).toBe(2);
   });
 });
 
 describe("an empty checklist", () => {
   test("is not loaded, never absent, and the report says so", async () => {
     expect(await rows(conn, "SELECT DISTINCT outcome FROM animal_discoverlife_subgenus")).toEqual([["not_loaded"]]);
-    const result = { rows: 0, accepted: 0, release: "v57.0", fetchedOn: "2026-12-08", report: await discoverLifeReport(conn) };
+    const result = { rows: 0, accepted: 0, release: "v57.0", fetchedOn: "2026-12-08", report: await discoverLifeReport(conn), filing: NO_FILING, filingStale: 0, ecdysisStale: 0 };
     expect(result.report.loaded).toBe(false);
     expect(describeDiscoverLife(result)).toMatch(/not loaded/);
   });
@@ -326,7 +328,8 @@ describe("migration 0143", () => {
            LEFT JOIN duckdb_columns() d ON d.table_name = c.table_name AND d.column_name = c.column_name
            WHERE c.table_name = 'discoverlife_name'
          UNION ALL SELECT 'table', table_name, NULL, NULL, comment FROM duckdb_tables() WHERE table_name = 'discoverlife_name'
-         UNION ALL SELECT 'view', view_name, NULL, NULL, comment FROM duckdb_views() WHERE view_name = 'animal_discoverlife_subgenus'
+         -- the view's comment is not compared: migration 0144 changed it when the filing began to read the view
+         UNION ALL SELECT 'view', view_name, NULL, NULL, NULL FROM duckdb_views() WHERE view_name = 'animal_discoverlife_subgenus'
          ORDER BY 1, 2`,
       );
     const built = await shape();
@@ -338,6 +341,8 @@ describe("migration 0143", () => {
     await copyFile(join(MIGRATIONS_DIR, "0143-discoverlife.sql"), join(migrations, "9999-under-test.sql"));
     expect(await migrate(c, { dir: migrations })).toEqual(["9999-under-test.sql"]);
     expect(await shape()).toEqual(built);
-    expect(await schemaDrift(c)).toEqual([]);
+    // The only drift left is what 0144 changed in the view's comment.
+    const drift = await schemaDrift(c);
+    expect(drift.every((d) => d.includes("animal_discoverlife_subgenus"))).toBe(true);
   });
 });

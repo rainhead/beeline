@@ -74,10 +74,17 @@ CREATE TABLE animal_filing (
   animal_id          INTEGER PRIMARY KEY,
   parent_id          INTEGER NOT NULL,
   ecdysis_fetched_on DATE,
-  filed_at           TIMESTAMP NOT NULL DEFAULT current_timestamp
+  filed_at           TIMESTAMP NOT NULL DEFAULT current_timestamp,
+  -- Added to a deployed store by migration 0144, which DuckDB lets add the
+  -- column but not a CHECK to it, so a test (test/subgenus-filing.test.ts)
+  -- holds the two values instead of the schema.
+  source             TEXT NOT NULL DEFAULT 'ecdysis',
+  discoverlife_release TEXT
 );
-COMMENT ON TABLE animal_filing IS 'One row for each node whose parent in effect differs from animal.parent_id: the node is filed under another one, as Ecdysis files it (a genus under its tribe rather than its family). Derived from the thesaurus by src/file-animals.ts and restated whenever the tree or the thesaurus changes; a node that sits where it was created has no row, and a row is deleted when the rule stops reaching its node. Read through animal_tree, never directly.';
+COMMENT ON TABLE animal_filing IS 'One row for each node whose parent in effect differs from animal.parent_id: the node is filed under another one. Two sources, one row per node (see source): Ecdysis files a genus under its tribe rather than its family, and Discover Life files a bee species under a subgenus of its own genus (beeline-2zst). Derived from the thesaurus and the checklist by src/file-animals.ts and restated whenever the tree, the thesaurus or the checklist changes; a node that sits where it was created has no row, and a row is deleted when the rule stops reaching its node, except that an unloaded checklist leaves Discover Life''s rows alone. Read through animal_tree, never directly.';
 COMMENT ON COLUMN animal_filing.animal_id IS 'The node that was filed, animal.entity_id. Not a foreign key, on purpose: see the note above this table.';
 COMMENT ON COLUMN animal_filing.parent_id IS 'The node it is filed under, animal.entity_id. Not a foreign key.';
-COMMENT ON COLUMN animal_filing.ecdysis_fetched_on IS 'The day of the Ecdysis export the filing was decided against (ecdysis_taxon.fetched_on).';
+COMMENT ON COLUMN animal_filing.ecdysis_fetched_on IS 'The day of the Ecdysis export the filing was decided against (ecdysis_taxon.fetched_on); NULL on a row whose source is discoverlife.';
+COMMENT ON COLUMN animal_filing.source IS 'Where the filing came from: ecdysis (the thesaurus, for subfamilies, tribes and subtribes) or discoverlife (the checklist, for a bee species among the subgenera of its genus).';
+COMMENT ON COLUMN animal_filing.discoverlife_release IS 'The release of Discover Life''s checklist the filing was decided against (discoverlife_name.release), such as v57.0; NULL on a row whose source is ecdysis.';
 COMMENT ON COLUMN animal_filing.filed_at IS 'When this row was written or last changed, UTC.';

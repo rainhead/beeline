@@ -9,9 +9,9 @@
 -- Ascher, J. S. and J. Pickering (2024), Discover Life bee species guide and
 -- world checklist. src/fetch-discoverlife.ts pins the file by its md5 and
 -- src/load-discoverlife.ts replaces this table with it, wholesale and in one
--- transaction. Nothing here is a decision: the table is a reference, and the
--- view animal_discoverlife_subgenus (schema/119) only reports where it would
--- file each species in the tree.
+-- transaction. The table is a reference: the view
+-- animal_discoverlife_subgenus (schema/119) says where it would file each
+-- species in the tree, and animal_filing_rule files the species so (ADR 0010).
 --
 -- One row for each line of the file, in file order. A name is not a key: the
 -- file repeats a synonym under each accepted name it was given, and a

@@ -14,13 +14,17 @@ import {
   md5OfFile,
   type FetchDiscoverLifeResult,
 } from "./fetch-discoverlife.js";
+import { describeSubgenera, NO_FILING, type FilingResult } from "./file-animals.js";
+import { matchAndFileAnimals } from "./load-ecdysis-taxonomy.js";
 import { DEFAULT_DB } from "./person-change.js";
 
 /**
  * Load Discover Life's checklist of bees into discoverlife_name
- * (schema/026, beeline-pcno) and report what filing the tree's species under
- * its subgenera would do. It moves nothing in the tree: the report reads the
- * view animal_discoverlife_subgenus (schema/119).
+ * (schema/026, beeline-pcno) and file the tree's bee species under its
+ * subgenera (beeline-2zst, ADR 0010): the load runs matchAndFileAnimals in the
+ * same transaction, which makes the subgenus nodes the species need and writes
+ * animal_filing. The report reads the view animal_discoverlife_subgenus
+ * (schema/119) and what the filing did.
  *
  * The file is read straight from disk by DuckDB. Each row's path (the
  * ranks from kingdom down, joined by " | ") is taken apart by looking up
@@ -43,6 +47,8 @@ export interface LoadDiscoverLifeOptions {
   /** The md5 the file must have; the pinned one unless a test supplies a fixture's. */
   expectedMd5?: string;
   release?: string;
+  /** Load the table and leave the tree alone, so a test can read the view before anything is filed. Never set outside tests. */
+  skipFiling?: boolean;
 }
 
 export interface DiscoverLifeReport {
@@ -63,6 +69,8 @@ export interface DiscoverLifeReport {
   notPlaced: { absent: number; other_genus: number; ambiguous: number; no_subgenus: number };
   /** Placed species whose Ecdysis parent is a subgenus other than Discover Life's: a count and the first few. */
   ecdysisDiffers: { count: number; examples: string[] };
+  /** Subgenus nodes the Identify specimens picker leaves out: no Ecdysis id and no curation addition (src/app/determine.ts). */
+  notOffered: number;
 }
 
 export interface LoadDiscoverLifeResult {
@@ -71,6 +79,11 @@ export interface LoadDiscoverLifeResult {
   release: string;
   fetchedOn: string;
   report: DiscoverLifeReport;
+  /** What filing by the new checklist did, from matchAndFileAnimals. */
+  filing: FilingResult;
+  /** Rows of animal_filing_stale and animal_ecdysis_stale after the filing: both are zero when it did its work. */
+  filingStale: number;
+  ecdysisStale: number;
 }
 
 /** Every column of discoverlife_name that says something about a name: all but the key and the day of the fetch. */
@@ -113,6 +126,7 @@ export async function loadDiscoverLife(
 
   // One rank's name from the path, NULL where the file says None or has no such rank.
   const at = (rank: string) => `nullif(nullif(path[list_position(ranks, '${rank}')], 'None'), '')`;
+  let filing: FilingResult = NO_FILING;
   await conn.run("BEGIN TRANSACTION");
   try {
     await conn.run(
@@ -147,6 +161,7 @@ export async function loadDiscoverLife(
        WHEN NOT MATCHED THEN INSERT *
        WHEN NOT MATCHED BY SOURCE THEN DELETE`,
     );
+    if (options.skipFiling !== true) filing = await matchAndFileAnimals(conn);
     await conn.run("COMMIT");
   } catch (err) {
     await conn.run("ROLLBACK");
@@ -158,6 +173,9 @@ export async function loadDiscoverLife(
     release,
     fetchedOn: day,
     report: await discoverLifeReport(conn),
+    filing,
+    filingStale: Number(await scalar(conn, "SELECT count(*) FROM animal_filing_stale")),
+    ecdysisStale: Number(await scalar(conn, "SELECT count(*) FROM animal_ecdysis_stale")),
   };
   await conn.run("DROP TABLE IF EXISTS dl_fetched");
   return result;
@@ -175,6 +193,7 @@ export async function discoverLifeReport(conn: DuckDBConnection): Promise<Discov
       unusedNodes: [],
       notPlaced: { absent: 0, other_genus: 0, ambiguous: 0, no_subgenus: 0 },
       ecdysisDiffers: { count: 0, examples: [] },
+      notOffered: 0,
     };
   }
   const placed = await num("SELECT count(*) FROM animal_discoverlife_subgenus WHERE outcome = 'placed'");
@@ -214,25 +233,30 @@ export async function discoverLifeReport(conn: DuckDBConnection): Promise<Discov
     unusedNodes,
     notPlaced,
     ecdysisDiffers: { count: await num(`SELECT count(*) FROM animal_discoverlife_subgenus WHERE ${differs}`), examples },
+    notOffered: await num(
+      `SELECT count(*) FROM animal a WHERE a.rank = 'subgenus' AND a.ecdysis_tid IS NULL
+       AND NOT EXISTS (SELECT 1 FROM animal_curation cu WHERE cu.animal_id = a.entity_id AND cu.kind = 'addition')`,
+    ),
   };
 }
 
-/** The report in one paragraph, for the job's detail on /jobs. */
+/** The load and its filing in one paragraph, for the job's detail on /jobs. */
 export function describeDiscoverLife(r: LoadDiscoverLifeResult): string {
   const p = r.report;
-  if (!p.loaded) return "Discover Life's checklist is not loaded in this store: nothing is known about where species would be filed";
-  const np = p.notPlaced;
+  if (!p.loaded) return `${describeSubgenera(r.filing.subgenera)}`;
   const parts = [
     `${r.rows} names from Discover Life ${r.release} (fetched ${r.fetchedOn}), ${r.accepted} accepted species`,
-    `filing would put ${p.placed} tree species under a subgenus, moving nothing`,
-    `it needs ${p.nodes.existing} subgenus nodes the tree has, and ${p.nodes.toCreateAcceptedInEcdysis + p.nodes.toCreateNotAcceptedInEcdysis} to create ` +
-      `(${p.nodes.toCreateAcceptedInEcdysis} accepted in Ecdysis, ${p.nodes.toCreateNotAcceptedInEcdysis} not)`,
+    describeSubgenera(r.filing.subgenera),
+    `${p.nodes.existing} subgenus nodes hold species`,
     p.unusedNodes.length === 0
-      ? "every subgenus node in the tree would be used"
-      : `${p.unusedNodes.length} subgenus nodes in the tree would be unused: ${p.unusedNodes.join(", ")}`,
-    `not placed: ${np.absent} absent from Discover Life, ${np.other_genus} in another genus there, ${np.ambiguous} ambiguous, ${np.no_subgenus} with no subgenus`,
+      ? "every subgenus node in the tree is used"
+      : `${p.unusedNodes.length} subgenus nodes hold no species and keep their determinations: ${p.unusedNodes.join(", ")}`,
+    `${p.notOffered} subgenus nodes are left out of the Identify specimens picker until Ecdysis has the name or a curation decision adds it`,
     `${p.ecdysisDiffers.count} placed species have a different subgenus in Ecdysis` +
       (p.ecdysisDiffers.examples.length > 0 ? ` (${p.ecdysisDiffers.examples.slice(0, 5).join("; ")}${p.ecdysisDiffers.count > 5 ? "; ..." : ""})` : ""),
+    r.filingStale === 0 && r.ecdysisStale === 0
+      ? "no filing moves pending"
+      : `${r.filingStale} node(s) the filing rule would file elsewhere (animal_filing_stale), ${r.ecdysisStale} Ecdysis id(s) out of date (animal_ecdysis_stale)`,
   ];
   return parts.join("; ");
 }

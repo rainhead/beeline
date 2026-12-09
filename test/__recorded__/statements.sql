@@ -14805,15 +14805,6 @@ SELECT count(*) AS n FROM (
       AND (? OR is_admin)
       AND TRUE)
 
--- a46f6465
-
-    WITH RECURSIVE under(entity_id) AS (
-      SELECT entity_id FROM animal_tree WHERE entity_id IN (?)
-      UNION
-      SELECT child.entity_id FROM animal_tree child JOIN under ON child.filed_under_id = under.entity_id
-    )
-    SELECT entity_id FROM under
-
 -- a47dcc03
 select count(*) as "n" from "specimen" as "sp" inner join "sample" as "s" on "s"."entity_id" = "sp"."sample_id" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" left join "determination_of_record" as "d" on "d"."specimen_id" = "sp"."entity_id" left join "animal" as "an" on "an"."entity_id" = "d"."animal_id" left join "person" as "det" on "det"."entity_id" = "d"."determiner_id" left join "person_orcid_of_record" as "det_orcid" on "det_orcid"."person_id" = "d"."determiner_id" where "d"."animal_id" in (?, ?) and sp.entity_id IN (SELECT g.specimen_id FROM (
     WITH RECURSIVE genus_of(node_id, genus_id) AS (
@@ -16336,6 +16327,15 @@ with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER
         JOIN person_membership mm ON mm.person_id = mc.person_id
         WHERE mc.sample_id = s.entity_id
       )) select "g"."group_key" as "key", count(*) as "n" from "g" group by "g"."group_key" order by "g"."group_key"
+
+-- b242e17b
+
+      WITH RECURSIVE under(entity_id) AS (
+        SELECT entity_id FROM animal_tree WHERE entity_id IN (?)
+        UNION
+        SELECT child.entity_id FROM animal_tree child JOIN under ON child.filed_under_id = under.entity_id
+      )
+      SELECT entity_id FROM under
 
 -- b27455c4
 with "g" as materialized (select CAST(extract(year FROM s.date_start) AS INTEGER) as "group_key" from "sample" as "s" left join "host_name_taxon_cache" as "hnt" on "hnt"."host_name" = "s"."host_name_as_observed" and "s"."host_inat_taxon_id" is null left join "sample_atlas" as "sa" on "sa"."sample_id" = "s"."entity_id" left join "program" as "a" on "a"."entity_id" = "sa"."atlas_id" left join "program_abbreviation" as "pab" on "pab"."program_id" = "a"."entity_id" left join (select distinct "oc"."sample_id" from "sample_collector" as "oc" where "oc"."person_id" in (?)) as "own" on "own"."sample_id" = "s"."entity_id" where ((CASE WHEN CASE WHEN ((s.geoprivacy IS NOT NULL OR s.taxon_geoprivacy IS NOT NULL)

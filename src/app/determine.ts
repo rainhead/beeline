@@ -281,8 +281,12 @@ export async function entryTaxa(
   // Remembered for the spellings it was made with, so a caller passing others is not given a list made without them.
   if (taxaMemo !== null && taxaMemo.spellings === spellings && now - taxaMemo.at < TAXA_TTL_MS) return taxaMemo.taxa;
   const nodes = (
-    await sql<{ id: number; rank: string; name: string; filed_under_id: number | null; castes: boolean }>`
-      SELECT a.entity_id AS id, a.rank, a.scientific_name AS name, a.filed_under_id, c.has_castes AS castes
+    await sql<{ id: number; rank: string; name: string; filed_under_id: number | null; castes: boolean; offered: boolean }>`
+      SELECT a.entity_id AS id, a.rank, a.scientific_name AS name, a.filed_under_id, c.has_castes AS castes,
+             -- A subgenus Discover Life's filing made (beeline-2zst) is offered once Ecdysis has the name, or a
+             -- curation decision adds it: until then it is in the tree and on /taxonomy, not in the picker.
+             NOT (a.rank = 'subgenus' AND a.ecdysis_tid IS NULL
+                  AND NOT EXISTS (SELECT 1 FROM animal_curation cu WHERE cu.animal_id = a.entity_id AND cu.kind = 'addition')) AS offered
       FROM animal_tree a
       JOIN animal_castes c ON c.animal_id = a.entity_id`.execute(db)
   ).rows;
@@ -303,7 +307,8 @@ export async function entryTaxa(
   for (const p of pairs) alsoWritten.set(p.offered, [...(alsoWritten.get(p.offered) ?? []), nameOf.get(p.hidden)!]);
   const taxa = nodes
     // Kingdom to class are scaffolding: nobody names a pinned insect "Insecta".
-    .filter((n) => !["kingdom", "phylum", "class"].includes(n.rank) && !hidden.has(n.id))
+    // The tree keeps every node, so a species under a subgenus left out here still finds its family above it.
+    .filter((n) => !["kingdom", "phylum", "class"].includes(n.rank) && !hidden.has(n.id) && n.offered)
     .map((n) => {
       const f = above(n.id, "family");
       const other = alsoWritten.get(n.id);

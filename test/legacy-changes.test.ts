@@ -78,6 +78,7 @@ describe("the line each difference is on", () => {
     ["staff_correction", ["endDayofYear", "samplingProtocol", "verbatimEventDate", "year2", "month2", "startDayofYear", "county", "locality", "day2"]],
     ["staff_point", ["decimalLatitude", "decimalLongitude", "coordinateUncertaintyInMeters", "verbatimElevation", "coordinateSource", "country", "stateProvince", "county"]],
     ["standin_replaced", ["decimalLatitude", "decimalLongitude", "coordinateUncertaintyInMeters", "verbatimElevation", "coordinateSource"]],
+    ["subgenus_discoverlife", ["subgenus"]],
     ["subgenus_dropped", ["subgenus"]],
     ["subgenus_form", ["genus", "scientificName", "genusVolDet"]],
     ["taxon_alias", ["speciesVolDet", "genusVolDet"]],

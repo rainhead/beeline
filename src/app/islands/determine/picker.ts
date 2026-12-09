@@ -43,6 +43,22 @@ export function loadTaxa(): Promise<PickerTaxon[]> {
   return taxaPromise;
 }
 
+let browsePromise: Promise<PickerTaxon[]> | null = null;
+
+/** Every name in the tree, for the listings' Taxon box: those Identify specimens leaves out too (beeline-2zst). */
+export function loadBrowseTaxa(): Promise<PickerTaxon[]> {
+  browsePromise ??= fetch("/determinations/taxa.json?browse=1", { credentials: "same-origin" })
+    .then((r) => {
+      if (!r.ok) throw new Error(`taxa: ${r.status}`);
+      return r.json() as Promise<PickerTaxon[]>;
+    })
+    .catch((err: unknown) => {
+      browsePromise = null;
+      throw err;
+    });
+  return browsePromise;
+}
+
 /** The server answers nothing for fewer letters than this (ECDYSIS_SEARCH_MIN in src/app/determine.ts). */
 const ECDYSIS_MIN = 3;
 

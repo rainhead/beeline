@@ -572,7 +572,17 @@ describe("identifications, sex and caste, and reprints (beeline-eznn)", () => {
         `SELECT field_number, "column", kind, exported FROM read_csv('${out}', header = true, all_varchar = true)
          WHERE field_number = '25000005' AND "column" = 'subgenus'`,
       )).getRows();
-      expect(kinds).toEqual([["25000005", "subgenus", "subgenus_discoverlife", "Pyrobombus"]]);
+      expect(kinds).toEqual([["25000005", "subgenus", "subgenus_discoverlife", "Bombus (Pyrobombus)"]]);
+      // The old record's bare Pyrobombus against Bombus (Pyrobombus) is a difference of form, not of subgenus.
+      await conn.run(`UPDATE legacy_occurrence SET subgenus = 'Pyrobombus' WHERE "fieldNumber" = '25000005'`);
+      await compareLegacyExport(conn, filed, []);
+      await writeDifferences(conn, [], join(dir, "differences-subgenus-form.csv"));
+      expect(
+        (await conn.runAndReadAll(
+          `SELECT kind FROM read_csv('${join(dir, "differences-subgenus-form.csv")}', header = true, all_varchar = true)
+           WHERE field_number = '25000005' AND "column" = 'subgenus'`,
+        )).getRows(),
+      ).toEqual([["subgenus_form"]]);
     } finally {
       await conn.run(`DELETE FROM animal_filing WHERE source = 'discoverlife'`);
       await conn.run(`DELETE FROM discoverlife_name`);

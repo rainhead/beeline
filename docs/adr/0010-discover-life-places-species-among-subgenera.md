@@ -54,5 +54,7 @@ determination stays offered: a taxonomist's name is never taken away.
 - Discover Life is a pinned copy dated 2024, and some names have since been
   removed from the site. A species it lacks stays where Ecdysis files it, and a
   later release replaces the table and refiles at the next load.
-- The legacy-format export writes the subgenus bare, as the old Beeline did;
-  the Darwin Core archives write it with its genus, as the term asks.
+- The legacy-format export and the Darwin Core archives write the subgenus with
+  its genus, `Osmia (Osmia)`, as the term asks (Peter, 2026-12-08). The old
+  Beeline wrote both forms, so a bare legacy value against the bracketed one is
+  a difference of form, not of subgenus.

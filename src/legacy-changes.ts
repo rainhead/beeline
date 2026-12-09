@@ -226,7 +226,7 @@ export const LINES: readonly ChangeLine[] = [
     id: "subgenus_discoverlife",
     category: "names",
     title: "Subgenus as Discover Life files it",
-    did: "A newer expert identification replaced old Beeline's, and new Beeline writes the subgenus Discover Life files the species under, written bare as old Beeline wrote it (Pyrobombus), where the old record gave none or another.",
+    did: "A newer expert identification replaced old Beeline's, and new Beeline writes the subgenus Discover Life files the species under, written with its genus (Bombus (Pyrobombus)), where the old record gave none or another.",
     match: [{ kinds: ["subgenus_discoverlife"] }],
   },
   {

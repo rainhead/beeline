@@ -254,18 +254,23 @@ describe("the legacy-format export", () => {
         FROM determination d JOIN specimen sp ON sp.entity_id = d.specimen_id
         WHERE sp.field_number = '25000001' AND d.is_expert`);
       expect(await subgenusOf()).toBeNull();
-      // Discover Life files the species under a subgenus (beeline-2zst): the model writes it bare, as the old Beeline wrote it.
+      // Discover Life files the species under a subgenus (beeline-2zst): the model writes the node's name, with its genus.
       await conn.run(
         `INSERT INTO discoverlife_name (line_number, name, rank, relation, accepted_name, genus, subgenus, release, fetched_on)
          VALUES (1, 'Bombus vosnesenskii', 'species', 'accepted', 'Bombus vosnesenskii', 'Bombus', 'Pyrobombus', 'v57.0', DATE '2026-12-08')`,
       );
       await matchAndFileAnimals(conn);
       expect(await rows(conn, `SELECT scientific_name FROM animal WHERE rank = 'subgenus'`)).toContainEqual(["Bombus (Pyrobombus)"]);
-      expect(await subgenusOf()).toBe("Pyrobombus");
+      expect(await subgenusOf()).toBe("Bombus (Pyrobombus)");
+      // A nominotypical subgenus keeps its genus, so it is not mistaken for the genus alone: Bombus (Bombus).
+      await conn.run(`DELETE FROM animal_filing WHERE source = 'discoverlife'`);
+      await conn.run(`UPDATE discoverlife_name SET subgenus = 'Bombus'`);
+      await matchAndFileAnimals(conn);
+      expect(await subgenusOf()).toBe("Bombus (Bombus)");
     } finally {
       await conn.run(`DELETE FROM animal_filing WHERE source = 'discoverlife'`);
       await conn.run(`DELETE FROM discoverlife_name`);
-      await conn.run(`DELETE FROM animal WHERE rank = 'subgenus' AND scientific_name = 'Bombus (Pyrobombus)'`);
+      await conn.run(`DELETE FROM animal WHERE rank = 'subgenus' AND scientific_name IN ('Bombus (Pyrobombus)', 'Bombus (Bombus)')`);
       await conn.run(`DELETE FROM determination WHERE channel = 'ecdysis_import'`);
       await conn.run(`UPDATE legacy_occurrence SET subgenus = ? WHERE "fieldNumber" = '25000001'`, [saved] as never);
     }

@@ -68,6 +68,7 @@ export const VALUE_KINDS = [
   "reprinted", // the label's print date is a later printing's: the specimen was reprinted
   "unidentified_sex_dropped", // the old record's sex or caste on a record no expert identified, an entry default from 2023: not carried
   "subgenus_dropped", // a subgenus the old record gave, lost when a newer expert identification replaced it
+  "subgenus_discoverlife", // the subgenus Discover Life files the newer expert identification's species under, in place of the old record's blank or different one (beeline-2zst)
   "coarser_determination", // the newest expert identification names less than the old record's (a species before, a genus now)
   "one_day_range", // an end the legacy record wrote on its start day: 2018-7-26/2018-7-26
   "standin_replaced", // a stand-in point for an obscured observation, replaced by its true point (beeline-b34)

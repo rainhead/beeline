@@ -721,6 +721,8 @@ export interface AnimalFilingTable {
   parent_id: number;
   ecdysis_fetched_on: ColumnType<Date | null, Date | string | null, Date | string | null>;
   filed_at: Generated<Date>;
+  source: Generated<string>;
+  discoverlife_release: string | null;
 }
 
 // schema/022_animal_curation.sql
@@ -2344,12 +2346,14 @@ export interface AnimalFilingRuleView {
   target_id: number | null;
   filed_under_id: number | null;
   created_under_id: number | null;
+  source: string;
 }
 
 export interface AnimalFilingStaleView {
   entity_id: number;
   rank: string;
   scientific_name: string;
+  source: string;
   filed_under_tid: BigIntCol;
   should_be_under_id: number | null;
   target_id: number | null;

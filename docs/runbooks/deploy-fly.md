@@ -608,6 +608,18 @@ A dev store reseeded from a copy made before those ranks were kept needs
 `pnpm ecdysis:taxonomy --cached`, which the filing step says when it finds no
 subfamily or tribe in the thesaurus.
 
+### The first filing under subgenera (beeline-2zst)
+
+After the deploy that brings in migration 0144, run the `discoverlife` job at
+once: `POST /api/v1/jobs/discoverlife` with an API key. The migration only adds
+the columns and restates the views; it files nothing. Until the job runs,
+`animal_filing_stale` lists about 2,551 rows (every species Discover Life
+places under a subgenus), and the first weekly refresh or adoption would do
+the whole move, with 190 nodes created, inside its own transaction. The job
+does it in one transaction after fetching the checklist, and reports how many
+species moved, the nodes created, the bees it does not place, and that no
+filing moves are pending.
+
 ## The gazetteer
 
 The nightly names each sample's locality from its coordinates, out of a

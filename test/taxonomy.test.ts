@@ -388,7 +388,7 @@ describe("the taxonomy pages", () => {
     const [columns, ...lines] = parseCsv((await res.text()).replace(/^﻿/, "")).filter((r) => !(r.length === 1 && r[0] === ""));
     expect(columns).toEqual([
       "taxonRank", "scientificName", "scientificNameAuthorship", "parentNameUsage",
-      "kingdom", "phylum", "class", "order", "family", "subfamily", "tribe", "subtribe", "genus",
+      "kingdom", "phylum", "class", "order", "family", "subfamily", "tribe", "subtribe", "genus", "subgenus",
       "acceptedNameUsage", "ecdysisTaxonID", "ecdysisStanding", "specimens", "decision", "decidedBy",
     ]);
     const records = lines.map((line) => Object.fromEntries(line.map((value, i) => [columns![i], value])));

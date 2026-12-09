@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { LEGACY_EXPORT_COLUMNS, writeLegacyExport } from "../src/legacy-export.js";
+import { matchAndFileAnimals } from "../src/load-ecdysis-taxonomy.js";
 import { createMemoryDb, insertCleanSample, rows, scratchPaths } from "./helpers.js";
 import { promotedStore } from "./promoted-store.js";
 import { createKysely } from "../src/db.js";
@@ -233,7 +234,7 @@ describe("the legacy-format export", () => {
 
   test("writes the legacy row's subgenus while its determination is the record, and the model's after", async () => {
     // Synthetic, in the shape of 2,427 sandbox records: a species the tree
-    // files under its genus, which the legacy determination placed in a subgenus.
+    // files under its genus until Discover Life places it in a subgenus, which the legacy determination placed in one.
     const subgenusOf = async () => {
       const other = join(await mkdtemp(join(tmpdir(), "legacy-export-")), "occurrences.csv");
       await writeLegacyExport(conn, other);
@@ -253,7 +254,23 @@ describe("the legacy-format export", () => {
         FROM determination d JOIN specimen sp ON sp.entity_id = d.specimen_id
         WHERE sp.field_number = '25000001' AND d.is_expert`);
       expect(await subgenusOf()).toBeNull();
+      // Discover Life files the species under a subgenus (beeline-2zst): the model writes the node's name, with its genus.
+      await conn.run(
+        `INSERT INTO discoverlife_name (line_number, name, rank, relation, accepted_name, genus, subgenus, release, fetched_on)
+         VALUES (1, 'Bombus vosnesenskii', 'species', 'accepted', 'Bombus vosnesenskii', 'Bombus', 'Pyrobombus', 'v57.0', DATE '2026-12-08')`,
+      );
+      await matchAndFileAnimals(conn);
+      expect(await rows(conn, `SELECT scientific_name FROM animal WHERE rank = 'subgenus'`)).toContainEqual(["Bombus (Pyrobombus)"]);
+      expect(await subgenusOf()).toBe("Bombus (Pyrobombus)");
+      // A nominotypical subgenus keeps its genus, so it is not mistaken for the genus alone: Bombus (Bombus).
+      await conn.run(`DELETE FROM animal_filing WHERE source = 'discoverlife'`);
+      await conn.run(`UPDATE discoverlife_name SET subgenus = 'Bombus'`);
+      await matchAndFileAnimals(conn);
+      expect(await subgenusOf()).toBe("Bombus (Bombus)");
     } finally {
+      await conn.run(`DELETE FROM animal_filing WHERE source = 'discoverlife'`);
+      await conn.run(`DELETE FROM discoverlife_name`);
+      await conn.run(`DELETE FROM animal WHERE rank = 'subgenus' AND scientific_name IN ('Bombus (Pyrobombus)', 'Bombus (Bombus)')`);
       await conn.run(`DELETE FROM determination WHERE channel = 'ecdysis_import'`);
       await conn.run(`UPDATE legacy_occurrence SET subgenus = ? WHERE "fieldNumber" = '25000001'`, [saved] as never);
     }

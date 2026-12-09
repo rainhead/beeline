@@ -9,6 +9,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { compareLegacyExport, DEFAULT_RULINGS, DIFFERENCE_KIND_SQL, namesSpecies, seasonDate, writeDifferences } from "../src/compare-legacy-export.js";
 import { parseRulings, readRulings, RULING_COLUMNS, rulingProblem, type Ruling } from "../src/legacy-export-rulings.js";
 import { writeLegacyExport } from "../src/legacy-export.js";
+import { matchAndFileAnimals } from "../src/load-ecdysis-taxonomy.js";
 import { promotedStore } from "./promoted-store.js";
 
 describe("the date a record's season is judged on", () => {
@@ -546,6 +547,47 @@ describe("identifications, sex and caste, and reprints (beeline-eznn)", () => {
     } finally {
       await conn.run(`UPDATE legacy_occurrence SET genus = '', subgenus = '' WHERE "fieldNumber" = '25000005'`);
       await conn.run(`UPDATE legacy_occurrence SET sex = '' WHERE "fieldNumber" = '25000003'`);
+    }
+  });
+
+  test("names the subgenus Discover Life files a newer identification's species under (beeline-2zst)", async () => {
+    const [[species, genus]] = (await conn.runAndReadAll(
+      `SELECT a.scientific_name, split_part(a.scientific_name, ' ', 1)
+       FROM specimen sp JOIN determination_of_record d ON d.specimen_id = sp.entity_id JOIN animal a ON a.entity_id = d.animal_id
+       WHERE sp.field_number = '25000005'`,
+    )).getRows() as [[string, string]];
+    await conn.run(`UPDATE legacy_occurrence SET genus = '${genus}', subgenus = 'Dialictus' WHERE "fieldNumber" = '25000005'`);
+    await conn.run(
+      `INSERT INTO discoverlife_name (line_number, name, rank, relation, accepted_name, genus, subgenus, release, fetched_on)
+       VALUES (1, '${species}', 'species', 'accepted', '${species}', '${genus}', 'Pyrobombus', 'v57.0', DATE '2026-12-08')`,
+    );
+    try {
+      await matchAndFileAnimals(conn);
+      const filed = join(dir, "occurrences-filed.csv");
+      await writeLegacyExport(conn, filed);
+      await compareLegacyExport(conn, filed, []);
+      const out = join(dir, "differences-subgenus.csv");
+      await writeDifferences(conn, [], out);
+      const kinds = (await conn.runAndReadAll(
+        `SELECT field_number, "column", kind, exported FROM read_csv('${out}', header = true, all_varchar = true)
+         WHERE field_number = '25000005' AND "column" = 'subgenus'`,
+      )).getRows();
+      expect(kinds).toEqual([["25000005", "subgenus", "subgenus_discoverlife", "Bombus (Pyrobombus)"]]);
+      // The old record's bare Pyrobombus against Bombus (Pyrobombus) is a difference of form, not of subgenus.
+      await conn.run(`UPDATE legacy_occurrence SET subgenus = 'Pyrobombus' WHERE "fieldNumber" = '25000005'`);
+      await compareLegacyExport(conn, filed, []);
+      await writeDifferences(conn, [], join(dir, "differences-subgenus-form.csv"));
+      expect(
+        (await conn.runAndReadAll(
+          `SELECT kind FROM read_csv('${join(dir, "differences-subgenus-form.csv")}', header = true, all_varchar = true)
+           WHERE field_number = '25000005' AND "column" = 'subgenus'`,
+        )).getRows(),
+      ).toEqual([["subgenus_form"]]);
+    } finally {
+      await conn.run(`DELETE FROM animal_filing WHERE source = 'discoverlife'`);
+      await conn.run(`DELETE FROM discoverlife_name`);
+      await conn.run(`DELETE FROM animal WHERE rank = 'subgenus' AND scientific_name = '${genus} (Pyrobombus)'`);
+      await conn.run(`UPDATE legacy_occurrence SET genus = '', subgenus = '' WHERE "fieldNumber" = '25000005'`);
     }
   });
 

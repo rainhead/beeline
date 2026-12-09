@@ -4,8 +4,8 @@ import type { DuckDBConnection } from "@duckdb/node-api";
  * File each node of the tree under the subfamily, tribe or subtribe Ecdysis
  * files it under (beeline-stoi): Melissodes under Eucerina, not under Apidae.
  *
- * The rule is the view animal_filing_rule (schema/117): a node's anchor is
- * its nearest ancestor that is not a subfamily, tribe or subtribe, and when
+ * The rule is the view animal_filing_rule (schema/119_view_animal_filing_rule.sql): a node's anchor is
+ * its nearest ancestor that is not a subfamily, tribe, subtribe or subgenus, and when
  * that is the one Ecdysis reaches walking up past those ranks, the node
  * belongs under the name Ecdysis gives as its admitted_parent_tid. It
  * follows Ecdysis between tribes of one family, never moves a node across
@@ -32,6 +32,14 @@ import type { DuckDBConnection } from "@duckdb/node-api";
  * matchAnimalsToEcdysis (src/load-ecdysis-taxonomy.ts), inside the caller's
  * transaction: the taxonomy load, legacy promotion, adoption and the
  * curation file. animal_filing_stale is empty after it.
+ *
+ * One exception to "Ecdysis decides" (beeline-2zst, ADR 0010): where a bee
+ * species sits among the subgenera of its own genus is Discover Life's
+ * decision. createSubgenusNodes makes the subgenus nodes the checklist needs,
+ * and fileSubgenera writes those species' rows into animal_filing with
+ * source 'discoverlife'. matchAndFileAnimals runs the whole sequence: make the
+ * nodes, restate the Ecdysis ids (so a made node carries exactly what the
+ * match gives it), file by Ecdysis, then file by Discover Life.
  */
 
 export const INTERMEDIATE_RANKS = ["subfamily", "tribe", "subtribe"] as const;
@@ -71,9 +79,46 @@ export interface FilingResult {
    * be filed until `pnpm ecdysis:taxonomy --cached` loads them.
    */
   needsCachedLoad: boolean;
+  /** What Discover Life's checklist did to the filing of species among the subgenera. */
+  subgenera: SubgenusFilingResult;
 }
 
-export const NO_FILING: FilingResult = { moved: [], created: [], unplaced: [], emptyIntermediates: 0, unreached: 0, needsCachedLoad: false };
+export interface SubgenusFilingResult {
+  /** Whether discoverlife_name holds the checklist. When false nothing was filed, and rows already filed from it were left as they were. */
+  loaded: boolean;
+  /** Species now filed under a subgenus by Discover Life. */
+  placed: number;
+  /** Species whose parent in effect is different after this run than before it (filed, refiled or returned to their genus). */
+  moved: number;
+  /** Subgenus nodes made this run, as 'Genus (Subgenus)'. */
+  created: string[];
+  /** While the checklist is not loaded: the Discover Life filings left in place. */
+  keptUnloaded: number;
+  /** Bee species (in a genus the checklist covers) it does not place, by reason. */
+  notPlaced: { absent: number; other_genus: number; ambiguous: number; no_subgenus: number };
+  /** Species in a genus the checklist does not cover at all (bycatch), left where Ecdysis files them. */
+  outsideChecklist: number;
+}
+
+export const NO_SUBGENERA: SubgenusFilingResult = {
+  loaded: false,
+  placed: 0,
+  moved: 0,
+  created: [],
+  keptUnloaded: 0,
+  notPlaced: { absent: 0, other_genus: 0, ambiguous: 0, no_subgenus: 0 },
+  outsideChecklist: 0,
+};
+
+export const NO_FILING: FilingResult = {
+  moved: [],
+  created: [],
+  unplaced: [],
+  emptyIntermediates: 0,
+  unreached: 0,
+  needsCachedLoad: false,
+  subgenera: NO_SUBGENERA,
+};
 
 export async function fileAnimalsByEcdysis(conn: DuckDBConnection): Promise<FilingResult> {
   const rowsOf = async (sql: string, params: unknown[] = []) => (await conn.run(sql, params as never)).getRows();
@@ -133,27 +178,28 @@ export async function fileAnimalsByEcdysis(conn: DuckDBConnection): Promise<Fili
   // A node holding a name needed, in another family, is reported too.
   const blocked = (await rowsOf(`
     SELECT DISTINCT a.rank, a.scientific_name FROM animal_filing_rule r JOIN animal a ON a.entity_id = r.target_id
-    WHERE r.filed_under_id IS NULL AND r.target_id IS NOT NULL ORDER BY 2`)) as [string, string][];
+    WHERE r.source = 'ecdysis' AND r.filed_under_id IS NULL AND r.target_id IS NOT NULL ORDER BY 2`)) as [string, string][];
   for (const [rank, name] of blocked) unplaced.push({ rank, name });
 
   // 2. animal_filing restated from the rule: a row is written where the rule
   // files a node away from where it was created, changed when the target
   // changes, and deleted when the rule files it where it was created or no
-  // longer reaches it.
+  // longer reaches it. Only Ecdysis's rows are managed here: a species Discover
+  // Life files has the other source, and fileSubgenera restates those.
   await conn.run(`
     MERGE INTO animal_filing AS f
     USING (
       SELECT r.entity_id, r.filed_under_id, r.created_under_id,
              (SELECT max(fetched_on) FROM ecdysis_taxon) AS fetched_on
       FROM animal_filing_rule r
-      WHERE r.filed_under_id IS NOT NULL
+      WHERE r.source = 'ecdysis' AND r.filed_under_id IS NOT NULL
     ) AS s ON f.animal_id = s.entity_id
     WHEN MATCHED AND s.filed_under_id IS NOT DISTINCT FROM s.created_under_id THEN DELETE
-    WHEN MATCHED AND f.parent_id IS DISTINCT FROM s.filed_under_id THEN
-      UPDATE SET parent_id = s.filed_under_id, ecdysis_fetched_on = s.fetched_on, filed_at = current_timestamp
+    WHEN MATCHED AND (f.parent_id IS DISTINCT FROM s.filed_under_id OR f.source <> 'ecdysis') THEN
+      UPDATE SET parent_id = s.filed_under_id, ecdysis_fetched_on = s.fetched_on, source = 'ecdysis', discoverlife_release = NULL, filed_at = current_timestamp
     WHEN NOT MATCHED AND s.filed_under_id IS DISTINCT FROM s.created_under_id THEN
       INSERT (animal_id, parent_id, ecdysis_fetched_on) VALUES (s.entity_id, s.filed_under_id, s.fetched_on)
-    WHEN NOT MATCHED BY SOURCE THEN DELETE`);
+    WHEN NOT MATCHED BY SOURCE AND f.source = 'ecdysis' THEN DELETE`);
 
   // 3. The report.
   const names = new Map(
@@ -181,8 +227,9 @@ export async function fileAnimalsByEcdysis(conn: DuckDBConnection): Promise<Fili
   const [[unreached]] = (await rowsOf(`
     SELECT count(*) FROM animal_tree t
     WHERE t.ecdysis_tid IS NOT NULL AND t.filed_under_id IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM animal_filing_rule r WHERE r.entity_id = t.entity_id)`)) as [[bigint]];
-  return { moved, created, unplaced, emptyIntermediates: Number(empty), unreached: Number(unreached), needsCachedLoad: false };
+      AND NOT EXISTS (SELECT 1 FROM animal_filing_rule r WHERE r.entity_id = t.entity_id)
+      AND NOT EXISTS (SELECT 1 FROM animal_filing f WHERE f.animal_id = t.entity_id AND f.source = 'discoverlife')`)) as [[bigint]];
+  return { moved, created, unplaced, emptyIntermediates: Number(empty), unreached: Number(unreached), needsCachedLoad: false, subgenera: NO_SUBGENERA };
 }
 
 /**
@@ -205,5 +252,104 @@ export function describeFiling(f: FilingResult, limit = 10): string {
   }
   if (f.emptyIntermediates > 0) parts.push(`${f.emptyIntermediates} subfamilies, tribes and subtribes have nothing filed under them`);
   if (f.unreached > 0) parts.push(`${f.unreached} nodes with an Ecdysis id are not reached by the filing rule (their family differs from Ecdysis's, or Ecdysis files them as synonyms)`);
+  const sub = describeSubgenera(f.subgenera);
+  if (sub !== "") parts.push(sub);
   return parts.join("; ");
+}
+
+/** The Discover Life part of a filing in a sentence for a report. */
+export function describeSubgenera(r: SubgenusFilingResult, limit = 5): string {
+  if (!r.loaded) {
+    return r.keptUnloaded > 0
+      ? `Discover Life's checklist is not loaded, so its ${r.keptUnloaded} filings of species under subgenera were left as they were`
+      : "Discover Life's checklist is not loaded, so no species was filed under a subgenus";
+  }
+  const np = r.notPlaced;
+  const parts = [
+    `Discover Life files ${r.placed} species under a subgenus, ${r.moved} moved this run`,
+    r.created.length === 0
+      ? "no subgenus nodes created"
+      : `${r.created.length} subgenus nodes created (the first ${Math.min(limit, r.created.length)}: ${r.created.slice(0, limit).join(", ")}${r.created.length > limit ? ", …" : ""})`,
+    `bees it does not place: ${np.absent} absent from the checklist, ${np.other_genus} in another genus there, ${np.ambiguous} ambiguous, ${np.no_subgenus} with no subgenus` +
+      (r.outsideChecklist > 0 ? `; ${r.outsideChecklist} species in genera the checklist does not cover stay where Ecdysis files them` : ""),
+  ];
+  return parts.join("; ");
+}
+
+/** The parent in effect of every species, by id, for counting how many a run moved. */
+export async function speciesFiledUnder(conn: DuckDBConnection): Promise<Map<number, number | null>> {
+  const rows = (await (await conn.run("SELECT entity_id, filed_under_id FROM animal_tree WHERE rank = 'species'")).getRows()) as [number, number | null][];
+  return new Map(rows.map(([id, parent]) => [Number(id), parent === null ? null : Number(parent)]));
+}
+
+/**
+ * Make the subgenus nodes Discover Life's placements need and the tree lacks:
+ * a node at rank subgenus named 'Genus (Subgenus)', created under its genus
+ * node, so animal.parent_id is the genus and no animal_filing row is needed.
+ * Inserted without an Ecdysis id: the caller runs matchAnimalsToEcdysis next,
+ * so the id is exactly what the match gives (a synonym's, or none) and
+ * animal_ecdysis_stale stays empty. Does nothing while the checklist is not
+ * loaded.
+ */
+export async function createSubgenusNodes(conn: DuckDBConnection): Promise<string[]> {
+  const rows = (await (
+    await conn.run(`
+      INSERT INTO animal (parent_id, rank, scientific_name)
+      SELECT genus_id, 'subgenus', target_name
+      FROM (SELECT DISTINCT genus_id, target_name FROM animal_discoverlife_subgenus
+            WHERE outcome = 'placed' AND target_animal_id IS NULL AND genus_id IS NOT NULL)
+      ORDER BY target_name
+      RETURNING scientific_name`)
+  ).getRows()) as [string][];
+  return rows.map(([name]) => name).sort();
+}
+
+/**
+ * Restate the Discover Life rows of animal_filing from animal_filing_rule,
+ * with MERGE ... IS DISTINCT FROM so a second run writes nothing. Run after
+ * createSubgenusNodes and the Ecdysis match. While the checklist is not loaded
+ * the view cannot tell a species it does not know from one Discover Life
+ * places, so the rows already filed from it are kept: an emptied table would
+ * otherwise take every species out of its subgenus at the next refresh.
+ * `before` is speciesFiledUnder from before the run's first write, for the
+ * count of species moved.
+ */
+export async function fileSubgenera(conn: DuckDBConnection, created: string[], before: Map<number, number | null>): Promise<SubgenusFilingResult> {
+  const num = async (sql: string) => Number(((await (await conn.run(sql)).getRows()) as [[unknown]])[0][0]);
+  const loaded = (await num("SELECT count(*) FROM discoverlife_name")) > 0;
+  if (!loaded) {
+    return { ...NO_SUBGENERA, keptUnloaded: await num("SELECT count(*) FROM animal_filing WHERE source = 'discoverlife'") };
+  }
+  await conn.run(`
+    MERGE INTO animal_filing AS f
+    USING (
+      SELECT r.entity_id, r.filed_under_id, r.created_under_id, (SELECT max(release) FROM discoverlife_name) AS release
+      FROM animal_filing_rule r
+      WHERE r.source = 'discoverlife' AND r.filed_under_id IS NOT NULL
+    ) AS s ON f.animal_id = s.entity_id
+    WHEN MATCHED AND s.filed_under_id IS NOT DISTINCT FROM s.created_under_id THEN DELETE
+    WHEN MATCHED AND (f.parent_id IS DISTINCT FROM s.filed_under_id OR f.source <> 'discoverlife' OR f.discoverlife_release IS DISTINCT FROM s.release) THEN
+      UPDATE SET parent_id = s.filed_under_id, ecdysis_fetched_on = NULL, source = 'discoverlife', discoverlife_release = s.release, filed_at = current_timestamp
+    WHEN NOT MATCHED AND s.filed_under_id IS DISTINCT FROM s.created_under_id THEN
+      INSERT (animal_id, parent_id, source, discoverlife_release) VALUES (s.entity_id, s.filed_under_id, 'discoverlife', s.release)
+    WHEN NOT MATCHED BY SOURCE AND f.source = 'discoverlife' THEN DELETE`);
+  const after = await speciesFiledUnder(conn);
+  let moved = 0;
+  for (const [id, parent] of after) if (before.has(id) && before.get(id) !== parent) moved += 1;
+  // The bees it does not place: every species the checklist has a row for, and the ones it lacks in a genus it covers.
+  const covered = `EXISTS (SELECT 1 FROM discoverlife_name d WHERE regexp_replace(d.genus, '(_sensu_lato| sl)$', '') = v.genus_name)`;
+  const notPlaced = { absent: 0, other_genus: 0, ambiguous: 0, no_subgenus: 0 };
+  const byOutcome = (await (
+    await conn.run(`SELECT v.outcome, count(*) FROM animal_discoverlife_subgenus v WHERE v.outcome <> 'placed' AND (v.outcome <> 'absent' OR ${covered}) GROUP BY v.outcome`)
+  ).getRows()) as [string, bigint][];
+  for (const [outcome, n] of byOutcome) if (outcome in notPlaced) notPlaced[outcome as keyof typeof notPlaced] = Number(n);
+  return {
+    loaded,
+    placed: await num("SELECT count(*) FROM animal_filing WHERE source = 'discoverlife'"),
+    moved,
+    created,
+    keptUnloaded: 0,
+    notPlaced,
+    outsideChecklist: await num(`SELECT count(*) FROM animal_discoverlife_subgenus v WHERE v.outcome = 'absent' AND NOT ${covered}`),
+  };
 }

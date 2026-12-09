@@ -395,8 +395,8 @@ export async function taxonomySummary(db: Kysely<Database>): Promise<TaxonomySum
   };
 }
 
-/** The ranks a row names its ancestor at, Darwin Core's higher classification. */
-export const CLASSIFICATION = ["kingdom", "phylum", "class", "order", "family", "subfamily", "tribe", "subtribe", "genus"] as const;
+/** The ranks a row names its ancestor at, Darwin Core's higher classification. A subgenus is written 'Genus (Subgenus)', as Darwin Core asks. */
+export const CLASSIFICATION = ["kingdom", "phylum", "class", "order", "family", "subfamily", "tribe", "subtribe", "genus", "subgenus"] as const;
 
 /** A name in tree order, with its parent's id and its ancestors at the main ranks. */
 export interface PlacedTaxon extends TaxonRow {

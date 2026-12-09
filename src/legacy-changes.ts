@@ -219,8 +219,15 @@ export const LINES: readonly ChangeLine[] = [
     id: "subgenus_dropped",
     category: "gaps",
     title: "Subgenus no longer given after a newer identification",
-    did: "A newer expert identification replaced old Beeline's, and the subgenus the old record gave is no longer written, because the newer identification did not state one and new Beeline files a species directly under its genus.",
+    did: "A newer expert identification replaced old Beeline's, and the subgenus the old record gave is no longer written, because the newer identification did not state one and Discover Life, which new Beeline follows for subgenera, gives the species none.",
     match: [{ kinds: ["subgenus_dropped"] }],
+  },
+  {
+    id: "subgenus_discoverlife",
+    category: "names",
+    title: "Subgenus as Discover Life files it",
+    did: "A newer expert identification replaced old Beeline's, and new Beeline writes the subgenus Discover Life files the species under, written with its genus (Bombus (Pyrobombus)), where the old record gave none or another.",
+    match: [{ kinds: ["subgenus_discoverlife"] }],
   },
   {
     id: "coarser",

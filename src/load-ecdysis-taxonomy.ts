@@ -11,7 +11,7 @@ import {
   TAXA_COLUMNS,
   TAXA_FILE,
 } from "./fetch-ecdysis-taxonomy.js";
-import { describeFiling, fileAnimalsByEcdysis, type FilingResult } from "./file-animals.js";
+import { createSubgenusNodes, describeFiling, fileAnimalsByEcdysis, fileSubgenera, speciesFiledUnder, type FilingResult } from "./file-animals.js";
 import { DEFAULT_DB } from "./person-change.js";
 
 /**
@@ -27,9 +27,9 @@ import { DEFAULT_DB } from "./person-change.js";
  * genus's ancestor is its subtribe, tribe or subfamily, and the load ends by
  * filing the tree under them (src/file-animals.ts). The walk passes a subgenus too: Ecdysis files a
  * species under its subgenus (Lasioglossum tenax under Lasioglossum
- * (Dialictus)), but the tree files every species under its genus and keeps
- * subgenera as leaves (ingest/seed-animals.sql), and an adopted species has
- * to land where the tree's own species are. Where a parent is a synonym the
+ * (Dialictus)), but an adopted species is made under its genus, where the
+ * tree's own species are made, and Discover Life then files the bee species
+ * among the subgenera (beeline-2zst, ADR 0010). Where a parent is a synonym the
  * walk goes on from its accepted name instead: 12,915 accepted insect names
  * in the 2026-10-23 fetch sit under a synonym (Xeromelecta larreae under
  * Xeromelecta, which Ecdysis files under Brachymelecta), and adopting along
@@ -86,14 +86,23 @@ export async function matchAnimalsToEcdysis(conn: DuckDBConnection): Promise<voi
 }
 
 /**
- * Restate animal.ecdysis_tid, then file the tree by Ecdysis's subfamilies,
- * tribes and subtribes (src/file-animals.ts, beeline-stoi). What every writer
- * of the tree runs: the taxonomy load, legacy promotion and the curation
- * file, adoption (the nightly Ecdysis load and the draft commit).
+ * File the tree (src/file-animals.ts). What every writer of the tree runs: the
+ * taxonomy load, legacy promotion and the curation file, adoption (the nightly
+ * Ecdysis load and the draft commit), and the Discover Life load.
+ *
+ * In order: make the subgenus nodes Discover Life's checklist needs (beeline-2zst);
+ * restate animal.ecdysis_tid, which gives each made node exactly what the
+ * match gives it; file by Ecdysis's subfamilies, tribes and subtribes
+ * (beeline-stoi); then file the bee species among the subgenera by Discover
+ * Life. The Discover Life part runs even where the thesaurus is empty.
  */
 export async function matchAndFileAnimals(conn: DuckDBConnection): Promise<FilingResult> {
+  const before = await speciesFiledUnder(conn);
+  const created = await createSubgenusNodes(conn);
   await matchAnimalsToEcdysis(conn);
-  return fileAnimalsByEcdysis(conn);
+  const filing = await fileAnimalsByEcdysis(conn);
+  filing.subgenera = await fileSubgenera(conn, created, before);
+  return filing;
 }
 
 const literal = (path: string) => `'${path.replaceAll("'", "''")}'`;

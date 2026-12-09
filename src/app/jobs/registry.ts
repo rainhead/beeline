@@ -753,7 +753,8 @@ export function buildJobs(
     {
       // Discover Life's checklist of bees (beeline-pcno): fetched from Zenodo
       // and loaded into discoverlife_name, then a report of what filing the
-      // tree's species under its subgenera would do, which moves nothing.
+      // tree's species under its subgenera did: the load files the bee species
+      // among the subgenera of their genus (beeline-2zst, ADR 0010).
       // Never by the clock: the checklist changes with a new draft, so this
       // is started by hand, POST /api/v1/jobs/discoverlife. The file goes in a
       // folder inside the Ecdysis archive's, which the store is allowed to

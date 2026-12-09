@@ -1,4 +1,5 @@
 import { sql, type Kysely } from "kysely";
+import { nameOffered } from "./name-offered.js";
 import type { Database } from "../model.js";
 import { monthsBefore, oregonToday } from "../oregon-today.js";
 import type { Messages } from "./messages/en.js";
@@ -42,13 +43,14 @@ type Rows = Array<Array<string | null>>;
  * the Identify specimens picker offers (`entryTaxa`, src/app/determine.ts),
  * which is every node except kingdom, phylum and class. Nothing in the tree is
  * retired or curated away (a curated synonym is kept in it on purpose), so
- * none is left out. The family is the nearest ancestor of that rank. Sorted by
+ * none is left out, except a subgenus that nothing vouches for (`nameOffered`, src/app/name-offered.ts). The family is the nearest ancestor of that rank. Sorted by
  * name, then rank.
  */
 export async function nameRows(db: Kysely<Database>): Promise<Rows> {
   const nodes = (
-    await sql<{ id: number; filed_under_id: number | null; rank: string; name: string }>`
-      SELECT entity_id AS id, filed_under_id, rank, scientific_name AS name FROM animal_tree`.execute(db)
+    await sql<{ id: number; filed_under_id: number | null; rank: string; name: string; offered: boolean }>`
+      SELECT a.entity_id AS id, a.filed_under_id, a.rank, a.scientific_name AS name, ${nameOffered("a")} AS offered
+      FROM animal_tree a`.execute(db)
   ).rows;
   const byId = new Map(nodes.map((n) => [Number(n.id), n]));
   const familyOf = (start: number): string | null => {
@@ -58,7 +60,7 @@ export async function nameRows(db: Kysely<Database>): Promise<Rows> {
     return null;
   };
   return nodes
-    .filter((n) => !["kingdom", "phylum", "class"].includes(n.rank))
+    .filter((n) => !["kingdom", "phylum", "class"].includes(n.rank) && n.offered)
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0))
     .map((n) => [n.name, n.rank, familyOf(Number(n.id))]);
 }

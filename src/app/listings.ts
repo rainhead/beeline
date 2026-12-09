@@ -1005,9 +1005,9 @@ export async function nodeIdOf(db: Kysely<Database>, rank: string, name: string)
  * picker offers one, and a determination may name the other). Null where the tree has no such node. The descent is a
  * recursive query over the tree's own rows with UNION, so a cycle in the tree ends rather than loops (beeline-ik79),
  * resolved to ids before the listing's statement as `taxonIds` is. It is exact: Nomada never reaches Nomadinae, or a
- * genus whose name only begins like it. Only the picked node's twin is added, not the twins of the taxa found below
- * it, which is enough because both spellings of a pair share a parent (the rows are held to one genus,
- * `spellingProblem`).
+ * genus whose name only begins like it. The twin of every node found below the pick is added too, with what is filed
+ * under it: the spellings file holds each pair to one genus (`spellingProblem`) but not to one parent, since Discover
+ * Life matches only one spelling of some pairs, so a subgenus can hold one spelling while the other stays under the genus.
  */
 export async function taxonIdsUnder(
   db: Kysely<Database>,
@@ -1022,15 +1022,30 @@ export async function taxonIdsUnder(
   ).rows.map((r) => ({ id: Number(r.id), rank: r.rank, name: r.name }));
   const picked = found.find((n) => n.rank === rank && n.name === name);
   if (picked === undefined) return null;
-  const roots = spellingGroup(spellingPairs(found, spellings), picked.id);
-  const result = await sql<{ entity_id: number }>`
-    WITH RECURSIVE under(entity_id) AS (
-      SELECT entity_id FROM animal_tree WHERE entity_id IN (${sql.join(roots)})
-      UNION
-      SELECT child.entity_id FROM animal_tree child JOIN under ON child.filed_under_id = under.entity_id
-    )
-    SELECT entity_id FROM under`.execute(db);
-  return result.rows.map((row) => Number(row.entity_id)).sort((a, b) => a - b);
+  const pairs = spellingPairs(found, spellings);
+  const descend = async (roots: number[]): Promise<number[]> => {
+    const result = await sql<{ entity_id: number }>`
+      WITH RECURSIVE under(entity_id) AS (
+        SELECT entity_id FROM animal_tree WHERE entity_id IN (${sql.join(roots)})
+        UNION
+        SELECT child.entity_id FROM animal_tree child JOIN under ON child.filed_under_id = under.entity_id
+      )
+      SELECT entity_id FROM under`.execute(db);
+    return result.rows.map((row) => Number(row.entity_id));
+  };
+  // Twin spellings of a species need not sit under the same parent: Discover Life matches only one of them, so the
+  // other stays under the genus while its twin is under a subgenus (beeline-2zst). A twin of any node found below the
+  // pick is added, and the twin's own descendants with it, until nothing new turns up.
+  const ids = new Set(await descend(spellingGroup(pairs, picked.id)));
+  for (let grew = true; grew; ) {
+    grew = false;
+    const twins = [...new Set([...ids].flatMap((id) => (found.some((f) => f.id === id) ? spellingGroup(pairs, id) : [])))].filter((id) => !ids.has(id));
+    if (twins.length > 0) {
+      for (const id of await descend(twins)) ids.add(id);
+      grew = true;
+    }
+  }
+  return [...ids].sort((a, b) => a - b);
 }
 
 /**

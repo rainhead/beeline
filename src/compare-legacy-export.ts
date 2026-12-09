@@ -473,6 +473,9 @@ const PLACE_FINDING_FIELD: Record<string, string> = {
  *                        it, an entry default from 2023, no longer carried
  *   subgenus_dropped     a subgenus lost when a newer expert identification replaced
  *                        the old record's
+ *   subgenus_discoverlife the subgenus Discover Life files the newer expert
+ *                        identification's species under, written in place of the
+ *                        old record's blank or different one (beeline-2zst)
  *   coarser_determination the newest expert identification names less than the old
  *   one_day_range        an end the legacy record wrote on its start day, blank here
  *   standin_replaced     the legacy point was a stand-in for an obscured observation's
@@ -746,7 +749,7 @@ async function kindFromStore(conn: DuckDBConnection): Promise<void> {
           WHERE sp.field_number = d.field_number AND e.channel <> 'legacy_import')`);
   }
   // What a newer expert identification lost: the subgenus the old record
-  // gave, and the species where the newest names only a genus. The newest
+  // gave (now only where Discover Life gives the species none), and the species where the newest names only a genus. The newest
   // stands, so these are for the taxonomists to see, not to hide among the
   // newer identifications (the audit of 2026-11-15, beeline-eznn).
   // A record whose newest identification lost a rank the old one gave, a
@@ -771,6 +774,14 @@ async function kindFromStore(conn: DuckDBConnection): Promise<void> {
                   WHERE p."e_fieldNumber" = d.field_number
                     AND lower(${withoutSubgenus('trim(p."l_genus")')}) = lower(${withoutSubgenus('trim(p."e_genus")')})
                     AND trim(p."e_genus") <> '')`);
+  // The subgenus the newer identification's species is filed under (Discover
+  // Life, beeline-2zst), written where the old record gave none or another, for an
+  // identification to a species or finer.
+  await conn.run(`
+    UPDATE cmp_value_difference d SET kind = 'subgenus_discoverlife'
+    WHERE d."column" = 'subgenus' AND d.kind = 'newer_determination' AND d.exported <> ''
+      -- Only an identification to a species or finer: one made to the subgenus itself is the taxonomist's own word.
+      AND EXISTS (SELECT 1 FROM cmp_pairs p WHERE p."e_fieldNumber" = d.field_number AND lower(trim(p."e_taxonRank")) IN ('species', 'subspecies'))`);
   // A volunteer's identification the legacy system never received: from a
   // worksheet (beeline-pbk) or made in Beeline. Never a value taken away: the
   // export writes the newest volunteer identification's sex even where it

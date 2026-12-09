@@ -284,18 +284,21 @@ describe("a sample Beeline printed whose observation has moved", () => {
     expect(await rows(conn, `SELECT state_province, county FROM sample WHERE entity_id = ${sampleId}`)).toEqual([["OR", "Lane"]]);
   });
 
-  it("is refused once there is nothing to take, and for a sample the old Beeline printed", async () => {
+  it("is refused once there is nothing to take", async () => {
     const { app, conn, sampleId } = await moved();
     expect((await post(app, `/samples/${sampleId}/take-observation-location`)).status).toBe(302);
     const again = await post(app, `/samples/${sampleId}/take-observation-location`);
     expect(again.status).toBe(409);
     expect(await again.text()).toBe(t.notMoved);
+  });
 
-    // An imported specimen is on a pin too, but Beeline printed nothing for
-    // it, so a moved observation is beeline-1kb.17's to show, not this.
+  it("is offered for a sample the old Beeline printed, and left out once staff have set its point", async () => {
+    const { app, conn } = await moved();
+    // An imported specimen is on a pin too: no print run minted its number,
+    // so printed_sample counts it (beeline-8dx9.32, Peter, 2026-12-08).
     const imported = await insertCleanSample(
       conn,
-      { sample_number: "'6'", inat_observation_id: "11" },
+      { sample_number: "'6'", inat_observation_id: "11", state_province: "'CA'", county: "'Nevada'" },
       { latitude: String(CALIFORNIA.lat), longitude: String(CALIFORNIA.lon), source: "'legacy_import'" },
     );
     await conn.run(`INSERT INTO specimen (sample_id, specimen_number, field_number) VALUES (${imported}, 1, '25000011')`);
@@ -306,6 +309,13 @@ describe("a sample Beeline printed whose observation has moved", () => {
       [canonicalJson({ id: 11, uuid: "uuid-11", geojson: { type: "Point", coordinates: [OREGON.lon, OREGON.lat] }, user: { id: 1 } })] as never,
     );
     await refreshObservationDerivations(conn);
+    expect(await rows(conn, `SELECT count(*) FROM sample_location_label_diverged WHERE sample_id = ${imported}`)).toEqual([[1n]]);
+
+    expect((await post(app, `/samples/${imported}/take-observation-location`, { note: "pin moved" })).status).toBe(302);
+    expect(await rows(conn, `SELECT round(latitude, 6), round(longitude, 6), source FROM sample_location WHERE sample_id = ${imported}`)).toEqual([
+      [OREGON.lat, OREGON.lon, "staff_entry"],
+    ]);
+    // A sample whose point staff have set is no longer offered.
     expect(await rows(conn, `SELECT count(*) FROM sample_location_label_diverged WHERE sample_id = ${imported}`)).toEqual([[0n]]);
   });
 });

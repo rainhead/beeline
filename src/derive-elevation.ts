@@ -2,9 +2,10 @@ import { DuckDBConnection } from "@duckdb/node-api";
 import { openDuckDb } from "./db.js";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { access, stat } from "node:fs/promises";
+import type { FileHandle } from "node:fs/promises";
+import { access, open, stat } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-import { fromFile } from "geotiff";
+import { GeoTIFF } from "geotiff";
 
 /**
  * Derive missing elevations for believed-true coordinates (beeline-bqz).
@@ -156,8 +157,10 @@ export async function deriveElevations(
       const sourceId = await findOrCreateSource(conn, fileName, hash, dataset.description);
       // A file-backed reader fetches byte ranges, so each sample costs one
       // pixel's strip or tile and the 14-20 MB raster is never decoded whole.
-      const tiff = await fromFile(path);
+      // Opened here, not by geotiff's fromFile, so the handle is closed even when the header does not parse.
+      const handle = await open(path, "r");
       try {
+        const tiff = await GeoTIFF.fromSource(fileHandleSource(handle, (await handle.stat()).size));
         const image = await tiff.getImage();
         const width = image.getWidth();
         const height = image.getHeight();
@@ -193,8 +196,7 @@ export async function deriveElevations(
           result.filled += 1;
         }
       } finally {
-        // A file source holds a file handle.
-        await tiff.close();
+        await handle.close();
       }
     }
     await conn.run("COMMIT");
@@ -204,6 +206,25 @@ export async function deriveElevations(
     await conn.run("ROLLBACK");
     throw err;
   }
+}
+
+/** A geotiff source that reads byte ranges from a file handle the caller owns, so closing it is a no-op. */
+function fileHandleSource(handle: FileHandle, size: number) {
+  const read = async ({ offset, length }: { offset: number; length: number }): Promise<ArrayBuffer> => {
+    const bytes = new Uint8Array(length);
+    const { bytesRead } = await handle.read(bytes, 0, length, offset);
+    return bytes.buffer.slice(0, bytesRead) as ArrayBuffer;
+  };
+  return {
+    fetch: (slices: Array<{ offset: number; length: number }>) => Promise.all(slices.map(read)),
+    async fetchSlice(slice: { offset: number; length: number }) {
+      return { ...slice, data: await read(slice) };
+    },
+    get fileSize() {
+      return size;
+    },
+    async close() {},
+  };
 }
 
 /** Reference semantics: nearest pixel by floor, rows from the bottom.

@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
 import type { DuckDBConnection } from "@duckdb/node-api";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DuckDBInstance } from "@duckdb/node-api";
@@ -389,6 +389,25 @@ describe("reading one pixel of a tile (beeline-j5kx)", () => {
     expect(
       await rows(conn, "SELECT count(*) FROM elevation_source WHERE file_name = 'n44_w124_1arc_v3.tif'"),
     ).toEqual([[2n]]);
+  });
+
+  test("a file that is not a TIFF fails the derivation and leaves no descriptor open", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "beeline-dem-bad-"));
+    const file = join(dir, "n44_w124_1arc_v3.tif");
+    await writeFile(file, Buffer.from("this is not a TIFF header, only text"));
+    await gapAt("44.55", "-123.85");
+    const openOnFile = async () => {
+      let count = 0;
+      for (const fd of await readdir("/proc/self/fd")) {
+        if ((await readlink(`/proc/self/fd/${fd}`).catch(() => "")) === file) count += 1;
+      }
+      return count;
+    };
+    expect(await openOnFile()).toBe(0);
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await expect(deriveElevations(conn, dir)).rejects.toThrow();
+    }
+    expect(await openOnFile()).toBe(0);
   });
 
   test("a staff write that names its sample derives that sample's elevation only", async () => {

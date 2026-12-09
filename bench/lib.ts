@@ -98,13 +98,14 @@ export async function openBench(sourcePath: string, opts: OpenOptions = {}): Pro
   const base = process.env.BENCH_TMP ?? tmpdir();
   await mkdir(base, { recursive: true });
   const dir = await mkdtemp(join(base, "beeline-bench-"));
-  const opened: { instance?: DuckDBInstance; db?: Kysely<Database>; jobConn?: DuckDBConnection } = {};
+  const opened: { instance?: DuckDBInstance; db?: Kysely<Database>; jobConn?: DuckDBConnection; conns?: DuckDBConnection[] } = {};
   try {
     return await build(sourcePath, opts, dir, opened);
   } catch (err) {
     // The caller never got a Bench to close: release what was opened and remove the scratch folder.
     try {
       opened.jobConn?.closeSync();
+      for (const c of opened.conns ?? []) c.closeSync();
       await opened.db?.destroy();
       opened.instance?.closeSync();
     } catch {
@@ -119,7 +120,7 @@ async function build(
   sourcePath: string,
   opts: OpenOptions,
   dir: string,
-  opened: { instance?: DuckDBInstance; db?: Kysely<Database>; jobConn?: DuckDBConnection },
+  opened: { instance?: DuckDBInstance; db?: Kysely<Database>; jobConn?: DuckDBConnection; conns?: DuckDBConnection[] },
 ): Promise<Bench> {
   const dbPath = join(dir, "beeline.duckdb");
   await copyFile(sourcePath, dbPath);
@@ -182,9 +183,14 @@ async function build(
     }
     await copyFile(join(opts.authored, "person-overlay.csv"), join(dir, "person-overlay.csv"));
   }
+  // Recorded as each is made, so a failure further on closes them too.
+  const extra = (opened.conns ??= []);
   const appConn = await instance.connect();
+  extra.push(appConn);
   const printConn = await instance.connect();
+  extra.push(printConn);
   const mintConn = await instance.connect();
+  extra.push(mintConn);
   const app = createApp({
     db,
     config: { environment: "sandbox", origin: ORIGIN },

@@ -315,6 +315,14 @@ main > * {
   .quick-filters { view-transition-name: listing-quick-filters; }
   .pager { view-transition-name: listing-pager; }
 
+  /* These parts fade where they land and never slide. A new page opens at the top, so on a page left scrolled
+     down they sat higher, and the browser would otherwise slide each one down by however far the reader had
+     scrolled, which reads as the page moving (Peter, 2026-12-09). Only the animation's name is removed: the old
+     and new pictures take their fade's length from the group, and with `animation: none` both would show at full
+     strength for the whole transition, added together, so the header blinked bright. */
+  body > header, .search-line, .listing-toolbar, .quick-filters, .pager { view-transition-class: still; }
+  ::view-transition-group(*.still) { animation-name: none; }
+
   /* The number in a listing row and the heading of its record page share one name, so the number moves into the
      heading and back. The record page names its heading here; a listing names only the row that was opened or left,
      from a script, because a name may be held by one element at a time or the whole transition is skipped. */

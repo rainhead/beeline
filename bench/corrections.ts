@@ -242,9 +242,10 @@ try {
     );
   let diverged = await pickDiverged("sample_location_label_diverged", 0);
   if (diverged.length < n + 1) {
-    // A store in which every such sample has been corrected already (production's, the morning after a run of them)
-    // has none to take the observation's point for. The same samples are then moved 0.2 degrees from the observation's
-    // point, which is a different county often enough, so the write does what it does for a real one.
+    // Too few for the view to offer: a store from before migration 0145, whose view counted only labels Beeline
+    // printed, or one where staff have taken most of them already. Printed samples with an observation and no staff
+    // point are then sent a point 0.2 degrees from their observation's, which is a different county often enough, so
+    // the write does what it does for a real one.
     console.error(`only ${diverged.length} printed samples whose observation is over 100 m away: using printed old-system samples with an observation, moved 0.2 degrees from its point`);
     diverged = await pickDiverged(
       `(SELECT s.entity_id AS sample_id, ol.latitude AS observation_latitude, ol.longitude AS observation_longitude, ol.coordinate_uncertainty_m AS observation_uncertainty_m

@@ -243,18 +243,25 @@ export function describeDiscoverLife(r: LoadDiscoverLifeResult): string {
  * checklist changes with a new draft and not on a clock. The fetch happens
  * before the store is touched and keeps the previous file if it is refused.
  */
+/** A 29 MB download and a two-second load take well under this; a stalled one must not hold the job slot all night. */
+export const DISCOVERLIFE_DEADLINE_MS = 5 * 60_000;
+
 export async function refreshDiscoverLife(
   conn: DuckDBConnection,
   options: {
     dir: string;
     signal?: AbortSignal;
+    deadlineMs?: number;
     fetchChecklist?: typeof fetchDiscoverLife;
     step?: <T>(label: string, fn: () => Promise<T>) => Promise<T>;
   },
 ): Promise<LoadDiscoverLifeResult> {
   const step = options.step ?? (<T>(_: string, fn: () => Promise<T>) => fn());
+  // The run's own signal and a deadline of its own, as the plant-name and tile refreshes have.
+  const deadline = AbortSignal.timeout(options.deadlineMs ?? DISCOVERLIFE_DEADLINE_MS);
+  const signal = options.signal ? AbortSignal.any([deadline, options.signal]) : deadline;
   await step("fetch from Zenodo", (): Promise<FetchDiscoverLifeResult> =>
-    (options.fetchChecklist ?? fetchDiscoverLife)({ dir: options.dir, signal: options.signal }),
+    (options.fetchChecklist ?? fetchDiscoverLife)({ dir: options.dir, signal }),
   );
   return step("load into the store", () => loadDiscoverLife(conn, options.dir));
 }

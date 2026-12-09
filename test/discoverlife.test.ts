@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { createMemoryDb, rows } from "./helpers.js";
 import { migrate, MIGRATIONS_DIR, schemaDrift } from "../src/migrate.js";
 import { fetchDiscoverLife, md5Of } from "../src/fetch-discoverlife.js";
-import { describeDiscoverLife, discoverLifeReport, loadDiscoverLife } from "../src/load-discoverlife.js";
+import { describeDiscoverLife, discoverLifeReport, loadDiscoverLife, refreshDiscoverLife } from "../src/load-discoverlife.js";
 
 /**
  * Discover Life's checklist, loaded and read against the tree (beeline-pcno).
@@ -291,6 +291,18 @@ describe("fetching", () => {
     const result = await fetchDiscoverLife({ dir, fetch: never, expectedMd5: FIXTURE_MD5, now: new Date("2027-01-01") });
     expect(result.skipped).toBe(true);
     expect(await readFile(join(dir, "manifest.json"), "utf8")).toBe(before);
+  });
+});
+
+describe("the job's deadline", () => {
+  test("a download that stalls is stopped at the deadline, and the table is not touched", async () => {
+    const stalled = ((_url: string, init?: { signal?: AbortSignal }) =>
+      new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)))) as unknown as typeof fetch;
+    const empty = await mkdtemp(join(tmpdir(), "beeline-discoverlife-"));
+    await expect(
+      refreshDiscoverLife(conn, { dir: empty, deadlineMs: 20, fetchChecklist: (o) => fetchDiscoverLife({ ...o, fetch: stalled }) }),
+    ).rejects.toThrow();
+    expect(await rows(conn, "SELECT count(*) FROM discoverlife_name")).toEqual([[0n]]);
   });
 });
 

@@ -577,6 +577,28 @@ describe("the Discover Life column", () => {
     expect(index).toContain(`href="${html(taxonomyHref({ ...parseTaxonomyQuery(new URLSearchParams()), discoverlife: "synonym" }))}"`);
   });
 
+  it("says on a name's own page that the checklist is not loaded, but nothing for a name that is not a bee", async () => {
+    const app = await taxonomyApp();
+    const bee = await page(app, taxonHref({ rank: "species", scientific_name: "Lasioglossum zonulum" }));
+    expect(bee).toContain(en.taxonomy.discoverLife.notLoaded.replaceAll("'", "&#39;"));
+    const other = await page(app, taxonHref({ rank: "genus", scientific_name: "Rileya" }));
+    expect(other).not.toContain(en.taxonomy.discoverLife.notLoaded.replaceAll("'", "&#39;"));
+  });
+
+  it("says on a name's own page that Discover Life gives a species more than one subgenus", async () => {
+    await checklist();
+    await dl("Lasioglossum zonulum", "species", "accepted", "Lasioglossum zonulum", "Lasioglossum", "Evylaeus");
+    const body = await page(await taxonomyApp(), taxonHref({ rank: "species", scientific_name: "Lasioglossum zonulum" }));
+    expect(body).toContain(en.taxonomy.discoverLife.ambiguous);
+  });
+
+  it("reads a genus Discover Life writes with its unsure marker as present", async () => {
+    await checklist();
+    await conn.run(`UPDATE discoverlife_name SET name = 'Lasioglossum_sensu_lato' WHERE name = 'Lasioglossum' AND rank = 'genus'`);
+    const body = await page(await taxonomyApp(), "/taxonomy?q=Lasioglossum");
+    expect(cell(body, "genus", "Lasioglossum")).not.toContain("chip");
+  });
+
   it("filters the list by what Discover Life says, in the address", async () => {
     await checklist();
     const app = await taxonomyApp();

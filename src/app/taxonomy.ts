@@ -238,6 +238,7 @@ async function acceptedNames(db: Kysely<Database>, tids: readonly bigint[]): Pro
   return byTid;
 }
 
+/** The marker Discover Life puts on a name it is unsure of; the same rule as schema/119, which a TypeScript query cannot share. */
 const DL_SUFFIX = "(_sensu_lato| sl)$";
 
 /** A name's state for the filter and the counts, or null where Discover Life is not loaded. */
@@ -301,7 +302,7 @@ async function discoverLifeSays(db: Kysely<Database>, base: readonly BaseRow[]):
   }
 
   const genera = new Set(
-    (await sql<{ name: string }>`SELECT DISTINCT name FROM discoverlife_name WHERE rank = 'genus' AND relation = 'accepted'`.execute(db)).rows.map((r) => r.name),
+    (await sql<{ name: string }>`SELECT DISTINCT regexp_replace(name, ${DL_SUFFIX}, '') AS name FROM discoverlife_name WHERE rank = 'genus' AND relation = 'accepted'`.execute(db)).rows.map((r) => r.name),
   );
   const subgenera = new Set(
     (

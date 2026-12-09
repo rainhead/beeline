@@ -387,7 +387,9 @@ export function TaxonomyIndex({
 function DiscoverLifeStanding({ m, node }: { m: Messages; node: TaxonNode }) {
   const s = m.taxonomy.discoverLife.standing;
   const says = node.discoverlife;
-  if (says === null || says.standing === "not loaded" || says.standing === "not a bee") return null;
+  if (says === null || says.standing === "not a bee") return null;
+  if (says.standing === "not loaded") return <Callout>{m.taxonomy.discoverLife.notLoaded}</Callout>;
+  const unsure = says.ambiguous && <p>{m.taxonomy.discoverLife.ambiguous}</p>;
   const page = (name: string) => <a href={discoverLifeHref(name)}>{s.page(name)}</a>;
   switch (says.standing) {
     case "absent":
@@ -403,6 +405,7 @@ function DiscoverLifeStanding({ m, node }: { m: Messages; node: TaxonNode }) {
               {s.filedUnder} <PlainName name={says.filedUnder} rank={says.filedUnder.includes("(") ? "subgenus" : "genus"} />
             </p>
           )}
+          {unsure}
         </Callout>
       );
     default:
@@ -415,6 +418,7 @@ function DiscoverLifeStanding({ m, node }: { m: Messages; node: TaxonNode }) {
               {s.filedUnder} <PlainName name={says.filedUnder} rank={says.filedUnder.includes("(") ? "subgenus" : "genus"} />
             </>
           )}
+          {says.ambiguous && <> {m.taxonomy.discoverLife.ambiguous}</>}
         </Meta>
       );
   }

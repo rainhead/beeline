@@ -483,7 +483,7 @@ describe("the Discover Life column", () => {
     const cells = rowFor(body, rank, name).split("<td");
     return cells[cells.length - 2] ?? "";
   };
-  const plain = (html: string) => html.replace(/^>/, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")").trim();
+  const plain = (html: string) => html.replace(/^>/, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")").replace(/ ,/g, ",").trim();
 
   it("says a species is outdated and what Discover Life uses instead", async () => {
     await checklist();
@@ -597,6 +597,27 @@ describe("the Discover Life column", () => {
     await conn.run(`UPDATE discoverlife_name SET name = 'Lasioglossum_sensu_lato' WHERE name = 'Lasioglossum' AND rank = 'genus'`);
     const body = await page(await taxonomyApp(), "/taxonomy?q=Lasioglossum");
     expect(cell(body, "genus", "Lasioglossum")).not.toContain("chip");
+  });
+
+  it("links each name a synonym is of, and keeps them joined in the CSV", async () => {
+    await checklist();
+    await dl("Xeromelecta californica", "species", "synonym", "Apis mellifera", "Apis", null, "Apidae");
+    const app = await taxonomyApp();
+    const row = cell(await page(app, "/taxonomy?q=Xeromelecta"), "species", "Xeromelecta californica");
+    expect(plain(row)).toBe(`${en.taxonomy.discoverLife.synonym} ${en.taxonomy.discoverLife.nowCalled} Apis mellifera, Brachymelecta californica`);
+    for (const name of ["Apis mellifera", "Brachymelecta californica"]) expect(row).toContain(`href="${html(discoverLifeHref(name))}"`);
+    expect(row).not.toContain("Apis+mellifera%2C");
+    const own = await page(app, taxonHref({ rank: "species", scientific_name: "Xeromelecta californica" }));
+    for (const name of ["Apis mellifera", "Brachymelecta californica"]) expect(own).toContain(`href="${html(discoverLifeHref(name))}"`);
+    const [columns, ...lines] = parseCsv((await (await app.request("/taxonomy.csv")).text()).replace(/^﻿/, "")).filter((r) => !(r.length === 1 && r[0] === ""));
+    expect(lines.find((r) => r[1] === "Xeromelecta californica")![columns!.indexOf("discoverLifeAcceptedName")]).toBe("Apis mellifera, Brachymelecta californica");
+  });
+
+  it("says the checklist is not loaded on a page above the genera, only where a bee name is shown", async () => {
+    const app = await taxonomyApp();
+    const notice = en.taxonomy.discoverLife.notLoaded.replaceAll("'", "&#39;");
+    expect(await page(app, taxonHref({ rank: "tribe", scientific_name: "Halictini" }))).toContain(notice);
+    expect(await page(app, taxonHref({ rank: "family", scientific_name: "Eurytomidae" }))).not.toContain(notice);
   });
 
   it("filters the list by what Discover Life says, in the address", async () => {

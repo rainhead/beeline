@@ -139,6 +139,24 @@ function PlainName({ name, rank }: { name: string; rank: string }) {
   );
 }
 
+/** The names a synonym is of, one link each; TaxonName's own spacing is kept for a single name. */
+function PlainNames({ names, rank }: { names: string; rank: string }) {
+  const each = names.split(", ");
+  return (
+    <>
+      {each.map((name, i) => (
+        <>
+          {i > 0 && ", "}
+          <PlainName name={name} rank={rank} />
+        </>
+      ))}
+    </>
+  );
+}
+
+/** Whether to say the checklist is not loaded: only on a page that shows a bee name. */
+const showsBee = (rows: readonly TaxonRow[]): boolean => rows.some((row) => row.beeName);
+
 /**
  * A row's Discover Life cell (beeline-sf58): nothing, unless there is
  * something to say, as the Ecdysis cell. Discover Life lists bees only, so a
@@ -163,7 +181,7 @@ function DiscoverLifeCell({ m, row }: { m: Messages; row: TaxonRow }) {
           <Chip tone="warning">{t.discoverLife.synonym}</Chip>
           {says.acceptedName !== null && (
             <Meta block>
-              {t.discoverLife.nowCalled} <PlainName name={says.acceptedName} rank="species" />
+              {t.discoverLife.nowCalled} <PlainNames names={says.acceptedName} rank="species" />
             </Meta>
           )}
           {filed}
@@ -274,7 +292,9 @@ export function TaxonomyIndex({
         }
       />
       {!loaded && <Callout>{t.notLoaded}</Callout>}
-      {summary.discoverlifeFetchedOn === null && <Callout>{t.discoverLife.notLoaded}</Callout>}
+      {summary.discoverlifeFetchedOn === null && showsBee(list !== null ? list.rows : start?.node ? [start.node, ...start.node.children] : (start?.roots ?? [])) && (
+        <Callout>{t.discoverLife.notLoaded}</Callout>
+      )}
       {loaded && (
         <Meta block>
           {(["accepted", "synonym", "homonym", "absent"] as const).map((standing, i) => (
@@ -387,8 +407,10 @@ export function TaxonomyIndex({
 function DiscoverLifeStanding({ m, node }: { m: Messages; node: TaxonNode }) {
   const s = m.taxonomy.discoverLife.standing;
   const says = node.discoverlife;
-  if (says === null || says.standing === "not a bee") return null;
-  if (says.standing === "not loaded") return <Callout>{m.taxonomy.discoverLife.notLoaded}</Callout>;
+  if (!node.discoverlifeLoaded) {
+    return showsBee([node, ...node.children]) ? <Callout>{m.taxonomy.discoverLife.notLoaded}</Callout> : null;
+  }
+  if (says === null || says.standing === "not a bee" || says.standing === "not loaded") return null;
   const unsure = says.ambiguous && <p>{m.taxonomy.discoverLife.ambiguous}</p>;
   const page = (name: string) => <a href={discoverLifeHref(name)}>{s.page(name)}</a>;
   switch (says.standing) {
@@ -398,7 +420,7 @@ function DiscoverLifeStanding({ m, node }: { m: Messages; node: TaxonNode }) {
       return (
         <Callout tone="warning">
           <p>
-            {s.synonym} {says.acceptedName !== null && <PlainName name={says.acceptedName} rank={node.rank} />}
+            {s.synonym} {says.acceptedName !== null && <PlainNames names={says.acceptedName} rank={node.rank} />}
           </p>
           {says.filedUnder !== null && (
             <p>

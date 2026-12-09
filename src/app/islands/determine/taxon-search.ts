@@ -106,7 +106,8 @@ export function mergeNames(tree: readonly PickerTaxon[], ecdysis: readonly Ecdys
 /**
  * The names the listings' Taxon filter suggests: the picker's list without the subgenera (Peter, 2026-12-05). The tree
  * files every species under its genus, so a subgenus has no children (27 subgenera, none with children on production)
- * and picking one would find only the specimens determined to the subgenus itself. Identify specimens keeps offering
+ * and picking one would find only the specimens determined to the subgenus itself. Since beeline-2zst the tree files the
+ * bee species under the subgenus Discover Life places them in, so this is to be dropped in the next change. Identify specimens keeps offering
  * them, since people determine to a subgenus. Typed text still reaches them by the start of the name, and an address
  * with `taxon_rank=subgenus` still means that exact node. Revisit when the tree knows which species belong to which subgenus.
  */

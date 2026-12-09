@@ -1,13 +1,17 @@
-import { readFile } from "node:fs/promises";
-import { beforeEach, describe, expect, test } from "vitest";
+import { cp, appendFile, mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeAll, beforeEach, describe, expect, test } from "vitest";
 import type { DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
 import { classificationsByAnimal } from "../src/app/dwc-archive.js";
 import { entryTaxa, forgetEntryTaxa } from "../src/app/determine.js";
+import { taxonIdsUnder } from "../src/app/listings.js";
+import { nameRows } from "../src/app/specimen-workbook.js";
 import { adoptEcdysisNames } from "../src/adopt-ecdysis.js";
 import { createKysely } from "../src/db.js";
 import { describeFiling, fileAnimalsByEcdysis } from "../src/file-animals.js";
 import { loadEcdysisTaxonomy, matchAndFileAnimals } from "../src/load-ecdysis-taxonomy.js";
-import { createMemoryDb, rows } from "./helpers.js";
+import { createMemoryDb, insertCleanSample, rows } from "./helpers.js";
 
 /**
  * Discover Life files the tree's bee species among the subgenera of their
@@ -18,7 +22,9 @@ import { createMemoryDb, rows } from "./helpers.js";
  * written here in the table's own shape.
  */
 
-const ECDYSIS_TAXONOMY = new URL("./fixtures/ecdysis-taxonomy/", import.meta.url).pathname;
+const FIXTURE_TAXONOMY = new URL("./fixtures/ecdysis-taxonomy/", import.meta.url).pathname;
+/** The fixture with one more row: Ecdysis calls Cullumanobombus a synonym, so the node made for it carries a synonym's id, and every refresh keeps it. */
+let ECDYSIS_TAXONOMY: string;
 
 let instance: DuckDBInstance;
 let conn: DuckDBConnection;
@@ -79,16 +85,17 @@ async function checklistRows(): Promise<void> {
   await checklist("Halictus confusus", "Lasioglossum", "Dialictus");
 }
 
+beforeAll(async () => {
+  ECDYSIS_TAXONOMY = join(await mkdtemp(join(tmpdir(), "subgenus-filing-")), "/");
+  await cp(FIXTURE_TAXONOMY, ECDYSIS_TAXONOMY, { recursive: true });
+  await appendFile(join(ECDYSIS_TAXONOMY, "ecdysis-taxa.csv"), "999001,Bombus (Cullumanobombus),,190,173433,synonym,487834\n");
+});
+
 beforeEach(async () => {
   ({ instance, conn } = await createMemoryDb());
   line = 0;
   await baseTree();
   await loadEcdysisTaxonomy(conn, ECDYSIS_TAXONOMY);
-  // Ecdysis calls Cullumanobombus a synonym, so the node made for it carries a synonym's id.
-  await conn.run(
-    `INSERT INTO ecdysis_taxon (tid, rank, name, status, accepted_tid, fetched_on)
-     VALUES (999001, 'subgenus', 'Bombus (Cullumanobombus)', 'synonym', 487834, DATE '2026-10-24')`,
-  );
   await checklistRows();
 });
 
@@ -124,6 +131,8 @@ describe("filing species under the subgenera Discover Life gives", () => {
       ["Lasioglossum (Dialictus)", 487834],
     ]);
     expect(await stale()).toEqual([0n, 0n]);
+    // The two values schema/020 says a test holds.
+    expect(await rows(conn, "SELECT DISTINCT source FROM animal_filing ORDER BY 1")).toEqual([["discoverlife"], ["ecdysis"]]);
     // A species under a subgenus still has its genus as its anchor.
     expect(await rows(conn, "SELECT g.scientific_name FROM animal_anchor x JOIN animal g ON g.entity_id = x.anchor_id WHERE x.entity_id = " + (await id("Bombus vosnesenskii")))).toEqual([["Bombus"]]);
     expect(describeFiling(result)).toContain("Discover Life files 3 species under a subgenus, 3 moved this run");
@@ -147,6 +156,8 @@ describe("filing species under the subgenera Discover Life gives", () => {
     expect(refresh.filing.subgenera).toMatchObject({ placed: 3, moved: 0 });
     expect(await snapshot()).toEqual(filed);
     expect(await under("Bombus vosnesenskii")).toBe("Bombus (Pyrobombus)");
+    // The refresh keeps the synonym's id the made node was given.
+    expect(await rows(conn, "SELECT CAST(ecdysis_tid AS INTEGER) FROM animal WHERE scientific_name = 'Bombus (Cullumanobombus)'")).toEqual([[999001]]);
     // Ecdysis still files the genera: Bombus under its tribe, the species' anchor unchanged.
     expect(await under("Bombus")).toBe("Bombini");
     expect(await stale()).toEqual([0n, 0n]);
@@ -228,10 +239,6 @@ describe("filing species under the subgenera Discover Life gives", () => {
       line = 0;
       await baseTree();
       await loadEcdysisTaxonomy(conn, ECDYSIS_TAXONOMY);
-      await conn.run(
-        `INSERT INTO ecdysis_taxon (tid, rank, name, status, accepted_tid, fetched_on)
-         VALUES (999001, 'subgenus', 'Bombus (Cullumanobombus)', 'synonym', 487834, DATE '2026-10-24')`,
-      );
       await checklistRows();
       await matchAndFileAnimals(conn);
       expect(await filing()).toEqual(first);
@@ -243,15 +250,28 @@ describe("filing species under the subgenera Discover Life gives", () => {
 });
 
 describe("what reads the tree now that a subgenus is an ancestor", () => {
-  test("the Identify specimens picker leaves out a subgenus Ecdysis lacks, until a curation decision adds it", async () => {
+  test("the picker and the workbook's Names tab leave out a made subgenus nothing vouches for, and keep one with a determination", async () => {
     await matchAndFileAnimals(conn);
+    // Lasioglossum (Dialictus) existed before the filing: take its Ecdysis id away and give it a determination instead,
+    // so only the determination keeps it offered. Bombus (Cullumanobombus) has a synonym's id. Bombus (Pyrobombus), made by
+    // the filing with no id and no determination, is hidden.
+    await conn.run("UPDATE animal SET ecdysis_tid = NULL WHERE scientific_name = 'Lasioglossum (Dialictus)'");
+    await conn.run(`INSERT INTO person (display_name) VALUES ('Ada')`);
+    const sample = await insertCleanSample(conn);
+    await conn.run(`INSERT INTO specimen (sample_id, specimen_number, field_number) VALUES (${sample}, 1, '26000101')`);
+    await conn.run(
+      `INSERT INTO determination (specimen_id, animal_id, is_expert, channel, verbatim_identification)
+       SELECT (SELECT max(entity_id) FROM specimen), ${await id("Lasioglossum (Dialictus)")}, true, 'in_app', 'Lasioglossum (Dialictus)'`,
+    );
     forgetEntryTaxa();
     const db = createKysely(instance);
     const names = async () => (await entryTaxa(db, Date.now(), [])).map((t) => t.name);
-    // Ecdysis has Lasioglossum (Dialictus) and calls Cullumanobombus a synonym; it has no Pyrobombus.
-    expect(await names()).toContain("Lasioglossum (Dialictus)");
-    expect(await names()).toContain("Bombus (Cullumanobombus)");
-    expect(await names()).not.toContain("Bombus (Pyrobombus)");
+    const workbook = async () => (await nameRows(db)).map((r) => r[0]);
+    for (const offered of [names, workbook]) {
+      expect(await offered()).toContain("Lasioglossum (Dialictus)");
+      expect(await offered()).toContain("Bombus (Cullumanobombus)");
+      expect(await offered()).not.toContain("Bombus (Pyrobombus)");
+    }
     // Its species are offered, with the family found by walking through the hidden subgenus.
     const species = (await entryTaxa(db, Date.now(), [])).find((t) => t.name === "Bombus vosnesenskii");
     expect(species).toMatchObject({ family: "Apidae", bee: true });
@@ -261,6 +281,19 @@ describe("what reads the tree now that a subgenus is an ancestor", () => {
     );
     forgetEntryTaxa();
     expect(await names()).toContain("Bombus (Pyrobombus)");
+    expect(await workbook()).toContain("Bombus (Pyrobombus)");
+  });
+
+  test("picking a subgenus also finds a twin spelling of a species it holds, though the twin sits under the genus", async () => {
+    await matchAndFileAnimals(conn);
+    await node("species", "Bombus vosnesenskius", "Bombus");
+    const spellings = [
+      { rank: "species", name: "Bombus vosnesenskius", offered_name: "Bombus vosnesenskii", decided_by: "Test", decided_on: "2026-12-08", reason: "Twin spellings." },
+    ];
+    const db = createKysely(instance);
+    const found = await taxonIdsUnder(db, "subgenus", "Bombus (Pyrobombus)", spellings);
+    expect(found).toEqual([await id("Bombus (Pyrobombus)"), await id("Bombus vosnesenskii"), await id("Bombus vosnesenskius")].sort((x, y) => x - y));
+    expect(await under("Bombus vosnesenskius")).toBe("Bombus");
   });
 
   test("the Darwin Core archive's classification writes the subgenus with its genus, as the term asks", async () => {

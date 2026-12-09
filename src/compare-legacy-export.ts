@@ -775,10 +775,13 @@ async function kindFromStore(conn: DuckDBConnection): Promise<void> {
                     AND lower(${withoutSubgenus('trim(p."l_genus")')}) = lower(${withoutSubgenus('trim(p."e_genus")')})
                     AND trim(p."e_genus") <> '')`);
   // The subgenus the newer identification's species is filed under (Discover
-  // Life, beeline-2zst), written where the old record gave none or another.
+  // Life, beeline-2zst), written where the old record gave none or another, for an
+  // identification to a species or finer.
   await conn.run(`
     UPDATE cmp_value_difference d SET kind = 'subgenus_discoverlife'
-    WHERE d."column" = 'subgenus' AND d.kind = 'newer_determination' AND d.exported <> ''`);
+    WHERE d."column" = 'subgenus' AND d.kind = 'newer_determination' AND d.exported <> ''
+      -- Only an identification to a species or finer: one made to the subgenus itself is the taxonomist's own word.
+      AND EXISTS (SELECT 1 FROM cmp_pairs p WHERE p."e_fieldNumber" = d.field_number AND lower(trim(p."e_taxonRank")) IN ('species', 'subspecies'))`);
   // A volunteer's identification the legacy system never received: from a
   // worksheet (beeline-pbk) or made in Beeline. Never a value taken away: the
   // export writes the newest volunteer identification's sex even where it

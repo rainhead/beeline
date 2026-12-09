@@ -33,8 +33,10 @@ Ecdysis still decides everything else: accepted names and synonyms, where
 genera and everything above them are filed, the names the Identify specimens
 picker offers and how a name is adopted, the weekly refresh, and the ids sent
 with uploads. Discover Life moves no genus, and nothing outside the bees. A
-subgenus Ecdysis lacks is filed and shown on /taxonomy, but the picker leaves
-it out until Ecdysis has the name or a curation decision adds it.
+subgenus Ecdysis lacks is filed and shown on /taxonomy, but the picker and the
+workbook's Names tab leave it out until Ecdysis has the name, a curation
+decision adds it, or a determination names it. A subgenus that already has a
+determination stays offered: a taxonomist's name is never taken away.
 
 ## Consequences
 

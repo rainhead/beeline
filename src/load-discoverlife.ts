@@ -69,7 +69,7 @@ export interface DiscoverLifeReport {
   notPlaced: { absent: number; other_genus: number; ambiguous: number; no_subgenus: number };
   /** Placed species whose Ecdysis parent is a subgenus other than Discover Life's: a count and the first few. */
   ecdysisDiffers: { count: number; examples: string[] };
-  /** Subgenus nodes the Identify specimens picker leaves out: no Ecdysis id and no curation addition (src/app/determine.ts). */
+  /** Subgenus nodes the Identify specimens picker leaves out: no Ecdysis id, no curation addition and no determination (nameOffered, src/app/name-offered.ts). */
   notOffered: number;
 }
 
@@ -235,7 +235,8 @@ export async function discoverLifeReport(conn: DuckDBConnection): Promise<Discov
     ecdysisDiffers: { count: await num(`SELECT count(*) FROM animal_discoverlife_subgenus WHERE ${differs}`), examples },
     notOffered: await num(
       `SELECT count(*) FROM animal a WHERE a.rank = 'subgenus' AND a.ecdysis_tid IS NULL
-       AND NOT EXISTS (SELECT 1 FROM animal_curation cu WHERE cu.animal_id = a.entity_id AND cu.kind = 'addition')`,
+       AND NOT EXISTS (SELECT 1 FROM animal_curation cu WHERE cu.animal_id = a.entity_id AND cu.kind = 'addition')
+       AND NOT EXISTS (SELECT 1 FROM determination d WHERE d.animal_id = a.entity_id)`,
     ),
   };
 }
@@ -251,7 +252,7 @@ export function describeDiscoverLife(r: LoadDiscoverLifeResult): string {
     p.unusedNodes.length === 0
       ? "every subgenus node in the tree is used"
       : `${p.unusedNodes.length} subgenus nodes hold no species and keep their determinations: ${p.unusedNodes.join(", ")}`,
-    `${p.notOffered} subgenus nodes are left out of the Identify specimens picker until Ecdysis has the name or a curation decision adds it`,
+    `${p.notOffered} subgenus nodes are left out of the Identify specimens picker until Ecdysis has the name, a curation decision adds it or a determination names it`,
     `${p.ecdysisDiffers.count} placed species have a different subgenus in Ecdysis` +
       (p.ecdysisDiffers.examples.length > 0 ? ` (${p.ecdysisDiffers.examples.slice(0, 5).join("; ")}${p.ecdysisDiffers.count > 5 ? "; ..." : ""})` : ""),
     r.filingStale === 0 && r.ecdysisStale === 0

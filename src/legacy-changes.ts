@@ -219,7 +219,7 @@ export const LINES: readonly ChangeLine[] = [
     id: "subgenus_dropped",
     category: "gaps",
     title: "Subgenus no longer given after a newer identification",
-    did: "A newer expert identification replaced old Beeline's, and the subgenus the old record gave is no longer written, because the newer identification did not state one and Discover Life, which new Beeline follows for subgenera, gives the species none or a different one.",
+    did: "A newer expert identification replaced old Beeline's, and the subgenus the old record gave is no longer written, because the newer identification did not state one and Discover Life, which new Beeline follows for subgenera, gives the species none.",
     match: [{ kinds: ["subgenus_dropped"] }],
   },
   {

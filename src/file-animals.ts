@@ -4,8 +4,8 @@ import type { DuckDBConnection } from "@duckdb/node-api";
  * File each node of the tree under the subfamily, tribe or subtribe Ecdysis
  * files it under (beeline-stoi): Melissodes under Eucerina, not under Apidae.
  *
- * The rule is the view animal_filing_rule (schema/117): a node's anchor is
- * its nearest ancestor that is not a subfamily, tribe or subtribe, and when
+ * The rule is the view animal_filing_rule (schema/119_view_animal_filing_rule.sql): a node's anchor is
+ * its nearest ancestor that is not a subfamily, tribe, subtribe or subgenus, and when
  * that is the one Ecdysis reaches walking up past those ranks, the node
  * belongs under the name Ecdysis gives as its admitted_parent_tid. It
  * follows Ecdysis between tribes of one family, never moves a node across

@@ -275,6 +275,23 @@ describe("where Discover Life would file each species", () => {
   });
 });
 
+describe("loading with the filing on", () => {
+  test("files the species, makes the nodes, leaves nothing stale and says so", async () => {
+    const result = await loadDiscoverLife(conn, dir, { expectedMd5: FIXTURE_MD5 });
+    expect(result.filing.subgenera).toMatchObject({ loaded: true, placed: 7, moved: 7 });
+    expect(result.filing.subgenera.created).toHaveLength(6);
+    expect(await rows(conn, "SELECT count(*) FROM animal_filing WHERE source = 'discoverlife'")).toEqual([[7n]]);
+    expect(await rows(conn, "SELECT p.scientific_name FROM animal_tree a JOIN animal p ON p.entity_id = a.filed_under_id WHERE a.scientific_name = 'Bombus bifarius'")).toEqual([["Bombus (Pyrobombus)"]]);
+    expect(result.filingStale).toBe(0);
+    expect(result.ecdysisStale).toBe(0);
+    const text = describeDiscoverLife(result);
+    expect(text).toContain("Discover Life files 7 species under a subgenus, 7 moved this run");
+    expect(text).toContain("6 subgenus nodes created");
+    expect(text).toContain("subgenus nodes are left out of the Identify specimens picker");
+    expect(text).toContain("no filing moves pending");
+  });
+});
+
 describe("an empty checklist", () => {
   test("is not loaded, never absent, and the report says so", async () => {
     expect(await rows(conn, "SELECT DISTINCT outcome FROM animal_discoverlife_subgenus")).toEqual([["not_loaded"]]);
@@ -341,8 +358,8 @@ describe("migration 0143", () => {
     await copyFile(join(MIGRATIONS_DIR, "0143-discoverlife.sql"), join(migrations, "9999-under-test.sql"));
     expect(await migrate(c, { dir: migrations })).toEqual(["9999-under-test.sql"]);
     expect(await shape()).toEqual(built);
-    // The only drift left is what 0144 changed in the view's comment.
-    const drift = await schemaDrift(c);
-    expect(drift.every((d) => d.includes("animal_discoverlife_subgenus"))).toBe(true);
+    // 0143 states the view with the comment it had then. Migration 0144 changed the comment (the filing now reads the
+    // view), so this one line of drift is the proof that 0143 still carries the earlier text, and nothing else differs.
+    expect(await schemaDrift(c)).toEqual(["comment differs: animal_discoverlife_subgenus"]);
   });
 });

@@ -266,11 +266,12 @@ export async function batchSize(db: Kysely<Database>, personId: number, determin
   return result.rows[0]?.n ?? 0;
 }
 
-let taxaMemo: { at: number; spellings: readonly TaxonSpellingRow[]; taxa: EntryTaxon[] } | null = null;
+const taxaMemo = new Map<boolean, { at: number; spellings: readonly TaxonSpellingRow[]; taxa: EntryTaxon[] }>();
 const TAXA_TTL_MS = 10 * 60_000;
 
 /**
- * Every name a specimen can be given, for the picker. The tree changes only
+ * Every name a specimen can be given, for the picker; with `browsing`, every
+ * name in the tree, for the listings' Taxon box (beeline-2zst). The tree changes only
  * when it is promoted, so it is remembered for a few minutes rather than
  * recounted on every page.
  */
@@ -278,9 +279,11 @@ export async function entryTaxa(
   db: Kysely<Database>,
   now = Date.now(),
   spellings: readonly TaxonSpellingRow[] = loadTaxonSpellings(),
+  browsing = false,
 ): Promise<EntryTaxon[]> {
   // Remembered for the spellings it was made with, so a caller passing others is not given a list made without them.
-  if (taxaMemo !== null && taxaMemo.spellings === spellings && now - taxaMemo.at < TAXA_TTL_MS) return taxaMemo.taxa;
+  const kept = taxaMemo.get(browsing);
+  if (kept !== undefined && kept.spellings === spellings && now - kept.at < TAXA_TTL_MS) return kept.taxa;
   const nodes = (
     await sql<{ id: number; rank: string; name: string; filed_under_id: number | null; castes: boolean; offered: boolean }>`
       SELECT a.entity_id AS id, a.rank, a.scientific_name AS name, a.filed_under_id, c.has_castes AS castes,
@@ -304,9 +307,10 @@ export async function entryTaxa(
   const alsoWritten = new Map<number, string[]>();
   for (const p of pairs) alsoWritten.set(p.offered, [...(alsoWritten.get(p.offered) ?? []), nameOf.get(p.hidden)!]);
   const taxa = nodes
+    // Someone browsing (the listings' Taxon box) is not naming a specimen, so nameOffered does not limit what they filter by.
     // Kingdom to class are scaffolding: nobody names a pinned insect "Insecta".
     // nameOffered (src/app/name-offered.ts) is the one rule, shared with the workbook's Names tab. The tree keeps every node, so a species under a subgenus left out here still finds its family above it.
-    .filter((n) => !["kingdom", "phylum", "class"].includes(n.rank) && !hidden.has(n.id) && n.offered)
+    .filter((n) => !["kingdom", "phylum", "class"].includes(n.rank) && !hidden.has(n.id) && (browsing || n.offered))
     .map((n) => {
       const f = above(n.id, "family");
       const other = alsoWritten.get(n.id);
@@ -321,13 +325,13 @@ export async function entryTaxa(
         castes: n.castes,
       };
     });
-  taxaMemo = { at: now, spellings, taxa };
+  taxaMemo.set(browsing, { at: now, spellings, taxa });
   return taxa;
 }
 
 /** For tests: forget the remembered taxa. */
 export const forgetEntryTaxa = () => {
-  taxaMemo = null;
+  taxaMemo.clear();
 };
 
 /** A name from Ecdysis that the tree does not hold yet, offered by the picker once the bycatch box is ticked. */

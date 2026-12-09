@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeNames, searchTaxa, withoutSubgenera, type PickerTaxon } from "../src/app/islands/determine/taxon-search.js";
+import { mergeNames, searchTaxa, type PickerTaxon } from "../src/app/islands/determine/taxon-search.js";
 
 /**
  * The order the name picker lists names in (beeline-u9u2). The names are real
@@ -97,17 +97,5 @@ describe("a spelling the list does not hold (beeline-4e8c)", () => {
 
   it("does not match a spelling that nobody wrote", () => {
     expect(searchTaxa(others, "aspilurom", false)).toEqual([]);
-  });
-});
-
-describe("the listings' Taxon filter's list (Peter, 2026-12-05)", () => {
-  it("has no subgenus, while the picker's own search still offers one", () => {
-    const own = searchTaxa(taxa, "dialictus", true).map((t) => t.name);
-    expect(own).toContain("Lasioglossum (Dialictus)");
-    const filter = searchTaxa(withoutSubgenera(taxa), "dialictus", true).map((t) => t.name);
-    expect(filter).not.toContain("Lasioglossum (Dialictus)");
-    expect(withoutSubgenera(taxa).some((t) => t.rank === "subgenus")).toBe(false);
-    // Everything else is kept.
-    expect(withoutSubgenera(taxa)).toHaveLength(taxa.filter((t) => t.rank !== "subgenus").length);
   });
 });

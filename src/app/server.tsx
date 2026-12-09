@@ -2501,7 +2501,8 @@ export function createApp({
   // costs nothing and saves 400 KB on every page of a long sitting.
   app.get("/determinations/taxa.json", async (c) => {
     // The header is set only once the list is in hand, so an error's response is never cached for ten minutes.
-    const taxa = await entryTaxa(db);
+    // ?browse=1 is the listings' Taxon box, which offers every name in the tree, so its list is longer than the picker's.
+    const taxa = await entryTaxa(db, Date.now(), undefined, c.req.query("browse") === "1");
     c.header("cache-control", "private, max-age=600");
     return c.json(taxa);
   });

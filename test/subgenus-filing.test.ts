@@ -284,6 +284,32 @@ describe("what reads the tree now that a subgenus is an ancestor", () => {
     expect(await workbook()).toContain("Bombus (Pyrobombus)");
   });
 
+  test("the listings' Taxon box lists a subgenus the picker hides, and picking it finds the specimens of its species", async () => {
+    await matchAndFileAnimals(conn);
+    await conn.run(`INSERT INTO person (display_name) VALUES ('Ada')`);
+    const sample = await insertCleanSample(conn);
+    await conn.run(`INSERT INTO specimen (sample_id, specimen_number, field_number) VALUES (${sample}, 1, '26000102')`);
+    await conn.run(
+      `INSERT INTO determination (specimen_id, animal_id, is_expert, channel, verbatim_identification)
+       SELECT (SELECT max(entity_id) FROM specimen), ${await id("Bombus vosnesenskii")}, true, 'in_app', 'Bombus vosnesenskii'`,
+    );
+    forgetEntryTaxa();
+    const db = createKysely(instance);
+    // Bombus (Pyrobombus) has no Ecdysis id, curation addition or determination, so the picker's rule hides it.
+    const picker = (await entryTaxa(db, Date.now(), [])).map((t) => t.name);
+    const box = await entryTaxa(db, Date.now(), [], true);
+    expect(picker).not.toContain("Bombus (Pyrobombus)");
+    expect(box.map((t) => t.name)).toContain("Bombus (Pyrobombus)");
+    // The box lists what the picker lists, and only that and the subgenera the picker hides.
+    expect(box.filter((t) => t.rank !== "subgenus").map((t) => t.name)).toEqual(
+      (await entryTaxa(db, Date.now(), [])).filter((t) => t.rank !== "subgenus").map((t) => t.name),
+    );
+    const ids = await taxonIdsUnder(db, "subgenus", "Bombus (Pyrobombus)", []);
+    expect(ids).toContain(await id("Bombus vosnesenskii"));
+    const found = await rows(conn, `SELECT count(*) FROM determination WHERE animal_id IN (${ids!.join(",")})`);
+    expect(found).toEqual([[1n]]);
+  });
+
   test("picking a subgenus also finds a twin spelling of a species it holds, though the twin sits under the genus", async () => {
     await matchAndFileAnimals(conn);
     await node("species", "Bombus vosnesenskius", "Bombus");

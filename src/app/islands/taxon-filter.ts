@@ -7,8 +7,9 @@
  * entity id). With no pick the text filters by the start of a name, as it always
  * did, and a genus and a subgenus written alike are told apart by the rank.
  *
- * The list is the one Identify specimens searches, fetched once per page
- * (`loadTaxa`, determine/picker.ts) and ranked the same way (`searchTaxa`), with
+ * The list is Identify specimens' plus the subgenera it leaves out, which
+ * nobody should be unable to filter by (`loadBrowseTaxa`, determine/picker.ts;
+ * beeline-2zst), fetched once per page and ranked the same way (`searchTaxa`), with
  * bees and bycatch both. The box is the general combobox (./combobox.ts) in its
  * `free` mode, so Enter with nothing highlighted submits the text as typed and
  * Escape behaves as it does on the Collector box. This element adds only the
@@ -22,8 +23,8 @@
  */
 import { html, LitElement } from "lit";
 import type { ComboboxOption } from "./combobox-model.js";
-import { loadTaxa, nameTemplate, placeOf, type PickerTaxon } from "./determine/picker.js";
-import { searchTaxa, withoutSubgenera } from "./determine/taxon-search.js";
+import { loadBrowseTaxa, nameTemplate, placeOf, type PickerTaxon } from "./determine/picker.js";
+import { searchTaxa } from "./determine/taxon-search.js";
 import "./combobox.js";
 import { messagesFor } from "../messages/index.js";
 
@@ -115,9 +116,8 @@ export class TaxonFilterBox extends LitElement {
   #load() {
     if (this.taxa !== null) return;
     this.failed = false;
-    loadTaxa().then(
-      // No subgenera here, unlike Identify specimens: see withoutSubgenera.
-      (list) => (this.taxa = withoutSubgenera(list)),
+    loadBrowseTaxa().then(
+      (list) => (this.taxa = list),
       () => (this.failed = true),
     );
   }

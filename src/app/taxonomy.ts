@@ -32,10 +32,19 @@ export type StandingFilter = (typeof STANDING_FILTERS)[number];
 export const DECIDED_FILTERS = ["any", "decided", "moved"] as const;
 export type DecidedFilter = (typeof DECIDED_FILTERS)[number];
 
+/**
+ * The states a list can be narrowed to by what Discover Life says
+ * (beeline-sf58). `bycatch` is a name outside the bee families, which
+ * Discover Life does not cover.
+ */
+export const DISCOVERLIFE_FILTERS = ["any", "accepted", "synonym", "absent", "elsewhere", "bycatch"] as const;
+export type DiscoverLifeFilter = (typeof DISCOVERLIFE_FILTERS)[number];
+
 export interface TaxonomyQuery {
   /** Part of a scientific name, any case. */
   search: string;
   standing: StandingFilter;
+  discoverlife: DiscoverLifeFilter;
   decided: DecidedFilter;
   page: number;
 }
@@ -44,9 +53,11 @@ export function parseTaxonomyQuery(params: URLSearchParams): TaxonomyQuery {
   const page = Number(params.get("page") ?? "1");
   const standing = params.get("standing") ?? "any";
   const decided = params.get("decided") ?? "any";
+  const discoverlife = params.get("discoverlife") ?? "any";
   return {
     search: (params.get("q") ?? "").trim(),
     standing: (STANDING_FILTERS as readonly string[]).includes(standing) ? (standing as StandingFilter) : "any",
+    discoverlife: (DISCOVERLIFE_FILTERS as readonly string[]).includes(discoverlife) ? (discoverlife as DiscoverLifeFilter) : "any",
     decided: (DECIDED_FILTERS as readonly string[]).includes(decided) ? (decided as DecidedFilter) : "any",
     page: Number.isInteger(page) && page >= 1 ? page : 1,
   };
@@ -54,13 +65,14 @@ export function parseTaxonomyQuery(params: URLSearchParams): TaxonomyQuery {
 
 /** Whether the index answers with a list rather than with the top of the tree. */
 export const isFiltering = (query: TaxonomyQuery): boolean =>
-  query.search !== "" || query.standing !== "any" || query.decided !== "any";
+  query.search !== "" || query.standing !== "any" || query.discoverlife !== "any" || query.decided !== "any";
 
 export function taxonomyHref(query: TaxonomyQuery, overrides: Partial<TaxonomyQuery> = {}): string {
   const q = { ...query, ...overrides };
   const params = new URLSearchParams();
   if (q.search !== "") params.set("q", q.search);
   if (q.standing !== "any") params.set("standing", q.standing);
+  if (q.discoverlife !== "any") params.set("discoverlife", q.discoverlife);
   if (q.decided !== "any") params.set("decided", q.decided);
   if (q.page > 1) params.set("page", String(q.page));
   const s = params.toString();
@@ -88,6 +100,16 @@ export const taxonSpecimensHref = (taxon: TaxonRef): string =>
 /** Ecdysis's own page for a taxon id. */
 export const ecdysisTaxonHref = (tid: bigint | number): string => `https://ecdysis.org/taxa/index.php?taxon=${String(tid)}`;
 
+/**
+ * Discover Life's page for a name: the address its checklist gives each
+ * name (providedExternalId in the Zenodo copy). A subgenus is searched by
+ * its bare epithet, as Discover Life writes it.
+ */
+export const discoverLifeHref = (name: string): string => {
+  const bare = /^\S+ \((\S+)\)$/.exec(name)?.[1] ?? name;
+  return `https://www.discoverlife.org/mp/20q?guide=Apoidea_species&search=${encodeURIComponent(bare).replaceAll("%20", "+")}`;
+};
+
 /** The accepted Ecdysis name a synonym is filed under. */
 export interface AcceptedName extends TaxonRef {
   /** Whether the tree holds it too, so the page can link to it. */
@@ -96,13 +118,13 @@ export interface AcceptedName extends TaxonRef {
 
 /**
  * What Discover Life's bee checklist says about a name (beeline-sf58). Null
- * where it has nothing to say about the name: a rank it is read for no
- * further than species, genus and subgenus, or a name outside the seven bee
- * families, which Discover Life does not cover and so never lacks.
+ * for a rank it is read for no further than species, genus and subgenus. A
+ * name outside the seven bee families is `not a bee`: Discover Life does not
+ * cover it, so it never lacks it.
  */
 export interface DiscoverLifeSays {
   /** `accepted` also covers a name Discover Life has under another genus, which `filedUnder` then names. */
-  standing: "accepted" | "synonym" | "absent" | "not loaded";
+  standing: "accepted" | "synonym" | "absent" | "not loaded" | "not a bee";
   /** For a synonym, the name Discover Life uses; several are joined with a comma. */
   acceptedName: string | null;
   /** Where Discover Life files a species, only when that is not where the tree files it: a genus, or `Genus (Subgenus)`. */
@@ -218,6 +240,25 @@ async function acceptedNames(db: Kysely<Database>, tids: readonly bigint[]): Pro
 
 const DL_SUFFIX = "(_sensu_lato| sl)$";
 
+/** A name's state for the filter and the counts, or null where Discover Life is not loaded. */
+export function discoverLifeState(says: DiscoverLifeSays | null): Exclude<DiscoverLifeFilter, "any"> | null {
+  if (says === null || says.standing === "not loaded") return null;
+  if (says.standing === "not a bee") return "bycatch";
+  if (says.standing === "absent") return "absent";
+  if (says.standing === "synonym") return "synonym";
+  return says.filedUnder !== null || says.ambiguous ? "elsewhere" : "accepted";
+}
+
+/** Every name's state, across the whole tree: the filter and the counts cannot be asked of SQL. */
+async function discoverLifeStates(db: Kysely<Database>): Promise<Map<number, Exclude<DiscoverLifeFilter, "any">>> {
+  const states = new Map<number, Exclude<DiscoverLifeFilter, "any">>();
+  for (const [id, says] of await discoverLifeSays(db, await rows(db).execute())) {
+    const state = discoverLifeState(says);
+    if (state !== null) states.set(id, state);
+  }
+  return states;
+}
+
 /**
  * What Discover Life says about each name that is a species, genus or
  * subgenus in a bee family (beeline-sf58), keyed by entity id; a name
@@ -249,7 +290,11 @@ async function discoverLifeSays(db: Kysely<Database>, base: readonly BaseRow[]):
   for (const row of climbed.rows) families.set(Number(row.id), row.family);
 
   const loaded = (await sql<{ n: number | bigint }>`SELECT count(*) AS n FROM discoverlife_name`.execute(db)).rows[0]!.n;
-  const bee = named.filter((row) => (DISCOVERLIFE_FAMILIES as readonly string[]).includes(families.get(row.entity_id) ?? ""));
+  const isBee = (row: BaseRow) => (DISCOVERLIFE_FAMILIES as readonly string[]).includes(families.get(row.entity_id) ?? "");
+  const bee = named.filter(isBee);
+  for (const row of named.filter((r) => !isBee(r))) {
+    says.set(row.entity_id, { standing: "not a bee", acceptedName: null, filedUnder: null, ambiguous: false });
+  }
   if (Number(loaded) === 0) {
     for (const row of bee) says.set(row.entity_id, { standing: "not loaded", acceptedName: null, filedUnder: null, ambiguous: false });
     return says;
@@ -452,6 +497,10 @@ export async function searchTaxa(db: Kysely<Database>, query: TaxonomyQuery): Pr
     matching = matching.where(sql<boolean>`position(${query.search.toLowerCase()} IN lower(a.scientific_name)) > 0`);
   }
   if (query.standing !== "any") matching = matching.where("i.standing", "=", query.standing);
+  if (query.discoverlife !== "any") {
+    const wanted = [...(await discoverLifeStates(db))].filter(([, state]) => state === query.discoverlife).map(([id]) => id);
+    matching = matching.where(wanted.length === 0 ? sql<boolean>`false` : sql<boolean>`a.entity_id IN (${sql.join(wanted)})`);
+  }
   if (query.decided === "decided") matching = matching.where("c.kind", "is not", null);
   if (query.decided === "moved") {
     matching = matching.where(sql<boolean>`EXISTS (SELECT 1 FROM animal_curation_stale st WHERE st.animal_id = a.entity_id)`);
@@ -478,6 +527,10 @@ export interface TaxonomySummary {
   ecdysisFetchedOn: Date | null;
   /** The day the loaded Discover Life checklist was fetched; null when none is loaded. */
   discoverlifeFetchedOn: Date | null;
+  /** The release of the loaded Discover Life checklist; null when none is loaded. */
+  discoverlifeRelease: string | null;
+  /** How many names stand each way in Discover Life. */
+  discoverlifeStates: Record<Exclude<DiscoverLifeFilter, "any" | "bycatch">, number>;
   /** How many nodes stand each way. */
   standings: Record<Exclude<AnimalEcdysisStanding, "not loaded">, number>;
   /** Names a taxonomist has decided about, and how many of those the loaded thesaurus has moved from under. */
@@ -502,8 +555,12 @@ export async function taxonomySummary(db: Kysely<Database>): Promise<TaxonomySum
   const fetchedOn = fetch?.fetched_on ?? null;
   const discoverlife = await db
     .selectFrom("discoverlife_name")
-    .select((eb) => eb.fn.max("fetched_on").as("fetched_on"))
+    .select((eb) => [eb.fn.max("fetched_on").as("fetched_on"), eb.fn.max("release").as("release")])
     .executeTakeFirst();
+  const dlStates = { accepted: 0, synonym: 0, absent: 0, elsewhere: 0 };
+  if (discoverlife?.fetched_on != null) {
+    for (const state of (await discoverLifeStates(db)).values()) if (state !== "bycatch") dlStates[state] += 1;
+  }
   const decided = await db
     .selectFrom("animal_curation")
     .select((eb) => eb.fn.countAll<number | bigint>().as("n"))
@@ -515,6 +572,8 @@ export async function taxonomySummary(db: Kysely<Database>): Promise<TaxonomySum
   return {
     ecdysisFetchedOn: fetchedOn === null ? null : new Date(fetchedOn),
     discoverlifeFetchedOn: discoverlife?.fetched_on == null ? null : new Date(discoverlife.fetched_on),
+    discoverlifeRelease: discoverlife?.release ?? null,
+    discoverlifeStates: dlStates,
     standings,
     decided: Number(decided?.n ?? 0),
     moved: Number(moved?.n ?? 0),
@@ -568,6 +627,10 @@ export async function treeInOrder(db: Kysely<Database>): Promise<PlacedTaxon[]> 
     });
 }
 
+/** A name's Discover Life standing in the CSV, in the column's own words; blank for a name Discover Life does not cover. */
+const csvStanding = (says: DiscoverLifeSays | null): string | null =>
+  says === null || says.standing === "not a bee" ? null : says.standing === "synonym" ? "junior synonym" : says.standing;
+
 /**
  * The whole tree as CSV (beeline-7dve), for reading in a spreadsheet: one row
  * per name, in tree order. Darwin Core's Taxon terms where one fits, and
@@ -600,7 +663,7 @@ export async function taxonomyCsv(db: Kysely<Database>): Promise<string> {
       row.accepted?.scientific_name ?? null,
       row.ecdysis_tid,
       row.standing,
-      row.discoverlife?.standing ?? null,
+      csvStanding(row.discoverlife),
       row.discoverlife?.acceptedName ?? null,
       row.discoverlife?.filedUnder ?? null,
       row.specimens,

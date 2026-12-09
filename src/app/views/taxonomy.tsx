@@ -1,7 +1,9 @@
 import type { Messages } from "../messages/index.js";
 import {
   DECIDED_FILTERS,
+  DISCOVERLIFE_FILTERS,
   STANDING_FILTERS,
+  discoverLifeHref,
   ecdysisTaxonHref,
   taxonHref,
   taxonomyHref,
@@ -45,6 +47,8 @@ import type { Collected, CollectedGroup } from "../your-bees.js";
  * checking rather than about the names — the roster's reasoning, for the same
  * reason.
  */
+
+const EMPTY_TAXONOMY_QUERY: TaxonomyQuery = { search: "", standing: "any", discoverlife: "any", decided: "any", page: 1 };
 
 /**
  * A node's name, set by TaxonName. A subgenus is stored as `Genus (Subgenus)`
@@ -124,10 +128,14 @@ function StandingCell({ m, row }: { m: Messages; row: TaxonRow }) {
 /** The name Discover Life files a species under, which the tree may not hold. */
 function PlainName({ name, rank }: { name: string; rank: string }) {
   const parts = /^(\S+) \((\S+)\)$/.exec(name);
-  return parts !== null ? (
-    <TaxonName rank="subgenus" scientificName={parts[1]!} subgenus={parts[2]!} />
-  ) : (
-    <TaxonName rank={rank} scientificName={name} />
+  return (
+    <a href={discoverLifeHref(name)}>
+      {parts !== null ? (
+        <TaxonName rank="subgenus" scientificName={parts[1]!} subgenus={parts[2]!} />
+      ) : (
+        <TaxonName rank={rank} scientificName={name} />
+      )}
+    </a>
   );
 }
 
@@ -139,7 +147,7 @@ function PlainName({ name, rank }: { name: string; rank: string }) {
 function DiscoverLifeCell({ m, row }: { m: Messages; row: TaxonRow }) {
   const t = m.taxonomy;
   const says = row.discoverlife;
-  if (says === null || says.standing === "not loaded") return <Absent label={m.absence.none} />;
+  if (says === null || says.standing === "not loaded" || says.standing === "not a bee") return <Absent label={m.absence.none} />;
   const filed = says.filedUnder !== null && (
     <Meta block>
       {t.discoverLife.filedUnder} <PlainName name={says.filedUnder} rank={says.filedUnder.includes("(") ? "subgenus" : "genus"} />
@@ -152,7 +160,7 @@ function DiscoverLifeCell({ m, row }: { m: Messages; row: TaxonRow }) {
     case "synonym":
       return (
         <>
-          <Chip tone="warning">{t.chip.synonym}</Chip>
+          <Chip tone="warning">{t.discoverLife.synonym}</Chip>
           {says.acceptedName !== null && (
             <Meta block>
               {t.discoverLife.nowCalled} <PlainName name={says.acceptedName} rank="species" />
@@ -250,10 +258,20 @@ export function TaxonomyIndex({
             {t.intro}{" "}
             <Term m={m} slug="ecdysis">
               {t.aboutEcdysis}
+            </Term>{" "}
+            {t.aboutDiscoverLife}{" "}
+            <Term m={m} slug="discover-life">
+              {t.aboutDiscoverLifeLink}
             </Term>
           </>
         }
-        meta={summary.ecdysisFetchedOn !== null ? t.fetched(summary.ecdysisFetchedOn) : undefined}
+        meta={
+          <>
+            {summary.ecdysisFetchedOn !== null && t.fetched(summary.ecdysisFetchedOn)}
+            {summary.ecdysisFetchedOn !== null && summary.discoverlifeRelease !== null && " "}
+            {summary.discoverlifeRelease !== null && t.discoverLife.fetched(summary.discoverlifeRelease)}
+          </>
+        }
       />
       {!loaded && <Callout>{t.notLoaded}</Callout>}
       {summary.discoverlifeFetchedOn === null && <Callout>{t.discoverLife.notLoaded}</Callout>}
@@ -262,7 +280,7 @@ export function TaxonomyIndex({
           {(["accepted", "synonym", "homonym", "absent"] as const).map((standing, i) => (
             <>
               {i > 0 && " · "}
-              <a href={taxonomyHref({ search: "", standing, decided: "any", page: 1 })}>{t.summary[standing](summary.standings[standing])}</a>
+              <a href={taxonomyHref({ ...EMPTY_TAXONOMY_QUERY, standing })}>{t.summary[standing](summary.standings[standing])}</a>
             </>
           ))}
           {/* Said only once somebody has decided something: a program with no
@@ -270,11 +288,23 @@ export function TaxonomyIndex({
           {summary.decided > 0 && (
             <>
               {" · "}
-              <a href={taxonomyHref({ search: "", standing: "any", decided: "decided", page: 1 })}>{t.summary.decided(summary.decided)}</a>
+              <a href={taxonomyHref({ ...EMPTY_TAXONOMY_QUERY, decided: "decided" })}>{t.summary.decided(summary.decided)}</a>
               {", "}
-              <a href={taxonomyHref({ search: "", standing: "any", decided: "moved", page: 1 })}>{t.summary.moved(summary.moved)}</a>
+              <a href={taxonomyHref({ ...EMPTY_TAXONOMY_QUERY, decided: "moved" })}>{t.summary.moved(summary.moved)}</a>
             </>
           )}
+        </Meta>
+      )}
+      {summary.discoverlifeRelease !== null && (
+        <Meta block>
+          {(["accepted", "synonym", "absent", "elsewhere"] as const).map((state, i) => (
+            <>
+              {i > 0 && " · "}
+              <a href={taxonomyHref({ ...EMPTY_TAXONOMY_QUERY, discoverlife: state })}>
+                {t.discoverLife.summary[state](summary.discoverlifeStates[state])}
+              </a>
+            </>
+          ))}
         </Meta>
       )}
       <Meta block>
@@ -301,6 +331,15 @@ export function TaxonomyIndex({
             label={t.standingLabel}
             value={query.standing}
             options={STANDING_FILTERS.map((standing) => [standing, t.standingOptions[standing]] as const)}
+          />
+        )}
+        {summary.discoverlifeRelease !== null && (
+          <SelectField
+            id="discoverlife"
+            name="discoverlife"
+            label={t.discoverLife.label}
+            value={query.discoverlife}
+            options={DISCOVERLIFE_FILTERS.map((state) => [state, t.discoverLife.options[state]] as const)}
           />
         )}
         {loaded && (
@@ -342,6 +381,43 @@ export function TaxonomyIndex({
       )}
     </>
   );
+}
+
+/** What Discover Life says about this one name, said once and in full, with a link to its page there where it has one. */
+function DiscoverLifeStanding({ m, node }: { m: Messages; node: TaxonNode }) {
+  const s = m.taxonomy.discoverLife.standing;
+  const says = node.discoverlife;
+  if (says === null || says.standing === "not loaded" || says.standing === "not a bee") return null;
+  const page = (name: string) => <a href={discoverLifeHref(name)}>{s.page(name)}</a>;
+  switch (says.standing) {
+    case "absent":
+      return <Callout>{s.absent(node.rank)}</Callout>;
+    case "synonym":
+      return (
+        <Callout tone="warning">
+          <p>
+            {s.synonym} {says.acceptedName !== null && <PlainName name={says.acceptedName} rank={node.rank} />}
+          </p>
+          {says.filedUnder !== null && (
+            <p>
+              {s.filedUnder} <PlainName name={says.filedUnder} rank={says.filedUnder.includes("(") ? "subgenus" : "genus"} />
+            </p>
+          )}
+        </Callout>
+      );
+    default:
+      return (
+        <Meta block>
+          {s.accepted} {page(node.scientific_name)}
+          {says.filedUnder !== null && (
+            <>
+              {" "}
+              {s.filedUnder} <PlainName name={says.filedUnder} rank={says.filedUnder.includes("(") ? "subgenus" : "genus"} />
+            </>
+          )}
+        </Meta>
+      );
+  }
 }
 
 /** What Ecdysis says about this one name, said once and in full. */
@@ -521,6 +597,7 @@ export function TaxonPage({ m, node, admin, collected }: { m: Messages; node: Ta
         }
       />
       <EcdysisStanding m={m} node={node} />
+      <DiscoverLifeStanding m={m} node={node} />
       {node.decision !== null && <Decision m={m} node={node} decision={node.decision} />}
       {node.specimens > 0 && (
         <p>

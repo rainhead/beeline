@@ -2344,6 +2344,10 @@ export const en = {
     intro:
       "The taxonomic names applied to specimens, organized under the program's taxonomy, and their status in the Ecdysis museum database.",
     aboutEcdysis: "More about Ecdysis.",
+    /** After the introduction, linking Discover Life's glossary entry. */
+    aboutDiscoverLife:
+      "Discover Life's bee checklist (Ascher and Pickering) decides which subgenus a bee species is filed under; Ecdysis decides the rest.",
+    aboutDiscoverLifeLink: "More about Discover Life.",
     fetched: (on: Date | string) => `Checked against Ecdysis's names as of ${date(on)}.`,
     notLoaded: "Ecdysis's names have not been loaded here, so nothing on these pages says how a name stands there.",
     /** Every name in the tree, one row each, in the order the pages browse it. */
@@ -2411,6 +2415,33 @@ export const en = {
      * column's word for a synonym.
      */
     discoverLife: {
+      /** Said once under the introduction; the draft is the one the pinned copy of the checklist holds. */
+      fetched: (release: string) => `Checked against Discover Life's bee checklist ${release}, a draft of 27 February 2024.`,
+      /** The column's synonym chip: Discover Life's word, where Ecdysis's is "Outdated". */
+      synonym: "Junior synonym",
+      summary: {
+        accepted: (count: number) => `${n(count)} accepted in Discover Life`,
+        synonym: (count: number) => `${n(count)} junior ${count === 1 ? "synonym" : "synonyms"}`,
+        absent: (count: number) => `${n(count)} not in Discover Life`,
+        elsewhere: (count: number) => `${n(count)} filed elsewhere by Discover Life`,
+      },
+      label: "In Discover Life",
+      options: {
+        any: "Any",
+        accepted: "Accepted",
+        synonym: "Junior synonym",
+        absent: "Not in Discover Life",
+        elsewhere: "Filed elsewhere",
+        bycatch: "Not a bee",
+      },
+      /** One name's standing, said in full on its own page. */
+      standing: {
+        accepted: "An accepted name in Discover Life.",
+        synonym: "Discover Life classifies this name as a junior synonym. The accepted name in Discover Life is:",
+        absent: (rank: string) => `Discover Life has no ${rank} with this spelling.`,
+        filedUnder: "Discover Life files it under",
+        page: (name: string) => `Discover Life page for ${name}`,
+      },
       notLoaded: "Discover Life's names have not been loaded here, so the Discover Life column is empty.",
       absent: "Not in Discover Life",
       nowCalled: "Discover Life uses:",
@@ -4735,6 +4766,11 @@ export const en = {
         term: "Determination",
         definition:
           "A taxonomic identification recorded for a specimen. Determinations record who identified the specimen and when; earlier determinations are preserved in history when a specimen is re-identified.",
+      },
+      "discover-life": {
+        term: "Discover Life",
+        definition:
+          "A website with a checklist of the world's bee species, kept by John Ascher and John Pickering. Beeline follows it for which subgenus a bee species is filed under, and Ecdysis for everything else.",
       },
       ecdysis: {
         term: "Ecdysis",

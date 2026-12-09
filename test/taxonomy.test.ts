@@ -6,7 +6,7 @@ import { createApp } from "../src/app/server.js";
 import { en } from "../src/app/messages/en.js";
 import { loadEcdysisTaxonomy } from "../src/load-ecdysis-taxonomy.js";
 import { applyTaxonCuration, type TaxonCurationRow } from "../src/taxon-curation.js";
-import { ecdysisTaxonHref, parseTaxonomyQuery, taxonHref, taxonomyHref } from "../src/app/taxonomy.js";
+import { discoverLifeHref, ecdysisTaxonHref, parseTaxonomyQuery, taxonHref, taxonomyHref } from "../src/app/taxonomy.js";
 import { parseCsv } from "../src/corrections.js";
 import { CURRENT_SEASON, createMemoryDb, insertCleanSample, scratchPaths, setMethodText } from "./helpers.js";
 
@@ -438,12 +438,13 @@ describe("the taxonomy pages", () => {
   });
 
   it("keeps its filters in the URL", () => {
-    const query = { search: "zon", standing: "synonym", decided: "moved", page: 2 } as const;
+    const query = { search: "zon", standing: "synonym", discoverlife: "elsewhere", decided: "moved", page: 2 } as const;
     expect(parseTaxonomyQuery(new URL(taxonomyHref(query), "http://x").searchParams)).toEqual(query);
-    expect(taxonomyHref({ search: "", standing: "any", decided: "any", page: 1 })).toBe("/taxonomy");
+    expect(taxonomyHref({ search: "", standing: "any", discoverlife: "any", decided: "any", page: 1 })).toBe("/taxonomy");
     expect(parseTaxonomyQuery(new URLSearchParams("standing=octarine&decided=maybe&page=0"))).toEqual({
       search: "",
       standing: "any",
+      discoverlife: "any",
       decided: "any",
       page: 1,
     });
@@ -487,7 +488,10 @@ describe("the Discover Life column", () => {
   it("says a species is outdated and what Discover Life uses instead", async () => {
     await checklist();
     const body = await page(await taxonomyApp(), "/taxonomy?q=Xeromelecta");
-    expect(plain(cell(body, "species", "Xeromelecta californica"))).toBe(`${en.taxonomy.chip.synonym} ${en.taxonomy.discoverLife.nowCalled} Brachymelecta californica`);
+    expect(plain(cell(body, "species", "Xeromelecta californica"))).toBe(`${en.taxonomy.discoverLife.synonym} ${en.taxonomy.discoverLife.nowCalled} Brachymelecta californica`);
+    expect(en.taxonomy.discoverLife.synonym).toBe("Junior synonym");
+    // The accepted name links to its page in Discover Life.
+    expect(cell(body, "species", "Xeromelecta californica")).toContain(`href="${html(discoverLifeHref("Brachymelecta californica"))}"`);
   });
 
   it("says a species is not in Discover Life, and says nothing of one it accepts where the tree files it", async () => {
@@ -553,13 +557,58 @@ describe("the Discover Life column", () => {
     expect(lines.find((r) => r[1] === "Rileya")![at]).toBe("");
   });
 
+  it("builds Discover Life's page address from a name, in one place", () => {
+    expect(discoverLifeHref("Bombus impatiens")).toBe("https://www.discoverlife.org/mp/20q?guide=Apoidea_species&search=Bombus+impatiens");
+    expect(discoverLifeHref("Lasioglossum (Dialictus)")).toBe("https://www.discoverlife.org/mp/20q?guide=Apoidea_species&search=Dialictus");
+    expect(discoverLifeHref("Bombus")).toContain("search=Bombus");
+  });
+
+  it("links a name's own page to Discover Life, and says what the intro and release are", async () => {
+    await checklist();
+    const app = await taxonomyApp();
+    const page1 = await page(app, taxonHref({ rank: "species", scientific_name: "Lasioglossum zonulum" }));
+    expect(page1).toContain(`href="${html(discoverLifeHref("Lasioglossum zonulum"))}"`);
+    const syn = await page(app, taxonHref({ rank: "species", scientific_name: "Xeromelecta californica" }));
+    expect(syn).toContain(`href="${html(discoverLifeHref("Brachymelecta californica"))}"`);
+    const index = await page(app, "/taxonomy");
+    expect(index).toContain(en.taxonomy.aboutDiscoverLife.replaceAll("'", "&#39;"));
+    expect(index).toContain('href="/glossary#discover-life"');
+    expect(index).toContain(en.taxonomy.discoverLife.fetched("v57.0").replaceAll("'", "&#39;"));
+    expect(index).toContain(`href="${html(taxonomyHref({ ...parseTaxonomyQuery(new URLSearchParams()), discoverlife: "synonym" }))}"`);
+  });
+
+  it("filters the list by what Discover Life says, in the address", async () => {
+    await checklist();
+    const app = await taxonomyApp();
+    const names = async (state: string) => {
+      const body = await page(app, `/taxonomy?discoverlife=${state}`);
+      return [...body.matchAll(/href="\/taxonomy\/[a-z]+\/([^"]+)"/g)].map((m) => decodeURIComponent(m[1]!));
+    };
+    expect(await page(app, "/taxonomy")).toContain('<select id="discoverlife" name="discoverlife">');
+    expect(await names("synonym")).toContain("Xeromelecta californica");
+    expect(await names("synonym")).not.toContain("Lasioglossum zonulum");
+    expect(await names("absent")).toContain("Lasioglossum aspilurum");
+    expect(await names("elsewhere")).toContain("Bombus vosnesenskii");
+    expect(await names("bycatch")).toContain("Rileya");
+    expect(await names("bycatch")).not.toContain("Bombus");
+    expect(await names("accepted")).toContain("Lasioglossum zonulum");
+    const select = between(await page(app, "/taxonomy"), '<select id="discoverlife"', "</select>");
+    expect(plain(select)).toBe(
+      ["Any", "Accepted", "Junior synonym", "Not in Discover Life", "Filed elsewhere", "Not a bee"].join(" "),
+    );
+  });
+
+  it("offers no Discover Life filter while the checklist is not loaded", async () => {
+    expect(await page(await taxonomyApp(), "/taxonomy")).not.toContain('name="discoverlife"');
+  });
+
   it("writes it to the CSV beside the Ecdysis columns", async () => {
     await checklist();
     const app = await taxonomyApp();
     const [columns, ...lines] = parseCsv((await (await app.request("/taxonomy.csv")).text()).replace(/^﻿/, "")).filter((r) => !(r.length === 1 && r[0] === ""));
     const rec = (name: string) => Object.fromEntries(lines.find((r) => r[1] === name)!.map((v, i) => [columns![i], v]));
     expect(rec("Xeromelecta californica")).toMatchObject({
-      discoverLifeStanding: "synonym", discoverLifeAcceptedName: "Brachymelecta californica", discoverLifeFiledUnder: "",
+      discoverLifeStanding: "junior synonym", discoverLifeAcceptedName: "Brachymelecta californica", discoverLifeFiledUnder: "",
     });
     expect(rec("Lasioglossum aspilurum")).toMatchObject({ discoverLifeStanding: "absent", discoverLifeAcceptedName: "", discoverLifeFiledUnder: "" });
     expect(rec("Lasioglossum tenax")).toMatchObject({ discoverLifeStanding: "accepted", discoverLifeFiledUnder: "" });

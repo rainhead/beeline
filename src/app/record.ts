@@ -215,7 +215,7 @@ export interface SampleDetail {
   /** A floral host staff set over the observation's, or said there is none (beeline-hlay), same shape. */
   host_override: HostOverride | null;
   /**
-   * Where the observation now puts a sample Beeline printed, when that is
+   * Where the observation now puts a sample with labels on paper (printed_sample), when that is
    * more than 100 m from where the sample and its labels say
    * (sample_location_label_diverged, beeline-1kb.17.1). Null otherwise, and
    * where the location is withheld.

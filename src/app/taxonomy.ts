@@ -34,8 +34,8 @@ export type DecidedFilter = (typeof DECIDED_FILTERS)[number];
 
 /**
  * The states a list can be narrowed to by what Discover Life says
- * (beeline-sf58). `bycatch` is a name outside the bee families, which
- * Discover Life does not cover.
+ * (beeline-sf58). `bycatch` is a name outside the bee families at any rank,
+ * which Discover Life does not cover.
  */
 export const DISCOVERLIFE_FILTERS = ["any", "accepted", "synonym", "absent", "elsewhere", "bycatch"] as const;
 export type DiscoverLifeFilter = (typeof DISCOVERLIFE_FILTERS)[number];
@@ -302,15 +302,17 @@ async function beeNames(db: Kysely<Database>, ids: readonly number[]): Promise<S
  */
 async function discoverLifeSays(db: Kysely<Database>, base: readonly BaseRow[], beeIds: ReadonlySet<number>): Promise<Map<number, DiscoverLifeSays>> {
   const says = new Map<number, DiscoverLifeSays>();
-  const named = base.filter((row) => row.rank === "species" || row.rank === "genus" || row.rank === "subgenus");
+  // A name outside the bee families is not a bee at any rank, kingdom to species.
+  for (const row of base) {
+    if (!beeIds.has(row.entity_id)) says.set(row.entity_id, { standing: "not a bee", acceptedName: null, filedUnder: null, ambiguous: false });
+  }
+  // Discover Life is read only for species, genera and subgenera in a bee family.
+  const named = base.filter((row) => beeIds.has(row.entity_id) && (row.rank === "species" || row.rank === "genus" || row.rank === "subgenus"));
   if (named.length === 0) return says;
 
   const loaded = (await sql<{ n: number | bigint }>`SELECT count(*) AS n FROM discoverlife_name`.execute(db)).rows[0]!.n;
   const isBee = (row: BaseRow) => beeIds.has(row.entity_id);
   const bee = named.filter(isBee);
-  for (const row of named.filter((r) => !isBee(r))) {
-    says.set(row.entity_id, { standing: "not a bee", acceptedName: null, filedUnder: null, ambiguous: false });
-  }
   if (Number(loaded) === 0) {
     for (const row of bee) says.set(row.entity_id, { standing: "not loaded", acceptedName: null, filedUnder: null, ambiguous: false });
     return says;

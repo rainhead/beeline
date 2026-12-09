@@ -620,6 +620,19 @@ describe("the Discover Life column", () => {
     expect(await page(app, taxonHref({ rank: "family", scientific_name: "Eurytomidae" }))).not.toContain(notice);
   });
 
+  it("counts a name above the genera outside the bee families as not a bee", async () => {
+    await checklist();
+    const body = await page(await taxonomyApp(), "/taxonomy?discoverlife=bycatch");
+    expect(body).toContain(`href="${taxonHref({ rank: "family", scientific_name: "Eurytomidae" })}"`);
+    expect(body).not.toContain(`href="${taxonHref({ rank: "family", scientific_name: "Halictidae" })}"`);
+  });
+
+  it("says the checklist is not loaded when a Discover Life filter is chosen, even with no row shown", async () => {
+    const body = await page(await taxonomyApp(), "/taxonomy?discoverlife=absent");
+    expect(body).toContain(en.taxonomy.discoverLife.notLoaded.replaceAll("'", "&#39;"));
+    expect(body).toContain(en.taxonomy.nothingFound);
+  });
+
   it("filters the list by what Discover Life says, in the address", async () => {
     await checklist();
     const app = await taxonomyApp();

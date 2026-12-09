@@ -292,7 +292,9 @@ export function TaxonomyIndex({
         }
       />
       {!loaded && <Callout>{t.notLoaded}</Callout>}
-      {summary.discoverlifeFetchedOn === null && showsBee(list !== null ? list.rows : start?.node ? [start.node, ...start.node.children] : (start?.roots ?? [])) && (
+      {summary.discoverlifeFetchedOn === null &&
+        (query.discoverlife !== "any" ||
+          showsBee(list !== null ? list.rows : start?.node ? [start.node, ...start.node.children] : (start?.roots ?? []))) && (
         <Callout>{t.discoverLife.notLoaded}</Callout>
       )}
       {loaded && (

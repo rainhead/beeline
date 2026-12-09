@@ -623,8 +623,12 @@ describe("the Discover Life column", () => {
   it("counts a name above the genera outside the bee families as not a bee", async () => {
     await checklist();
     const body = await page(await taxonomyApp(), "/taxonomy?discoverlife=bycatch");
-    expect(body).toContain(`href="${taxonHref({ rank: "family", scientific_name: "Eurytomidae" })}"`);
-    expect(body).not.toContain(`href="${taxonHref({ rank: "family", scientific_name: "Halictidae" })}"`);
+    expect(body).toContain(`<tr><td><a href="${taxonHref({ rank: "family", scientific_name: "Eurytomidae" })}"`);
+    expect(body).not.toContain(`<tr><td><a href="${taxonHref({ rank: "family", scientific_name: "Halictidae" })}"`);
+    // What is above a bee family holds bees, so it is neither.
+    for (const above of [["order", "Hymenoptera"], ["class", "Insecta"]]) {
+      expect(body).not.toContain(`<tr><td><a href="${taxonHref({ rank: above[0]!, scientific_name: above[1]! })}"`);
+    }
   });
 
   it("says the checklist is not loaded when a Discover Life filter is chosen, even with no row shown", async () => {

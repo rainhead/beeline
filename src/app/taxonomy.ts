@@ -302,9 +302,17 @@ async function beeNames(db: Kysely<Database>, ids: readonly number[]): Promise<S
  */
 async function discoverLifeSays(db: Kysely<Database>, base: readonly BaseRow[], beeIds: ReadonlySet<number>): Promise<Map<number, DiscoverLifeSays>> {
   const says = new Map<number, DiscoverLifeSays>();
-  // A name outside the bee families is not a bee at any rank, kingdom to species.
+  // A name outside the bee families is not a bee at any rank, but what is above a bee family (Hymenoptera) holds bees.
+  const above = await sql<{ id: number }>`
+    WITH RECURSIVE up(id) AS (
+      SELECT filed_under_id FROM animal_tree WHERE rank = 'family' AND scientific_name IN (${sql.join([...DISCOVERLIFE_FAMILIES])}) AND filed_under_id IS NOT NULL
+      UNION
+      SELECT t.filed_under_id FROM animal_tree t JOIN up ON t.entity_id = up.id WHERE t.filed_under_id IS NOT NULL
+    )
+    SELECT id FROM up`.execute(db);
+  const ancestors = new Set(above.rows.map((r) => Number(r.id)));
   for (const row of base) {
-    if (!beeIds.has(row.entity_id)) says.set(row.entity_id, { standing: "not a bee", acceptedName: null, filedUnder: null, ambiguous: false });
+    if (!beeIds.has(row.entity_id) && !ancestors.has(row.entity_id)) says.set(row.entity_id, { standing: "not a bee", acceptedName: null, filedUnder: null, ambiguous: false });
   }
   // Discover Life is read only for species, genera and subgenera in a bee family.
   const named = base.filter((row) => beeIds.has(row.entity_id) && (row.rank === "species" || row.rank === "genus" || row.rank === "subgenus"));

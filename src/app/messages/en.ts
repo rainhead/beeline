@@ -2389,6 +2389,7 @@ export const en = {
     colRank: "Rank",
     colFiledUnder: "Filed under",
     colEcdysis: "Ecdysis",
+    colDiscoverLife: "Discover Life",
     colSpecimens: "Specimens",
     /** A row speaks about Ecdysis only when the name is not simply accepted there. */
     chip: {
@@ -2403,6 +2404,19 @@ export const en = {
       },
     },
     nowCalled: "Ecdysis uses:",
+    /**
+     * The Discover Life column (beeline-sf58). Discover Life lists bees only,
+     * so a name in another family gets nothing, and a name Discover Life
+     * accepts where the tree files it gets a dash. "Outdated" is the Ecdysis
+     * column's word for a synonym.
+     */
+    discoverLife: {
+      notLoaded: "Discover Life's names have not been loaded here, so the Discover Life column is empty.",
+      absent: "Not in Discover Life",
+      nowCalled: "Discover Life uses:",
+      filedUnder: "Discover Life files it under",
+      ambiguous: "Discover Life gives it more than one subgenus.",
+    },
     specimens: (count: number) => `${n(count)} ${count === 1 ? "specimen" : "specimens"}`,
     /** Under a name's count, when nothing below it was counted. */
     counted: "Counted by current determination.",

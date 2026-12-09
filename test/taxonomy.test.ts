@@ -389,7 +389,9 @@ describe("the taxonomy pages", () => {
     expect(columns).toEqual([
       "taxonRank", "scientificName", "scientificNameAuthorship", "parentNameUsage",
       "kingdom", "phylum", "class", "order", "family", "subfamily", "tribe", "subtribe", "genus", "subgenus",
-      "acceptedNameUsage", "ecdysisTaxonID", "ecdysisStanding", "specimens", "decision", "decidedBy",
+      "acceptedNameUsage", "ecdysisTaxonID", "ecdysisStanding",
+      "discoverLifeStanding", "discoverLifeAcceptedName", "discoverLifeFiledUnder",
+      "specimens", "decision", "decidedBy",
     ]);
     const records = lines.map((line) => Object.fromEntries(line.map((value, i) => [columns![i], value])));
     // Every name, once, each followed by what is filed below it: ranks before
@@ -445,6 +447,128 @@ describe("the taxonomy pages", () => {
       decided: "any",
       page: 1,
     });
+  });
+});
+
+/**
+ * The Discover Life column (beeline-sf58). The checklist rows are written
+ * out here rather than loaded, one for each case the column tells apart.
+ */
+describe("the Discover Life column", () => {
+  let line = 0;
+  async function dl(name: string, rank: string, relation: string, acceptedName: string | null, genus: string, subgenus: string | null, family = "Halictidae") {
+    const q = (v: string | null) => (v === null ? "NULL" : `'${v}'`);
+    await conn.run(
+      `INSERT INTO discoverlife_name (line_number, name, rank, relation, accepted_name, family, genus, subgenus, release, fetched_on)
+       VALUES (${++line}, '${name}', '${rank}', '${relation}', ${q(acceptedName)}, '${family}', '${genus}', ${q(subgenus)}, 'v57.0', DATE '2026-12-08')`,
+    );
+  }
+  async function checklist() {
+    line = 0;
+    await dl("Lasioglossum", "genus", "accepted", "Lasioglossum", "Lasioglossum", null);
+    await dl("Dialictus", "subgenus", "accepted", "Dialictus", "Lasioglossum", "Dialictus");
+    // Discover Life puts tenax in Dialictus, where the tree has it in Evylaeus (from Ecdysis).
+    await dl("Lasioglossum tenax", "species", "accepted", "Lasioglossum tenax", "Lasioglossum", "Dialictus");
+    // And zonulum under its genus, as the tree has it.
+    await dl("Lasioglossum zonulum", "species", "accepted", "Lasioglossum zonulum", "Lasioglossum", null);
+    // Bombus the genus is not in Discover Life's list, and its species is in another genus.
+    await dl("Bombus vosnesenskii", "species", "accepted", "Bombus vosnesenskii", "Andrena", null, "Andrenidae");
+    await dl("Brachymelecta californica", "species", "accepted", "Brachymelecta californica", "Brachymelecta", null, "Apidae");
+    await dl("Xeromelecta californica", "species", "synonym", "Brachymelecta californica", "Brachymelecta", null, "Apidae");
+  }
+  const refile = (name: string, under: string) =>
+    conn.run(`INSERT OR REPLACE INTO animal_filing (animal_id, parent_id) VALUES (${ids.get(name)}, ${ids.get(under)})`);
+  const cell = (body: string, rank: string, name: string) => {
+    const cells = rowFor(body, rank, name).split("<td");
+    return cells[cells.length - 2] ?? "";
+  };
+  const plain = (html: string) => html.replace(/^>/, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")").trim();
+
+  it("says a species is outdated and what Discover Life uses instead", async () => {
+    await checklist();
+    const body = await page(await taxonomyApp(), "/taxonomy?q=Xeromelecta");
+    expect(plain(cell(body, "species", "Xeromelecta californica"))).toBe(`${en.taxonomy.chip.synonym} ${en.taxonomy.discoverLife.nowCalled} Brachymelecta californica`);
+  });
+
+  it("says a species is not in Discover Life, and says nothing of one it accepts where the tree files it", async () => {
+    await checklist();
+    const body = await page(await taxonomyApp(), "/taxonomy?q=Lasioglossum");
+    expect(plain(cell(body, "species", "Lasioglossum aspilurum"))).toBe(en.taxonomy.discoverLife.absent);
+    expect(plain(cell(body, "species", "Lasioglossum zonulum"))).not.toContain(en.taxonomy.discoverLife.filedUnder);
+    expect(cell(body, "species", "Lasioglossum zonulum")).not.toContain("chip");
+  });
+
+  it("says where Discover Life files a species when the tree files it elsewhere", async () => {
+    await checklist();
+    const app = await taxonomyApp();
+    const body = await page(app, "/taxonomy?q=Lasioglossum");
+    // Another subgenus: the app files tenax where Discover Life does as it starts, so move it back.
+    await refile("Lasioglossum tenax", "Lasioglossum");
+    const moved = await page(app, "/taxonomy?q=Lasioglossum");
+    expect(plain(cell(moved, "species", "Lasioglossum tenax"))).toBe(`${en.taxonomy.discoverLife.filedUnder} Lasioglossum (Dialictus)`);
+    // Where Discover Life files it, a species needs nothing said.
+    expect(cell(body, "species", "Lasioglossum tenax")).not.toContain("chip");
+    expect(plain(cell(body, "species", "Lasioglossum tenax"))).not.toContain(en.taxonomy.discoverLife.filedUnder);
+    // Another genus.
+    const bombus = await page(app, "/taxonomy?q=Bombus");
+    expect(plain(cell(bombus, "species", "Bombus vosnesenskii"))).toBe(`${en.taxonomy.discoverLife.filedUnder} Andrena`);
+    // No subgenus, though the tree has filed it under one.
+    await refile("Lasioglossum zonulum", "Lasioglossum (Dialictus)");
+    const under = await page(app, "/taxonomy?q=Lasioglossum");
+    expect(plain(cell(under, "species", "Lasioglossum zonulum"))).toBe(`${en.taxonomy.discoverLife.filedUnder} Lasioglossum`);
+  });
+
+  it("says whether Discover Life has a genus or a subgenus", async () => {
+    await checklist();
+    const app = await taxonomyApp();
+    const halictidae = await page(app, "/taxonomy?q=Lasioglossum");
+    expect(cell(halictidae, "genus", "Lasioglossum")).not.toContain("chip");
+    const apidae = await page(app, "/taxonomy?q=Bombus");
+    expect(plain(cell(apidae, "genus", "Bombus"))).toBe(en.taxonomy.discoverLife.absent);
+    const genus = await page(app, "/taxonomy?q=Lasioglossum");
+    expect(cell(genus, "subgenus", "Lasioglossum (Dialictus)")).not.toContain("chip");
+    await conn.run(`UPDATE animal SET scientific_name = 'Lasioglossum (Nowhere)' WHERE scientific_name = 'Lasioglossum (Dialictus)'`);
+    const lost = await page(app, "/taxonomy?q=Lasioglossum");
+    expect(plain(cell(lost, "subgenus", "Lasioglossum (Nowhere)"))).toBe(en.taxonomy.discoverLife.absent);
+  });
+
+  it("says nothing of a name outside the bee families, absent or not", async () => {
+    await checklist();
+    const body = await page(await taxonomyApp(), "/taxonomy?q=Rileya");
+    expect(cell(body, "genus", "Rileya")).not.toContain("chip");
+    expect(plain(cell(body, "genus", "Rileya"))).not.toContain(en.taxonomy.discoverLife.absent);
+  });
+
+  it("says plainly that the checklist is not loaded, and calls no name absent", async () => {
+    const app = await taxonomyApp();
+    const body = await page(app, "/taxonomy");
+    expect(body).toContain(en.taxonomy.discoverLife.notLoaded.replaceAll("'", "&#39;"));
+    const genus = await page(app, "/taxonomy?q=Lasioglossum");
+    expect(genus).not.toContain(en.taxonomy.discoverLife.absent);
+    const csv = await (await app.request("/taxonomy.csv")).text();
+    const [columns, ...lines] = parseCsv(csv.replace(/^﻿/, "")).filter((r) => !(r.length === 1 && r[0] === ""));
+    const at = columns!.indexOf("discoverLifeStanding");
+    const lasioglossum = lines.find((r) => r[1] === "Lasioglossum tenax")!;
+    expect(lasioglossum[at]).toBe("not loaded");
+    expect(lines.find((r) => r[1] === "Rileya")![at]).toBe("");
+  });
+
+  it("writes it to the CSV beside the Ecdysis columns", async () => {
+    await checklist();
+    const app = await taxonomyApp();
+    const [columns, ...lines] = parseCsv((await (await app.request("/taxonomy.csv")).text()).replace(/^﻿/, "")).filter((r) => !(r.length === 1 && r[0] === ""));
+    const rec = (name: string) => Object.fromEntries(lines.find((r) => r[1] === name)!.map((v, i) => [columns![i], v]));
+    expect(rec("Xeromelecta californica")).toMatchObject({
+      discoverLifeStanding: "synonym", discoverLifeAcceptedName: "Brachymelecta californica", discoverLifeFiledUnder: "",
+    });
+    expect(rec("Lasioglossum aspilurum")).toMatchObject({ discoverLifeStanding: "absent", discoverLifeAcceptedName: "", discoverLifeFiledUnder: "" });
+    expect(rec("Lasioglossum tenax")).toMatchObject({ discoverLifeStanding: "accepted", discoverLifeFiledUnder: "" });
+    expect(rec("Lasioglossum zonulum")).toMatchObject({ discoverLifeStanding: "accepted", discoverLifeFiledUnder: "" });
+    expect(rec("Bombus vosnesenskii")).toMatchObject({ discoverLifeStanding: "accepted", discoverLifeFiledUnder: "Andrena" });
+    expect(rec("Bombus")).toMatchObject({ discoverLifeStanding: "absent" });
+    expect(rec("Lasioglossum")).toMatchObject({ discoverLifeStanding: "accepted" });
+    expect(rec("Rileya")).toMatchObject({ discoverLifeStanding: "", discoverLifeAcceptedName: "" });
+    expect(rec("Halictidae")).toMatchObject({ discoverLifeStanding: "" });
   });
 });
 

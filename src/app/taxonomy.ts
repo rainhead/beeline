@@ -94,6 +94,26 @@ export interface AcceptedName extends TaxonRef {
   held: boolean;
 }
 
+/**
+ * What Discover Life's bee checklist says about a name (beeline-sf58). Null
+ * where it has nothing to say about the name: a rank it is read for no
+ * further than species, genus and subgenus, or a name outside the seven bee
+ * families, which Discover Life does not cover and so never lacks.
+ */
+export interface DiscoverLifeSays {
+  /** `accepted` also covers a name Discover Life has under another genus, which `filedUnder` then names. */
+  standing: "accepted" | "synonym" | "absent" | "not loaded";
+  /** For a synonym, the name Discover Life uses; several are joined with a comma. */
+  acceptedName: string | null;
+  /** Where Discover Life files a species, only when that is not where the tree files it: a genus, or `Genus (Subgenus)`. */
+  filedUnder: string | null;
+  /** Discover Life's rows for a species disagree about its subgenus, so it places the species nowhere. */
+  ambiguous: boolean;
+}
+
+/** The families Discover Life covers. A name outside them reaches the tree as bycatch. */
+export const DISCOVERLIFE_FAMILIES = ["Andrenidae", "Apidae", "Colletidae", "Halictidae", "Megachilidae", "Melittidae", "Stenotritidae"] as const;
+
 export interface TaxonRow extends TaxonRef {
   entity_id: number;
   authorship: string | null;
@@ -101,6 +121,8 @@ export interface TaxonRow extends TaxonRef {
   standing: AnimalEcdysisStanding;
   /** The name Ecdysis files a synonym under; null unless the standing is `synonym`. */
   accepted: AcceptedName | null;
+  /** What Discover Life says about the name; null where it has nothing to say. */
+  discoverlife: DiscoverLifeSays | null;
   /** Specimens whose determination of record is this node or anything filed below it. */
   specimens: number;
   /** Where it is filed; null at a root. */
@@ -194,6 +216,101 @@ async function acceptedNames(db: Kysely<Database>, tids: readonly bigint[]): Pro
   return byTid;
 }
 
+const DL_SUFFIX = "(_sensu_lato| sl)$";
+
+/**
+ * What Discover Life says about each name that is a species, genus or
+ * subgenus in a bee family (beeline-sf58), keyed by entity id; a name
+ * missing from the map has nothing to say. A species is read from
+ * animal_discoverlife_subgenus (schema/119), which says where Discover Life
+ * would file it and whether it matched by an accepted name or a synonym. A
+ * species Discover Life files where the tree already does says nothing
+ * beyond its standing. A genus or subgenus is there or it is not.
+ */
+async function discoverLifeSays(db: Kysely<Database>, base: readonly BaseRow[]): Promise<Map<number, DiscoverLifeSays>> {
+  const says = new Map<number, DiscoverLifeSays>();
+  const named = base.filter((row) => row.rank === "species" || row.rank === "genus" || row.rank === "subgenus");
+  if (named.length === 0) return says;
+  const ids = named.map((row) => row.entity_id);
+
+  // The family each name sits in, climbing the tree.
+  const families = new Map<number, string>();
+  const climbed = await sql<{ id: number; family: string }>`
+    WITH RECURSIVE up(id, cur, depth) AS (
+      SELECT entity_id, entity_id, 0 FROM animal_tree WHERE entity_id IN (${sql.join(ids)})
+      UNION ALL
+      SELECT up.id, t.filed_under_id, up.depth + 1
+      FROM up JOIN animal_tree t ON t.entity_id = up.cur
+      WHERE t.filed_under_id IS NOT NULL AND up.depth < 32
+    )
+    SELECT up.id, f.scientific_name AS family
+    FROM up JOIN animal_tree f ON f.entity_id = up.cur AND f.rank = 'family'
+  `.execute(db);
+  for (const row of climbed.rows) families.set(Number(row.id), row.family);
+
+  const loaded = (await sql<{ n: number | bigint }>`SELECT count(*) AS n FROM discoverlife_name`.execute(db)).rows[0]!.n;
+  const bee = named.filter((row) => (DISCOVERLIFE_FAMILIES as readonly string[]).includes(families.get(row.entity_id) ?? ""));
+  if (Number(loaded) === 0) {
+    for (const row of bee) says.set(row.entity_id, { standing: "not loaded", acceptedName: null, filedUnder: null, ambiguous: false });
+    return says;
+  }
+
+  const genera = new Set(
+    (await sql<{ name: string }>`SELECT DISTINCT name FROM discoverlife_name WHERE rank = 'genus' AND relation = 'accepted'`.execute(db)).rows.map((r) => r.name),
+  );
+  const subgenera = new Set(
+    (
+      await sql<{ genus: string; name: string }>`
+        SELECT DISTINCT regexp_replace(genus, ${DL_SUFFIX}, '') AS genus, regexp_replace(name, ${DL_SUFFIX}, '') AS name
+        FROM discoverlife_name WHERE rank = 'subgenus' AND relation = 'accepted'`.execute(db)
+    ).rows.map((r) => `${r.genus}|${r.name}`),
+  );
+  for (const row of bee.filter((r) => r.rank !== "species")) {
+    const parts = /^(\S+) \((\S+)\)$/.exec(row.scientific_name);
+    const has = parts !== null ? subgenera.has(`${parts[1]}|${parts[2]}`) : genera.has(row.scientific_name);
+    says.set(row.entity_id, { standing: has ? "accepted" : "absent", acceptedName: null, filedUnder: null, ambiguous: false });
+  }
+
+  const species = bee.filter((r) => r.rank === "species");
+  if (species.length > 0) {
+    const read = await sql<{
+      species_id: number;
+      outcome: string;
+      matched_by: string | null;
+      target_name: string | null;
+      genus_name: string | null;
+      synonym_of: string | null;
+      dl_genus: string | null;
+    }>`
+      SELECT v.species_id, v.outcome, v.matched_by, v.target_name, v.genus_name,
+             (SELECT string_agg(DISTINCT d.accepted_name, ', ') FROM discoverlife_name d
+               WHERE d.name = v.species_name AND d.relation = 'synonym' AND d.rank = 'species' AND d.accepted_name <> d.name) AS synonym_of,
+             (SELECT min(regexp_replace(d.genus, ${DL_SUFFIX}, '')) FROM discoverlife_name d
+               WHERE d.name = v.species_name AND d.relation = v.matched_by AND d.rank = 'species') AS dl_genus
+      FROM animal_discoverlife_subgenus v
+      WHERE v.species_id IN (${sql.join(species.map((r) => r.entity_id))})
+    `.execute(db);
+    const parentOf = new Map(species.map((r) => [r.entity_id, r.parent_name]));
+    for (const row of read.rows) {
+      const id = Number(row.species_id);
+      const synonym = row.matched_by === "synonym" && row.synonym_of !== null;
+      const parent = parentOf.get(id) ?? null;
+      const underSubgenus = parent !== null && parent !== row.genus_name;
+      let filedUnder: string | null = null;
+      if (row.outcome === "other_genus" && !synonym) filedUnder = row.dl_genus;
+      else if (row.outcome === "placed" && parent !== row.target_name) filedUnder = row.target_name;
+      else if (row.outcome === "no_subgenus" && underSubgenus) filedUnder = row.genus_name;
+      says.set(id, {
+        standing: row.outcome === "absent" ? "absent" : synonym ? "synonym" : "accepted",
+        acceptedName: synonym ? row.synonym_of : null,
+        filedUnder,
+        ambiguous: row.outcome === "ambiguous",
+      });
+    }
+  }
+  return says;
+}
+
 /** Base rows → rows with their counts and accepted names, in two queries however many rows there are. */
 async function decorate(db: Kysely<Database>, base: readonly BaseRow[]): Promise<TaxonRow[]> {
   const counts = await specimensUnder(
@@ -204,8 +321,10 @@ async function decorate(db: Kysely<Database>, base: readonly BaseRow[]): Promise
     db,
     base.filter((row) => row.standing === "synonym" && row.ecdysis_tid !== null).map((row) => row.ecdysis_tid!),
   );
+  const discoverlife = await discoverLifeSays(db, base);
   return base.map((row) => ({
     entity_id: row.entity_id,
+    discoverlife: discoverlife.get(row.entity_id) ?? null,
     rank: row.rank,
     scientific_name: row.scientific_name,
     authorship: row.authorship,
@@ -357,6 +476,8 @@ export async function searchTaxa(db: Kysely<Database>, query: TaxonomyQuery): Pr
 export interface TaxonomySummary {
   /** The day the loaded thesaurus was fetched from Ecdysis; null when none is loaded. */
   ecdysisFetchedOn: Date | null;
+  /** The day the loaded Discover Life checklist was fetched; null when none is loaded. */
+  discoverlifeFetchedOn: Date | null;
   /** How many nodes stand each way. */
   standings: Record<Exclude<AnimalEcdysisStanding, "not loaded">, number>;
   /** Names a taxonomist has decided about, and how many of those the loaded thesaurus has moved from under. */
@@ -379,6 +500,10 @@ export async function taxonomySummary(db: Kysely<Database>): Promise<TaxonomySum
     .select((eb) => eb.fn.max("fetched_on").as("fetched_on"))
     .executeTakeFirst();
   const fetchedOn = fetch?.fetched_on ?? null;
+  const discoverlife = await db
+    .selectFrom("discoverlife_name")
+    .select((eb) => eb.fn.max("fetched_on").as("fetched_on"))
+    .executeTakeFirst();
   const decided = await db
     .selectFrom("animal_curation")
     .select((eb) => eb.fn.countAll<number | bigint>().as("n"))
@@ -389,6 +514,7 @@ export async function taxonomySummary(db: Kysely<Database>): Promise<TaxonomySum
     .executeTakeFirst();
   return {
     ecdysisFetchedOn: fetchedOn === null ? null : new Date(fetchedOn),
+    discoverlifeFetchedOn: discoverlife?.fetched_on == null ? null : new Date(discoverlife.fetched_on),
     standings,
     decided: Number(decided?.n ?? 0),
     moved: Number(moved?.n ?? 0),
@@ -458,6 +584,9 @@ export async function taxonomyCsv(db: Kysely<Database>): Promise<string> {
       "acceptedNameUsage",
       "ecdysisTaxonID",
       "ecdysisStanding",
+      "discoverLifeStanding",
+      "discoverLifeAcceptedName",
+      "discoverLifeFiledUnder",
       "specimens",
       "decision",
       "decidedBy",
@@ -471,6 +600,9 @@ export async function taxonomyCsv(db: Kysely<Database>): Promise<string> {
       row.accepted?.scientific_name ?? null,
       row.ecdysis_tid,
       row.standing,
+      row.discoverlife?.standing ?? null,
+      row.discoverlife?.acceptedName ?? null,
+      row.discoverlife?.filedUnder ?? null,
       row.specimens,
       row.decision?.kind ?? null,
       row.decision?.taxonomist ?? null,

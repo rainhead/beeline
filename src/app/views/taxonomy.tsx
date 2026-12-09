@@ -121,6 +121,59 @@ function StandingCell({ m, row }: { m: Messages; row: TaxonRow }) {
   }
 }
 
+/** The name Discover Life files a species under, which the tree may not hold. */
+function PlainName({ name, rank }: { name: string; rank: string }) {
+  const parts = /^(\S+) \((\S+)\)$/.exec(name);
+  return parts !== null ? (
+    <TaxonName rank="subgenus" scientificName={parts[1]!} subgenus={parts[2]!} />
+  ) : (
+    <TaxonName rank={rank} scientificName={name} />
+  );
+}
+
+/**
+ * A row's Discover Life cell (beeline-sf58): nothing, unless there is
+ * something to say, as the Ecdysis cell. Discover Life lists bees only, so a
+ * name outside the bee families has no cell content at all, never "absent".
+ */
+function DiscoverLifeCell({ m, row }: { m: Messages; row: TaxonRow }) {
+  const t = m.taxonomy;
+  const says = row.discoverlife;
+  if (says === null || says.standing === "not loaded") return <Absent label={m.absence.none} />;
+  const filed = says.filedUnder !== null && (
+    <Meta block>
+      {t.discoverLife.filedUnder} <PlainName name={says.filedUnder} rank={says.filedUnder.includes("(") ? "subgenus" : "genus"} />
+    </Meta>
+  );
+  const unsure = says.ambiguous && <Meta block>{t.discoverLife.ambiguous}</Meta>;
+  switch (says.standing) {
+    case "absent":
+      return <Chip>{t.discoverLife.absent}</Chip>;
+    case "synonym":
+      return (
+        <>
+          <Chip tone="warning">{t.chip.synonym}</Chip>
+          {says.acceptedName !== null && (
+            <Meta block>
+              {t.discoverLife.nowCalled} <PlainName name={says.acceptedName} rank="species" />
+            </Meta>
+          )}
+          {filed}
+          {unsure}
+        </>
+      );
+    default:
+      return says.filedUnder === null && !says.ambiguous ? (
+        <Absent label={t.standingOptions.accepted} />
+      ) : (
+        <>
+          {filed}
+          {unsure}
+        </>
+      );
+  }
+}
+
 function TaxonTable({
   m,
   rows,
@@ -149,6 +202,7 @@ function TaxonTable({
             ]
           : []),
         { label: t.colEcdysis, cell: (row) => <StandingCell m={m} row={row} /> },
+        { label: t.colDiscoverLife, cell: (row) => <DiscoverLifeCell m={m} row={row} /> },
         {
           label: t.colSpecimens,
           align: "number",
@@ -202,6 +256,7 @@ export function TaxonomyIndex({
         meta={summary.ecdysisFetchedOn !== null ? t.fetched(summary.ecdysisFetchedOn) : undefined}
       />
       {!loaded && <Callout>{t.notLoaded}</Callout>}
+      {summary.discoverlifeFetchedOn === null && <Callout>{t.discoverLife.notLoaded}</Callout>}
       {loaded && (
         <Meta block>
           {(["accepted", "synonym", "homonym", "absent"] as const).map((standing, i) => (

@@ -59,11 +59,13 @@ export function HeldBackPage({ m, heldBack, program }: { m: Messages; heldBack: 
             <>
               <h2>{h.recordsHeading}</h2>
               <Meta block>{h.dateNote}</Meta>
+              {/* Fragments, not sections: only a table that is a direct child
+                  of the page gets the full-bleed width (main > .table-scroll). */}
               {heldBack.programs.map((program) => (
-                <section>
+                <>
                   <h3>{program}</h3>
                   <DataTable rows={heldBack.records.filter((r) => r.program === program)} columns={recordColumns(m)} />
-                </section>
+                </>
               ))}
             </>
           )}
